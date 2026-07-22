@@ -1,0 +1,72 @@
+import { z } from 'zod'
+
+/**
+ * Money is handled as decimal strings, never floats. All arithmetic happens in
+ * PostgreSQL (numeric). These helpers only validate, normalize and format —
+ * they never sum or multiply monetary values in JavaScript.
+ */
+
+// Up to 15 integer digits and up to 4 decimals (matches numeric(20,4)).
+const AMOUNT_RE = /^\d{1,15}(\.\d{1,4})?$/
+
+/** True for a non-negative decimal string that is strictly greater than zero. */
+export function isPositiveAmount(value: string): boolean {
+  const v = value.trim()
+  if (!AMOUNT_RE.test(v)) return false
+  return /[1-9]/.test(v)
+}
+
+/** Normalizes user input (comma decimal, spaces) to a canonical decimal string. */
+export function normalizeAmountInput(value: string): string {
+  return value.trim().replace(/\s/g, '').replace(',', '.')
+}
+
+/** Zod schema for a required positive money amount (as a string). */
+export const positiveAmountSchema = z
+  .string()
+  .transform(normalizeAmountInput)
+  .refine(isPositiveAmount, 'finance.validation.amountInvalid')
+
+const SCALE = 4n
+const SCALE_FACTOR = 10n ** SCALE
+
+/** Parses a decimal string to a BigInt scaled to 4 decimals (exact). */
+function toScaled(value: string): bigint {
+  const neg = value.trim().startsWith('-')
+  const [intPart, fracPartRaw = ''] = value.trim().replace('-', '').split('.')
+  const frac = (fracPartRaw + '0000').slice(0, 4)
+  const scaled = BigInt(intPart || '0') * SCALE_FACTOR + BigInt(frac || '0')
+  return neg ? -scaled : scaled
+}
+
+/** Exact sum of decimal money strings (BigInt-based; never uses floats). */
+export function sumAmounts(values: string[]): string {
+  const total = values.reduce((acc, v) => acc + toScaled(v), 0n)
+  const neg = total < 0n
+  const abs = neg ? -total : total
+  const intPart = abs / SCALE_FACTOR
+  const frac = (abs % SCALE_FACTOR).toString().padStart(4, '0')
+  return `${neg ? '-' : ''}${intPart.toString()}.${frac}`
+}
+
+/**
+ * Formats a decimal money string for display in the given currency/locale.
+ * Parsing to a number here is display-only; it never feeds back into storage
+ * or calculations.
+ */
+export function formatMoney(
+  value: string | null | undefined,
+  currency: string,
+  language: string,
+): string {
+  const num = value == null || value === '' ? 0 : Number(value)
+  const locale = language === 'ro' ? 'ro-RO' : language === 'en' ? 'en-US' : language
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+    }).format(num)
+  } catch {
+    return `${value ?? '0'} ${currency}`
+  }
+}

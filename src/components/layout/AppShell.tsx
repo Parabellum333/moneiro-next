@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LogOut, Menu, Wallet } from 'lucide-react'
+import { LogOut, Menu, Plus } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { MobileNavigation } from './MobileNavigation'
 import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
 import { MOBILE_MENU } from '@/app/navigation'
 import type { NavItem } from '@/app/navigation'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { AddFlow } from '@/features/finance/components/AddFlow'
 import { cn } from '@/lib/cn'
 
 /**
@@ -17,16 +18,9 @@ import { cn } from '@/lib/cn'
  */
 export function AppShell() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { signOut } = useAuth()
   const [addOpen, setAddOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-
-  const go = (path: string) => {
-    setAddOpen(false)
-    setMenuOpen(false)
-    navigate(path)
-  }
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -59,24 +53,18 @@ export function AppShell() {
 
       <MobileNavigation onAdd={() => setAddOpen(true)} />
 
-      {/* Add sheet — only genuinely available actions are offered. */}
-      <BottomSheet
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title={t('nav.add')}
-        closeLabel={t('common.close')}
+      {/* Desktop add affordance (phones use the bottom-bar centre button). */}
+      <button
+        type="button"
+        onClick={() => setAddOpen(true)}
+        aria-label={t('nav.add')}
+        className="fixed bottom-8 end-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-contrast shadow-pop transition-all duration-150 hover:bg-primary-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:inline-flex"
       >
-        <div className="flex flex-col gap-3">
-          <Button
-            size="lg"
-            fullWidth
-            leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => go('/app/money')}
-          >
-            {t('today.ctaAddAccount')}
-          </Button>
-        </div>
-      </BottomSheet>
+        <Plus className="h-6 w-6" aria-hidden="true" />
+      </button>
+
+      {/* Central Add flow: transaction / transfer / account. */}
+      <AddFlow open={addOpen} onClose={() => setAddOpen(false)} />
 
       {/* Header menu sheet — secondary destinations. */}
       <BottomSheet

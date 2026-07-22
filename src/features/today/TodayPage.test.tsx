@@ -12,6 +12,13 @@ vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => ({ data: holder.data }),
 }))
 
+// No accounts → Today renders the onboarding state.
+vi.mock('@/features/finance/useFinance', () => ({
+  useAccounts: () => ({ data: [], isLoading: false, isPending: false }),
+  useTransactions: () => ({ data: [] }),
+  useCategories: () => ({ data: [] }),
+}))
+
 import { TodayPage } from './TodayPage'
 
 const profile = (name: string | null): ProfileRow => ({

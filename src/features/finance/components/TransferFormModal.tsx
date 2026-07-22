@@ -1,0 +1,169 @@
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useTranslation } from 'react-i18next'
+import { Alert, Button, Input, Modal, Select } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
+import type { AccountView } from '../model'
+import { useCreateTransfer } from '../useFinance'
+
+const schema = z
+  .object({
+    fromAccountId: z.string().min(1, 'finance.validation.accountRequired'),
+    toAccountId: z.string().min(1, 'finance.validation.accountRequired'),
+    fromAmount: positiveAmountSchema,
+    toAmount: z.string(),
+    occurredAt: z.string().min(1),
+    description: z.string().trim().max(500),
+  })
+  .refine((v) => v.fromAccountId !== v.toAccountId, {
+    path: ['toAccountId'],
+    message: 'finance.validation.sameAccount',
+  })
+type FormValues = z.input<typeof schema>
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  accounts: AccountView[]
+}
+
+export function TransferFormModal({ open, onClose, accounts }: Props) {
+  const { t } = useTranslation()
+  const createTransfer = useCreateTransfer()
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      fromAccountId: accounts[0]?.id ?? '',
+      toAccountId: accounts[1]?.id ?? '',
+      fromAmount: '',
+      toAmount: '',
+      occurredAt: today(),
+      description: '',
+    },
+  })
+
+  const fromId = watch('fromAccountId')
+  const toId = watch('toAccountId')
+  const fromAccount = accounts.find((a) => a.id === fromId)
+  const toAccount = accounts.find((a) => a.id === toId)
+  const crossCurrency =
+    fromAccount && toAccount && fromAccount.currency !== toAccount.currency
+
+  const accountOptions = accounts.map((a) => ({
+    value: a.id,
+    label: `${a.name} · ${a.currency}`,
+  }))
+
+  const onSubmit = handleSubmit(async (values) => {
+    const parsed = schema.parse(values)
+    const from = accounts.find((a) => a.id === parsed.fromAccountId)
+    const to = accounts.find((a) => a.id === parsed.toAccountId)
+    if (!from || !to) return
+
+    const same = from.currency === to.currency
+    const toAmount = same ? parsed.fromAmount : normalizeAmountInput(parsed.toAmount)
+    if (!same && !isPositiveAmount(toAmount)) {
+      setError('toAmount', { message: 'finance.validation.amountInvalid' })
+      return
+    }
+
+    await createTransfer.mutateAsync({
+      fromAccountId: from.id,
+      toAccountId: to.id,
+      fromCurrency: from.currency,
+      toCurrency: to.currency,
+      fromAmount: parsed.fromAmount,
+      toAmount,
+      description: parsed.description || null,
+      occurredAt: parsed.occurredAt,
+      status: 'cleared',
+    })
+    reset()
+    onClose()
+  })
+
+  const disabled = accounts.length < 2
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t('finance.transfer.title')}
+      closeLabel={t('common.close')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>
+            {t('common.save')}
+          </Button>
+        </>
+      }
+    >
+      {disabled ? (
+        <Alert tone="info">{t('finance.transfer.needTwo')}</Alert>
+      ) : (
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          {createTransfer.isError && (
+            <Alert tone="danger">{t('settings.saveError')}</Alert>
+          )}
+          <Select
+            label={t('finance.transfer.from')}
+            options={accountOptions}
+            error={
+              errors.fromAccountId ? tk(t, errors.fromAccountId.message ?? '') : undefined
+            }
+            {...register('fromAccountId')}
+          />
+          <Select
+            label={t('finance.transfer.to')}
+            options={accountOptions}
+            error={
+              errors.toAccountId ? tk(t, errors.toAccountId.message ?? '') : undefined
+            }
+            {...register('toAccountId')}
+          />
+          <Input
+            label={crossCurrency ? t('finance.transfer.fromAmount') : t('finance.transfer.amount')}
+            inputMode="decimal"
+            autoFocus
+            error={errors.fromAmount ? tk(t, errors.fromAmount.message ?? '') : undefined}
+            {...register('fromAmount')}
+          />
+          {crossCurrency && (
+            <Input
+              label={t('finance.transfer.toAmount')}
+              inputMode="decimal"
+              error={errors.toAmount ? tk(t, errors.toAmount.message ?? '') : undefined}
+              {...register('toAmount')}
+            />
+          )}
+          <Input
+            label={t('finance.txn.date')}
+            type="date"
+            {...register('occurredAt')}
+          />
+          <Input
+            label={t('finance.txn.description')}
+            {...register('description')}
+          />
+        </form>
+      )}
+    </Modal>
+  )
+}
