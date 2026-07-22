@@ -33,7 +33,7 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
             {...props}
           />
           <span
-            className="pointer-events-none absolute start-0.5 h-5 w-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5"
+            className="pointer-events-none absolute start-0.5 h-5 w-5 rounded-full bg-surface shadow-card transition-transform duration-200 peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5"
             aria-hidden="true"
           />
         </span>

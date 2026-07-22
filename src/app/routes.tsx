@@ -9,6 +9,7 @@ import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AiPage } from '@/features/ai/AiPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { HelpPage } from '@/features/help/HelpPage'
 import { NotFoundPage } from '@/features/common/NotFoundPage'
 
 const appChildren: RouteObject[] = [
@@ -20,6 +21,7 @@ const appChildren: RouteObject[] = [
   { path: 'reports', element: <ReportsPage /> },
   { path: 'ai', element: <AiPage /> },
   { path: 'settings', element: <SettingsPage /> },
+  { path: 'help', element: <HelpPage /> },
 ]
 
 const routes: RouteObject[] = [

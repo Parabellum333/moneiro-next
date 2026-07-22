@@ -1,22 +1,28 @@
 import { useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Wallet, ScanLine } from 'lucide-react'
+import { Menu, Wallet, PencilLine } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { MobileNavigation } from './MobileNavigation'
-import { BottomSheet, Button, Logo } from '@/components/ui'
+import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
+import { MOBILE_MENU } from '@/app/navigation'
+import type { NavItem } from '@/app/navigation'
+import { cn } from '@/lib/cn'
 
 /**
  * Application frame: persistent sidebar on desktop/tablet, bottom navigation on
- * phones, with a shared scrollable content region rendering the active route.
+ * phones, with a shared scrollable content region. The mobile header carries a
+ * menu button that opens a sheet with the secondary destinations.
  */
 export function AppShell() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [addOpen, setAddOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const go = (path: string) => {
     setAddOpen(false)
+    setMenuOpen(false)
     navigate(path)
   }
 
@@ -32,13 +38,18 @@ export function AppShell() {
       <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center border-b border-border bg-surface px-4 md:hidden">
+        <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
           <Logo variant="full" className="h-6" />
+          <IconButton
+            label={t('a11y.openMenu')}
+            icon={<Menu className="h-5 w-5" />}
+            onClick={() => setMenuOpen(true)}
+          />
         </header>
 
         <main
           id="main-content"
-          className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:pb-10"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 md:px-8 md:pb-12 md:pt-10"
         >
           <Outlet />
         </main>
@@ -46,6 +57,7 @@ export function AppShell() {
 
       <MobileNavigation onAdd={() => setAddOpen(true)} />
 
+      {/* Add sheet — only genuinely available actions are offered. */}
       <BottomSheet
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -59,19 +71,63 @@ export function AppShell() {
             leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />}
             onClick={() => go('/app/money')}
           >
-            {t('today.addAccount')}
+            {t('today.ctaAddAccount')}
           </Button>
           <Button
             size="lg"
             variant="secondary"
             fullWidth
-            leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => go('/app/documents')}
+            leadingIcon={<PencilLine className="h-5 w-5" aria-hidden="true" />}
+            onClick={() => go('/app/money')}
           >
-            {t('today.scanReceipt')}
+            {t('today.ctaManualTransaction')}
           </Button>
         </div>
       </BottomSheet>
+
+      {/* Header menu sheet — secondary destinations. */}
+      <BottomSheet
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={t('nav.menu')}
+        closeLabel={t('common.close')}
+      >
+        <ul className="flex flex-col gap-1">
+          {MOBILE_MENU.map((item) => (
+            <li key={item.id}>
+              <MenuLink item={item} onNavigate={() => setMenuOpen(false)} />
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
     </div>
+  )
+}
+
+function MenuLink({
+  item,
+  onNavigate,
+}: {
+  item: NavItem
+  onNavigate: () => void
+}) {
+  const { t } = useTranslation()
+  const Icon = item.icon
+  return (
+    <NavLink
+      to={item.path}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'flex min-h-touch items-center gap-3 rounded-md px-3 text-base font-medium ' +
+            'transition-colors duration-150 focus-visible:outline focus-visible:outline-2 ' +
+            'focus-visible:outline-offset-2 focus-visible:outline-focus',
+          isActive ? 'bg-primary-soft text-primary' : 'text-ink hover:bg-surface-muted',
+        )
+      }
+    >
+      <Icon className="h-5 w-5 shrink-0 text-ink-subtle" aria-hidden="true" />
+      {t(`nav.${item.labelKey}`)}
+    </NavLink>
   )
 }

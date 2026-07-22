@@ -66,8 +66,12 @@ e2e/            Playwright specs
 
 - `/app/today` · `/app/money` · `/app/plans` · `/app/documents`
 - `/app/reports` · `/app/ai` · `/app/settings`
+- `/app/help` — reached from the mobile header menu sheet
 - `/dev/ui` — component gallery (development builds only)
 - `/` redirects to `/app/today`; unknown paths render a Not-Found page.
+
+On phones the bottom bar has five positions (Today, Money, a central Add, Plans,
+AI); Documents, Reports, Settings and Help live in the header menu sheet.
 
 ## Design system
 

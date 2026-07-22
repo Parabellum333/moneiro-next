@@ -244,9 +244,9 @@ export function UiGalleryPage() {
       <Section title="EmptyState">
         <EmptyState
           icon={Info}
-          title={t('today.emptyTitle')}
-          description={t('today.emptyBody')}
-          actions={<Button>{t('today.addAccount')}</Button>}
+          title={t('today.accountStepTitle')}
+          description={t('today.accountStepBody')}
+          actions={<Button>{t('today.ctaAddAccount')}</Button>}
         />
       </Section>
 

@@ -53,10 +53,11 @@ const config: Config = {
         '2xl': '22px',
       },
       boxShadow: {
-        // Very discreet elevation
-        card: '0 1px 2px rgb(15 42 74 / 0.04), 0 4px 12px rgb(15 42 74 / 0.05)',
-        sheet: '0 -6px 24px rgb(15 42 74 / 0.10)',
-        pop: '0 8px 28px rgb(15 42 74 / 0.12)',
+        // Exactly two elevation levels across the whole system.
+        // Level 1 — resting surfaces (cards, sidebar selection, switch knob).
+        card: '0 1px 2px rgb(15 34 66 / 0.04), 0 2px 8px rgb(15 34 66 / 0.05)',
+        // Level 2 — floating surfaces (dialogs, sheets, dropdowns, toasts, FAB).
+        pop: '0 8px 28px rgb(15 34 66 / 0.12)',
       },
       fontFamily: {
         sans: [

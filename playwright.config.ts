@@ -25,6 +25,10 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
     },
     {
+      name: 'phone-430',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 430, height: 932 } },
+    },
+    {
       name: 'phone-390',
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
     },

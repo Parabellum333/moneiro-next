@@ -21,8 +21,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-  'inline-flex min-h-touch items-center justify-center gap-2 rounded-md font-medium ' +
-  'transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 ' +
+  'inline-flex min-h-touch items-center justify-center gap-2 whitespace-nowrap rounded-md ' +
+  'font-medium select-none transition-[background-color,transform,box-shadow] duration-150 ' +
+  'active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ' +
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ' +
   'focus-visible:outline-focus'
 
