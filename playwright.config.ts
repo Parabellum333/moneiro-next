@@ -38,7 +38,14 @@ export default defineConfig({
     },
   ],
   webServer: {
+    // Clearly-fake config so the app boots to the auth screen. These are not
+    // real credentials (the publishable key is public by design anyway) and no
+    // network auth happens during these render-only checks.
     command: 'npm run build && npm run preview -- --port 4173',
+    env: {
+      VITE_SUPABASE_URL: 'https://placeholder.supabase.co',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder_not_a_real_key',
+    },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

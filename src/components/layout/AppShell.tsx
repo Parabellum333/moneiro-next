@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Menu, Wallet } from 'lucide-react'
+import { LogOut, Menu, Wallet } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { MobileNavigation } from './MobileNavigation'
 import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
 import { MOBILE_MENU } from '@/app/navigation'
 import type { NavItem } from '@/app/navigation'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
 
 /**
@@ -17,6 +18,7 @@ import { cn } from '@/lib/cn'
 export function AppShell() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { signOut } = useAuth()
   const [addOpen, setAddOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -90,6 +92,19 @@ export function AppShell() {
             </li>
           ))}
         </ul>
+        <div className="mt-4 border-t border-border pt-4">
+          <Button
+            variant="secondary"
+            fullWidth
+            leadingIcon={<LogOut className="h-5 w-5" aria-hidden="true" />}
+            onClick={() => {
+              setMenuOpen(false)
+              void signOut()
+            }}
+          >
+            {t('settings.signOut')}
+          </Button>
+        </div>
       </BottomSheet>
     </div>
   )

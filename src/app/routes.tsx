@@ -2,6 +2,11 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import {
+  OnboardingGuard,
+  ProtectedRoute,
+  PublicOnlyRoute,
+} from '@/components/routing/guards'
 import { TodayPage } from '@/features/today/TodayPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
 import { PlansPage } from '@/features/plans/PlansPage'
@@ -11,6 +16,12 @@ import { AiPage } from '@/features/ai/AiPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { HelpPage } from '@/features/help/HelpPage'
 import { NotFoundPage } from '@/features/common/NotFoundPage'
+import { SignInPage } from '@/features/auth/pages/SignInPage'
+import { SignUpPage } from '@/features/auth/pages/SignUpPage'
+import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
+import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 
 const appChildren: RouteObject[] = [
   { index: true, element: <Navigate to="today" replace /> },
@@ -26,7 +37,31 @@ const appChildren: RouteObject[] = [
 
 const routes: RouteObject[] = [
   { path: '/', element: <Navigate to="/app/today" replace /> },
-  { path: '/app', element: <AppShell />, children: appChildren },
+
+  // Entry auth pages — hidden from already-authenticated users.
+  {
+    element: <PublicOnlyRoute />,
+    children: [
+      { path: '/auth/sign-in', element: <SignInPage /> },
+      { path: '/auth/sign-up', element: <SignUpPage /> },
+      { path: '/auth/forgot-password', element: <ForgotPasswordPage /> },
+    ],
+  },
+  // Reachable regardless of auth state (email + recovery links).
+  { path: '/auth/verify-email', element: <VerifyEmailPage /> },
+  { path: '/auth/reset-password', element: <ResetPasswordPage /> },
+
+  // Onboarding — authenticated users who have not finished it.
+  {
+    element: <OnboardingGuard />,
+    children: [{ path: '/onboarding', element: <OnboardingPage /> }],
+  },
+
+  // Protected application — authenticated and onboarded.
+  {
+    element: <ProtectedRoute />,
+    children: [{ path: '/app', element: <AppShell />, children: appChildren }],
+  },
 ]
 
 // Development-only component gallery — never shipped in production builds.

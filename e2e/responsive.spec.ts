@@ -1,14 +1,15 @@
 import { test, expect } from '@playwright/test'
 
 /**
- * Responsive smoke checks across the configured viewports. The key invariants:
- * the layout never scrolls horizontally (notably at 320px), the correct
- * navigation surface is present, and the fixed bottom bar never covers content.
+ * Responsive checks for the first reachable screen (sign-in). A new visitor is
+ * routed here by the auth guards. The key invariant is no horizontal scroll at
+ * any breakpoint (notably 320px) and a usable, centered form.
  */
-test.describe('responsive shell', () => {
-  test('renders Today with no horizontal overflow', async ({ page }, testInfo) => {
-    await page.goto('/app/today')
+test.describe('auth responsive', () => {
+  test('renders sign-in with no horizontal overflow', async ({ page }, testInfo) => {
+    await page.goto('/auth/sign-in')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Autentifică|Sign in/ })).toBeVisible()
 
     const overflow = await page.evaluate(
       () =>
@@ -20,48 +21,19 @@ test.describe('responsive shell', () => {
     )
   })
 
-  test('shows sidebar on desktop and bottom bar on phone', async ({
+  test('protected routes redirect an unauthenticated visitor to sign-in', async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.goto('/app/today')
-    const width = testInfo.project.use.viewport?.width ?? 0
-
-    await expect(page.getByRole('navigation').first()).toBeVisible()
-
-    if (width >= 1024) {
-      // Desktop: the full sidebar exposes secondary destinations directly.
-      await expect(
-        page.getByRole('link', { name: /Rapoarte|Reports/ }),
-      ).toBeVisible()
-    } else {
-      // Tablet and phone: compact header + bottom bar with the central Add.
-      await expect(
-        page.getByRole('button', { name: /^(Adaugă|Add)$/ }),
-      ).toBeVisible()
-    }
+    await expect(page).toHaveURL(/\/auth\/sign-in$/)
   })
 
-  test('bottom navigation never covers the last content element', async ({
+  test('the sign-in submit control meets the 44px touch target', async ({
     page,
-  }, testInfo) => {
-    const width = testInfo.project.use.viewport?.width ?? 0
-    test.skip(width >= 1024, 'bottom bar only exists below the desktop breakpoint')
-
-    await page.goto('/app/today')
-    // Scroll to the very bottom so the last card is in view.
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-
-    const gap = await page.evaluate(() => {
-      const nav = document.querySelector('nav.fixed') as HTMLElement | null
-      const main = document.getElementById('main-content')
-      if (!nav || !main) return null
-      const cards = main.querySelectorAll('*')
-      const last = cards[cards.length - 1] as HTMLElement
-      return nav.getBoundingClientRect().top - last.getBoundingClientRect().bottom
-    })
-
-    expect(gap, `last element must sit above the bar on ${testInfo.project.name}`)
-      .not.toBeNull()
-    expect(gap as number).toBeGreaterThanOrEqual(0)
+  }) => {
+    await page.goto('/auth/sign-in')
+    const submit = page.getByRole('button', { name: /Autentifică|Sign in/ })
+    const box = await submit.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
   })
 })

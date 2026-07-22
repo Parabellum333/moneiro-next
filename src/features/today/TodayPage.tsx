@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
+import { useProfile } from '@/features/profile/useProfile'
 
 const ONBOARDING_TOTAL = 3
 
@@ -19,6 +20,11 @@ const ONBOARDING_TOTAL = 3
 export function TodayPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const profile = useProfile()
+  const displayName = profile.data?.display_name?.trim()
+  const greeting = displayName
+    ? t('today.greetingNamed', { name: displayName })
+    : t('today.greetingNeutral')
 
   const steps: { key: string; label: string }[] = [
     { key: 'account', label: t('today.stepAccount') },
@@ -36,6 +42,7 @@ export function TodayPage() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
+        <span className="text-sm font-medium text-ink-muted">{greeting}</span>
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           {t('today.onboardingTitle')}
         </h1>

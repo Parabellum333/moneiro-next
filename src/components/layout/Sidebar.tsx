@@ -1,12 +1,15 @@
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { LogOut } from 'lucide-react'
 import { Logo } from '@/components/ui'
 import { NAV_ITEMS } from '@/app/navigation'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
 
-/** Desktop / tablet persistent sidebar. Hidden on phones. */
+/** Desktop persistent sidebar. Hidden below the desktop breakpoint. */
 export function Sidebar() {
   const { t } = useTranslation()
+  const { signOut } = useAuth()
 
   return (
     <aside className="hidden w-64 shrink-0 border-e border-border bg-surface lg:flex lg:flex-col">
@@ -60,6 +63,16 @@ export function Sidebar() {
           })}
         </ul>
       </nav>
+      <div className="border-t border-border p-3">
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="flex min-h-touch w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <LogOut className="h-5 w-5 shrink-0 text-ink-subtle" aria-hidden="true" />
+          {t('settings.signOut')}
+        </button>
+      </div>
     </aside>
   )
 }

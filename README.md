@@ -95,3 +95,62 @@ build translated sentences by concatenation.
 
 Copy `.env.example` to `.env.local` for local development. Only `VITE_`-prefixed
 variables reach the client. No real secrets are committed.
+
+## Authentication & profiles (Supabase)
+
+Auth, the personal profile and onboarding run on Supabase.
+
+### 1. Configure `.env.local`
+
+```
+VITE_SUPABASE_URL=https://<your-project>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Use a **separate development project** — never the production project, and never
+`saveflow`. Both values are safe in the browser bundle. Never put a
+`service_role`/secret key, database password or personal access token in the
+frontend. If configuration is missing, the app fails safe with a controlled
+screen instead of crashing.
+
+### 2. Run the migration on your dev project
+
+The migration creates `public.profiles` with row-level security (each user can
+read/insert/update only their own row; `anon` has no access; no `DELETE` from
+the browser).
+
+```bash
+# Link once (needs your project ref + database password, entered by you):
+npx supabase link --project-ref <your-project-ref>
+# Apply pending migrations to the linked dev project:
+npx supabase db push
+```
+
+Locally (requires Docker) you can instead run `npx supabase start` then
+`npx supabase db reset`, and execute the RLS test with `npx supabase test db`.
+
+### 3. Redirect URLs (Supabase Dashboard → Authentication → URL Configuration)
+
+Add your app origin(s) to **Redirect URLs**, including these paths:
+
+- `<origin>/auth/verify-email` — email confirmation link
+- `<origin>/auth/reset-password` — password-recovery link
+
+For local dev that is `http://localhost:5173/auth/verify-email` and
+`http://localhost:5173/auth/reset-password`.
+
+### 4. Email verification
+
+Keep **Confirm email** enabled (Authentication → Providers → Email). New sign-ups
+land on `/auth/verify-email`; opening the emailed link confirms the account and
+signs the user in. Only email/password is enabled — no OAuth providers are shown
+until they are configured and working.
+
+## Testing
+
+```bash
+npm run test        # unit + component tests
+npm run test:e2e    # Playwright (responsive + screenshots)
+```
+
+Tests use no real accounts, passwords or emails.
