@@ -1,0 +1,110 @@
+import { useEffect, useId, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { Portal } from './Portal'
+import { IconButton } from './IconButton'
+import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useScrollLock } from '@/lib/useScrollLock'
+import { useIsMobile } from '@/lib/useMediaQuery'
+import { cn } from '@/lib/cn'
+
+export type ModalPresentation = 'auto' | 'center' | 'sheet'
+
+export interface ModalProps {
+  open: boolean
+  onClose: () => void
+  title: ReactNode
+  /** Accessible label for the close control (localized by the caller). */
+  closeLabel: string
+  children?: ReactNode
+  footer?: ReactNode
+  /** `auto` = centered dialog on desktop, bottom sheet on mobile. */
+  presentation?: ModalPresentation
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  closeLabel,
+  children,
+  footer,
+  presentation = 'auto',
+}: ModalProps) {
+  const isMobile = useIsMobile()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+
+  const asSheet =
+    presentation === 'sheet' || (presentation === 'auto' && isMobile)
+
+  useScrollLock(open)
+  useFocusTrap(panelRef, open)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  return (
+    <Portal>
+      <div
+        className={cn(
+          'fixed inset-0 z-50 flex',
+          asSheet ? 'items-end justify-center' : 'items-center justify-center p-4',
+        )}
+      >
+        <div
+          className="absolute inset-0 bg-ink/40"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          className={cn(
+            'relative z-10 flex w-full flex-col bg-surface shadow-pop',
+            asSheet
+              ? 'max-h-[90vh] rounded-t-2xl'
+              : 'max-w-lg rounded-xl',
+          )}
+        >
+          {asSheet && (
+            <div className="flex justify-center pt-3" aria-hidden="true">
+              <span className="h-1.5 w-10 rounded-full bg-border" />
+            </div>
+          )}
+          <div className="flex items-start justify-between gap-4 p-6 pb-4">
+            <h2 id={titleId} className="text-base font-semibold text-ink">
+              {title}
+            </h2>
+            <IconButton
+              label={closeLabel}
+              icon={<X className="h-5 w-5" />}
+              onClick={onClose}
+            />
+          </div>
+          <div className="overflow-y-auto px-6 pb-6 text-base text-ink-muted">
+            {children}
+          </div>
+          {footer && (
+            <div className="flex flex-col-reverse gap-3 border-t border-border p-6 sm:flex-row sm:justify-end">
+              {footer}
+            </div>
+          )}
+        </div>
+      </div>
+    </Portal>
+  )
+}
+
+/** Alias — some call sites prefer the "Dialog" name. */
+export const Dialog = Modal

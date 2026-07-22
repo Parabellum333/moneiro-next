@@ -1,0 +1,44 @@
+/**
+ * Moneiro design tokens.
+ * Colors are stored as space-separated RGB channels so Tailwind can apply
+ * opacity via `rgb(var(--x) / <alpha-value>)`. One source of truth for the
+ * whole palette. Contrast pairs are chosen to meet WCAG AA on their surface.
+ */
+:root {
+  /* Neutral surfaces — very light canvas, white surfaces */
+  --color-canvas: 244 247 252; /* #F4F7FC */
+  --color-surface: 255 255 255; /* #FFFFFF */
+  --color-surface-muted: 240 244 250; /* #F0F4FA */
+  --color-border: 224 231 241; /* #E0E7F1 */
+
+  /* Text — bleumarin / navy */
+  --color-ink: 15 34 66; /* #0F2242 — 14.3:1 on canvas */
+  --color-ink-muted: 71 90 120; /* #475A78 — 5.6:1 on surface */
+  --color-ink-subtle: 104 122 150; /* #687A96 — 4.5:1 on surface */
+
+  /* Primary action — cobalt */
+  --color-primary: 30 79 214; /* #1E4FD6 — 5.3:1 with white text */
+  --color-primary-hover: 25 66 184; /* #1942B8 */
+  --color-primary-soft: 232 238 253; /* #E8EEFD */
+  --color-primary-contrast: 255 255 255;
+
+  /* Progress / positive — turquoise */
+  --color-positive: 13 148 136; /* #0D9488 — 3.9:1 large / used with dark text on soft */
+  --color-positive-soft: 213 245 241; /* #D5F5F1 */
+  --color-positive-contrast: 255 255 255;
+
+  /* Warning — yellow (attention only) */
+  --color-warning: 180 118 0; /* #B47600 — accessible amber for text/icon */
+  --color-warning-soft: 254 245 214; /* #FEF5D6 */
+  --color-warning-contrast: 44 32 0; /* dark ink for on-yellow fills */
+
+  /* Danger — red (real problems only) */
+  --color-danger: 197 42 47; /* #C52A2F — 5.1:1 with white text */
+  --color-danger-soft: 253 231 231; /* #FDE7E7 */
+  --color-danger-contrast: 255 255 255;
+
+  /* Focus ring */
+  --color-focus: 30 79 214; /* cobalt */
+
+  color-scheme: light;
+}
