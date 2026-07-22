@@ -41,7 +41,7 @@ export function MobileNavigation({ onAdd }: { onAdd?: () => void }) {
     <nav
       aria-label={t('nav.primary')}
       style={{ ['--mobile-nav-h' as string]: '4rem' }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="mx-auto flex h-[var(--mobile-nav-h)] max-w-xl items-stretch justify-between px-1">
         {MOBILE_PRIMARY.map((item) => (

@@ -11,37 +11,29 @@ interface LogoProps {
 }
 
 /**
- * Moneiro brand mark. Two connected, rounded bands that rise and lean forward —
- * an original symbol suggesting momentum and clarity, not a literal "M".
- * Monochrome cobalt in the interface (no gradient); the `mono` variant inherits
- * `currentColor` for print, dark surfaces or disabled states.
+ * Moneiro monogram — a single continuous stroke that forms a lowercase "m":
+ * one stem and two clear, balanced arches. Uniform cobalt stroke, fully rounded
+ * caps and joins, no gradient, optically centred in a 24×24 viewBox so it stays
+ * legible at 20/24/32 px. The `mono` variant inherits `currentColor`.
  */
 function Mark({ standalone, label }: { standalone: boolean; label: string }) {
   return (
     <svg
-      viewBox="0 0 40 40"
+      viewBox="0 0 24 24"
       className="h-full w-auto shrink-0"
       role={standalone ? 'img' : undefined}
       aria-label={standalone ? label : undefined}
       aria-hidden={standalone ? undefined : true}
       focusable="false"
     >
-      {/* Two connected bands: lower-left rises to centre, upper band advances
-          further right — a subtle forward motion. Rounded caps throughout. */}
+      {/* Stem up from the baseline, then two equal arches. One continuous path. */}
       <path
-        d="M8 28 C 8 18 14.5 14 21 20"
+        d="M5 17V10.5C5 8.567 6.567 7 8.5 7C10.433 7 12 8.567 12 10.5V17V10.5C12 8.567 13.567 7 15.5 7C17.433 7 19 8.567 19 10.5V17"
         fill="none"
         stroke="currentColor"
-        strokeWidth="4.6"
+        strokeWidth="2.4"
         strokeLinecap="round"
-        strokeOpacity="0.55"
-      />
-      <path
-        d="M16 28 C 16 18 22.5 14 29 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4.6"
-        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )
@@ -61,7 +53,7 @@ export function Logo({ variant = 'full', className, title }: LogoProps) {
 
   return (
     <span
-      className={cn('inline-flex h-8 items-center gap-2', colorClass, className)}
+      className={cn('inline-flex h-8 items-center gap-2.5', colorClass, className)}
       role="img"
       aria-label={label}
     >

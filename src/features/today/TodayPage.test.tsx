@@ -19,15 +19,15 @@ describe('TodayPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers the two available CTAs and no receipt-scan button', () => {
+  it('offers only the add-account CTA (no manual transaction, no receipt scan)', () => {
     renderWithProviders(<TodayPage />)
     expect(
       screen.getByRole('button', { name: i18n.t('today.ctaAddAccount') }),
     ).toBeInTheDocument()
+    // A transaction cannot exist before an account, and scanning is not wired.
     expect(
-      screen.getByRole('button', { name: i18n.t('today.ctaManualTransaction') }),
-    ).toBeInTheDocument()
-    // Receipt scanning is not functional yet, so it must not be shown.
+      screen.queryByText(/introdu o tranzacție|enter a transaction/i),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText(/scanează|scan a receipt/i)).not.toBeInTheDocument()
   })
 

@@ -55,10 +55,8 @@ export const en: Dictionary = {
     onboardingSubtitle: 'Start by adding your first account.',
     stepIndicator: 'Step {{current}} of {{total}}',
     accountStepTitle: 'Add your first account',
-    accountStepBody:
-      'We tie every calculation to your real accounts — no invented numbers.',
+    accountStepBody: 'You can start with a bank account, cash or a card.',
     ctaAddAccount: 'Add an account',
-    ctaManualTransaction: 'Enter a transaction manually',
     stepsTitle: 'How to start',
     stepAccount: 'Add an account',
     stepTransactions: 'Record your first transactions',

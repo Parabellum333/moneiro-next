@@ -9,13 +9,13 @@ export function Sidebar() {
   const { t } = useTranslation()
 
   return (
-    <aside className="hidden w-60 shrink-0 border-e border-border bg-surface md:flex md:flex-col lg:w-64">
-      <div className="flex h-16 items-center px-5 lg:px-6">
+    <aside className="hidden w-64 shrink-0 border-e border-border bg-surface lg:flex lg:flex-col">
+      <div className="flex h-16 items-center px-6">
         <Logo variant="full" className="h-7" />
       </div>
       <nav
         aria-label={t('nav.primary')}
-        className="flex-1 overflow-y-auto px-3 py-3 lg:px-4"
+        className="flex-1 overflow-y-auto px-4 py-3"
       >
         <ul className="flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => {

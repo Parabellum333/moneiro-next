@@ -56,10 +56,8 @@ export const ro = {
     onboardingSubtitle: 'Începe prin a adăuga primul cont.',
     stepIndicator: 'Pasul {{current}} din {{total}}',
     accountStepTitle: 'Adaugă primul tău cont',
-    accountStepBody:
-      'Legăm calculele de conturile tale reale — fără cifre inventate.',
+    accountStepBody: 'Poți începe cu un cont bancar, numerar sau card.',
     ctaAddAccount: 'Adaugă un cont',
-    ctaManualTransaction: 'Introdu o tranzacție manual',
     stepsTitle: 'Cum începi',
     stepAccount: 'Adaugă un cont',
     stepTransactions: 'Înregistrează primele tranzacții',

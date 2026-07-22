@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Wallet,
-  PencilLine,
   Landmark,
   CalendarClock,
   ReceiptText,
@@ -65,15 +64,6 @@ export function TodayPage() {
               onClick={() => navigate('/app/money')}
             >
               {t('today.ctaAddAccount')}
-            </Button>
-            <Button
-              size="lg"
-              variant="secondary"
-              fullWidth
-              leadingIcon={<PencilLine className="h-5 w-5" aria-hidden="true" />}
-              onClick={() => navigate('/app/money')}
-            >
-              {t('today.ctaManualTransaction')}
             </Button>
           </div>
         </Card>

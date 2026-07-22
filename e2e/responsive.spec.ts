@@ -28,11 +28,13 @@ test.describe('responsive shell', () => {
 
     await expect(page.getByRole('navigation').first()).toBeVisible()
 
-    if (width >= 768) {
+    if (width >= 1024) {
+      // Desktop: the full sidebar exposes secondary destinations directly.
       await expect(
         page.getByRole('link', { name: /Rapoarte|Reports/ }),
       ).toBeVisible()
     } else {
+      // Tablet and phone: compact header + bottom bar with the central Add.
       await expect(
         page.getByRole('button', { name: /^(Adaugă|Add)$/ }),
       ).toBeVisible()
@@ -43,7 +45,7 @@ test.describe('responsive shell', () => {
     page,
   }, testInfo) => {
     const width = testInfo.project.use.viewport?.width ?? 0
-    test.skip(width >= 768, 'bottom bar only exists on phones')
+    test.skip(width >= 1024, 'bottom bar only exists below the desktop breakpoint')
 
     await page.goto('/app/today')
     // Scroll to the very bottom so the last card is in view.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Menu, Wallet, PencilLine } from 'lucide-react'
+import { Menu, Wallet } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { MobileNavigation } from './MobileNavigation'
 import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
@@ -38,7 +38,7 @@ export function AppShell() {
       <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+        <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 sm:px-6 lg:hidden">
           <Logo variant="full" className="h-6" />
           <IconButton
             label={t('a11y.openMenu')}
@@ -49,7 +49,7 @@ export function AppShell() {
 
         <main
           id="main-content"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 md:px-8 md:pb-12 md:pt-10"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10"
         >
           <Outlet />
         </main>
@@ -72,15 +72,6 @@ export function AppShell() {
             onClick={() => go('/app/money')}
           >
             {t('today.ctaAddAccount')}
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            fullWidth
-            leadingIcon={<PencilLine className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => go('/app/money')}
-          >
-            {t('today.ctaManualTransaction')}
           </Button>
         </div>
       </BottomSheet>
