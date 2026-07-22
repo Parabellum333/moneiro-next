@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select, Switch } from '@/components/ui'
 import { currencyOptions } from '@/features/onboarding/options'
 import { tk } from '@/i18n/tk'
-import { ACCOUNT_TYPES } from '../model'
+import { ACCOUNT_TYPES, LIABILITY_TYPES, ASSET_TYPES } from '../model'
 import type { AccountType, AccountView } from '../model'
 import { normalizeAmountInput } from '../money'
 import { useCreateAccount, useUpdateAccount } from '../useFinance'
@@ -24,8 +24,16 @@ const schema = z.object({
     ),
   institution: z.string().trim().max(120),
   includeInNetWorth: z.boolean(),
+  isLiability: z.boolean(),
 })
 type FormValues = z.input<typeof schema>
+
+/** Fixed types dictate liability; "other" uses the chosen value. */
+function deriveLiability(type: AccountType, chosen: boolean): boolean {
+  if (LIABILITY_TYPES.includes(type)) return true
+  if (ASSET_TYPES.includes(type)) return false
+  return chosen
+}
 
 interface Props {
   open: boolean
@@ -45,6 +53,7 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -55,8 +64,11 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
       initialBalance: account?.initial_balance ?? '0',
       institution: account?.institution ?? '',
       includeInNetWorth: account?.include_in_net_worth ?? true,
+      isLiability: account?.is_liability ?? false,
     },
   })
+
+  const currentType = watch('type')
 
   const typeOptions = ACCOUNT_TYPES.map((tp) => ({
     value: tp,
@@ -72,6 +84,7 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
       initial_balance: parsed.initialBalance,
       institution: parsed.institution ? parsed.institution : null,
       include_in_net_worth: parsed.includeInNetWorth,
+      is_liability: deriveLiability(parsed.type, parsed.isLiability),
     }
     if (account) await updateAccount.mutateAsync({ id: account.id, input })
     else await createAccount.mutateAsync(input)
@@ -114,6 +127,8 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
         <Select
           label={t('finance.account.currency')}
           options={currencies}
+          disabled={isEdit}
+          hint={isEdit ? t('finance.account.currencyLocked') : undefined}
           {...register('currency')}
         />
         <Input
@@ -134,6 +149,12 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
           label={t('finance.account.includeInNetWorth')}
           {...register('includeInNetWorth')}
         />
+        {currentType === 'other' && (
+          <Switch
+            label={t('finance.account.isLiability')}
+            {...register('isLiability')}
+          />
+        )}
       </form>
     </Modal>
   )

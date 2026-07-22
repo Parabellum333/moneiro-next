@@ -5,7 +5,6 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
-import { useProfile } from '@/features/profile/useProfile'
 import { positiveAmountSchema } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView } from '../model'
@@ -34,7 +33,6 @@ interface Props {
 
 export function TransactionFormModal({ open, onClose, accounts, categories }: Props) {
   const { t } = useTranslation()
-  const profile = useProfile()
   const createTxn = useCreateIncomeExpense()
   const [kind, setKind] = useState<'income' | 'expense'>('expense')
 
@@ -84,7 +82,6 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
       description: parsed.description || null,
       occurredAt: parsed.occurredAt,
       status: 'cleared',
-      baseCurrency: profile.data?.base_currency ?? null,
     })
     reset()
     onClose()

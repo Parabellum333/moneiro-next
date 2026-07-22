@@ -29,8 +29,6 @@ export interface IncomeExpenseInput {
   description: string | null
   occurredAt: string
   status: TransactionStatus
-  /** Household base currency, used to snapshot a 1:1 base amount when it matches. */
-  baseCurrency: string | null
 }
 
 export interface TransferInput {
@@ -66,7 +64,9 @@ export async function createIncomeOrExpense(
   householdId: string,
   input: IncomeExpenseInput,
 ): Promise<void> {
-  const sameAsBase = input.baseCurrency === input.currency
+  // The base-currency snapshot (base_currency / exchange_rate / base_amount) is
+  // set by the database trigger from the household's base currency — never
+  // invented client-side.
   const { error } = await getSupabaseClient()
     .from('transactions')
     .insert(
@@ -79,9 +79,6 @@ export async function createIncomeOrExpense(
         category_id: input.categoryId,
         amount: input.amount,
         currency: input.currency,
-        base_currency: input.baseCurrency,
-        exchange_rate: sameAsBase ? '1' : null,
-        base_amount: sameAsBase ? input.amount : null,
         merchant: input.merchant,
         description: input.description,
         occurred_at: input.occurredAt,

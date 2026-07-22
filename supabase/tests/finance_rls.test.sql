@@ -4,7 +4,7 @@
 -- the other's accounts or transactions.
 
 begin;
-select plan(8);
+select plan(11);
 
 -- Two real auth users (exist only inside this rolled-back transaction).
 insert into auth.users (id, email) values
@@ -68,6 +68,43 @@ select set_config('request.jwt.claims',
 select is(
   (select count(*)::int from public.accounts),
   1, 'A still sees only their own account');
+
+-- --- Structural integrity: composite FKs reject cross-household references ---
+-- A knows B's account id and tries to reference it (a known-UUID attack).
+select throws_ok(
+  format($f$
+    insert into public.accounts (household_id, name, type, currency)
+    select public.ensure_personal_setup(), 'X', 'cash', 'RON';
+    insert into public.transactions (household_id, type, account_id, to_account_id,
+      to_amount, to_currency, amount, currency, occurred_at)
+    select (select id from public.households where created_by = '00000000-0000-0000-0000-0000000000a1'),
+           'transfer', a.id, %L, 10, 'EUR', 10, a.currency, '2026-01-01'
+    from public.accounts a
+    where a.household_id = (select id from public.households
+                            where created_by = '00000000-0000-0000-0000-0000000000a1')
+    limit 1
+  $f$, (select id from public.accounts where name = 'B wallet')),
+  '23503', null,
+  'A cannot transfer to B''s account (composite FK blocks cross-household)');
+
+-- Currency mismatch is rejected by the (account_id, currency) composite FK.
+select throws_ok(
+  $$ insert into public.transactions (household_id, type, account_id, amount, currency, occurred_at)
+     select a.household_id, 'expense', a.id, 5, 'JPY', '2026-01-01'
+     from public.accounts a
+     where a.name = 'A wallet' $$,
+  '23503', null,
+  'A cannot record a transaction in a currency other than the account currency');
+
+-- household_id is immutable on transactions.
+insert into public.transactions (household_id, type, account_id, amount, currency, occurred_at)
+select a.household_id, 'income', a.id, 5, a.currency, '2026-01-01'
+from public.accounts a where a.name = 'A wallet';
+select throws_ok(
+  $$ update public.transactions set household_id = gen_random_uuid()
+     where type = 'income' $$,
+  'P0001', null,
+  'household_id cannot be moved via UPDATE');
 
 select * from finish();
 rollback;

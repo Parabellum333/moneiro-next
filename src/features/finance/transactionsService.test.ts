@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 
 describe('transactionsService', () => {
-  it('snapshots a 1:1 base amount when the currency matches the base', async () => {
+  it('sends the core fields and defers the base snapshot to the DB trigger', async () => {
     await createIncomeOrExpense('h1', {
       type: 'expense',
       accountId: 'a1',
@@ -45,31 +45,14 @@ describe('transactionsService', () => {
       description: null,
       occurredAt: '2026-07-23',
       status: 'cleared',
-      baseCurrency: 'RON',
     })
     const p = captured.inserts[0]!.payload
     expect(p.type).toBe('expense')
     expect(p.amount).toBe('25.50')
-    expect(p.exchange_rate).toBe('1')
-    expect(p.base_amount).toBe('25.50')
-  })
-
-  it('leaves base fields empty when currency differs from base (no invented FX)', async () => {
-    await createIncomeOrExpense('h1', {
-      type: 'income',
-      accountId: 'a1',
-      currency: 'EUR',
-      amount: '100',
-      categoryId: null,
-      merchant: null,
-      description: null,
-      occurredAt: '2026-07-23',
-      status: 'cleared',
-      baseCurrency: 'RON',
-    })
-    const p = captured.inserts[0]!.payload
-    expect(p.exchange_rate).toBeNull()
-    expect(p.base_amount).toBeNull()
+    expect(p.currency).toBe('RON')
+    // Base-currency snapshot is computed by the DB trigger, not the client.
+    expect(p).not.toHaveProperty('exchange_rate')
+    expect(p).not.toHaveProperty('base_amount')
   })
 
   it('creates a transfer as a single atomic row holding both legs', async () => {

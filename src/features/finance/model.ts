@@ -47,10 +47,23 @@ export interface AccountView {
   initial_balance: string
   institution: string | null
   include_in_net_worth: boolean
+  /** Card/loan (and optionally "other") are liabilities; their balance is
+   *  negative (money owed). Net worth is the sum of signed balances. */
+  is_liability: boolean
   is_archived: boolean
   /** Current balance in the account's own currency (derived in the DB). */
   balance: string
 }
+
+/** Asset/liability semantics by account type ("other" is user-chosen). */
+export const LIABILITY_TYPES: readonly AccountType[] = ['card', 'loan']
+export const ASSET_TYPES: readonly AccountType[] = [
+  'cash',
+  'checking',
+  'savings',
+  'investment',
+  'ewallet',
+]
 
 export interface CategoryView {
   id: string

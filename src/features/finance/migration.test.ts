@@ -18,7 +18,11 @@ const migrationsDir = join(
  *  assertions test the actual DDL rather than explanatory prose. */
 function allFinanceSql(): string {
   return readdirSync(migrationsDir)
-    .filter((f) => /finance_core|balances_view_grants|transfer_effective_rate/.test(f))
+    .filter((f) =>
+      /finance_core|balances_view_grants|transfer_effective_rate|finance_hardening|finance_fk_indexes/.test(
+        f,
+      ),
+    )
     .map((f) => readFileSync(join(migrationsDir, f), 'utf8'))
     .join('\n')
     .replace(/--[^\n]*/g, '')
@@ -72,5 +76,58 @@ describe('finance migrations', () => {
   it('uses numeric (never float/real) for money columns', () => {
     expect(sql).not.toMatch(/\b(real|double precision|float)\b/)
     expect(sql).toContain('numeric(20, 4)')
+  })
+})
+
+describe('finance hardening invariants', () => {
+  it('enforces same-household references via composite foreign keys', () => {
+    expect(sql).toContain('transactions_account_same_household')
+    expect(sql).toContain('transactions_to_account_same_household')
+    expect(sql).toContain('transactions_category_same_household')
+    expect(sql).toContain('references public.accounts (id, household_id)')
+    expect(sql).toContain('references public.categories (id, household_id)')
+  })
+
+  it('enforces currency match via composite foreign keys', () => {
+    expect(sql).toContain('transactions_account_currency_match')
+    expect(sql).toContain('transactions_to_account_currency_match')
+    expect(sql).toContain('references public.accounts (id, currency)')
+  })
+
+  it('makes tenant identifiers and base currency immutable', () => {
+    expect(sql).toContain('forbid_household_change')
+    expect(sql).toContain('household_id is immutable')
+    expect(sql).toContain('guard_base_currency_change')
+  })
+
+  it('separates the two rate meanings', () => {
+    expect(sql).toContain('transfer_exchange_rate')
+    // The old transfer trigger that overwrote exchange_rate is removed.
+    expect(sql).toContain(
+      'drop trigger if exists transactions_set_transfer_rate',
+    )
+    expect(sql).toContain('set_transaction_rates')
+  })
+
+  it('defines liability semantics', () => {
+    expect(sql).toContain('is_liability')
+    expect(sql).toContain('accounts_liability_by_type')
+    expect(sql).toContain('set_account_liability')
+  })
+
+  it('locks down transaction_splits writes (SELECT only)', () => {
+    expect(sql).toContain('revoke insert, update on public.transaction_splits')
+  })
+
+  it('adds household base currency with an ISO 4217 check', () => {
+    expect(sql).toContain('households_base_currency_fmt')
+  })
+
+  it('indexes every composite foreign key', () => {
+    expect(sql).toContain('transactions_account_household_idx')
+    expect(sql).toContain('transactions_account_currency_idx')
+    expect(sql).toContain('transactions_category_household_idx')
+    expect(sql).toContain('transactions_to_account_household_idx')
+    expect(sql).toContain('transactions_to_account_currency_idx')
   })
 })

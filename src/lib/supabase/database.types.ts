@@ -31,6 +31,7 @@ export type Database = {
           initial_balance: number
           institution: string | null
           is_archived: boolean
+          is_liability: boolean
           name: string
           type: string
           updated_at: string
@@ -44,6 +45,7 @@ export type Database = {
           initial_balance?: number
           institution?: string | null
           is_archived?: boolean
+          is_liability?: boolean
           name: string
           type: string
           updated_at?: string
@@ -57,6 +59,7 @@ export type Database = {
           initial_balance?: number
           institution?: string | null
           is_archived?: boolean
+          is_liability?: boolean
           name?: string
           type?: string
           updated_at?: string
@@ -152,6 +155,7 @@ export type Database = {
       }
       households: {
         Row: {
+          base_currency: string | null
           created_at: string
           created_by: string
           id: string
@@ -159,6 +163,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          base_currency?: string | null
           created_at?: string
           created_by: string
           id?: string
@@ -166,6 +171,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          base_currency?: string | null
           created_at?: string
           created_by?: string
           id?: string
@@ -282,6 +288,7 @@ export type Database = {
           to_account_id: string | null
           to_amount: number | null
           to_currency: string | null
+          transfer_exchange_rate: number | null
           type: string
           updated_at: string
         }
@@ -305,6 +312,7 @@ export type Database = {
           to_account_id?: string | null
           to_amount?: number | null
           to_currency?: string | null
+          transfer_exchange_rate?: number | null
           type: string
           updated_at?: string
         }
@@ -328,10 +336,25 @@ export type Database = {
           to_account_id?: string | null
           to_amount?: number | null
           to_currency?: string | null
+          transfer_exchange_rate?: number | null
           type?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "transactions_account_currency_match"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "currency"]
+          },
+          {
+            foreignKeyName: "transactions_account_currency_match"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "currency"]
+          },
           {
             foreignKeyName: "transactions_account_id_fkey"
             columns: ["account_id"]
@@ -345,6 +368,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_account_same_household"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "transactions_account_same_household"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
           },
           {
             foreignKeyName: "transactions_category_id_fkey"
@@ -354,11 +391,32 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transactions_category_same_household"
+            columns: ["category_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
             foreignKeyName: "transactions_household_id_fkey"
             columns: ["household_id"]
             isOneToOne: false
             referencedRelation: "households"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_to_account_currency_match"
+            columns: ["to_account_id", "to_currency"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "currency"]
+          },
+          {
+            foreignKeyName: "transactions_to_account_currency_match"
+            columns: ["to_account_id", "to_currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "currency"]
           },
           {
             foreignKeyName: "transactions_to_account_id_fkey"
@@ -373,6 +431,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_to_account_same_household"
+            columns: ["to_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "transactions_to_account_same_household"
+            columns: ["to_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
           },
         ]
       }
@@ -384,6 +456,8 @@ export type Database = {
           balance: number | null
           currency: string | null
           household_id: string | null
+          include_in_net_worth: boolean | null
+          is_liability: boolean | null
         }
         Relationships: [
           {
