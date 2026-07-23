@@ -91,11 +91,37 @@ export const LOAN_PRODUCT_KINDS = [
 export type LoanProductKind = (typeof LOAN_PRODUCT_KINDS)[number]
 export type DebtProductKind = LoanProductKind | 'card'
 
-export const INTEREST_RATE_TYPES = ['fixed', 'variable'] as const
+export const INTEREST_RATE_TYPES = ['fixed', 'variable', 'zero_interest'] as const
 export type InterestRateType = (typeof INTEREST_RATE_TYPES)[number]
 
-export const PAYMENT_FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
+export const PAYMENT_FREQUENCIES = [
+  'weekly',
+  'biweekly',
+  'monthly',
+  'quarterly',
+  'annually',
+] as const
 export type PaymentFrequency = (typeof PAYMENT_FREQUENCIES)[number]
+
+export const AMORTIZATION_METHODS = [
+  'annuity',
+  'equal_principal',
+  'interest_only',
+  'balloon',
+  'manual',
+] as const
+export type AmortizationMethodKey = (typeof AMORTIZATION_METHODS)[number]
+
+export const INTEREST_CALC_METHODS = ['nominal_periodic', 'daily_actual'] as const
+export type InterestCalcMethod = (typeof INTEREST_CALC_METHODS)[number]
+
+export const PREPAYMENT_PENALTY_TYPES = ['none', 'percent', 'fixed'] as const
+export type PrepaymentPenaltyType = (typeof PREPAYMENT_PENALTY_TYPES)[number]
+
+export const RATE_PERIOD_SOURCES = ['contract', 'lender_notice', 'manual'] as const
+export type RatePeriodSource = (typeof RATE_PERIOD_SOURCES)[number]
+
+export type ContractStatus = 'incomplete' | 'complete'
 
 export const MIN_PAYMENT_MODES = ['fixed', 'percent', 'percent_or_floor'] as const
 export type MinPaymentMode = (typeof MIN_PAYMENT_MODES)[number]
@@ -134,7 +160,29 @@ export interface DebtDetailView {
   // Payment engine (Etapa 3C.2)
   last_payment_date: string | null
   interest_basis: 'actual_365' | 'actual_360' | null
+  // Contract (Etapa 3C.3)
+  first_payment_date: string | null
+  original_term_installments: number | null
+  remaining_installments: number | null
+  amortization_method: AmortizationMethodKey | null
+  interest_calculation_method: InterestCalcMethod | null
+  interest_only_installments: number | null
+  balloon_amount: string | null
+  periodic_fee: string | null
+  prepayment_penalty_type: PrepaymentPenaltyType | null
+  prepayment_penalty_value: string | null
+  contract_status: ContractStatus
   is_archived: boolean
+}
+
+/** A variable-rate period in a debt's rate history (money/rates are strings). */
+export interface DebtRatePeriodView {
+  id: string
+  debt_detail_id: string
+  effective_from: string
+  annual_rate: string
+  source: RatePeriodSource
+  note: string | null
 }
 
 // --- Debt payments (Etapa 3C.2) ---------------------------------------------

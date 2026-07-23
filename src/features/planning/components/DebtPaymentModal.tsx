@@ -24,6 +24,8 @@ interface Props {
   debt: DebtDetailView | null
   accounts: AccountView[]
   intent: PaymentIntent
+  /** Pre-fills the total (e.g. from the prepayment simulator). */
+  prefillTotal?: string
 }
 
 /** Owed magnitude (positive) from a signed liability balance. */
@@ -41,7 +43,7 @@ function isCard(account: AccountView): boolean {
   return account.type === 'card'
 }
 
-export function DebtPaymentModal({ open, onClose, account, debt, accounts, intent }: Props) {
+export function DebtPaymentModal({ open, onClose, account, debt, accounts, intent, prefillTotal }: Props) {
   const { t, i18n } = useTranslation()
   const record = useRecordDebtPayment()
   const cardMode = isCard(account) || intent === 'card'
@@ -55,7 +57,9 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
   const outstanding = owed(account.balance)
   const [requestId] = useState(() => crypto.randomUUID())
   const [sourceId, setSourceId] = useState(sources[0]?.id ?? '')
-  const [total, setTotal] = useState(cardMode ? '' : (debt?.scheduled_payment ?? ''))
+  const [total, setTotal] = useState(
+    prefillTotal ?? (cardMode ? '' : (debt?.scheduled_payment ?? '')),
+  )
   const [principal, setPrincipal] = useState('')
   const [interest, setInterest] = useState('')
   const [fee, setFee] = useState('')

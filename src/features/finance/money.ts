@@ -62,6 +62,39 @@ export function sumAmounts(values: string[]): string {
 export { SCALE_FACTOR as MONEY_SCALE_FACTOR }
 
 /**
+ * Fraction digits a currency is settled in (JPY→0, USD→2, BHD→3), via Intl.
+ * Internal math always keeps the full scale-4 precision; this only governs how
+ * results are rounded for display/payment amounts. Defaults to 2 on failure.
+ */
+export function currencyDecimals(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2
+    )
+  } catch {
+    return 2
+  }
+}
+
+/**
+ * Rounds a decimal money string to a currency's fraction digits (0–4), half up,
+ * exactly (BigInt). Returns a canonical scale-4 decimal string.
+ */
+export function roundToDecimals(value: string, decimals: number): string {
+  const d = Math.min(4, Math.max(0, Math.trunc(decimals)))
+  const minor = toScaled(value)
+  const factor = 10n ** BigInt(4 - d)
+  if (factor === 1n) return fromMinorUnits(minor)
+  const neg = minor < 0n
+  const abs = neg ? -minor : minor
+  const rounded = ((abs + factor / 2n) / factor) * factor
+  return fromMinorUnits(neg ? -rounded : rounded)
+}
+
+/**
  * Formats a decimal money string for display in the given currency/locale.
  * Parsing to a number here is display-only; it never feeds back into storage
  * or calculations.

@@ -39,6 +39,8 @@ export interface SafeToSpend {
   result: SafeToSpendResult | undefined
   upcomingBills: BillItem[]
   overdueCount: number
+  /** A variable-rate debt instalment falls within the horizon (amount may change). */
+  hasVariableRateDue: boolean
 }
 
 /**
@@ -111,6 +113,18 @@ export function useSafeToSpend(): SafeToSpend {
     }
     return [{ due_date: d.next_payment_date, amount: d.scheduled_payment, currency: acc.currency }]
   })
+  const hasVariableRateDue = (debts.data ?? []).some((d) => {
+    const acc = accountById.get(d.account_id)
+    return (
+      !d.is_archived &&
+      d.interest_rate_type === 'variable' &&
+      Boolean(d.next_payment_date) &&
+      Boolean(d.scheduled_payment) &&
+      Boolean(acc) &&
+      !acc!.is_archived &&
+      d.next_payment_date! <= horizonEnd
+    )
+  })
 
   const isLoading =
     !base ||
@@ -154,5 +168,6 @@ export function useSafeToSpend(): SafeToSpend {
     result,
     upcomingBills,
     overdueCount: upcomingBills.filter((b) => b.status === 'overdue').length,
+    hasVariableRateDue,
   }
 }

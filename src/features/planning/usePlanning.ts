@@ -30,6 +30,12 @@ import {
   recordDebtPayment,
 } from './debtPaymentService'
 import type { CardChargeInput, DebtPaymentInput } from './debtPaymentService'
+import {
+  addRatePeriod,
+  listRatePeriods,
+  saveDebtContract,
+} from './contractService'
+import type { ContractInput, RatePeriodInput } from './contractService'
 import type { RuleStatus } from './model'
 
 function usePlanningInvalidate() {
@@ -42,6 +48,7 @@ function usePlanningInvalidate() {
       'budget-progress',
       'debts',
       'debt-payments',
+      'rate-periods',
       'accounts',
       'transactions',
       'savings',
@@ -289,6 +296,34 @@ export function useArchiveDebtPayment() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
     mutationFn: (paymentId: string) => archiveDebtPayment(paymentId),
+    onSuccess: invalidate,
+  })
+}
+
+// --- Debt contracts & rate history (Etapa 3C.3) -----------------------------
+export function useRatePeriods() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['rate-periods', id],
+    queryFn: () => listRatePeriods(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useSaveDebtContract() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: ContractInput) => saveDebtContract(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useAddRatePeriod() {
+  const household = useHousehold()
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: RatePeriodInput) => addRatePeriod(household.data!, input),
     onSuccess: invalidate,
   })
 }

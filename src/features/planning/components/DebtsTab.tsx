@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Settings2, ArrowLeftRight, Plus, Receipt } from 'lucide-react'
+import { CreditCard, Settings2, ArrowLeftRight, Plus, Receipt, FileText } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
@@ -23,6 +24,7 @@ function owedFromBalance(balance: string): string {
 
 export function DebtsTab() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
   const payments = useDebtPayments()
@@ -92,6 +94,9 @@ export function DebtsTab() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/plans/debt/${account.id}`)}>
+                        {t('planning.contract.detailsButton')}
+                      </Button>
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => setConfigFor(account.id)}>
                         {debt ? t('planning.debt.edit') : t('planning.debt.configure')}
                       </Button>

@@ -16,7 +16,11 @@ const DEBT_SELECT =
   'scheduled_payment::text, payment_frequency, next_payment_date, ' +
   'rate_reset_date, credit_limit::text, annual_fee::text, grace_period_days, ' +
   'promo_apr::text, promo_end_date, allows_extra_payment, ' +
-  'last_payment_date, interest_basis, is_archived'
+  'last_payment_date, interest_basis, first_payment_date, ' +
+  'original_term_installments, remaining_installments, amortization_method, ' +
+  'interest_calculation_method, interest_only_installments, ' +
+  'balloon_amount::text, periodic_fee::text, prepayment_penalty_type, ' +
+  'prepayment_penalty_value::text, contract_status, is_archived'
 
 export interface DebtInput {
   accountId: string

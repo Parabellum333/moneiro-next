@@ -62,6 +62,9 @@ export function SafeToSpendCard() {
       {s.overdueCount > 0 && (
         <Alert tone="danger">{tk(t, 'planning.safeToSpend.overdueWarning').replace('{{count}}', String(s.overdueCount))}</Alert>
       )}
+      {s.hasVariableRateDue && (
+        <Alert tone="info">{t('planning.safeToSpend.variableRateNote')}</Alert>
+      )}
       {r.exclusions.length > 0 && (
         <Alert tone="info" title={t('planning.safeToSpend.excludedTitle')}>
           <ul className="list-disc ps-4">{r.exclusions.map((ex, i) => <li key={i}>{exclusionLabel(ex, t)}</li>)}</ul>

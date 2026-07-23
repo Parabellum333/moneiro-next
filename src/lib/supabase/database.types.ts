@@ -249,17 +249,23 @@ export type Database = {
         Row: {
           account_id: string
           allows_extra_payment: boolean
+          amortization_method: string | null
           annual_fee: number | null
           apr: number
+          balloon_amount: number | null
+          contract_status: string
           created_at: string
           credit_limit: number | null
           creditor: string | null
           due_day: number | null
+          first_payment_date: string | null
           grace_period_days: number | null
           household_id: string
           id: string
           initial_principal: number | null
           interest_basis: string | null
+          interest_calculation_method: string | null
+          interest_only_installments: number | null
           interest_rate_type: string | null
           is_archived: boolean
           last_payment_date: string | null
@@ -269,11 +275,16 @@ export type Database = {
           min_payment_mode: string | null
           min_payment_percent: number | null
           next_payment_date: string | null
+          original_term_installments: number | null
           payment_frequency: string | null
+          periodic_fee: number | null
+          prepayment_penalty_type: string | null
+          prepayment_penalty_value: number | null
           product_kind: string | null
           promo_apr: number | null
           promo_end_date: string | null
           rate_reset_date: string | null
+          remaining_installments: number | null
           scheduled_payment: number | null
           start_date: string | null
           statement_day: number | null
@@ -284,17 +295,23 @@ export type Database = {
         Insert: {
           account_id: string
           allows_extra_payment?: boolean
+          amortization_method?: string | null
           annual_fee?: number | null
           apr?: number
+          balloon_amount?: number | null
+          contract_status?: string
           created_at?: string
           credit_limit?: number | null
           creditor?: string | null
           due_day?: number | null
+          first_payment_date?: string | null
           grace_period_days?: number | null
           household_id: string
           id?: string
           initial_principal?: number | null
           interest_basis?: string | null
+          interest_calculation_method?: string | null
+          interest_only_installments?: number | null
           interest_rate_type?: string | null
           is_archived?: boolean
           last_payment_date?: string | null
@@ -304,11 +321,16 @@ export type Database = {
           min_payment_mode?: string | null
           min_payment_percent?: number | null
           next_payment_date?: string | null
+          original_term_installments?: number | null
           payment_frequency?: string | null
+          periodic_fee?: number | null
+          prepayment_penalty_type?: string | null
+          prepayment_penalty_value?: number | null
           product_kind?: string | null
           promo_apr?: number | null
           promo_end_date?: string | null
           rate_reset_date?: string | null
+          remaining_installments?: number | null
           scheduled_payment?: number | null
           start_date?: string | null
           statement_day?: number | null
@@ -319,17 +341,23 @@ export type Database = {
         Update: {
           account_id?: string
           allows_extra_payment?: boolean
+          amortization_method?: string | null
           annual_fee?: number | null
           apr?: number
+          balloon_amount?: number | null
+          contract_status?: string
           created_at?: string
           credit_limit?: number | null
           creditor?: string | null
           due_day?: number | null
+          first_payment_date?: string | null
           grace_period_days?: number | null
           household_id?: string
           id?: string
           initial_principal?: number | null
           interest_basis?: string | null
+          interest_calculation_method?: string | null
+          interest_only_installments?: number | null
           interest_rate_type?: string | null
           is_archived?: boolean
           last_payment_date?: string | null
@@ -339,11 +367,16 @@ export type Database = {
           min_payment_mode?: string | null
           min_payment_percent?: number | null
           next_payment_date?: string | null
+          original_term_installments?: number | null
           payment_frequency?: string | null
+          periodic_fee?: number | null
+          prepayment_penalty_type?: string | null
+          prepayment_penalty_value?: number | null
           product_kind?: string | null
           promo_apr?: number | null
           promo_end_date?: string | null
           rate_reset_date?: string | null
+          remaining_installments?: number | null
           scheduled_payment?: number | null
           start_date?: string | null
           statement_day?: number | null
@@ -572,6 +605,61 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      debt_rate_periods: {
+        Row: {
+          annual_rate: number
+          created_at: string
+          debt_detail_id: string
+          effective_from: string
+          household_id: string
+          id: string
+          note: string | null
+          source: string
+        }
+        Insert: {
+          annual_rate: number
+          created_at?: string
+          debt_detail_id: string
+          effective_from: string
+          household_id: string
+          id?: string
+          note?: string | null
+          source?: string
+        }
+        Update: {
+          annual_rate?: number
+          created_at?: string
+          debt_detail_id?: string
+          effective_from?: string
+          household_id?: string
+          id?: string
+          note?: string | null
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "debt_rate_periods_debt_detail_id_fkey"
+            columns: ["debt_detail_id"]
+            isOneToOne: false
+            referencedRelation: "debt_details"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_rate_periods_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_rate_periods_same_household"
+            columns: ["debt_detail_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "debt_details"
+            referencedColumns: ["id", "household_id"]
           },
         ]
       }
@@ -1432,6 +1520,34 @@ export type Database = {
         Returns: string
       }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
+      save_debt_contract: {
+        Args: {
+          p_account_id: string
+          p_amortization_method?: string
+          p_balloon_amount?: string
+          p_contract_start_date?: string
+          p_contract_status?: string
+          p_contractual_payment_amount?: string
+          p_creditor?: string
+          p_current_apr?: string
+          p_day_count_basis?: string
+          p_first_payment_date?: string
+          p_initial_rate_effective_from?: string
+          p_interest_calculation_method?: string
+          p_interest_only_installments?: number
+          p_next_payment_date?: string
+          p_original_principal?: string
+          p_original_term_installments?: number
+          p_payment_frequency?: string
+          p_periodic_fee?: string
+          p_prepayment_penalty_type?: string
+          p_prepayment_penalty_value?: string
+          p_rate_type?: string
+          p_remaining_installments?: number
+          p_scheduled_maturity_date?: string
+        }
+        Returns: string
+      }
       update_account_with_debt: {
         Args: {
           p_account_id: string
@@ -1645,6 +1761,8 @@ export type SavingsDetailRow = Tbl['savings_details']['Row']
 export type SavingsDetailInsert = Tbl['savings_details']['Insert']
 export type DebtPaymentRow = Tbl['debt_payments']['Row']
 export type DebtPaymentInsert = Tbl['debt_payments']['Insert']
+export type DebtRatePeriodRow = Tbl['debt_rate_periods']['Row']
+export type DebtRatePeriodInsert = Tbl['debt_rate_periods']['Insert']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {

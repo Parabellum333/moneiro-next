@@ -11,6 +11,7 @@ import { TodayPage } from '@/features/today/TodayPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
 import { AccountDetailPage } from '@/features/money/AccountDetailPage'
 import { PlansPage } from '@/features/plans/PlansPage'
+import { DebtContractPage } from '@/features/planning/components/DebtContractPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AiPage } from '@/features/ai/AiPage'
@@ -30,6 +31,7 @@ const appChildren: RouteObject[] = [
   { path: 'money', element: <MoneyPage /> },
   { path: 'money/:accountId', element: <AccountDetailPage /> },
   { path: 'plans', element: <PlansPage /> },
+  { path: 'plans/debt/:accountId', element: <DebtContractPage /> },
   { path: 'documents', element: <DocumentsPage /> },
   { path: 'reports', element: <ReportsPage /> },
   { path: 'ai', element: <AiPage /> },
