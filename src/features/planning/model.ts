@@ -212,3 +212,125 @@ export interface DebtPaymentView {
   is_archived: boolean
   created_at: string
 }
+
+// --- Savings, deposits and goals (Etapa 3C.4) --------------------------------
+
+export const GOAL_TYPES = [
+  'emergency_fund',
+  'home',
+  'vehicle',
+  'travel',
+  'education',
+  'family',
+  'major_purchase',
+  'retirement',
+  'business',
+  'other',
+] as const
+export type GoalType = (typeof GOAL_TYPES)[number]
+
+export const FUNDING_MODES = ['dedicated_account', 'virtual_reserve'] as const
+export type FundingMode = (typeof FUNDING_MODES)[number]
+
+export const GOAL_PRIORITIES = ['low', 'medium', 'high'] as const
+export type GoalPriority = (typeof GOAL_PRIORITIES)[number]
+
+export const GOAL_STATUSES = ['active', 'paused', 'completed', 'archived'] as const
+export type GoalStatus = (typeof GOAL_STATUSES)[number]
+
+export const SAVINGS_PRODUCT_TYPES = [
+  'savings_account',
+  'term_deposit',
+  'emergency_fund',
+  'cash_reserve',
+  'other',
+] as const
+export type SavingsProductType = (typeof SAVINGS_PRODUCT_TYPES)[number]
+
+export const SAVINGS_RATE_TYPES = ['fixed', 'variable', 'zero_interest'] as const
+export type SavingsRateType = (typeof SAVINGS_RATE_TYPES)[number]
+
+export const RATE_KINDS = ['APR', 'APY'] as const
+export type RateKindKey = (typeof RATE_KINDS)[number]
+
+export const INTEREST_METHODS = ['simple', 'compound'] as const
+export type InterestMethodKey = (typeof INTEREST_METHODS)[number]
+
+export const COMPOUNDING_FREQUENCIES = [
+  'daily',
+  'monthly',
+  'quarterly',
+  'annually',
+  'at_maturity',
+] as const
+export type CompoundingFrequency = (typeof COMPOUNDING_FREQUENCIES)[number]
+
+export const EARLY_WITHDRAWAL_PENALTY_TYPES = ['none', 'fixed', 'percentage'] as const
+export type EarlyWithdrawalPenaltyType = (typeof EARLY_WITHDRAWAL_PENALTY_TYPES)[number]
+
+export type ReserveEventType = 'reserve' | 'release' | 'adjustment'
+export type SavingsRateSource = 'contract' | 'bank_notice' | 'manual'
+
+/** A financial goal — a destination/reservation of existing money (never money
+ *  itself). Money fields are decimal strings. */
+export interface SavingsGoalView {
+  id: string
+  household_id: string
+  title: string
+  goal_type: GoalType
+  currency: string
+  target_amount: string
+  target_date: string | null
+  priority: GoalPriority
+  funding_mode: FundingMode
+  linked_account_id: string | null
+  status: GoalStatus
+  include_in_safe_to_spend: boolean
+  emergency_months: number | null
+  note: string | null
+}
+
+/** A virtual-reserve ledger event (reserved progress is derived from these). */
+export interface GoalReserveEventView {
+  id: string
+  goal_id: string
+  account_id: string
+  event_type: ReserveEventType
+  amount: string
+  currency: string
+  occurred_at: string
+  note: string | null
+  is_archived: boolean
+}
+
+/** Reserved-total rows from the derived views (money as decimal strings). */
+export interface ReservedTotalView {
+  account_id?: string
+  goal_id?: string
+  reserved: string
+}
+
+/** A recorded real-interest payment: gross income + withholding + fee → net. */
+export interface SavingsInterestEventView {
+  id: string
+  savings_account_id: string
+  event_date: string
+  currency: string
+  gross_amount: string
+  withholding_amount: string
+  fee_amount: string
+  net_amount: string
+  note: string | null
+  is_archived: boolean
+  created_at: string
+}
+
+/** A variable-rate period in a savings product's rate history. */
+export interface SavingsRatePeriodView {
+  id: string
+  savings_detail_id: string
+  effective_from: string
+  annual_rate: string
+  source: SavingsRateSource
+  note: string | null
+}

@@ -6,18 +6,13 @@
  * The convenience aliases at the bottom are what the app imports.
  */
 export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+  string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: '14.5'
   }
   public: {
     Tables: {
@@ -72,11 +67,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "accounts_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'accounts_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -113,46 +108,46 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "budget_allocations_category_id_fkey"
-            columns: ["category_id"]
+            foreignKeyName: 'budget_allocations_category_id_fkey'
+            columns: ['category_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_category_is_expense"
-            columns: ["category_id", "category_kind"]
+            foreignKeyName: 'budget_allocations_category_is_expense'
+            columns: ['category_id', 'category_kind']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "kind"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'kind']
           },
           {
-            foreignKeyName: "budget_allocations_category_same_household"
-            columns: ["category_id", "household_id"]
+            foreignKeyName: 'budget_allocations_category_same_household'
+            columns: ['category_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "budget_allocations_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'budget_allocations_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_period_id_fkey"
-            columns: ["period_id"]
+            foreignKeyName: 'budget_allocations_period_id_fkey'
+            columns: ['period_id']
             isOneToOne: false
-            referencedRelation: "budget_periods"
-            referencedColumns: ["id"]
+            referencedRelation: 'budget_periods'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_period_same_household"
-            columns: ["period_id", "household_id"]
+            foreignKeyName: 'budget_allocations_period_same_household'
+            columns: ['period_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "budget_periods"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'budget_periods'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -186,18 +181,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "budget_periods_currency_is_base"
-            columns: ["household_id", "currency"]
+            foreignKeyName: 'budget_periods_currency_is_base'
+            columns: ['household_id', 'currency']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id", "base_currency"]
+            referencedRelation: 'households'
+            referencedColumns: ['id', 'base_currency']
           },
           {
-            foreignKeyName: "budget_periods_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'budget_periods_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -208,6 +203,7 @@ export type Database = {
           id: string
           is_archived: boolean
           is_default: boolean
+          is_essential: boolean
           key: string | null
           kind: string
           name: string | null
@@ -219,6 +215,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           is_default?: boolean
+          is_essential?: boolean
           key?: string | null
           kind: string
           name?: string | null
@@ -230,6 +227,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           is_default?: boolean
+          is_essential?: boolean
           key?: string | null
           kind?: string
           name?: string | null
@@ -237,11 +235,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "categories_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'categories_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -386,39 +384,39 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "debt_details_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'debt_details_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: true
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "debt_details_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'debt_details_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: true
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_details_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'debt_details_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "debt_details_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'debt_details_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "debt_details_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'debt_details_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -509,102 +507,102 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "debt_payments_debt_account_id_fkey"
-            columns: ["debt_account_id"]
+            foreignKeyName: 'debt_payments_debt_account_id_fkey'
+            columns: ['debt_account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "debt_payments_debt_account_id_fkey"
-            columns: ["debt_account_id"]
+            foreignKeyName: 'debt_payments_debt_account_id_fkey'
+            columns: ['debt_account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_debt_detail_id_fkey"
-            columns: ["debt_detail_id"]
+            foreignKeyName: 'debt_payments_debt_detail_id_fkey'
+            columns: ['debt_detail_id']
             isOneToOne: false
-            referencedRelation: "debt_details"
-            referencedColumns: ["id"]
+            referencedRelation: 'debt_details'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_fee_transaction_id_fkey"
-            columns: ["fee_transaction_id"]
+            foreignKeyName: 'debt_payments_fee_transaction_id_fkey'
+            columns: ['fee_transaction_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'debt_payments_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_interest_transaction_id_fkey"
-            columns: ["interest_transaction_id"]
+            foreignKeyName: 'debt_payments_interest_transaction_id_fkey'
+            columns: ['interest_transaction_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_principal_transaction_id_fkey"
-            columns: ["principal_transaction_id"]
+            foreignKeyName: 'debt_payments_principal_transaction_id_fkey'
+            columns: ['principal_transaction_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_payments_principal_txn_same_household"
-            columns: ["principal_transaction_id", "household_id"]
+            foreignKeyName: 'debt_payments_principal_txn_same_household'
+            columns: ['principal_transaction_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "debt_payments_same_household_debt"
-            columns: ["debt_account_id", "household_id"]
+            foreignKeyName: 'debt_payments_same_household_debt'
+            columns: ['debt_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "debt_payments_same_household_debt"
-            columns: ["debt_account_id", "household_id"]
+            foreignKeyName: 'debt_payments_same_household_debt'
+            columns: ['debt_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "debt_payments_same_household_source"
-            columns: ["source_account_id", "household_id"]
+            foreignKeyName: 'debt_payments_same_household_source'
+            columns: ['source_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "debt_payments_same_household_source"
-            columns: ["source_account_id", "household_id"]
+            foreignKeyName: 'debt_payments_same_household_source'
+            columns: ['source_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "debt_payments_source_account_id_fkey"
-            columns: ["source_account_id"]
+            foreignKeyName: 'debt_payments_source_account_id_fkey'
+            columns: ['source_account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "debt_payments_source_account_id_fkey"
-            columns: ["source_account_id"]
+            foreignKeyName: 'debt_payments_source_account_id_fkey'
+            columns: ['source_account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -641,25 +639,120 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "debt_rate_periods_debt_detail_id_fkey"
-            columns: ["debt_detail_id"]
+            foreignKeyName: 'debt_rate_periods_debt_detail_id_fkey'
+            columns: ['debt_detail_id']
             isOneToOne: false
-            referencedRelation: "debt_details"
-            referencedColumns: ["id"]
+            referencedRelation: 'debt_details'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_rate_periods_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'debt_rate_periods_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "debt_rate_periods_same_household"
-            columns: ["debt_detail_id", "household_id"]
+            foreignKeyName: 'debt_rate_periods_same_household'
+            columns: ['debt_detail_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "debt_details"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'debt_details'
+            referencedColumns: ['id', 'household_id']
+          },
+        ]
+      }
+      goal_reserve_events: {
+        Row: {
+          account_id: string
+          amount: number
+          client_request_id: string
+          created_at: string
+          currency: string
+          event_type: string
+          goal_id: string
+          household_id: string
+          id: string
+          is_archived: boolean
+          note: string | null
+          occurred_at: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          client_request_id: string
+          created_at?: string
+          currency: string
+          event_type: string
+          goal_id: string
+          household_id: string
+          id?: string
+          is_archived?: boolean
+          note?: string | null
+          occurred_at: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          client_request_id?: string
+          created_at?: string
+          currency?: string
+          event_type?: string
+          goal_id?: string
+          household_id?: string
+          id?: string
+          is_archived?: boolean
+          note?: string | null
+          occurred_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'goal_reserve_events_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_goal_id_fkey'
+            columns: ['goal_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_goal_same_household'
+            columns: ['goal_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -690,11 +783,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "household_members_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'household_members_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -800,32 +893,32 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "recurring_occurrences_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'recurring_occurrences_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_occurrences_rule_id_fkey"
-            columns: ["rule_id"]
+            foreignKeyName: 'recurring_occurrences_rule_id_fkey'
+            columns: ['rule_id']
             isOneToOne: false
-            referencedRelation: "recurring_rules"
-            referencedColumns: ["id"]
+            referencedRelation: 'recurring_rules'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_occurrences_rule_same_household"
-            columns: ["rule_id", "household_id"]
+            foreignKeyName: 'recurring_occurrences_rule_same_household'
+            columns: ['rule_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "recurring_rules"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'recurring_rules'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "recurring_occurrences_txn_same_household"
-            columns: ["transaction_id", "household_id"]
+            foreignKeyName: 'recurring_occurrences_txn_same_household'
+            columns: ['transaction_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -898,116 +991,116 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "recurring_rules_account_currency_match"
-            columns: ["account_id", "currency"]
+            foreignKeyName: 'recurring_rules_account_currency_match'
+            columns: ['account_id', 'currency']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "currency"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'currency']
           },
           {
-            foreignKeyName: "recurring_rules_account_currency_match"
-            columns: ["account_id", "currency"]
+            foreignKeyName: 'recurring_rules_account_currency_match'
+            columns: ['account_id', 'currency']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "currency"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'currency']
           },
           {
-            foreignKeyName: "recurring_rules_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'recurring_rules_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "recurring_rules_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'recurring_rules_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_rules_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'recurring_rules_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "recurring_rules_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'recurring_rules_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "recurring_rules_category_id_fkey"
-            columns: ["category_id"]
+            foreignKeyName: 'recurring_rules_category_id_fkey'
+            columns: ['category_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_rules_category_kind_match"
-            columns: ["category_id", "category_kind"]
+            foreignKeyName: 'recurring_rules_category_kind_match'
+            columns: ['category_id', 'category_kind']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "kind"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'kind']
           },
           {
-            foreignKeyName: "recurring_rules_category_same_household"
-            columns: ["category_id", "household_id"]
+            foreignKeyName: 'recurring_rules_category_same_household'
+            columns: ['category_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "recurring_rules_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'recurring_rules_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_currency_match"
-            columns: ["to_account_id", "to_currency"]
+            foreignKeyName: 'recurring_rules_to_account_currency_match'
+            columns: ['to_account_id', 'to_currency']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "currency"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'currency']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_currency_match"
-            columns: ["to_account_id", "to_currency"]
+            foreignKeyName: 'recurring_rules_to_account_currency_match'
+            columns: ['to_account_id', 'to_currency']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "currency"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'currency']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_id_fkey"
-            columns: ["to_account_id"]
+            foreignKeyName: 'recurring_rules_to_account_id_fkey'
+            columns: ['to_account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_id_fkey"
-            columns: ["to_account_id"]
+            foreignKeyName: 'recurring_rules_to_account_id_fkey'
+            columns: ['to_account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_same_household"
-            columns: ["to_account_id", "household_id"]
+            foreignKeyName: 'recurring_rules_to_account_same_household'
+            columns: ['to_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "recurring_rules_to_account_same_household"
-            columns: ["to_account_id", "household_id"]
+            foreignKeyName: 'recurring_rules_to_account_same_household'
+            columns: ['to_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -1015,92 +1108,397 @@ export type Database = {
         Row: {
           account_id: string
           apy: number
+          auto_renewal: boolean
           compounding: string
+          contract_status: string
           contribution_frequency: string | null
           created_at: string
+          early_withdrawal_penalty_type: string
+          early_withdrawal_penalty_value: number | null
           goal_amount: number | null
           goal_date: string | null
           household_id: string
           id: string
+          interest_method: string
+          interest_payout_frequency: string | null
           is_archived: boolean
           maturity_date: string | null
           notice_period_days: number | null
           planned_contribution: number | null
+          product_type: string
+          rate_kind: string
+          rate_type: string
           savings_kind: string
           start_date: string | null
+          term_months: number | null
           updated_at: string
+          withholding_tax_rate: number | null
         }
         Insert: {
           account_id: string
           apy?: number
+          auto_renewal?: boolean
           compounding?: string
+          contract_status?: string
           contribution_frequency?: string | null
           created_at?: string
+          early_withdrawal_penalty_type?: string
+          early_withdrawal_penalty_value?: number | null
           goal_amount?: number | null
           goal_date?: string | null
           household_id: string
           id?: string
+          interest_method?: string
+          interest_payout_frequency?: string | null
           is_archived?: boolean
           maturity_date?: string | null
           notice_period_days?: number | null
           planned_contribution?: number | null
+          product_type?: string
+          rate_kind?: string
+          rate_type?: string
           savings_kind?: string
           start_date?: string | null
+          term_months?: number | null
           updated_at?: string
+          withholding_tax_rate?: number | null
         }
         Update: {
           account_id?: string
           apy?: number
+          auto_renewal?: boolean
           compounding?: string
+          contract_status?: string
           contribution_frequency?: string | null
           created_at?: string
+          early_withdrawal_penalty_type?: string
+          early_withdrawal_penalty_value?: number | null
           goal_amount?: number | null
           goal_date?: string | null
           household_id?: string
           id?: string
+          interest_method?: string
+          interest_payout_frequency?: string | null
           is_archived?: boolean
           maturity_date?: string | null
           notice_period_days?: number | null
           planned_contribution?: number | null
+          product_type?: string
+          rate_kind?: string
+          rate_type?: string
           savings_kind?: string
           start_date?: string | null
+          term_months?: number | null
+          updated_at?: string
+          withholding_tax_rate?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'savings_details_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: true
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'savings_details_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: true
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_details_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_details_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_details_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      savings_goals: {
+        Row: {
+          created_at: string
+          currency: string
+          emergency_months: number | null
+          funding_mode: string
+          goal_type: string
+          household_id: string
+          id: string
+          include_in_safe_to_spend: boolean
+          linked_account_id: string | null
+          note: string | null
+          priority: string
+          status: string
+          target_amount: number
+          target_date: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency: string
+          emergency_months?: number | null
+          funding_mode: string
+          goal_type: string
+          household_id: string
+          id?: string
+          include_in_safe_to_spend?: boolean
+          linked_account_id?: string | null
+          note?: string | null
+          priority?: string
+          status?: string
+          target_amount: number
+          target_date?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          emergency_months?: number | null
+          funding_mode?: string
+          goal_type?: string
+          household_id?: string
+          id?: string
+          include_in_safe_to_spend?: boolean
+          linked_account_id?: string | null
+          note?: string | null
+          priority?: string
+          status?: string
+          target_amount?: number
+          target_date?: string | null
+          title?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "savings_details_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: true
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
-          },
-          {
-            foreignKeyName: "savings_details_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: true
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "savings_details_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'savings_goals_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "savings_details_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'savings_goals_linked_account_id_fkey'
+            columns: ['linked_account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "savings_details_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'savings_goals_linked_account_id_fkey'
+            columns: ['linked_account_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_goals_linked_same_household'
+            columns: ['linked_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_goals_linked_same_household'
+            columns: ['linked_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+        ]
+      }
+      savings_interest_events: {
+        Row: {
+          client_request_id: string
+          created_at: string
+          currency: string
+          event_date: string
+          fee_amount: number
+          fee_transaction_id: string | null
+          gross_amount: number
+          household_id: string
+          id: string
+          income_transaction_id: string
+          is_archived: boolean
+          net_amount: number
+          note: string | null
+          savings_account_id: string
+          updated_at: string
+          withholding_amount: number
+          withholding_transaction_id: string | null
+        }
+        Insert: {
+          client_request_id: string
+          created_at?: string
+          currency: string
+          event_date: string
+          fee_amount?: number
+          fee_transaction_id?: string | null
+          gross_amount: number
+          household_id: string
+          id?: string
+          income_transaction_id: string
+          is_archived?: boolean
+          net_amount: number
+          note?: string | null
+          savings_account_id: string
+          updated_at?: string
+          withholding_amount?: number
+          withholding_transaction_id?: string | null
+        }
+        Update: {
+          client_request_id?: string
+          created_at?: string
+          currency?: string
+          event_date?: string
+          fee_amount?: number
+          fee_transaction_id?: string | null
+          gross_amount?: number
+          household_id?: string
+          id?: string
+          income_transaction_id?: string
+          is_archived?: boolean
+          net_amount?: number
+          note?: string | null
+          savings_account_id?: string
+          updated_at?: string
+          withholding_amount?: number
+          withholding_transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'savings_interest_account_same_household'
+            columns: ['savings_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_interest_account_same_household'
+            columns: ['savings_account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_fee_transaction_id_fkey'
+            columns: ['fee_transaction_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_income_transaction_id_fkey'
+            columns: ['income_transaction_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_savings_account_id_fkey'
+            columns: ['savings_account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_savings_account_id_fkey'
+            columns: ['savings_account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_interest_events_withholding_transaction_id_fkey'
+            columns: ['withholding_transaction_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_interest_income_txn_same_household'
+            columns: ['income_transaction_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
+          },
+        ]
+      }
+      savings_rate_periods: {
+        Row: {
+          annual_rate: number
+          created_at: string
+          effective_from: string
+          household_id: string
+          id: string
+          note: string | null
+          savings_detail_id: string
+          source: string
+        }
+        Insert: {
+          annual_rate: number
+          created_at?: string
+          effective_from: string
+          household_id: string
+          id?: string
+          note?: string | null
+          savings_detail_id: string
+          source?: string
+        }
+        Update: {
+          annual_rate?: number
+          created_at?: string
+          effective_from?: string
+          household_id?: string
+          id?: string
+          note?: string | null
+          savings_detail_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'savings_rate_periods_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_rate_periods_same_household'
+            columns: ['savings_detail_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'savings_details'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'savings_rate_periods_savings_detail_id_fkey'
+            columns: ['savings_detail_id']
+            isOneToOne: false
+            referencedRelation: 'savings_details'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -1134,18 +1532,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "transaction_splits_category_id_fkey"
-            columns: ["category_id"]
+            foreignKeyName: 'transaction_splits_category_id_fkey'
+            columns: ['category_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "transaction_splits_transaction_id_fkey"
-            columns: ["transaction_id"]
+            foreignKeyName: 'transaction_splits_transaction_id_fkey'
+            columns: ['transaction_id']
             isOneToOne: false
-            referencedRelation: "transactions"
-            referencedColumns: ["id"]
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -1227,109 +1625,109 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "transactions_account_currency_match"
-            columns: ["account_id", "currency"]
+            foreignKeyName: 'transactions_account_currency_match'
+            columns: ['account_id', 'currency']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "currency"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'currency']
           },
           {
-            foreignKeyName: "transactions_account_currency_match"
-            columns: ["account_id", "currency"]
+            foreignKeyName: 'transactions_account_currency_match'
+            columns: ['account_id', 'currency']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "currency"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'currency']
           },
           {
-            foreignKeyName: "transactions_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'transactions_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "transactions_account_id_fkey"
-            columns: ["account_id"]
+            foreignKeyName: 'transactions_account_id_fkey'
+            columns: ['account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "transactions_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'transactions_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "transactions_account_same_household"
-            columns: ["account_id", "household_id"]
+            foreignKeyName: 'transactions_account_same_household'
+            columns: ['account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "transactions_category_id_fkey"
-            columns: ["category_id"]
+            foreignKeyName: 'transactions_category_id_fkey'
+            columns: ['category_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "transactions_category_same_household"
-            columns: ["category_id", "household_id"]
+            foreignKeyName: 'transactions_category_same_household'
+            columns: ['category_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "transactions_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'transactions_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "transactions_to_account_currency_match"
-            columns: ["to_account_id", "to_currency"]
+            foreignKeyName: 'transactions_to_account_currency_match'
+            columns: ['to_account_id', 'to_currency']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "currency"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'currency']
           },
           {
-            foreignKeyName: "transactions_to_account_currency_match"
-            columns: ["to_account_id", "to_currency"]
+            foreignKeyName: 'transactions_to_account_currency_match'
+            columns: ['to_account_id', 'to_currency']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "currency"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'currency']
           },
           {
-            foreignKeyName: "transactions_to_account_id_fkey"
-            columns: ["to_account_id"]
+            foreignKeyName: 'transactions_to_account_id_fkey'
+            columns: ['to_account_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
           },
           {
-            foreignKeyName: "transactions_to_account_id_fkey"
-            columns: ["to_account_id"]
+            foreignKeyName: 'transactions_to_account_id_fkey'
+            columns: ['to_account_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "transactions_to_account_same_household"
-            columns: ["to_account_id", "household_id"]
+            foreignKeyName: 'transactions_to_account_same_household'
+            columns: ['to_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["account_id", "household_id"]
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
           },
           {
-            foreignKeyName: "transactions_to_account_same_household"
-            columns: ["to_account_id", "household_id"]
+            foreignKeyName: 'transactions_to_account_same_household'
+            columns: ['to_account_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -1348,11 +1746,55 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "accounts_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'accounts_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      account_reserved_totals: {
+        Row: {
+          account_id: string | null
+          household_id: string | null
+          reserved: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'goal_reserve_events_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -1372,39 +1814,69 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "budget_allocations_category_id_fkey"
-            columns: ["category_id"]
+            foreignKeyName: 'budget_allocations_category_id_fkey'
+            columns: ['category_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_category_same_household"
-            columns: ["category_id", "household_id"]
+            foreignKeyName: 'budget_allocations_category_same_household'
+            columns: ['category_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'categories'
+            referencedColumns: ['id', 'household_id']
           },
           {
-            foreignKeyName: "budget_allocations_household_id_fkey"
-            columns: ["household_id"]
+            foreignKeyName: 'budget_allocations_household_id_fkey'
+            columns: ['household_id']
             isOneToOne: false
-            referencedRelation: "households"
-            referencedColumns: ["id"]
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_period_id_fkey"
-            columns: ["period_id"]
+            foreignKeyName: 'budget_allocations_period_id_fkey'
+            columns: ['period_id']
             isOneToOne: false
-            referencedRelation: "budget_periods"
-            referencedColumns: ["id"]
+            referencedRelation: 'budget_periods'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "budget_allocations_period_same_household"
-            columns: ["period_id", "household_id"]
+            foreignKeyName: 'budget_allocations_period_same_household'
+            columns: ['period_id', 'household_id']
             isOneToOne: false
-            referencedRelation: "budget_periods"
-            referencedColumns: ["id", "household_id"]
+            referencedRelation: 'budget_periods'
+            referencedColumns: ['id', 'household_id']
+          },
+        ]
+      }
+      goal_reserved_totals: {
+        Row: {
+          goal_id: string | null
+          household_id: string | null
+          reserved: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'goal_reserve_events_goal_id_fkey'
+            columns: ['goal_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_goal_same_household'
+            columns: ['goal_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'goal_reserve_events_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -1416,6 +1888,14 @@ export type Database = {
       }
       archive_debt_payment: {
         Args: { p_payment_id: string }
+        Returns: undefined
+      }
+      archive_goal_reserve_event: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      archive_savings_interest: {
+        Args: { p_event_id: string }
         Returns: undefined
       }
       create_account_with_debt: {
@@ -1519,6 +1999,40 @@ export type Database = {
         }
         Returns: string
       }
+      record_savings_interest: {
+        Args: {
+          p_client_request_id: string
+          p_event_date: string
+          p_fee_amount: string
+          p_gross_amount: string
+          p_note?: string
+          p_savings_account_id: string
+          p_withholding_amount: string
+        }
+        Returns: string
+      }
+      release_goal_funds: {
+        Args: {
+          p_account_id: string
+          p_amount: string
+          p_client_request_id: string
+          p_goal_id: string
+          p_note?: string
+          p_occurred_at: string
+        }
+        Returns: string
+      }
+      reserve_goal_funds: {
+        Args: {
+          p_account_id: string
+          p_amount: string
+          p_client_request_id: string
+          p_goal_id: string
+          p_note?: string
+          p_occurred_at: string
+        }
+        Returns: string
+      }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
       save_debt_contract: {
         Args: {
@@ -1545,6 +2059,25 @@ export type Database = {
           p_rate_type?: string
           p_remaining_installments?: number
           p_scheduled_maturity_date?: string
+        }
+        Returns: string
+      }
+      save_savings_goal: {
+        Args: {
+          p_currency: string
+          p_emergency_months?: number
+          p_funding_mode: string
+          p_goal_id: string
+          p_goal_type: string
+          p_household_id?: string
+          p_include_in_safe_to_spend?: boolean
+          p_linked_account_id?: string
+          p_note?: string
+          p_priority?: string
+          p_status?: string
+          p_target_amount: string
+          p_target_date?: string
+          p_title: string
         }
         Returns: string
       }
@@ -1612,33 +2145,33 @@ export type Database = {
   }
 }
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema['Tables'] &
+        DefaultSchema['Views'])
+    ? (DefaultSchema['Tables'] &
+        DefaultSchema['Views'])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R
       }
       ? R
@@ -1647,23 +2180,22 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Insert: infer I
     }
     ? I
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
         Insert: infer I
       }
       ? I
@@ -1672,23 +2204,22 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Update: infer U
     }
     ? U
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
         Update: infer U
       }
       ? U
@@ -1697,36 +2228,35 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+    ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
     : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
+    | keyof DefaultSchema['CompositeTypes']
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+    ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
     : never
 
 export const Constants = {
@@ -1763,6 +2293,14 @@ export type DebtPaymentRow = Tbl['debt_payments']['Row']
 export type DebtPaymentInsert = Tbl['debt_payments']['Insert']
 export type DebtRatePeriodRow = Tbl['debt_rate_periods']['Row']
 export type DebtRatePeriodInsert = Tbl['debt_rate_periods']['Insert']
+export type SavingsGoalRow = Tbl['savings_goals']['Row']
+export type SavingsGoalInsert = Tbl['savings_goals']['Insert']
+export type GoalReserveEventRow = Tbl['goal_reserve_events']['Row']
+export type SavingsRatePeriodRow = Tbl['savings_rate_periods']['Row']
+export type SavingsRatePeriodInsert = Tbl['savings_rate_periods']['Insert']
+export type SavingsInterestEventRow = Tbl['savings_interest_events']['Row']
+export type AccountReservedTotalRow = Vw['account_reserved_totals']['Row']
+export type GoalReservedTotalRow = Vw['goal_reserved_totals']['Row']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {

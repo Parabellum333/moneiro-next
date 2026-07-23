@@ -727,6 +727,11 @@ export const ro = {
       debtPayments: 'Rate și plăți datorii',
       excludedDebt: 'Rată datorie în {{currency}} (fără conversie)',
       variableRateNote: 'Ai o rată cu dobândă variabilă — suma viitoare se poate schimba.',
+      goalReserved: 'Rezervat pentru obiective',
+      plannedContributions: 'Contribuții planificate',
+      reservationsUncovered: 'Rezervări neacoperite de soldul contului',
+      excludedReserve: 'Rezervare în {{currency}} (fără conversie)',
+      excludedContribution: 'Contribuție în {{currency}} (fără conversie)',
     },
   },
   categories: {

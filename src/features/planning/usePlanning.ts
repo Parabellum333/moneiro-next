@@ -36,6 +36,28 @@ import {
   saveDebtContract,
 } from './contractService'
 import type { ContractInput, RatePeriodInput } from './contractService'
+import {
+  addSavingsRatePeriod,
+  archiveInterest,
+  archiveReserveEvent,
+  listAccountReserved,
+  listGoalReserved,
+  listGoals,
+  listInterestEvents,
+  listReserveEvents,
+  listSavingsRatePeriods,
+  recordInterest,
+  releaseFunds,
+  reserveFunds,
+  saveGoal,
+  setCategoryEssential,
+} from './goalsService'
+import type {
+  GoalInput,
+  InterestInput,
+  ReserveInput,
+  SavingsRatePeriodInput,
+} from './goalsService'
 import type { RuleStatus } from './model'
 
 function usePlanningInvalidate() {
@@ -52,6 +74,13 @@ function usePlanningInvalidate() {
       'accounts',
       'transactions',
       'savings',
+      'goals',
+      'reserve-events',
+      'account-reserved',
+      'goal-reserved',
+      'interest-events',
+      'savings-rate-periods',
+      'categories',
     ]) {
       void queryClient.invalidateQueries({ queryKey: [key] })
     }
@@ -324,6 +353,132 @@ export function useAddRatePeriod() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
     mutationFn: (input: RatePeriodInput) => addRatePeriod(household.data!, input),
+    onSuccess: invalidate,
+  })
+}
+
+// --- Savings goals, reserves & real interest (Etapa 3C.4) -------------------
+export function useGoals() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['goals', id],
+    queryFn: () => listGoals(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useReserveEvents() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['reserve-events', id],
+    queryFn: () => listReserveEvents(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useAccountReserved() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['account-reserved', id],
+    queryFn: () => listAccountReserved(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useGoalReserved() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['goal-reserved', id],
+    queryFn: () => listGoalReserved(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useSavingsInterestEvents() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['interest-events', id],
+    queryFn: () => listInterestEvents(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useSavingsRatePeriods() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['savings-rate-periods', id],
+    queryFn: () => listSavingsRatePeriods(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useSaveGoal() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: GoalInput) => saveGoal(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useReserveFunds() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: ReserveInput) => reserveFunds(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useReleaseFunds() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: ReserveInput) => releaseFunds(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useArchiveReserveEvent() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (eventId: string) => archiveReserveEvent(eventId),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRecordSavingsInterest() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: InterestInput) => recordInterest(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useArchiveSavingsInterest() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (eventId: string) => archiveInterest(eventId),
+    onSuccess: invalidate,
+  })
+}
+
+export function useAddSavingsRatePeriod() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: SavingsRatePeriodInput) => addSavingsRatePeriod(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetCategoryEssential() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: ({ categoryId, essential }: { categoryId: string; essential: boolean }) =>
+      setCategoryEssential(categoryId, essential),
     onSuccess: invalidate,
   })
 }

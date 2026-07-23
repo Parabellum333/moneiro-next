@@ -723,6 +723,11 @@ export const en: Dictionary = {
       debtPayments: 'Debt instalments',
       excludedDebt: 'Debt instalment in {{currency}} (no conversion)',
       variableRateNote: 'You have a variable-rate instalment — the future amount may change.',
+      goalReserved: 'Reserved for goals',
+      plannedContributions: 'Planned contributions',
+      reservationsUncovered: 'Reservations not covered by the account balance',
+      excludedReserve: 'Reservation in {{currency}} (no conversion)',
+      excludedContribution: 'Contribution in {{currency}} (no conversion)',
     },
   },
   categories: {

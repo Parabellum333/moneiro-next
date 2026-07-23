@@ -17,7 +17,11 @@ function exclusionLabel(ex: Exclusion, t: TFunction): string {
       ? 'planning.safeToSpend.excludedAccount'
       : ex.reason === 'foreign_debt'
         ? 'planning.safeToSpend.excludedDebt'
-        : 'planning.safeToSpend.excludedBill'
+        : ex.reason === 'foreign_reserve'
+          ? 'planning.safeToSpend.excludedReserve'
+          : ex.reason === 'foreign_contribution'
+            ? 'planning.safeToSpend.excludedContribution'
+            : 'planning.safeToSpend.excludedBill'
   return `${tk(t, key).replace('{{currency}}', ex.currency)} (${ex.count})`
 }
 
@@ -64,6 +68,11 @@ export function SafeToSpendCard() {
       )}
       {s.hasVariableRateDue && (
         <Alert tone="info">{t('planning.safeToSpend.variableRateNote')}</Alert>
+      )}
+      {r.reservationsUncovered !== '0.0000' && (
+        <Alert tone="warning" title={t('planning.safeToSpend.reservationsUncovered')}>
+          {money(r.reservationsUncovered)}
+        </Alert>
       )}
       {r.exclusions.length > 0 && (
         <Alert tone="info" title={t('planning.safeToSpend.excludedTitle')}>
@@ -127,6 +136,8 @@ export function SafeToSpendCard() {
               { key: 'budgetReserved', display: `− ${money(r.budgetReserved)}` },
               { key: 'billsUncovered', display: `− ${money(r.billsUncovered)}` },
               { key: 'debtPayments', display: `− ${money(r.debtPaymentsDue)}` },
+              { key: 'goalReserved', display: `− ${money(r.goalReserved)}` },
+              { key: 'plannedContributions', display: `− ${money(r.plannedContributions)}` },
             ] as const
           ).map((row) => (
             <div key={row.key} className="flex items-center justify-between gap-4 py-2.5">

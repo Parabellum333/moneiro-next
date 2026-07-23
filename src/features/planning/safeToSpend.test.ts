@@ -224,3 +224,71 @@ describe('computeSafeToSpend', () => {
     expect(r.safeToSpend).toBe('1000.0000')
   })
 })
+
+describe('computeSafeToSpend — goal reservations & contributions (3C.4)', () => {
+  it('subtracts a virtual reservation from spendable money', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ id: 'a1', balance: '1000' })],
+      virtualReserves: [{ account_id: 'a1', currency: 'RON', amount: '300' }],
+    })
+    expect(r.goalReserved).toBe('300.0000')
+    expect(r.safeToSpend).toBe('700.0000')
+    expect(r.reservationsUncovered).toBe('0.0000')
+  })
+
+  it('never lets a reservation push safe-to-spend below zero; surfaces the shortfall', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ id: 'a1', balance: '200' })],
+      virtualReserves: [{ account_id: 'a1', currency: 'RON', amount: '500' }],
+    })
+    expect(r.goalReserved).toBe('200.0000') // capped at the balance
+    expect(r.safeToSpend).toBe('0.0000')
+    expect(r.reservationsUncovered).toBe('300.0000') // 500 − 200
+  })
+
+  it('subtracts planned contributions within the horizon', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ id: 'a1', balance: '1000' })],
+      plannedContributions: [
+        { due_date: '2026-07-20', amount: '150', currency: 'RON' }, // in horizon
+        { due_date: '2026-09-01', amount: '999', currency: 'RON' }, // after horizon
+      ],
+    })
+    expect(r.plannedContributions).toBe('150.0000')
+    expect(r.safeToSpend).toBe('850.0000')
+  })
+
+  it('does not double count: a reservation and a contribution are both subtracted', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ id: 'a1', balance: '1000' })],
+      virtualReserves: [{ account_id: 'a1', currency: 'RON', amount: '200' }],
+      plannedContributions: [{ due_date: '2026-07-20', amount: '100', currency: 'RON' }],
+    })
+    expect(r.safeToSpend).toBe('700.0000') // 1000 − 200 − 100
+  })
+
+  it('a dedicated (not-spendable) account is excluded and its balance never counts', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [
+        acct({ id: 'a1', balance: '1000' }),
+        acct({ id: 'ded', balance: '5000', available_for_spending: false }),
+      ],
+    })
+    expect(r.availableBalance).toBe('1000.0000')
+  })
+
+  it('warns about a foreign-currency reservation instead of subtracting it', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ id: 'a1', balance: '1000' })],
+      virtualReserves: [{ account_id: 'a1', currency: 'EUR', amount: '100' }],
+    })
+    expect(r.goalReserved).toBe('0.0000')
+    expect(r.exclusions).toContainEqual({ reason: 'foreign_reserve', currency: 'EUR', count: 1 })
+  })
+})

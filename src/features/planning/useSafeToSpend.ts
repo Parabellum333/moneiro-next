@@ -3,6 +3,7 @@ import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useHousehold } from '@/features/finance/useFinance'
 import {
   todayISO,
+  useAccountReserved,
   useDebts,
   useEnsureHorizon,
   useOccurrences,
@@ -56,6 +57,7 @@ export function useSafeToSpend(): SafeToSpend {
   const rules = useRecurringRules()
   const occurrences = useOccurrences()
   const debts = useDebts()
+  const reserved = useAccountReserved()
   useEnsureHorizon(62)
 
   const base = profile.data?.base_currency ?? null
@@ -106,6 +108,14 @@ export function useSafeToSpend(): SafeToSpend {
   // Scheduled debt instalments: a debt's next_payment_date + scheduled_payment,
   // in the debt account's currency (extra payments are not obligations).
   const accountById = new Map((accounts.data ?? []).map((a) => [a.id, a]))
+
+  // Virtual goal reservations, mapped to their (base or foreign) account currency.
+  const virtualReserves = (reserved.data ?? []).flatMap((r) => {
+    const acc = r.account_id ? accountById.get(r.account_id) : undefined
+    if (!acc || acc.is_archived) return []
+    return [{ account_id: acc.id, currency: acc.currency, amount: r.reserved }]
+  })
+
   const scheduledDebtPayments = (debts.data ?? []).flatMap((d) => {
     const acc = accountById.get(d.account_id)
     if (d.is_archived || !d.next_payment_date || !d.scheduled_payment || !acc || acc.is_archived) {
@@ -132,7 +142,8 @@ export function useSafeToSpend(): SafeToSpend {
     rules.isLoading ||
     occurrences.isLoading ||
     debts.isLoading ||
-    reserves.isLoading
+    reserves.isLoading ||
+    reserved.isLoading
 
   const result =
     !isLoading && base
@@ -140,6 +151,7 @@ export function useSafeToSpend(): SafeToSpend {
           baseCurrency: base,
           today,
           accounts: (accounts.data ?? []).map((a) => ({
+            id: a.id,
             currency: a.currency,
             balance: a.balance,
             is_liability: a.is_liability,
@@ -155,6 +167,10 @@ export function useSafeToSpend(): SafeToSpend {
             currency: b.currency,
           })),
           scheduledDebtPayments,
+          virtualReserves,
+          // Recurring contribution plans linked to goals are wired with the
+          // contribution-plan UI; the engine already supports them.
+          plannedContributions: [],
         })
       : undefined
 
