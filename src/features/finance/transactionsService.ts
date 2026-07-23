@@ -17,7 +17,7 @@ function asInsert(row: Record<string, unknown>): TransactionInsert {
 
 const MONEY_SELECT =
   'id, type, status, source, account_id, category_id, amount::text, currency, ' +
-  'to_account_id, to_amount::text, to_currency, merchant, description, occurred_at, is_archived'
+  'to_account_id, to_amount::text, to_currency, merchant, description, occurred_at, base_amount::text, is_archived'
 
 export interface IncomeExpenseInput {
   type: Extract<TransactionType, 'income' | 'expense'>

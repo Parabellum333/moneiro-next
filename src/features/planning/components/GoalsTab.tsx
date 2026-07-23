@@ -1,0 +1,246 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Target, Plus } from 'lucide-react'
+import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
+import type { BadgeTone } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { formatMoney, toMinorUnits } from '@/features/finance/money'
+import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
+import {
+  useGoalReserved,
+  useGoals,
+  useReserveEvents,
+  useSaveGoal,
+} from '../usePlanning'
+import type { GoalStatus, SavingsGoalView } from '../model'
+import { computeGoalProgress } from '../domain/goalProgress'
+import { GoalWizard } from './GoalWizard'
+import { GoalReserveModal } from './GoalReserveModal'
+import type { ReserveMode } from './GoalReserveModal'
+import { EmergencyFundPanel } from './EmergencyFundPanel'
+import { ContributionPlanModal } from './ContributionPlanModal'
+
+const STATUS_TONE: Record<GoalStatus, BadgeTone> = {
+  active: 'positive',
+  paused: 'warning',
+  completed: 'neutral',
+  archived: 'neutral',
+}
+
+export function GoalsTab() {
+  const { t, i18n } = useTranslation()
+  const goals = useGoals()
+  const reservedTotals = useGoalReserved()
+  const reserveEvents = useReserveEvents()
+  const accounts = useAccounts()
+  const role = useHouseholdRole()
+  const save = useSaveGoal()
+
+  const [wizardFor, setWizardFor] = useState<SavingsGoalView | null | 'new'>(null)
+  const [reserveModal, setReserveModal] = useState<{ goal: SavingsGoalView; mode: ReserveMode } | null>(null)
+  const [confirmComplete, setConfirmComplete] = useState<SavingsGoalView | null>(null)
+  const [contribFor, setContribFor] = useState<SavingsGoalView | null>(null)
+
+  const canWrite = role.data != null && role.data !== 'viewer'
+  const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+
+  const reservedByGoal = useMemo(
+    () => new Map((reservedTotals.data ?? []).map((r) => [r.goal_id!, r.reserved])),
+    [reservedTotals.data],
+  )
+  const accountById = useMemo(
+    () => new Map((accounts.data ?? []).map((a) => [a.id, a])),
+    [accounts.data],
+  )
+
+  /** Reserved per (goal, account) from the ledger — for the release options. */
+  const reservedByGoalAccount = useMemo(() => {
+    const map = new Map<string, bigint>()
+    for (const e of reserveEvents.data ?? []) {
+      const key = `${e.goal_id}|${e.account_id}`
+      const signed =
+        e.event_type === 'reserve' ? toMinorUnits(e.amount)
+          : e.event_type === 'release' ? -toMinorUnits(e.amount)
+            : toMinorUnits(e.amount)
+      map.set(key, (map.get(key) ?? 0n) + signed)
+    }
+    return map
+  }, [reserveEvents.data])
+
+  const updateStatus = (goal: SavingsGoalView, status: GoalStatus) => {
+    save.mutate({
+      goalId: goal.id,
+      householdId: '',
+      title: goal.title,
+      goalType: goal.goal_type,
+      currency: goal.currency,
+      targetAmount: goal.target_amount,
+      fundingMode: goal.funding_mode,
+      priority: goal.priority,
+      targetDate: goal.target_date,
+      linkedAccountId: goal.linked_account_id,
+      includeInSafeToSpend: goal.include_in_safe_to_spend,
+      emergencyMonths: goal.emergency_months,
+      status,
+      note: goal.note,
+    })
+  }
+
+  if (goals.isLoading || accounts.isLoading) {
+    return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
+  }
+
+  const visible = (goals.data ?? []).filter((g) => g.status !== 'archived')
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-ink">{t('planning.goal.title')}</h2>
+        {canWrite && (
+          <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => setWizardFor('new')}>
+            {t('planning.goal.add')}
+          </Button>
+        )}
+      </div>
+
+      {visible.length === 0 ? (
+        <EmptyState icon={Target} title={t('planning.goal.empty')} description={t('planning.goal.emptyBody')} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {visible.map((goal) => {
+            const linked = goal.linked_account_id ? accountById.get(goal.linked_account_id) : null
+            const reservedTotal = reservedByGoal.get(goal.id) ?? '0'
+            const progress = computeGoalProgress({
+              fundingMode: goal.funding_mode,
+              targetAmount: goal.target_amount,
+              linkedAccountBalance: linked?.balance ?? '0',
+              reservedTotal,
+            })
+            const isVirtual = goal.funding_mode === 'virtual_reserve'
+            const releaseOptions = (accounts.data ?? [])
+              .map((a) => {
+                const reserved = reservedByGoalAccount.get(`${goal.id}|${a.id}`) ?? 0n
+                return reserved > 0n
+                  ? { value: a.id, label: `${a.name} · ${money(String(Number(reserved) / 10000), goal.currency)}`, reserved: String(Number(reserved) / 10000) }
+                  : null
+              })
+              .filter((x): x is NonNullable<typeof x> => x !== null)
+            const reserveOptions = (accounts.data ?? [])
+              .filter((a) => !a.is_archived && !a.is_liability && a.currency === goal.currency)
+              .map((a) => ({ value: a.id, label: `${a.name} · ${money(a.balance, a.currency)}` }))
+
+            return (
+              <li key={goal.id}>
+                <Card elevation="plain" className="flex flex-col gap-4 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="truncate text-base font-medium text-ink">{goal.title}</span>
+                      <div className="flex flex-wrap gap-2">
+                        <Badge tone="neutral">{tk(t, `planning.goal.types.${goal.goal_type}`)}</Badge>
+                        <Badge tone={STATUS_TONE[goal.status]}>{tk(t, `planning.goal.statuses.${goal.status}`)}</Badge>
+                        <Badge tone="neutral">{tk(t, `planning.goal.priorities.${goal.priority}`)}</Badge>
+                        {isVirtual ? (
+                          <Badge tone="neutral">{t('planning.goal.funding.virtual_reserve')}</Badge>
+                        ) : (
+                          <Badge tone="neutral">{linked?.name ?? t('planning.goal.funding.dedicated_account')}</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {progress.percent !== null && (
+                    <div>
+                      <div className="mb-1 flex justify-between text-xs text-ink-muted">
+                        <span>{money(progress.current, goal.currency)} / {money(goal.target_amount, goal.currency)}</span>
+                        <span>{progress.percent}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-border">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${progress.percent}%` }} />
+                      </div>
+                    </div>
+                  )}
+
+                  <dl className="flex flex-col gap-1 text-sm">
+                    <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.goal.remaining')}</dt><dd className="font-medium text-ink">{money(progress.remaining, goal.currency)}</dd></div>
+                    {goal.target_date && (
+                      <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.goal.targetDate')}</dt><dd className="font-medium text-ink">{goal.target_date}</dd></div>
+                    )}
+                  </dl>
+
+                  {goal.goal_type === 'emergency_fund' && (
+                    <EmergencyFundPanel goal={goal} current={progress.current} canWrite={canWrite} />
+                  )}
+
+                  {canWrite && goal.status !== 'completed' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isVirtual && (
+                        <>
+                          <Button onClick={() => setReserveModal({ goal, mode: 'reserve' })}>{t('planning.goal.reserveNow')}</Button>
+                          <Button variant="secondary" disabled={releaseOptions.length === 0} onClick={() => setReserveModal({ goal, mode: 'release' })}>{t('planning.goal.release')}</Button>
+                        </>
+                      )}
+                      {!isVirtual && (
+                        <Button variant="secondary" onClick={() => setContribFor(goal)}>{t('planning.contrib.title')}</Button>
+                      )}
+                      <Button variant="secondary" onClick={() => setWizardFor(goal)}>{t('common.edit')}</Button>
+                      {goal.status === 'active' ? (
+                        <Button variant="ghost" onClick={() => updateStatus(goal, 'paused')}>{t('planning.goal.pause')}</Button>
+                      ) : (
+                        <Button variant="ghost" onClick={() => updateStatus(goal, 'active')}>{t('planning.goal.reactivate')}</Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        onClick={() => (progress.reached ? updateStatus(goal, 'completed') : setConfirmComplete(goal))}
+                      >
+                        {t('planning.goal.markComplete')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => updateStatus(goal, 'archived')}>{t('planning.goal.archive')}</Button>
+                    </div>
+                  )}
+                  {reserveModal?.goal.id === goal.id && (
+                    <GoalReserveModal
+                      open
+                      onClose={() => setReserveModal(null)}
+                      goal={goal}
+                      mode={reserveModal.mode}
+                      accountOptions={reserveModal.mode === 'reserve' ? reserveOptions : releaseOptions}
+                    />
+                  )}
+                  {contribFor?.id === goal.id && (
+                    <ContributionPlanModal open onClose={() => setContribFor(null)} goal={goal} />
+                  )}
+                </Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {wizardFor && (
+        <GoalWizard
+          open
+          onClose={() => setWizardFor(null)}
+          goal={wizardFor === 'new' ? null : wizardFor}
+          reservedTotal={wizardFor !== 'new' ? reservedByGoal.get(wizardFor.id) ?? '0' : null}
+        />
+      )}
+
+      {confirmComplete && (
+        <Modal
+          open
+          onClose={() => setConfirmComplete(null)}
+          title={t('planning.goal.confirmCompleteTitle')}
+          closeLabel={t('common.close')}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmComplete(null)}>{t('common.cancel')}</Button>
+              <Button onClick={() => { updateStatus(confirmComplete, 'completed'); setConfirmComplete(null) }}>{t('planning.goal.markComplete')}</Button>
+            </>
+          }
+        >
+          <Alert tone="warning">{t('planning.goal.confirmCompleteBody')}</Alert>
+        </Modal>
+      )}
+    </div>
+  )
+}

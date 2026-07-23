@@ -119,6 +119,41 @@ export function firstOfMonth(date: string): string {
   return `${date.slice(0, 7)}-01`
 }
 
+export interface ContributionRule {
+  id: string
+  kind: string
+  amount: string
+  currency: string
+  include_in_safe_to_spend: boolean
+}
+
+export interface OpenOccurrence {
+  rule_id: string
+  due_date: string
+}
+
+/**
+ * Builds the planned-contribution obligations from open (planned/overdue)
+ * transfer occurrences whose rule opts into safe-to-spend and falls within the
+ * horizon. A paid occurrence is not "open", so it is never counted again (no
+ * double count with the already-reduced source balance).
+ */
+export function plannedContributionsFor(
+  rules: ContributionRule[],
+  openOccurrences: OpenOccurrence[],
+  horizonEnd: string,
+): PlannedContribution[] {
+  const ruleById = new Map(rules.map((r) => [r.id, r]))
+  const out: PlannedContribution[] = []
+  for (const o of openOccurrences) {
+    const rule = ruleById.get(o.rule_id)
+    if (!rule || rule.kind !== 'transfer' || !rule.include_in_safe_to_spend) continue
+    if (o.due_date > horizonEnd) continue
+    out.push({ due_date: o.due_date, amount: rule.amount, currency: rule.currency })
+  }
+  return out
+}
+
 function tallyForeign(map: Map<string, number>, currency: string): void {
   map.set(currency, (map.get(currency) ?? 0) + 1)
 }

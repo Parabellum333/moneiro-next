@@ -6,7 +6,10 @@ const SAVINGS_SELECT =
   'id, household_id, account_id, savings_kind, apy::text, compounding, ' +
   'start_date, maturity_date, goal_amount::text, goal_date, ' +
   'planned_contribution::text, contribution_frequency, notice_period_days, ' +
-  'is_archived'
+  'is_archived, product_type, rate_type, rate_kind, interest_method, ' +
+  'interest_payout_frequency, term_months, auto_renewal, ' +
+  'early_withdrawal_penalty_type, early_withdrawal_penalty_value::text, ' +
+  'withholding_tax_rate::text, contract_status'
 
 /** All savings terms the wizard collects (money/rates are decimal strings). */
 export interface SavingsTermsInput {

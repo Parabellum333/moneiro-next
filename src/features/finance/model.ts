@@ -116,6 +116,18 @@ export interface SavingsDetailView {
   contribution_frequency: ContributionFrequency | null
   notice_period_days: number | null
   is_archived: boolean
+  // Contract terms (Etapa 3C.4)
+  product_type: 'savings_account' | 'term_deposit' | 'emergency_fund' | 'cash_reserve' | 'other'
+  rate_type: 'fixed' | 'variable' | 'zero_interest'
+  rate_kind: 'APR' | 'APY'
+  interest_method: 'simple' | 'compound'
+  interest_payout_frequency: string | null
+  term_months: number | null
+  auto_renewal: boolean
+  early_withdrawal_penalty_type: 'none' | 'fixed' | 'percentage'
+  early_withdrawal_penalty_value: string | null
+  withholding_tax_rate: string | null
+  contract_status: 'incomplete' | 'complete'
 }
 
 export interface CategoryView {
@@ -124,6 +136,7 @@ export interface CategoryView {
   name: string | null
   kind: CategoryKind
   is_default: boolean
+  is_essential: boolean
   is_archived: boolean
 }
 
@@ -142,6 +155,7 @@ export interface TransactionView {
   merchant: string | null
   description: string | null
   occurred_at: string
+  base_amount: string | null
   is_archived: boolean
 }
 

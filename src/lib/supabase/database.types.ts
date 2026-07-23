@@ -933,8 +933,10 @@ export type Database = {
           description: string | null
           end_date: string | null
           frequency: string
+          goal_id: string | null
           household_id: string
           id: string
+          include_in_safe_to_spend: boolean
           kind: string
           merchant: string | null
           next_due_date: string | null
@@ -955,8 +957,10 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           frequency: string
+          goal_id?: string | null
           household_id: string
           id?: string
+          include_in_safe_to_spend?: boolean
           kind: string
           merchant?: string | null
           next_due_date?: string | null
@@ -977,8 +981,10 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           frequency?: string
+          goal_id?: string | null
           household_id?: string
           id?: string
+          include_in_safe_to_spend?: boolean
           kind?: string
           merchant?: string | null
           next_due_date?: string | null
@@ -1051,6 +1057,13 @@ export type Database = {
             columns: ['category_id', 'household_id']
             isOneToOne: false
             referencedRelation: 'categories'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'recurring_rules_goal_same_household'
+            columns: ['goal_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
             referencedColumns: ['id', 'household_id']
           },
           {

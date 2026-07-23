@@ -34,6 +34,10 @@ export interface RecurringRuleView {
   /** Earliest still-open occurrence, or null when none is generated/open. */
   next_due_date: string | null
   status: RuleStatus
+  /** A contribution plan links the rule (a transfer) to a goal. */
+  goal_id: string | null
+  /** Whether this rule is subtracted from safe-to-spend as a future obligation. */
+  include_in_safe_to_spend: boolean
 }
 
 export interface OccurrenceView {

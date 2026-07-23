@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeSafeToSpend } from './safeToSpend'
+import { computeSafeToSpend, plannedContributionsFor } from './safeToSpend'
 import type { SafeToSpendInput } from './safeToSpend'
 
 const base: SafeToSpendInput = {
@@ -290,5 +290,33 @@ describe('computeSafeToSpend — goal reservations & contributions (3C.4)', () =
     })
     expect(r.goalReserved).toBe('0.0000')
     expect(r.exclusions).toContainEqual({ reason: 'foreign_reserve', currency: 'EUR', count: 1 })
+  })
+})
+
+describe('plannedContributionsFor', () => {
+  const rules = [
+    { id: 'r1', kind: 'transfer', amount: '200', currency: 'RON', include_in_safe_to_spend: true },
+    { id: 'r2', kind: 'transfer', amount: '999', currency: 'RON', include_in_safe_to_spend: false },
+    { id: 'r3', kind: 'expense', amount: '50', currency: 'RON', include_in_safe_to_spend: true },
+  ]
+
+  it('includes only flagged transfer occurrences within the horizon', () => {
+    const out = plannedContributionsFor(
+      rules,
+      [
+        { rule_id: 'r1', due_date: '2026-07-20' }, // flagged transfer, in horizon
+        { rule_id: 'r2', due_date: '2026-07-20' }, // transfer but not flagged
+        { rule_id: 'r3', due_date: '2026-07-20' }, // flagged but not a transfer
+        { rule_id: 'r1', due_date: '2026-09-01' }, // after horizon
+      ],
+      '2026-07-31',
+    )
+    expect(out).toEqual([{ due_date: '2026-07-20', amount: '200', currency: 'RON' }])
+  })
+
+  it('does not double count: a paid occurrence is not in the open set', () => {
+    // Only open occurrences are passed in; a paid one simply is not here.
+    const out = plannedContributionsFor(rules, [], '2026-07-31')
+    expect(out).toEqual([])
   })
 })

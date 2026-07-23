@@ -15,6 +15,7 @@ import { tk } from '@/i18n/tk'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useTransactions } from '@/features/finance/useFinance'
 import { SafeToSpendCard } from '@/features/planning/components/SafeToSpendCard'
+import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { formatMoney, sumAmounts } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
@@ -87,6 +88,8 @@ function Overview({
       </header>
 
       <SafeToSpendCard />
+
+      <GoalsTodayCard />
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">

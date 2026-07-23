@@ -15,7 +15,8 @@ function asRuleWrite(row: Record<string, unknown>): RecurringRuleInsert {
 const RULE_SELECT =
   'id, household_id, kind, account_id, category_id, amount::text, currency, ' +
   'to_account_id, to_amount::text, to_currency, merchant, description, ' +
-  'frequency, start_date, end_date, next_due_date, status'
+  'frequency, start_date, end_date, next_due_date, status, goal_id, ' +
+  'include_in_safe_to_spend'
 
 export interface RecurringRuleInput {
   kind: RecurringKind
@@ -31,6 +32,9 @@ export interface RecurringRuleInput {
   frequency: Frequency
   startDate: string
   endDate: string | null
+  /** Optional goal link (contribution plan) + safe-to-spend inclusion. */
+  goalId?: string | null
+  includeInSafeToSpend?: boolean
 }
 
 function toRow(householdId: string, input: RecurringRuleInput) {
@@ -49,6 +53,8 @@ function toRow(householdId: string, input: RecurringRuleInput) {
     frequency: input.frequency,
     start_date: input.startDate,
     end_date: input.endDate,
+    goal_id: input.goalId ?? null,
+    include_in_safe_to_spend: input.includeInSafeToSpend ?? false,
     // The next due date starts at the first scheduled date; the DB updates it
     // as occurrences are generated.
     next_due_date: input.startDate,

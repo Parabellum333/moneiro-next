@@ -5,8 +5,10 @@ import { OverviewTab } from '@/features/planning/components/OverviewTab'
 import { RecurringTab } from '@/features/planning/components/RecurringTab'
 import { BudgetTab } from '@/features/planning/components/BudgetTab'
 import { DebtsTab } from '@/features/planning/components/DebtsTab'
+import { GoalsTab } from '@/features/planning/components/GoalsTab'
+import { SavingsTab } from '@/features/planning/components/SavingsTab'
 
-const TAB_VALUES = ['overview', 'recurring', 'budget', 'debts'] as const
+const TAB_VALUES = ['overview', 'recurring', 'budget', 'debts', 'goals', 'savings'] as const
 
 export function PlansPage() {
   const { t } = useTranslation()
@@ -29,6 +31,8 @@ export function PlansPage() {
             { value: 'recurring', label: t('plans.tabs.recurring'), content: <RecurringTab /> },
             { value: 'budget', label: t('plans.tabs.budget'), content: <BudgetTab /> },
             { value: 'debts', label: t('plans.tabs.debts'), content: <DebtsTab /> },
+            { value: 'goals', label: t('plans.tabs.goals'), content: <GoalsTab /> },
+            { value: 'savings', label: t('plans.tabs.savings'), content: <SavingsTab /> },
           ]}
         />
       </div>

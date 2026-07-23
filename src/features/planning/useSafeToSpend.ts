@@ -14,6 +14,7 @@ import {
   addDays,
   computeSafeToSpend,
   firstOfMonth,
+  plannedContributionsFor,
 } from './safeToSpend'
 import type { SafeToSpendResult } from './safeToSpend'
 import { effectiveOccurrenceStatus } from './model'
@@ -168,9 +169,17 @@ export function useSafeToSpend(): SafeToSpend {
           })),
           scheduledDebtPayments,
           virtualReserves,
-          // Recurring contribution plans linked to goals are wired with the
-          // contribution-plan UI; the engine already supports them.
-          plannedContributions: [],
+          plannedContributions: plannedContributionsFor(
+            (rules.data ?? []).map((r) => ({
+              id: r.id,
+              kind: r.kind,
+              amount: r.amount,
+              currency: r.currency,
+              include_in_safe_to_spend: r.include_in_safe_to_spend,
+            })),
+            openOccurrences.map((o) => ({ rule_id: o.rule_id, due_date: o.due_date })),
+            horizonEnd,
+          ),
         })
       : undefined
 

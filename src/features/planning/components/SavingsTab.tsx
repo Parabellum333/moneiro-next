@@ -1,0 +1,210 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp } from 'lucide-react'
+import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { formatMoney, sumAmounts } from '@/features/finance/money'
+import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
+import type { AccountView, SavingsDetailView } from '@/features/finance/model'
+import {
+  useArchiveSavingsInterest,
+  useSavingsInterestEvents,
+  useSavingsRatePeriods,
+} from '../usePlanning'
+import type { SavingsInterestEventView } from '../model'
+import { depositMaturity } from '../domain/savingsProjectionEngine'
+import type { Compounding } from '../domain/savingsProjectionEngine'
+import { RecordInterestModal } from './RecordInterestModal'
+import { SavingsRateChangeModal } from './SavingsRateChangeModal'
+import { SavingsSimulatorModal } from './SavingsSimulatorModal'
+
+export function SavingsTab() {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const accounts = useAccounts()
+  const savings = useSavings()
+  const interestEvents = useSavingsInterestEvents()
+  const ratePeriods = useSavingsRatePeriods()
+  const role = useHouseholdRole()
+  const archive = useArchiveSavingsInterest()
+
+  const [interestFor, setInterestFor] = useState<AccountView | null>(null)
+  const [toolsFor, setToolsFor] = useState<{ account: AccountView; detail: SavingsDetailView | null } | null>(null)
+  const [rateFor, setRateFor] = useState<{ account: AccountView; detail: SavingsDetailView } | null>(null)
+  const [historyFor, setHistoryFor] = useState<AccountView | null>(null)
+  const [archiveId, setArchiveId] = useState<string | null>(null)
+
+  const canWrite = role.data != null && role.data !== 'viewer'
+  const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+
+  const savingsAccounts = (accounts.data ?? []).filter((a) => a.type === 'savings' && !a.is_archived)
+  const detailByAccount = useMemo(
+    () => new Map((savings.data ?? []).filter((s) => !s.is_archived).map((s) => [s.account_id, s])),
+    [savings.data],
+  )
+  const eventsByAccount = useMemo(() => {
+    const map = new Map<string, SavingsInterestEventView[]>()
+    for (const e of interestEvents.data ?? []) {
+      const list = map.get(e.savings_account_id) ?? []
+      list.push(e)
+      map.set(e.savings_account_id, list)
+    }
+    return map
+  }, [interestEvents.data])
+
+  if (accounts.isLoading || savings.isLoading) {
+    return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-ink">{t('planning.savings.title')}</h2>
+        {canWrite && (
+          <Button variant="secondary" leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate('/app/money')}>
+            {t('planning.savings.addAccount')}
+          </Button>
+        )}
+      </div>
+
+      {savingsAccounts.length === 0 ? (
+        <EmptyState icon={PiggyBank} title={t('planning.savings.empty')} description={t('planning.savings.emptyBody')} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {savingsAccounts.map((account) => {
+            const detail = detailByAccount.get(account.id) ?? null
+            const events = (eventsByAccount.get(account.id) ?? []).filter((e) => !e.is_archived)
+            const realInterest = sumAmounts(events.map((e) => e.net_amount))
+            const isVariable = detail?.rate_type === 'variable'
+            const maturity =
+              detail && detail.term_months && detail.rate_type !== 'zero_interest'
+                ? depositMaturity({
+                    principal: account.balance,
+                    annualRate: detail.apy,
+                    rateKind: detail.rate_kind,
+                    method: detail.interest_method,
+                    compounding: detail.compounding as Compounding,
+                    termMonths: detail.term_months,
+                    withholdingTaxRate: detail.withholding_tax_rate,
+                    currencyDecimals: 2,
+                  })
+                : null
+            return (
+              <li key={account.id}>
+                <Card elevation="plain" className="flex flex-col gap-4 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="truncate text-base font-medium text-ink">{account.name}</span>
+                      <span className="text-sm text-ink-muted">{money(account.balance, account.currency)}</span>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {detail && <Badge tone="neutral">{detail.apy}% {detail.rate_kind}</Badge>}
+                        {detail && <Badge tone="neutral">{tk(t, `planning.contract.rate.${detail.rate_type}`)}</Badge>}
+                        {detail && <Badge tone="neutral">{t(`planning.savings.${detail.interest_method}`)}</Badge>}
+                        {detail?.maturity_date && <Badge tone="warning">{t('planning.savings.maturity')}: {detail.maturity_date}</Badge>}
+                        {detail?.auto_renewal && <Badge tone="neutral">{t('planning.savings.autoRenew')}</Badge>}
+                        {detail?.contract_status === 'incomplete' && <Badge tone="warning">{t('planning.savings.incomplete')}</Badge>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <dl className="flex flex-col gap-1 text-sm">
+                    {maturity && (
+                      <>
+                        <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.maturityValue')}</dt><dd className="font-medium text-ink">{money(maturity.maturityValueNet, account.currency)}</dd></div>
+                        <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.estimatedInterest')}</dt><dd className="font-medium text-ink">{money(maturity.netInterest, account.currency)}</dd></div>
+                      </>
+                    )}
+                    <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.realInterest')}</dt><dd className="font-semibold text-positive">{money(realInterest, account.currency)}</dd></div>
+                  </dl>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canWrite && (
+                      <Button leadingIcon={<TrendingUp className="h-5 w-5" aria-hidden="true" />} onClick={() => setInterestFor(account)}>
+                        {t('planning.savings.recordInterest')}
+                      </Button>
+                    )}
+                    {events.length > 0 && (
+                      <Button variant="secondary" onClick={() => setHistoryFor(account)}>{t('planning.savings.interestHistory')}</Button>
+                    )}
+                    <Button variant="secondary" leadingIcon={<Calculator className="h-5 w-5" aria-hidden="true" />} onClick={() => setToolsFor({ account, detail })}>
+                      {t('planning.savings.tools')}
+                    </Button>
+                    {canWrite && isVariable && detail && (
+                      <Button variant="secondary" onClick={() => setRateFor({ account, detail })}>{t('planning.contract.addRateChange')}</Button>
+                    )}
+                    {canWrite && (
+                      <Button variant="secondary" leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/money/${account.id}`)}>
+                        {t('planning.savings.transfer')}
+                      </Button>
+                    )}
+                    {canWrite && (
+                      <Button variant="ghost" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/money/${account.id}`)}>
+                        {t('planning.savings.configure')}
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {interestFor && <RecordInterestModal open onClose={() => setInterestFor(null)} account={interestFor} />}
+      {toolsFor && <SavingsSimulatorModal open onClose={() => setToolsFor(null)} account={toolsFor.account} detail={toolsFor.detail} />}
+      {rateFor && (
+        <SavingsRateChangeModal
+          open
+          onClose={() => setRateFor(null)}
+          householdId={rateFor.detail.household_id}
+          savingsDetailId={rateFor.detail.id}
+          startDate={rateFor.detail.start_date}
+          existingEffectiveFroms={(ratePeriods.data ?? []).filter((p) => p.savings_detail_id === rateFor.detail.id).map((p) => p.effective_from)}
+        />
+      )}
+
+      {historyFor && (
+        <Modal open onClose={() => setHistoryFor(null)} title={t('planning.savings.interestHistory')} closeLabel={t('common.close')}>
+          <ul className="flex flex-col gap-2">
+            {(eventsByAccount.get(historyFor.id) ?? []).filter((e) => !e.is_archived).map((e) => (
+              <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-medium text-ink">{e.event_date}</span>
+                  <span className="font-semibold text-positive">{money(e.net_amount, e.currency)}</span>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
+                  <span>{t('planning.interest.gross')}: {money(e.gross_amount, e.currency)}</span>
+                  <span>{t('planning.interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
+                  <span>{t('planning.interest.fee')}: {money(e.fee_amount, e.currency)}</span>
+                </div>
+                {canWrite && (
+                  <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
+                    {t('planning.savings.archiveInterest')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+
+      {archiveId && (
+        <Modal
+          open
+          onClose={() => setArchiveId(null)}
+          title={t('planning.savings.archiveInterest')}
+          closeLabel={t('common.close')}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setArchiveId(null)}>{t('common.cancel')}</Button>
+              <Button variant="danger" loading={archive.isPending} onClick={() => archive.mutate(archiveId, { onSuccess: () => setArchiveId(null) })}>{t('planning.savings.archiveInterest')}</Button>
+            </>
+          }
+        >
+          <Alert tone="warning">{t('planning.savings.archiveInterestConfirm')}</Alert>
+        </Modal>
+      )}
+    </div>
+  )
+}

@@ -6,7 +6,7 @@ export async function listCategories(
 ): Promise<CategoryView[]> {
   const { data, error } = await getSupabaseClient()
     .from('categories')
-    .select('id, key, name, kind, is_default, is_archived')
+    .select('id, key, name, kind, is_default, is_essential, is_archived')
     .eq('household_id', householdId)
     .order('is_default', { ascending: false })
     .order('key', { ascending: true })

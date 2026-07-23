@@ -1,0 +1,144 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Alert, Badge, Card, Input } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { currencyDecimals, formatMoney } from '@/features/finance/money'
+import { categoryLabel } from '@/features/finance/model'
+import { useCategories, useTransactions } from '@/features/finance/useFinance'
+import { useSetCategoryEssential } from '../usePlanning'
+import { computeEmergencyFund } from '../domain/emergencyFund'
+import type { SavingsGoalView } from '../model'
+import { addDays } from '../safeToSpend'
+import { todayISO } from '../usePlanning'
+
+interface Props {
+  goal: SavingsGoalView
+  /** Real current amount (dedicated balance or reserved total). */
+  current: string
+  canWrite: boolean
+}
+
+const WINDOW_MONTHS = 3
+
+/**
+ * Emergency-fund estimator for an emergency_fund goal. The monthly essential
+ * figure is the real average of CLEARED essential expenses (base currency), or a
+ * manual value when history is insufficient. Guidance, not financial advice.
+ */
+export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
+  const { t, i18n } = useTranslation()
+  const categories = useCategories()
+  const transactions = useTransactions()
+  const setEssential = useSetCategoryEssential()
+  const [manual, setManual] = useState('')
+  const [manageOpen, setManageOpen] = useState(false)
+
+  const decimals = currencyDecimals(goal.currency)
+  const money = (v: string) => formatMoney(v, goal.currency, i18n.language)
+  const essentialCategories = (categories.data ?? []).filter((c) => c.is_essential && !c.is_archived)
+
+  const result = useMemo(() => {
+    const since = addDays(todayISO(), -WINDOW_MONTHS * 30)
+    const expenses = (transactions.data ?? [])
+      .filter((x) => x.type === 'expense' && !x.is_archived && x.occurred_at >= since)
+      .map((x) => ({
+        category_id: x.category_id,
+        base_amount: x.base_amount ?? null,
+        status: (x.status === 'pending' ? 'pending' : 'cleared') as 'pending' | 'cleared',
+      }))
+    return computeEmergencyFund({
+      essentialCategoryIds: essentialCategories.map((c) => c.id),
+      expenses,
+      monthsOfHistory: WINDOW_MONTHS,
+      monthsTarget: goal.emergency_months ?? 6,
+      currentAmount: current,
+      manualMonthlyEssential: manual.trim() ? manual : null,
+      currencyDecimals: decimals,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transactions.data, categories.data, goal.emergency_months, current, manual])
+
+  return (
+    <Card elevation="plain" className="flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h4 className="text-sm font-semibold text-ink">{t('planning.emergency.title')}</h4>
+        <Badge tone="neutral">{t('planning.emergency.monthsCover', { count: goal.emergency_months ?? 6 })}</Badge>
+      </div>
+
+      {result.insufficientHistory && (
+        <Alert tone="warning">{t('planning.emergency.insufficient')}</Alert>
+      )}
+      {result.usedManual && (
+        <p className="text-xs text-ink-subtle">{t('planning.emergency.usingManual')}</p>
+      )}
+      {result.unconvertedCount > 0 && (
+        <Alert tone="info">{t('planning.emergency.unconverted', { count: result.unconvertedCount })}</Alert>
+      )}
+
+      <dl className="flex flex-col gap-1 text-sm">
+        <Row label={t('planning.emergency.monthly')} value={money(result.monthlyEssential)} />
+        <Row label={t('planning.emergency.target')} value={money(result.target)} strong />
+        <Row label={t('planning.emergency.current')} value={money(result.current)} />
+        <Row label={t('planning.emergency.deficit')} value={money(result.deficit)} />
+        <Row label={t('planning.emergency.monthsCovered')} value={result.monthsCovered} />
+        {result.pendingExcluded !== '0.0000' && (
+          <Row label={t('planning.emergency.pending')} value={money(result.pendingExcluded)} />
+        )}
+      </dl>
+
+      {canWrite && (
+        <Input
+          label={t('planning.emergency.manualLabel')}
+          inputMode="decimal"
+          hint={t('planning.emergency.manualHint')}
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+        />
+      )}
+
+      {canWrite && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setManageOpen((v) => !v)}
+            className="min-h-touch self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {manageOpen ? t('planning.emergency.hideCategories') : t('planning.emergency.manageCategories')}
+          </button>
+          {manageOpen && (
+            <ul className="flex flex-col gap-1">
+              {(categories.data ?? [])
+                .filter((c) => c.kind === 'expense' && !c.is_archived)
+                .map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-2 text-sm">
+                    <span className="text-ink">{categoryLabel(c, (k) => tk(t, k))}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEssential.mutate({ categoryId: c.id, essential: !c.is_essential })}
+                      aria-pressed={c.is_essential}
+                      className={c.is_essential
+                        ? 'min-h-touch rounded-md border border-primary bg-primary-soft px-3 text-xs font-medium text-primary'
+                        : 'min-h-touch rounded-md border border-border px-3 text-xs font-medium text-ink-muted'}
+                    >
+                      {c.is_essential ? t('planning.emergency.essential') : t('planning.emergency.markEssential')}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <p className="text-xs text-ink-subtle">{t('planning.emergency.notAdvice')}</p>
+    </Card>
+  )
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={strong ? 'font-semibold text-ink' : 'font-medium text-ink'}>{value}</dd>
+    </div>
+  )
+}
