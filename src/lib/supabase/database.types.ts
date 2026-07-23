@@ -78,6 +78,7 @@ export type Database = {
         Row: {
           amount: number
           category_id: string
+          category_kind: string
           created_at: string
           household_id: string
           id: string
@@ -87,6 +88,7 @@ export type Database = {
         Insert: {
           amount?: number
           category_id: string
+          category_kind?: string
           created_at?: string
           household_id: string
           id?: string
@@ -96,6 +98,7 @@ export type Database = {
         Update: {
           amount?: number
           category_id?: string
+          category_kind?: string
           created_at?: string
           household_id?: string
           id?: string
@@ -109,6 +112,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "categories"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "budget_allocations_category_is_expense"
+            columns: ["category_id", "category_kind"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "kind"]
           },
           {
             foreignKeyName: "budget_allocations_category_same_household"
@@ -487,6 +497,7 @@ export type Database = {
           account_id: string
           amount: number
           category_id: string | null
+          category_kind: string | null
           created_at: string
           currency: string
           description: string | null
@@ -496,7 +507,7 @@ export type Database = {
           id: string
           kind: string
           merchant: string | null
-          next_due_date: string
+          next_due_date: string | null
           start_date: string
           status: string
           to_account_id: string | null
@@ -508,6 +519,7 @@ export type Database = {
           account_id: string
           amount: number
           category_id?: string | null
+          category_kind?: string | null
           created_at?: string
           currency: string
           description?: string | null
@@ -517,7 +529,7 @@ export type Database = {
           id?: string
           kind: string
           merchant?: string | null
-          next_due_date: string
+          next_due_date?: string | null
           start_date: string
           status?: string
           to_account_id?: string | null
@@ -529,6 +541,7 @@ export type Database = {
           account_id?: string
           amount?: number
           category_id?: string | null
+          category_kind?: string | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -538,7 +551,7 @@ export type Database = {
           id?: string
           kind?: string
           merchant?: string | null
-          next_due_date?: string
+          next_due_date?: string | null
           start_date?: string
           status?: string
           to_account_id?: string | null
@@ -595,6 +608,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "categories"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_rules_category_kind_match"
+            columns: ["category_id", "category_kind"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "kind"]
           },
           {
             foreignKeyName: "recurring_rules_category_same_household"

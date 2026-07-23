@@ -27,11 +27,27 @@ Functions are `SECURITY INVOKER`, `search_path=''`, not executable by
     to that month's last day. E.g. a rule starting **Jan 31** produces
     **Feb 28** (or 29 in a leap year), **Mar 31**, **Apr 30**, …
 - `mark_occurrence_paid(occurrence, paid_date?)` **atomically** creates a real
-  transaction from the rule and links it. It is only ever called on explicit
-  user confirmation — occurrences never auto-post transactions. Re-marking a
-  paid occurrence raises, so **no duplicate transaction** is created.
-- `mark_occurrence_skipped(occurrence)` sets `skipped` (a paid occurrence cannot
-  be skipped). No cron and no notifications in this stage.
+  transaction from the rule (with **`source = 'recurring'`**) and links it. It
+  is only ever called on explicit user confirmation. It is **concurrency-safe
+  and idempotent**:
+  - it takes `SELECT … FOR UPDATE` on the occurrence **and** the rule (so the
+    rule cannot be edited mid-payment);
+  - `planned`/`overdue` → becomes `paid`;
+  - an already-`paid` occurrence returns its **existing** `transaction_id` — it
+    never creates a second transaction;
+  - a `skipped` occurrence is refused until it is explicitly restored;
+  - a partial `UNIQUE(transaction_id) WHERE transaction_id IS NOT NULL` backs
+    this up, so two concurrent calls can never create two transactions.
+- `mark_occurrence_skipped(occurrence)` also takes `FOR UPDATE`:
+  `planned`/`overdue` → `skipped`; `skipped` is idempotent; `paid` is refused.
+  It cannot race `mark_occurrence_paid` into an inconsistent state (both take the
+  same row lock). No cron and no notifications in this stage.
+- **`next_due_date`** reflects the earliest still-open occurrence (`planned` or
+  `overdue`) and is refreshed after generate / paid / skipped. It may be **NULL**
+  when nothing open exists (it never keeps an already-paid date). A future UI
+  generates a horizon before reading the next due date.
+- **Provenance:** `transactions.source` includes `recurring`; manual
+  transactions keep their existing source.
 
 ## Budgets
 
@@ -72,6 +88,18 @@ Functions are `SECURITY INVOKER`, `search_path=''`, not executable by
     APR first; both break ties by id (deterministic).
   - Every result carries stated **assumptions** and is explicitly **an estimate,
     not financial advice**.
+
+## Category correctness (database-enforced)
+
+Enforced by strong composite foreign keys to `categories(id, kind)`, not by UI
+validation, and always within the same household:
+
+- a **budget allocation** may use only an **expense** category (a pinned
+  `category_kind = 'expense'` helper column + composite FK);
+- a recurring **income** rule may use only an **income** category, an
+  **expense** rule only an **expense** category (a `category_kind` column kept in
+  sync by a trigger + composite FK);
+- a **transfer** rule keeps `category_id` NULL.
 
 ## Multicurrency
 

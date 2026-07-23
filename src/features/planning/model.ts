@@ -31,7 +31,8 @@ export interface RecurringRuleView {
   frequency: Frequency
   start_date: string
   end_date: string | null
-  next_due_date: string
+  /** Earliest still-open occurrence, or null when none is generated/open. */
+  next_due_date: string | null
   status: RuleStatus
 }
 

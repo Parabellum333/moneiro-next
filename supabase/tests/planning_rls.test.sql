@@ -4,7 +4,7 @@
 -- viewers cannot write, and that cross-household references are blocked.
 
 begin;
-select plan(8);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a@example.test'),
@@ -22,6 +22,7 @@ insert into public.household_members (household_id, user_id, role) values
 
 insert into public.accounts (id, household_id, name, type, currency) values
   ('00000000-0000-0000-0000-0000000ac0a1', '00000000-0000-0000-0000-00000000ha01', 'A', 'cash', 'RON'),
+  ('00000000-0000-0000-0000-0000000ac0a2', '00000000-0000-0000-0000-00000000ha01', 'A2', 'savings', 'RON'),
   ('00000000-0000-0000-0000-0000000ac0b1', '00000000-0000-0000-0000-00000000hb01', 'B', 'cash', 'EUR');
 insert into public.categories (id, household_id, key, kind, is_default) values
   ('00000000-0000-0000-0000-0000000ca0a1', '00000000-0000-0000-0000-00000000ha01', 'groceries', 'expense', true);
@@ -87,6 +88,40 @@ select throws_ok($$
   insert into public.budget_periods (household_id, month, currency)
   values ('00000000-0000-0000-0000-00000000hb01', '2026-01-01', 'RON')
 $$, '23503', null, 'budget currency must match the household base currency');
+
+-- --- Category correctness (composite FKs) -----------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+insert into public.categories (id, household_id, key, kind, is_default) values
+  ('00000000-0000-0000-0000-0000000ca0i1', '00000000-0000-0000-0000-00000000ha01', 'salary', 'income', true);
+insert into public.budget_periods (id, household_id, month, currency)
+values ('00000000-0000-0000-0000-0000000bp0a1', '00000000-0000-0000-0000-00000000ha01', '2026-02-01', 'RON');
+
+-- A budget allocation cannot use an income category.
+select throws_ok($$
+  insert into public.budget_allocations (household_id, period_id, category_id, amount)
+  values ('00000000-0000-0000-0000-00000000ha01', '00000000-0000-0000-0000-0000000bp0a1',
+    '00000000-0000-0000-0000-0000000ca0i1', 100)
+$$, '23503', null, 'budget allocation rejects an income category');
+
+-- An expense recurring rule cannot use an income category.
+select throws_ok($$
+  insert into public.recurring_rules (household_id, kind, account_id, category_id,
+    amount, currency, frequency, start_date, next_due_date)
+  values ('00000000-0000-0000-0000-00000000ha01', 'expense',
+    '00000000-0000-0000-0000-0000000ac0a1', '00000000-0000-0000-0000-0000000ca0i1',
+    10, 'RON', 'monthly', '2026-03-15', '2026-03-15')
+$$, '23503', null, 'expense rule rejects an income category');
+
+-- A transfer rule cannot carry a category.
+select throws_ok($$
+  insert into public.recurring_rules (household_id, kind, account_id, to_account_id,
+    to_amount, to_currency, category_id, amount, currency, frequency, start_date, next_due_date)
+  values ('00000000-0000-0000-0000-00000000ha01', 'transfer',
+    '00000000-0000-0000-0000-0000000ac0a1', '00000000-0000-0000-0000-0000000ac0a2',
+    5, 'RON', '00000000-0000-0000-0000-0000000ca0a1', 5, 'RON', 'monthly',
+    '2026-03-15', '2026-03-15')
+$$, '23514', null, 'transfer rule rejects a category');
 
 select * from finish();
 rollback;
