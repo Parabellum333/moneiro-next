@@ -15,6 +15,7 @@ import {
   listImports,
   listLines,
   listMatches,
+  listReconciliationItems,
   listReconciliations,
   listTransactionEffects,
   proposeMatch,
@@ -43,6 +44,7 @@ function useReconInvalidate() {
       'statement-matches',
       'transaction-effects',
       'reconciliations',
+      'reconciliation-items',
       'reconciliation-audit',
       'transactions',
       'accounts',
@@ -80,6 +82,12 @@ export function useReconciliations() {
   const household = useHousehold()
   const id = household.data
   return useQuery({ queryKey: ['reconciliations', id], queryFn: () => listReconciliations(id!), enabled: Boolean(id) })
+}
+
+export function useReconciliationItems() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({ queryKey: ['reconciliation-items', id], queryFn: () => listReconciliationItems(id!), enabled: Boolean(id) })
 }
 
 export function useReconciliationAudit() {

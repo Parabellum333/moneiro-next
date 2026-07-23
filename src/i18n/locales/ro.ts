@@ -1088,6 +1088,12 @@ export const ro = {
         committed: 'Finalizat',
         archived: 'Arhivat',
       },
+      statusExplain: {
+        staging: 'Importat și pregătit — nicio reconciliere nu este încă legată.',
+        reviewed: 'O reconciliere ciornă este legată și în curs de verificare.',
+        committed: 'Reconcilierea legată este finalizată — acest import este doar-citire.',
+        archived: 'Acest import a fost arhivat.',
+      },
     },
     detail: {
       title: 'Rânduri extras',
@@ -1154,6 +1160,8 @@ export const ro = {
       sourceAccount: 'Celălalt cont',
       hint: 'Suma, data și contul vin din rândul de extras. Poți alege doar categoria sau contul pereche.',
       transferHint: 'Alege contul din care/către care se face transferul.',
+      noCompatibleAccount: 'Nu există alt cont în {{currency}}. Un transfer din extras păstrează aceeași monedă pe ambele părți, așa că adaugă întâi un cont în {{currency}}.',
+      addAccount: 'Adaugă un cont',
       confirm: 'Creează',
       amount: 'Sumă',
       date: 'Data',

@@ -146,6 +146,14 @@ land on `/auth/verify-email`; opening the emailed link confirms the account and
 signs the user in. Only email/password is enabled — no OAuth providers are shown
 until they are configured and working.
 
+## Launch checklist
+
+Before shipping to production:
+
+- Enable **Prevent use of leaked passwords** before production, if the Supabase
+  plan allows (Authentication → Policies; checks passwords against
+  HaveIBeenPwned). Accepted as pending for the development project.
+
 ## Testing
 
 ```bash

@@ -36,7 +36,13 @@ export function useStatementFile(defaultDateFormat = 'DD/MM/YYYY') {
   const reqId = useRef(0)
 
   const teardown = useCallback(() => {
-    workerRef.current?.terminate()
+    const w = workerRef.current
+    if (w) {
+      // Drop the handlers before terminating so a late event can never fire.
+      w.onmessage = null
+      w.onerror = null
+      w.terminate()
+    }
     workerRef.current = null
   }, [])
 
@@ -92,24 +98,36 @@ export function useStatementFile(defaultDateFormat = 'DD/MM/YYYY') {
         })
       }
 
+      // Exactly one of {worker success, worker error → inline} may finalize a
+      // given request; guard so a stray second event cannot re-apply or re-parse.
+      let settled = false
+      const finalize = (res: Omit<WorkerResponse, 'id'>) => {
+        if (settled) return
+        settled = true
+        apply(res)
+        teardown()
+      }
+
       // Prefer a worker; fall back to main-thread processing if unavailable.
       try {
         teardown()
+        // postMessage below transfers `buffer`, which DETACHES it on this thread
+        // (its bytes move to the worker). Keep an independent copy so the inline
+        // fallback still receives the intact bytes if the worker errors out.
+        const fallbackBuffer = buffer.slice(0)
         const worker = new Worker(new URL('./parsers/statementParser.worker.ts', import.meta.url), { type: 'module' })
         workerRef.current = worker
         worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
           if (e.data.id !== myReq) return
-          apply(e.data)
-          teardown()
+          finalize(e.data)
         }
         worker.onerror = () => {
-          void runInline(file.name, buffer, dateFormat).then(apply)
-          teardown()
+          void runInline(file.name, fallbackBuffer, dateFormat).then(finalize)
         }
         const msg: WorkerRequest = { id: myReq, buffer, filename: file.name, dateFormat }
         worker.postMessage(msg, [buffer])
       } catch {
-        apply(await runInline(file.name, buffer.slice(0), dateFormat))
+        finalize(await runInline(file.name, buffer.slice(0), dateFormat))
       }
     },
     [defaultDateFormat, teardown],

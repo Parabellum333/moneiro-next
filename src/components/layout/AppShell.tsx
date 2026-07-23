@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Plus } from 'lucide-react'
@@ -10,6 +10,7 @@ import type { NavItem } from '@/app/navigation'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { AddFlow } from '@/features/finance/components/AddFlow'
 import { HouseholdGate } from '@/components/routing/HouseholdGate'
+import { RouteFallback } from '@/components/routing/RouteFallback'
 import { cn } from '@/lib/cn'
 
 /**
@@ -49,7 +50,9 @@ export function AppShell() {
           className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10"
         >
           <HouseholdGate>
-            <Outlet />
+            <Suspense fallback={<RouteFallback />}>
+              <Outlet />
+            </Suspense>
           </HouseholdGate>
         </main>
       </div>

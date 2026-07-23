@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Plus } from 'lucide-react'
 import { Alert, Button, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, toMinorUnits } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import type { BankStatementLineRow } from '@/lib/supabase/database.types'
+import { AccountWizard } from '@/features/finance/components/AccountWizard'
 import { useCreateTransactionFromLine } from '../useReconciliation'
 
 /**
@@ -36,6 +38,7 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
   const [categoryId, setCategoryId] = useState('')
   const [sourceAccountId, setSourceAccountId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [wizardOpen, setWizardOpen] = useState(false)
 
   const categoryOptions = useMemo(() => {
     const kind = type === 'income' ? 'income' : 'expense'
@@ -47,7 +50,13 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
     ]
   }, [categories, type, t])
 
-  const otherAccounts = accounts.filter((a) => a.id !== line.account_id && !a.is_archived)
+  // A statement-line transfer keeps both legs in the line's currency (the RPC
+  // rejects cross-currency here — no FX is invented), so only same-currency,
+  // active accounts other than the statement account are valid destinations.
+  const compatibleAccounts = accounts.filter(
+    (a) => a.id !== line.account_id && !a.is_archived && a.currency === line.currency,
+  )
+  const noCompatibleAccount = compatibleAccounts.length === 0
   const money = formatMoney(String(line.balance_delta), line.currency, i18n.language)
 
   const submit = async () => {
@@ -70,6 +79,7 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
   }
 
   return (
+    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -78,7 +88,11 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={submit} loading={create.isPending} disabled={allowed.length === 0}>
+          <Button
+            onClick={submit}
+            loading={create.isPending}
+            disabled={allowed.length === 0 || (type === 'transfer' && noCompatibleAccount)}
+          >
             {t('reconciliation.create.confirm')}
           </Button>
         </>
@@ -105,14 +119,32 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
         />
 
         {type === 'transfer' ? (
-          <Select
-            label={t('reconciliation.create.sourceAccount')}
-            value={sourceAccountId}
-            onChange={(e) => setSourceAccountId(e.target.value)}
-            placeholder={t('reconciliation.create.sourceAccount')}
-            options={otherAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))}
-            hint={t('reconciliation.create.transferHint')}
-          />
+          noCompatibleAccount ? (
+            <div className="flex flex-col gap-3 rounded-md border border-border bg-surface-muted p-3">
+              <Alert tone="info">{t('reconciliation.create.noCompatibleAccount', { currency: line.currency })}</Alert>
+              <Button
+                variant="secondary"
+                leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => {
+                  // Open the real account creation flow, prefilled to the line's
+                  // currency so the new account is a valid destination.
+                  setWizardOpen(true)
+                  onClose()
+                }}
+              >
+                {t('reconciliation.create.addAccount')}
+              </Button>
+            </div>
+          ) : (
+            <Select
+              label={t('reconciliation.create.sourceAccount')}
+              value={sourceAccountId}
+              onChange={(e) => setSourceAccountId(e.target.value)}
+              placeholder={t('reconciliation.create.sourceAccount')}
+              options={compatibleAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))}
+              hint={t('reconciliation.create.transferHint')}
+            />
+          )
         ) : (
           <Select
             label={t('reconciliation.create.category')}
@@ -125,5 +157,10 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
         <p className="text-xs text-ink-subtle">{t('reconciliation.create.hint')}</p>
       </div>
     </Modal>
+
+    {/* Real account-creation flow, opened when no compatible destination exists.
+        A sibling of the modal so it survives this modal closing. */}
+    <AccountWizard open={wizardOpen} onClose={() => setWizardOpen(false)} defaultCurrency={line.currency} />
+    </>
   )
 }

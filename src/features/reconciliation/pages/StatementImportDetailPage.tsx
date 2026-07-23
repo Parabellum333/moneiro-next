@@ -5,12 +5,14 @@ import { ArrowLeft, Scale } from 'lucide-react'
 import { Alert, Badge, Button, Input, Skeleton } from '@/components/ui'
 import { useAccounts, useCategories, useHousehold, useTransactions } from '@/features/finance/useFinance'
 import {
+  useReconciliationItems,
   useReconciliations,
   useStatementImports,
   useStatementLines,
   useStatementMatches,
   useTransactionEffects,
 } from '../useReconciliation'
+import { computeImportLock } from '../importLock'
 import { buildCandidates } from '../reconMatching'
 import { StatementLineItem } from '../components/StatementLineItem'
 import type { StatementMatchRow } from '@/lib/supabase/database.types'
@@ -30,6 +32,7 @@ export function StatementImportDetailPage() {
   const accounts = useAccounts()
   const categories = useCategories()
   const reconciliations = useReconciliations()
+  const reconItems = useReconciliationItems()
 
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
@@ -37,13 +40,12 @@ export function StatementImportDetailPage() {
   const imp = (imports.data ?? []).find((i) => i.id === importId) ?? null
   const account = imp ? (accounts.data ?? []).find((a) => a.id === imp.account_id) ?? null : null
 
-  // The import is read-only once a completed reconciliation covers it.
-  const locked = useMemo(
-    () =>
-      (reconciliations.data ?? []).some(
-        (r) => r.status === 'completed' && r.account_id === imp?.account_id && (r.import_id === importId || r.import_id == null),
-      ),
-    [reconciliations.data, imp?.account_id, importId],
+  // The import is read-only only when ITS OWN linked reconciliation is completed;
+  // otherwise only the individual lines snapshotted by a completed reconciliation
+  // are locked (a completed manual reconciliation never locks an unrelated import).
+  const { importLocked, lockedLineIds } = useMemo(
+    () => computeImportLock(importId ?? '', reconciliations.data ?? [], reconItems.data ?? []),
+    [importId, reconciliations.data, reconItems.data],
   )
 
   const candidates = useMemo(
@@ -111,6 +113,10 @@ export function StatementImportDetailPage() {
             <Badge tone="neutral">{t(`reconciliation.statements.status.${imp.status}` as 'reconciliation.statements.status.staging')}</Badge>
             {imp.file_name && <span className="truncate">{imp.file_name}</span>}
           </div>
+          {/* Accessible explanation of the lifecycle state (F3). */}
+          <p className="text-xs text-ink-subtle">
+            {t(`reconciliation.statements.statusExplain.${imp.status}` as 'reconciliation.statements.statusExplain.staging')}
+          </p>
         </div>
         {account && (
           <Button
@@ -162,7 +168,7 @@ export function StatementImportDetailPage() {
               matchesForLine={matchesByLine.get(line.id) ?? []}
               txLabel={txLabel}
               householdId={household.data ?? ''}
-              locked={locked}
+              locked={importLocked || lockedLineIds.has(line.id)}
             />
           ))}
         </ul>

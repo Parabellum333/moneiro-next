@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal } from '@/components/ui'
 import { normalizeAmountInput } from '@/features/finance/money'
@@ -20,6 +20,20 @@ export function AdjustmentModal({ open, onClose, reconciliationId, suggestedAmou
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  // Reseed the form only on an actual closed→open transition, from the CURRENT
+  // suggestedAmount. A suggestedAmount change while the modal stays open must not
+  // clobber what the user is typing (the `wasOpen` guard skips those re-runs).
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setAmount(suggestedAmount)
+      setDate(new Date().toISOString().slice(0, 10))
+      setReason('')
+      setError(null)
+    }
+    wasOpen.current = open
+  }, [open, suggestedAmount])
 
   const submit = async () => {
     const value = normalizeAmountInput(amount)

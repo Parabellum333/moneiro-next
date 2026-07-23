@@ -6,6 +6,7 @@ import type {
   BankStatementLineInsert,
   BankStatementLineRow,
   ReconciliationAuditRow,
+  ReconciliationItemRow,
   StatementMatchInsert,
   StatementMatchRow,
   TransactionEffectRow,
@@ -364,6 +365,19 @@ export async function createTransactionFromLine(input: CreateFromLineInput): Pro
   })
   if (error) throw error
   return data as string
+}
+
+/** Non-archived reconciliation items — used to lock the exact lines/transactions
+ *  that a completed reconciliation has snapshotted (the DB stays the authority). */
+export async function listReconciliationItems(householdId: string): Promise<ReconciliationItemRow[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('reconciliation_items')
+    .select('id, household_id, reconciliation_id, transaction_id, account_id, statement_line_id, is_archived, created_at')
+    .eq('household_id', householdId)
+    .eq('is_archived', false)
+    .returns<ReconciliationItemRow[]>()
+  if (error) throw error
+  return data ?? []
 }
 
 export async function listAudit(householdId: string): Promise<ReconciliationAuditRow[]> {

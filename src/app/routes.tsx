@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
@@ -10,19 +10,28 @@ import {
 import { TodayPage } from '@/features/today/TodayPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
 import { AccountDetailPage } from '@/features/money/AccountDetailPage'
-import { StatementsListPage } from '@/features/reconciliation/pages/StatementsListPage'
-import { StatementImportPage } from '@/features/reconciliation/pages/StatementImportPage'
-import { StatementImportDetailPage } from '@/features/reconciliation/pages/StatementImportDetailPage'
-import { ReconcilePage } from '@/features/reconciliation/pages/ReconcilePage'
-import { PlansPage } from '@/features/plans/PlansPage'
-import { DebtContractPage } from '@/features/planning/components/DebtContractPage'
-import { GoalDetailPage } from '@/features/planning/components/GoalDetailPage'
-import { DocumentsPage } from '@/features/documents/DocumentsPage'
-import { ReportsPage } from '@/features/reports/ReportsPage'
-import { AiPage } from '@/features/ai/AiPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { HelpPage } from '@/features/help/HelpPage'
 import { NotFoundPage } from '@/features/common/NotFoundPage'
+
+// Heavy feature routes are split into their own chunks and loaded on demand,
+// keeping the initial bundle small. A named export is adapted to lazy()'s
+// default-export contract. The shared <Suspense> boundary lives in AppShell.
+const named = <T extends Record<string, unknown>, K extends keyof T>(
+  loader: () => Promise<T>,
+  name: K,
+) => lazy(() => loader().then((m) => ({ default: m[name] as ComponentType })))
+
+const StatementsListPage = named(() => import('@/features/reconciliation/pages/StatementsListPage'), 'StatementsListPage')
+const StatementImportPage = named(() => import('@/features/reconciliation/pages/StatementImportPage'), 'StatementImportPage')
+const StatementImportDetailPage = named(() => import('@/features/reconciliation/pages/StatementImportDetailPage'), 'StatementImportDetailPage')
+const ReconcilePage = named(() => import('@/features/reconciliation/pages/ReconcilePage'), 'ReconcilePage')
+const PlansPage = named(() => import('@/features/plans/PlansPage'), 'PlansPage')
+const DebtContractPage = named(() => import('@/features/planning/components/DebtContractPage'), 'DebtContractPage')
+const GoalDetailPage = named(() => import('@/features/planning/components/GoalDetailPage'), 'GoalDetailPage')
+const DocumentsPage = named(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
+const ReportsPage = named(() => import('@/features/reports/ReportsPage'), 'ReportsPage')
+const AiPage = named(() => import('@/features/ai/AiPage'), 'AiPage')
 import { SignInPage } from '@/features/auth/pages/SignInPage'
 import { SignUpPage } from '@/features/auth/pages/SignUpPage'
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'

@@ -1084,6 +1084,12 @@ export const en: Dictionary = {
         committed: 'Finalized',
         archived: 'Archived',
       },
+      statusExplain: {
+        staging: 'Imported and staged — no reconciliation is linked yet.',
+        reviewed: 'A draft reconciliation is linked and being reviewed.',
+        committed: 'The linked reconciliation is finalized — this import is read-only.',
+        archived: 'This import has been archived.',
+      },
     },
     detail: {
       title: 'Statement rows',
@@ -1150,6 +1156,8 @@ export const en: Dictionary = {
       sourceAccount: 'The other account',
       hint: 'Amount, date and account come from the statement row. You only choose the category or paired account.',
       transferHint: 'Choose the account the transfer is from / to.',
+      noCompatibleAccount: 'No other {{currency}} account is available. A statement transfer keeps the same currency on both sides, so add a {{currency}} account first.',
+      addAccount: 'Add an account',
       confirm: 'Create',
       amount: 'Amount',
       date: 'Date',
