@@ -5,7 +5,7 @@ import { ArrowLeft, FileText } from 'lucide-react'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, sumAmounts, toMinorUnits } from '@/features/finance/money'
-import { useAccounts } from '@/features/finance/useFinance'
+import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import { useDebtPayments, useDebts, useRatePeriods } from '../usePlanning'
 import {
   contractualSchedule,
@@ -15,6 +15,7 @@ import {
 import { AmortizationSchedule } from './AmortizationSchedule'
 import { PrepaymentSimulator } from './PrepaymentSimulator'
 import { CardSimulatorPanel } from './CardSimulatorPanel'
+import { RateHistorySection } from './RateHistorySection'
 import { DebtPaymentHistory } from './DebtPaymentHistory'
 import { DebtPaymentModal } from './DebtPaymentModal'
 import { ContractModal } from './ContractModal'
@@ -26,6 +27,7 @@ export function DebtContractPage() {
   const debts = useDebts()
   const ratePeriods = useRatePeriods()
   const payments = useDebtPayments()
+  const role = useHouseholdRole()
   const [editOpen, setEditOpen] = useState(false)
   const [prefill, setPrefill] = useState<string | null>(null)
 
@@ -62,6 +64,9 @@ export function DebtContractPage() {
   const owed = owedFromBalance(account.balance)
   const isCard = account.type === 'card'
   const isVariable = debt?.interest_rate_type === 'variable'
+  // Gate write affordances in the UI; RLS remains the real authority. Hidden
+  // until the role is known so viewers never see the action.
+  const canWrite = role.data != null && role.data !== 'viewer'
 
   // Real repayment progress from balances (not estimates).
   const progressPct = (() => {
@@ -160,18 +165,7 @@ export function DebtContractPage() {
         </>
       )}
 
-      {periods.length > 0 && (
-        <Section title={t('planning.contract.rateHistory')}>
-          <ul className="flex flex-col gap-1 text-sm">
-            {periods.map((p) => (
-              <li key={p.id} className="flex items-baseline justify-between gap-4 rounded-lg border border-border p-2">
-                <span className="text-ink">{p.effective_from} · {p.annual_rate}%</span>
-                <Badge tone="neutral">{tk(t, `planning.contract.source_${p.source}`)}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      {debt && <RateHistorySection debt={debt} periods={periods} canWrite={canWrite} />}
 
       <ContractModal open={editOpen} onClose={() => setEditOpen(false)} account={account} debt={debt} />
       {debt && (

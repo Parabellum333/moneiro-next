@@ -11,3 +11,24 @@ export async function ensurePersonalHousehold(): Promise<string> {
   if (!data) throw new Error('No household returned')
   return data as string
 }
+
+export type HouseholdRole = 'owner' | 'admin' | 'member' | 'viewer'
+
+/**
+ * The caller's role in a household (RLS lets a user read only their own
+ * membership row). Returns null when there is no membership. Used purely to gate
+ * write affordances in the UI — the database RLS remains the real authority.
+ */
+export async function getHouseholdRole(
+  householdId: string,
+  userId: string,
+): Promise<HouseholdRole | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('household_members')
+    .select('role')
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return (data?.role as HouseholdRole | undefined) ?? null
+}

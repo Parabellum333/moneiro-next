@@ -103,6 +103,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  const RateChangeHarness = lazy(() =>
+    import('@/features/dev/RateChangeHarness').then((m) => ({
+      default: m.RateChangeHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/rate-change',
+    element: (
+      <Suspense fallback={null}>
+        <RateChangeHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

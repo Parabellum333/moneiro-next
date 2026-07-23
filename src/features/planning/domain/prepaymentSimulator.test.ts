@@ -58,4 +58,17 @@ describe('simulatePrepayment', () => {
     // net = interestSaved − penalty
     expect(toMinorUnits(r.netSaving)).toBe(toMinorUnits(r.interestSaved) - 200000n)
   })
+
+  it('subtracts a fixed prepayment penalty from the saving', () => {
+    const r = simulatePrepayment(base, {
+      mode: 'reduce_term',
+      extra: '2000',
+      recurring: false,
+      penaltyType: 'fixed',
+      penaltyValue: '150', // a flat 150 regardless of the extra
+    })
+    expect(r.penalty).toBe('150.0000')
+    // net = interestSaved − penalty (150.0000 = 1_500_000 minor units)
+    expect(toMinorUnits(r.netSaving)).toBe(toMinorUnits(r.interestSaved) - 1_500_000n)
+  })
 })

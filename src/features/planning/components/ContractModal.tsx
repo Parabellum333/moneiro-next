@@ -22,20 +22,13 @@ import type {
   Frequency,
 } from '../domain/amortizationEngine'
 import { owedFromBalance } from '../domain/contractSchedule'
+import { deriveContractStatus, termToInstallments } from '../domain/contractForm'
 
 interface Props {
   open: boolean
   onClose: () => void
   account: AccountView
   debt: DebtDetailView | null
-}
-
-const PERIODS_PER_YEAR: Record<string, number> = {
-  weekly: 52,
-  biweekly: 26,
-  monthly: 12,
-  quarterly: 4,
-  annually: 1,
 }
 
 const STEPS = ['basics', 'contract', 'review'] as const
@@ -99,15 +92,19 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((s) => ({ ...s, [k]: v }))
 
   // Deterministic, visible conversion years+months -> installments.
-  const installments = useMemo(() => {
-    if (d.termMode === 'installments') {
-      return d.termInstallments.trim() === '' ? 0 : Math.trunc(Number(d.termInstallments))
-    }
-    const totalMonths =
-      (d.termYears.trim() === '' ? 0 : Math.trunc(Number(d.termYears))) * 12 +
-      (d.termMonths.trim() === '' ? 0 : Math.trunc(Number(d.termMonths)))
-    return Math.round((totalMonths * (PERIODS_PER_YEAR[d.paymentFrequency] ?? 12)) / 12)
-  }, [d.termMode, d.termInstallments, d.termYears, d.termMonths, d.paymentFrequency])
+  const installments = useMemo(
+    () =>
+      termToInstallments(
+        {
+          mode: d.termMode,
+          installments: d.termInstallments,
+          years: d.termYears,
+          months: d.termMonths,
+        },
+        d.paymentFrequency,
+      ),
+    [d.termMode, d.termInstallments, d.termYears, d.termMonths, d.paymentFrequency],
+  )
 
   const decimals = currencyDecimals(account.currency)
   const money = (v: string) => formatMoney(v, account.currency, i18n.language)
@@ -148,7 +145,11 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
       return
     }
     setError(null)
-    const complete = Boolean(d.firstPaymentDate && installments > 0 && d.originalPrincipal.trim())
+    const status = deriveContractStatus({
+      firstPaymentDate: d.firstPaymentDate,
+      installments,
+      originalPrincipal: d.originalPrincipal,
+    })
     try {
       await save.mutateAsync({
         accountId: account.id,
@@ -172,7 +173,7 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
         prepaymentPenaltyType: d.prepaymentPenaltyType,
         prepaymentPenaltyValue: d.prepaymentPenaltyValue.trim() ? normalizeAmountInput(d.prepaymentPenaltyValue) : null,
         nextPaymentDate: debt?.next_payment_date ?? d.firstPaymentDate ?? null,
-        contractStatus: complete ? 'complete' : 'incomplete',
+        contractStatus: status,
       })
       onClose()
     } catch {

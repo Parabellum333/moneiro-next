@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { ensurePersonalHousehold } from './householdService'
+import { ensurePersonalHousehold, getHouseholdRole } from './householdService'
 import {
   archiveAccount,
   createAccount,
@@ -56,6 +56,20 @@ export function useAccounts() {
     queryKey: ['accounts', householdId],
     queryFn: () => listAccounts(householdId!),
     enabled: Boolean(householdId),
+  })
+}
+
+/** The current user's role in their household (for gating write affordances). */
+export function useHouseholdRole() {
+  const { user } = useAuth()
+  const household = useHousehold()
+  const householdId = household.data
+  const userId = user?.id
+  return useQuery({
+    queryKey: ['household-role', householdId, userId],
+    queryFn: () => getHouseholdRole(householdId!, userId!),
+    enabled: Boolean(householdId && userId),
+    staleTime: 60_000,
   })
 }
 

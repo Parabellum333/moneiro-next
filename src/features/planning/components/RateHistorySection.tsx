@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Plus } from 'lucide-react'
+import { Badge, Button } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import type { DebtDetailView, DebtRatePeriodView } from '../model'
+import { useAddRatePeriod } from '../usePlanning'
+import { RateChangeModal } from './RateChangeModal'
+import type { RateChangeSubmit } from './RateChangeModal'
+
+interface Props {
+  debt: DebtDetailView
+  periods: DebtRatePeriodView[]
+  /** False for viewers — hides the add affordance (RLS also blocks the write). */
+  canWrite: boolean
+}
+
+/**
+ * The rate-history section of the debt page. For a variable-rate contract a
+ * writable member can record a rate change; the new period is applied only to
+ * future estimates, never to recorded payments. History is shown oldest-first.
+ * The household is resolved by the mutation hook, so it is not passed here.
+ */
+export function RateHistorySection({ debt, periods, canWrite }: Props) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const addRate = useAddRatePeriod()
+
+  const isVariable = debt.interest_rate_type === 'variable'
+  const showAdd = isVariable && canWrite
+
+  const sorted = [...periods].sort((a, b) =>
+    a.effective_from < b.effective_from ? -1 : a.effective_from > b.effective_from ? 1 : 0,
+  )
+
+  const handleSubmit = (input: RateChangeSubmit) =>
+    addRate.mutateAsync({
+      debtDetailId: debt.id,
+      effectiveFrom: input.effectiveFrom,
+      annualRate: input.annualRate,
+      source: input.source,
+      note: input.note,
+    })
+
+  // Nothing to show and nothing to add → render nothing.
+  if (sorted.length === 0 && !showAdd) return null
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-ink">{t('planning.contract.rateHistory')}</h2>
+        {showAdd && (
+          <Button
+            variant="secondary"
+            leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => setOpen(true)}
+          >
+            {t('planning.contract.addRateChange')}
+          </Button>
+        )}
+      </div>
+
+      {sorted.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {sorted.map((p) => (
+            <li
+              key={p.id}
+              className="flex items-baseline justify-between gap-4 rounded-lg border border-border p-2"
+            >
+              <span className="text-ink">
+                {p.effective_from} · {p.annual_rate}%
+              </span>
+              <Badge tone="neutral">{tk(t, `planning.contract.source_${p.source}`)}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-subtle">{t('planning.contract.noRateHistory')}</p>
+      )}
+
+      {isVariable && sorted.length > 0 && (
+        <p className="text-xs text-ink-subtle">{t('planning.contract.rateChange.lastRateAssumption')}</p>
+      )}
+
+      {showAdd && (
+        <RateChangeModal
+          open={open}
+          onClose={() => setOpen(false)}
+          contractStartDate={debt.start_date}
+          existingEffectiveFroms={sorted.map((p) => p.effective_from)}
+          onSubmit={handleSubmit}
+        />
+      )}
+    </section>
+  )
+}
