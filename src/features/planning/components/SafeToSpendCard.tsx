@@ -12,7 +12,12 @@ import { useSafeToSpend } from '../useSafeToSpend'
 import type { Exclusion } from '../safeToSpend'
 
 function exclusionLabel(ex: Exclusion, t: TFunction): string {
-  const key = ex.reason === 'foreign_account' ? 'planning.safeToSpend.excludedAccount' : 'planning.safeToSpend.excludedBill'
+  const key =
+    ex.reason === 'foreign_account'
+      ? 'planning.safeToSpend.excludedAccount'
+      : ex.reason === 'foreign_debt'
+        ? 'planning.safeToSpend.excludedDebt'
+        : 'planning.safeToSpend.excludedBill'
   return `${tk(t, key).replace('{{currency}}', ex.currency)} (${ex.count})`
 }
 
@@ -118,6 +123,7 @@ export function SafeToSpendCard() {
               { key: 'availableBalance', display: money(r.availableBalance) },
               { key: 'budgetReserved', display: `− ${money(r.budgetReserved)}` },
               { key: 'billsUncovered', display: `− ${money(r.billsUncovered)}` },
+              { key: 'debtPayments', display: `− ${money(r.debtPaymentsDue)}` },
             ] as const
           ).map((row) => (
             <div key={row.key} className="flex items-center justify-between gap-4 py-2.5">

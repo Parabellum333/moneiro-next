@@ -23,6 +23,13 @@ import {
 } from './budgetService'
 import { archiveDebt, listDebts, upsertDebt } from './debtService'
 import type { DebtInput } from './debtService'
+import {
+  archiveDebtPayment,
+  listDebtPayments,
+  recordCardCharge,
+  recordDebtPayment,
+} from './debtPaymentService'
+import type { CardChargeInput, DebtPaymentInput } from './debtPaymentService'
 import type { RuleStatus } from './model'
 
 function usePlanningInvalidate() {
@@ -34,8 +41,10 @@ function usePlanningInvalidate() {
       'budget-periods',
       'budget-progress',
       'debts',
+      'debt-payments',
       'accounts',
       'transactions',
+      'savings',
     ]) {
       void queryClient.invalidateQueries({ queryKey: [key] })
     }
@@ -245,6 +254,41 @@ export function useArchiveDebt() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
     mutationFn: (id: string) => archiveDebt(id),
+    onSuccess: invalidate,
+  })
+}
+
+// --- Debt payments (Etapa 3C.2) ---------------------------------------------
+export function useDebtPayments() {
+  const household = useHousehold()
+  const id = household.data
+  return useQuery({
+    queryKey: ['debt-payments', id],
+    queryFn: () => listDebtPayments(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useRecordDebtPayment() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: DebtPaymentInput) => recordDebtPayment(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRecordCardCharge() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (input: CardChargeInput) => recordCardCharge(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useArchiveDebtPayment() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (paymentId: string) => archiveDebtPayment(paymentId),
     onSuccess: invalidate,
   })
 }

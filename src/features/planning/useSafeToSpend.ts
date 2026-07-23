@@ -3,6 +3,7 @@ import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useHousehold } from '@/features/finance/useFinance'
 import {
   todayISO,
+  useDebts,
   useEnsureHorizon,
   useOccurrences,
   useRecurringRules,
@@ -52,6 +53,7 @@ export function useSafeToSpend(): SafeToSpend {
   const accounts = useAccounts()
   const rules = useRecurringRules()
   const occurrences = useOccurrences()
+  const debts = useDebts()
   useEnsureHorizon(62)
 
   const base = profile.data?.base_currency ?? null
@@ -99,11 +101,23 @@ export function useSafeToSpend(): SafeToSpend {
     enabled: Boolean(household.data && base),
   })
 
+  // Scheduled debt instalments: a debt's next_payment_date + scheduled_payment,
+  // in the debt account's currency (extra payments are not obligations).
+  const accountById = new Map((accounts.data ?? []).map((a) => [a.id, a]))
+  const scheduledDebtPayments = (debts.data ?? []).flatMap((d) => {
+    const acc = accountById.get(d.account_id)
+    if (d.is_archived || !d.next_payment_date || !d.scheduled_payment || !acc || acc.is_archived) {
+      return []
+    }
+    return [{ due_date: d.next_payment_date, amount: d.scheduled_payment, currency: acc.currency }]
+  })
+
   const isLoading =
     !base ||
     accounts.isLoading ||
     rules.isLoading ||
     occurrences.isLoading ||
+    debts.isLoading ||
     reserves.isLoading
 
   const result =
@@ -126,6 +140,7 @@ export function useSafeToSpend(): SafeToSpend {
             amount: b.amount,
             currency: b.currency,
           })),
+          scheduledDebtPayments,
         })
       : undefined
 

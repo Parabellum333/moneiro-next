@@ -29,6 +29,14 @@ export interface RecurringBill {
   currency: string
 }
 
+export interface ScheduledDebtPayment {
+  /** The debt's next_payment_date. */
+  due_date: string // YYYY-MM-DD
+  /** The contractual instalment (scheduled_payment). */
+  amount: string
+  currency: string
+}
+
 export interface SafeToSpendInput {
   baseCurrency: string
   today: string // YYYY-MM-DD
@@ -38,9 +46,11 @@ export interface SafeToSpendInput {
   budgetReserves: BudgetReserveRow[]
   /** Open (planned/overdue) expense occurrences. */
   recurringBills: RecurringBill[]
+  /** Scheduled debt instalments due (next_payment_date + scheduled_payment). */
+  scheduledDebtPayments: ScheduledDebtPayment[]
 }
 
-export type ExclusionReason = 'foreign_account' | 'foreign_bill'
+export type ExclusionReason = 'foreign_account' | 'foreign_bill' | 'foreign_debt'
 
 export interface Exclusion {
   reason: ExclusionReason
@@ -52,6 +62,8 @@ export interface SafeToSpendResult {
   availableBalance: string
   budgetReserved: string
   billsUncovered: string
+  /** Scheduled debt instalments due within the horizon (base currency). */
+  debtPaymentsDue: string
   safeToSpend: string
   /** Positive shortfall when the raw result is negative; otherwise "0.0000". */
   deficit: string
@@ -139,8 +151,23 @@ export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
     billsUncovered += bigMax(sum - reserve, 0n) // only the excess beyond reserve
   }
 
-  // E. Result. Never invent a positive number: clamp to 0 and surface a deficit.
-  const raw = available - budgetReserved - billsUncovered
+  // E. Scheduled debt instalments due within the horizon (base currency only).
+  //    Only the contractual instalment is an obligation; extra payments are not,
+  //    and estimated interest is never counted as a spent expense. Once a
+  //    payment advances next_payment_date past the horizon it stops counting.
+  const foreignDebts = new Map<string, number>()
+  let debtPaymentsDue = 0n
+  for (const d of input.scheduledDebtPayments) {
+    if (d.due_date > horizonEnd) continue
+    if (d.currency !== base) {
+      tallyForeign(foreignDebts, d.currency)
+      continue
+    }
+    debtPaymentsDue += toMinorUnits(d.amount)
+  }
+
+  // F. Result. Never invent a positive number: clamp to 0 and surface a deficit.
+  const raw = available - budgetReserved - billsUncovered - debtPaymentsDue
   const safe = raw > 0n ? raw : 0n
   const deficit = raw < 0n ? -raw : 0n
 
@@ -155,12 +182,18 @@ export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
       currency,
       count,
     })),
+    ...[...foreignDebts].map(([currency, count]) => ({
+      reason: 'foreign_debt' as const,
+      currency,
+      count,
+    })),
   ]
 
   return {
     availableBalance: fromMinorUnits(available),
     budgetReserved: fromMinorUnits(budgetReserved),
     billsUncovered: fromMinorUnits(billsUncovered),
+    debtPaymentsDue: fromMinorUnits(debtPaymentsDue),
     safeToSpend: fromMinorUnits(safe),
     deficit: fromMinorUnits(deficit),
     horizonEnd,

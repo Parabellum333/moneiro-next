@@ -131,5 +131,36 @@ export interface DebtDetailView {
   promo_apr: string | null
   promo_end_date: string | null
   allows_extra_payment: boolean
+  // Payment engine (Etapa 3C.2)
+  last_payment_date: string | null
+  interest_basis: 'actual_365' | 'actual_360' | null
   is_archived: boolean
+}
+
+// --- Debt payments (Etapa 3C.2) ---------------------------------------------
+
+export const PAYMENT_KINDS = ['scheduled', 'extra', 'card_payment'] as const
+export type PaymentKind = (typeof PAYMENT_KINDS)[number]
+export type ChargeKind = 'interest' | 'fee'
+
+/** A recorded debt payment: principal + interest + fee, with its component
+ *  transactions. Money fields are decimal strings. */
+export interface DebtPaymentView {
+  id: string
+  debt_account_id: string
+  source_account_id: string
+  payment_kind: PaymentKind
+  payment_date: string
+  source_currency: string
+  total_source_amount: string
+  principal_source_amount: string
+  interest_source_amount: string
+  fee_source_amount: string
+  debt_currency: string
+  principal_debt_amount: string
+  transfer_exchange_rate: string | null
+  fulfills_scheduled_payment: boolean
+  notes: string | null
+  is_archived: boolean
+  created_at: string
 }

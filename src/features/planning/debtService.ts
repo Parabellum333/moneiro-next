@@ -15,7 +15,8 @@ const DEBT_SELECT =
   'due_day, statement_day, start_date, strategy, term_months, maturity_date, ' +
   'scheduled_payment::text, payment_frequency, next_payment_date, ' +
   'rate_reset_date, credit_limit::text, annual_fee::text, grace_period_days, ' +
-  'promo_apr::text, promo_end_date, allows_extra_payment, is_archived'
+  'promo_apr::text, promo_end_date, allows_extra_payment, ' +
+  'last_payment_date, interest_basis, is_archived'
 
 export interface DebtInput {
   accountId: string

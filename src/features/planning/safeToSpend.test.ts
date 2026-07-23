@@ -9,6 +9,7 @@ const base: SafeToSpendInput = {
   nextIncomeDueDate: '2026-07-31',
   budgetReserves: [],
   recurringBills: [],
+  scheduledDebtPayments: [],
 }
 
 const acct = (over: Partial<SafeToSpendInput['accounts'][number]>) => ({
@@ -159,6 +160,50 @@ describe('computeSafeToSpend', () => {
     })
     expect(r.safeToSpend).toBe('0.0000')
     expect(r.deficit).toBe('150.0000')
+  })
+
+  it('subtracts a scheduled debt instalment due within the horizon', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ balance: '1000' })],
+      scheduledDebtPayments: [{ due_date: '2026-07-20', amount: '300', currency: 'RON' }],
+    })
+    expect(r.debtPaymentsDue).toBe('300.0000')
+    expect(r.safeToSpend).toBe('700.0000')
+  })
+
+  it('ignores a debt instalment due after the horizon (no double count later)', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      nextIncomeDueDate: '2026-07-31',
+      accounts: [acct({ balance: '1000' })],
+      scheduledDebtPayments: [{ due_date: '2026-09-15', amount: '300', currency: 'RON' }],
+    })
+    expect(r.debtPaymentsDue).toBe('0.0000')
+    expect(r.safeToSpend).toBe('1000.0000')
+  })
+
+  it('excludes a foreign-currency debt instalment with a warning', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ balance: '1000' })],
+      scheduledDebtPayments: [{ due_date: '2026-07-20', amount: '80', currency: 'EUR' }],
+    })
+    expect(r.debtPaymentsDue).toBe('0.0000')
+    expect(r.exclusions).toContainEqual({ reason: 'foreign_debt', currency: 'EUR', count: 1 })
+  })
+
+  it('counts a debt instalment on top of bills without double counting', () => {
+    const r = computeSafeToSpend({
+      ...base,
+      accounts: [acct({ balance: '1000' })],
+      recurringBills: [{ category_id: null, due_date: '2026-07-18', amount: '100', currency: 'RON' }],
+      scheduledDebtPayments: [{ due_date: '2026-07-20', amount: '200', currency: 'RON' }],
+    })
+    // 1000 - 100 (bill) - 200 (instalment) = 700.
+    expect(r.billsUncovered).toBe('100.0000')
+    expect(r.debtPaymentsDue).toBe('200.0000')
+    expect(r.safeToSpend).toBe('700.0000')
   })
 
   it('only reserves budgets and counts bills within the horizon', () => {

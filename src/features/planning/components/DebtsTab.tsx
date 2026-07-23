@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Settings2, ArrowLeftRight } from 'lucide-react'
+import { CreditCard, Settings2, ArrowLeftRight, Plus, Receipt } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
-import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
-import { useDebts } from '../usePlanning'
+import type { AccountView } from '@/features/finance/model'
+import type { DebtPaymentView } from '../model'
+import { useDebtPayments, useDebts } from '../usePlanning'
 import { estimatePayoff, orderDebts } from '../debtPayoff'
 import { DebtFormModal } from './DebtFormModal'
+import { DebtPaymentModal } from './DebtPaymentModal'
+import type { PaymentIntent } from './DebtPaymentModal'
+import { CardChargeModal } from './CardChargeModal'
+import { DebtPaymentHistory } from './DebtPaymentHistory'
 
 /** Owed magnitude (positive) from a signed liability balance. */
 function owedFromBalance(balance: string): string {
@@ -20,14 +25,26 @@ export function DebtsTab() {
   const { t, i18n } = useTranslation()
   const accounts = useAccounts()
   const debts = useDebts()
+  const payments = useDebtPayments()
 
   const [configFor, setConfigFor] = useState<string | null>(null)
-  const [payTo, setPayTo] = useState<string | null>(null)
+  const [payFor, setPayFor] = useState<{ account: AccountView; intent: PaymentIntent } | null>(null)
+  const [chargeFor, setChargeFor] = useState<AccountView | null>(null)
 
   const liabilityAccounts = (accounts.data ?? []).filter((a) => a.is_liability && !a.is_archived)
-  const debtByAccount = new Map((debts.data ?? []).filter((d) => !d.is_archived).map((d) => [d.account_id, d]))
+  const debtByAccount = new Map(
+    (debts.data ?? []).filter((d) => !d.is_archived).map((d) => [d.account_id, d]),
+  )
+  const paymentsByAccount = useMemo(() => {
+    const map = new Map<string, DebtPaymentView[]>()
+    for (const p of payments.data ?? []) {
+      const list = map.get(p.debt_account_id) ?? []
+      list.push(p)
+      map.set(p.debt_account_id, list)
+    }
+    return map
+  }, [payments.data])
 
-  // Deterministic strategy order (uses the first debt's chosen strategy).
   const orderedIds = useMemo(() => {
     const withDebt = liabilityAccounts.filter((a) => debtByAccount.has(a.id))
     const strategy = (debts.data ?? []).find((d) => d.strategy)?.strategy ?? 'minimum'
@@ -62,11 +79,7 @@ export function DebtsTab() {
             const payoff = debt && debt.min_payment
               ? estimatePayoff({ owed, apr: debt.apr, monthlyPayment: debt.min_payment })
               : null
-            // Etapa 3C.1 limit: a plain transfer wrongly reduces the whole
-            // balance by the payment. It is only shown for cards and 0% loans;
-            // splitting principal/interest/fee arrives in Etapa 3C.2.
-            const interestBearingLoan =
-              account.type !== 'card' && toMinorUnits(debt?.apr ?? '0') > 0n
+            const isCard = account.type === 'card'
             return (
               <li key={account.id}>
                 <Card elevation="plain" className="flex flex-col gap-4 p-4">
@@ -78,21 +91,31 @@ export function DebtsTab() {
                         {debt ? ` · ${t('planning.debt.apr')} ${debt.apr}` : ''}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => setConfigFor(account.id)}>
                         {debt ? t('planning.debt.edit') : t('planning.debt.configure')}
                       </Button>
-                      {!interestBearingLoan && (
-                        <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayTo(account.id)}>
-                          {t('planning.debt.pay')}
-                        </Button>
+                      {isCard ? (
+                        <>
+                          <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'card' })}>
+                            {t('planning.debt.pay')}
+                          </Button>
+                          <Button variant="secondary" leadingIcon={<Receipt className="h-5 w-5" aria-hidden="true" />} onClick={() => setChargeFor(account)}>
+                            {t('planning.debtPay.recordChargeShort')}
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'scheduled' })}>
+                            {t('planning.debtPay.payScheduled')}
+                          </Button>
+                          <Button variant="secondary" leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'extra' })}>
+                            {t('planning.debtPay.payExtra')}
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>
-
-                  {interestBearingLoan && (
-                    <p className="text-sm text-ink-subtle">{t('planning.debt.payLater')}</p>
-                  )}
 
                   {debt && debt.strategy && (
                     <Badge tone="neutral">{tk(t, `planning.debt.strategy${debt.strategy[0]!.toUpperCase()}${debt.strategy.slice(1)}`)}</Badge>
@@ -117,6 +140,14 @@ export function DebtsTab() {
                       ))}
                     </div>
                   )}
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-ink">{t('planning.debtPay.historyTitle')}</span>
+                    <DebtPaymentHistory
+                      payments={paymentsByAccount.get(account.id) ?? []}
+                      currency={account.currency}
+                    />
+                  </div>
                 </Card>
               </li>
             )
@@ -127,12 +158,19 @@ export function DebtsTab() {
       {configFor && (
         <DebtFormModal open onClose={() => setConfigFor(null)} accountId={configFor} debt={debtByAccount.get(configFor) ?? null} />
       )}
-      <TransferFormModal
-        open={payTo !== null}
-        onClose={() => setPayTo(null)}
-        accounts={(accounts.data ?? []).filter((a) => !a.is_archived)}
-        defaultToAccountId={payTo ?? undefined}
-      />
+      {payFor && (
+        <DebtPaymentModal
+          open
+          onClose={() => setPayFor(null)}
+          account={payFor.account}
+          debt={debtByAccount.get(payFor.account.id) ?? null}
+          accounts={(accounts.data ?? []).filter((a) => !a.is_archived)}
+          intent={payFor.intent}
+        />
+      )}
+      {chargeFor && (
+        <CardChargeModal open onClose={() => setChargeFor(null)} account={chargeFor} />
+      )}
     </div>
   )
 }

@@ -259,8 +259,10 @@ export type Database = {
           household_id: string
           id: string
           initial_principal: number | null
+          interest_basis: string | null
           interest_rate_type: string | null
           is_archived: boolean
+          last_payment_date: string | null
           maturity_date: string | null
           min_payment: number | null
           min_payment_floor: number | null
@@ -292,8 +294,10 @@ export type Database = {
           household_id: string
           id?: string
           initial_principal?: number | null
+          interest_basis?: string | null
           interest_rate_type?: string | null
           is_archived?: boolean
+          last_payment_date?: string | null
           maturity_date?: string | null
           min_payment?: number | null
           min_payment_floor?: number | null
@@ -325,8 +329,10 @@ export type Database = {
           household_id?: string
           id?: string
           initial_principal?: number | null
+          interest_basis?: string | null
           interest_rate_type?: string | null
           is_archived?: boolean
+          last_payment_date?: string | null
           maturity_date?: string | null
           min_payment?: number | null
           min_payment_floor?: number | null
@@ -379,6 +385,192 @@ export type Database = {
             columns: ["household_id"]
             isOneToOne: false
             referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      debt_payments: {
+        Row: {
+          advanced_next_payment_date: string | null
+          client_request_id: string
+          created_at: string
+          debt_account_id: string
+          debt_currency: string
+          debt_detail_id: string
+          fee_source_amount: number
+          fee_transaction_id: string | null
+          fulfills_scheduled_payment: boolean
+          household_id: string
+          id: string
+          interest_source_amount: number
+          interest_transaction_id: string | null
+          is_archived: boolean
+          notes: string | null
+          payment_date: string
+          payment_kind: string
+          previous_next_payment_date: string | null
+          principal_debt_amount: number
+          principal_source_amount: number
+          principal_transaction_id: string
+          source_account_id: string
+          source_currency: string
+          total_source_amount: number
+          transfer_exchange_rate: number | null
+          updated_at: string
+        }
+        Insert: {
+          advanced_next_payment_date?: string | null
+          client_request_id: string
+          created_at?: string
+          debt_account_id: string
+          debt_currency: string
+          debt_detail_id: string
+          fee_source_amount?: number
+          fee_transaction_id?: string | null
+          fulfills_scheduled_payment?: boolean
+          household_id: string
+          id?: string
+          interest_source_amount?: number
+          interest_transaction_id?: string | null
+          is_archived?: boolean
+          notes?: string | null
+          payment_date: string
+          payment_kind: string
+          previous_next_payment_date?: string | null
+          principal_debt_amount: number
+          principal_source_amount: number
+          principal_transaction_id: string
+          source_account_id: string
+          source_currency: string
+          total_source_amount: number
+          transfer_exchange_rate?: number | null
+          updated_at?: string
+        }
+        Update: {
+          advanced_next_payment_date?: string | null
+          client_request_id?: string
+          created_at?: string
+          debt_account_id?: string
+          debt_currency?: string
+          debt_detail_id?: string
+          fee_source_amount?: number
+          fee_transaction_id?: string | null
+          fulfills_scheduled_payment?: boolean
+          household_id?: string
+          id?: string
+          interest_source_amount?: number
+          interest_transaction_id?: string | null
+          is_archived?: boolean
+          notes?: string | null
+          payment_date?: string
+          payment_kind?: string
+          previous_next_payment_date?: string | null
+          principal_debt_amount?: number
+          principal_source_amount?: number
+          principal_transaction_id?: string
+          source_account_id?: string
+          source_currency?: string
+          total_source_amount?: number
+          transfer_exchange_rate?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "debt_payments_debt_account_id_fkey"
+            columns: ["debt_account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_debt_account_id_fkey"
+            columns: ["debt_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_debt_detail_id_fkey"
+            columns: ["debt_detail_id"]
+            isOneToOne: false
+            referencedRelation: "debt_details"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_fee_transaction_id_fkey"
+            columns: ["fee_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_interest_transaction_id_fkey"
+            columns: ["interest_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_principal_transaction_id_fkey"
+            columns: ["principal_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_principal_txn_same_household"
+            columns: ["principal_transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_same_household_debt"
+            columns: ["debt_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_same_household_debt"
+            columns: ["debt_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_same_household_source"
+            columns: ["source_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_same_household_source"
+            columns: ["source_account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_source_account_id_fkey"
+            columns: ["source_account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "debt_payments_source_account_id_fkey"
+            columns: ["source_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -876,6 +1068,7 @@ export type Database = {
           base_amount: number | null
           base_currency: string | null
           category_id: string | null
+          client_request_id: string | null
           created_at: string
           currency: string
           description: string | null
@@ -900,6 +1093,7 @@ export type Database = {
           base_amount?: number | null
           base_currency?: string | null
           category_id?: string | null
+          client_request_id?: string | null
           created_at?: string
           currency: string
           description?: string | null
@@ -924,6 +1118,7 @@ export type Database = {
           base_amount?: number | null
           base_currency?: string | null
           category_id?: string | null
+          client_request_id?: string | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -1127,6 +1322,14 @@ export type Database = {
       }
     }
     Functions: {
+      advance_debt_due: {
+        Args: { p_date: string; p_freq: string }
+        Returns: string
+      }
+      archive_debt_payment: {
+        Args: { p_payment_id: string }
+        Returns: undefined
+      }
       create_account_with_debt: {
         Args: {
           p_allows_extra_payment?: boolean
@@ -1198,6 +1401,35 @@ export type Database = {
       mark_occurrence_skipped: {
         Args: { p_occurrence: string }
         Returns: undefined
+      }
+      record_card_charge: {
+        Args: {
+          p_amount: string
+          p_card_account_id: string
+          p_charge_date: string
+          p_charge_kind: string
+          p_client_request_id: string
+          p_notes?: string
+        }
+        Returns: string
+      }
+      record_debt_payment: {
+        Args: {
+          p_client_request_id: string
+          p_debt_account_id: string
+          p_fee_source_amount: string
+          p_fulfills_scheduled_payment?: boolean
+          p_interest_source_amount: string
+          p_notes?: string
+          p_payment_date: string
+          p_payment_kind: string
+          p_principal_debt_amount: string
+          p_principal_source_amount: string
+          p_source_account_id: string
+          p_total_source_amount: string
+          p_transfer_exchange_rate?: string
+        }
+        Returns: string
       }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
       update_account_with_debt: {
@@ -1411,6 +1643,8 @@ export type DebtDetailRow = Tbl['debt_details']['Row']
 export type DebtDetailInsert = Tbl['debt_details']['Insert']
 export type SavingsDetailRow = Tbl['savings_details']['Row']
 export type SavingsDetailInsert = Tbl['savings_details']['Insert']
+export type DebtPaymentRow = Tbl['debt_payments']['Row']
+export type DebtPaymentInsert = Tbl['debt_payments']['Insert']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {
