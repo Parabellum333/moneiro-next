@@ -23,7 +23,7 @@ import type { ParsedStatement } from '../parsers/types'
 import { buildImportLines } from '../importBuild'
 import { CsvMappingForm } from '../components/CsvMappingForm'
 
-type Step = 'file' | 'map' | 'preview'
+type Step = 'file' | 'map' | 'preview' | 'confirm'
 
 const DEFAULT_MAPPING: CsvMapping = {
   hasHeader: true,
@@ -51,9 +51,15 @@ export function StatementImportPage() {
   const [accountId, setAccountId] = useState(preselectedAccount ?? '')
   const [step, setStep] = useState<Step>('file')
   const [mapping, setMapping] = useState<CsvMapping>(DEFAULT_MAPPING)
+  const [appliedProfileName, setAppliedProfileName] = useState<string | null>(null)
   const [committing, setCommitting] = useState(false)
   const [commitError, setCommitError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Stable per (file, account) so a retry never creates a duplicate import.
+  const reqIdRef = useRef<{ key: string; id: string } | null>(null)
+  const reqKey = `${file.state.status === 'ready' ? file.state.hash : ''}:${accountId}`
+  if (reqIdRef.current?.key !== reqKey) reqIdRef.current = { key: reqKey, id: crypto.randomUUID() }
+  const clientRequestId = reqIdRef.current.id
 
   const accountList = (accounts.data ?? []).filter((a) => !a.is_archived)
   const account = accountList.find((a) => a.id === accountId) ?? null
@@ -119,6 +125,7 @@ export function StatementImportPage() {
         openingBalance: parsed.meta.openingBalance,
         closingBalance: parsed.meta.closingBalance,
         importedBy: user.id,
+        clientRequestId,
       })
       const build = buildImportLines(parsed, {
         householdId: household.data,
@@ -236,6 +243,8 @@ export function StatementImportPage() {
           delimiter={file.state.delimiter ?? ','}
           mapping={mapping}
           onChange={setMapping}
+          accountId={accountId || null}
+          onProfileApplied={setAppliedProfileName}
           onBack={() => setStep('file')}
           onNext={() => setStep('preview')}
         />
@@ -269,19 +278,71 @@ export function StatementImportPage() {
             </div>
           )}
 
-          {commitError && <Alert tone="danger">{commitError}</Alert>}
           {dedup.newLines.length === 0 && <Alert tone="info">{t('reconciliation.preview.noNew')}</Alert>}
 
+          {/* Step 3 (preview) never writes to the server — it only continues. */}
           <div className="flex items-center justify-between">
             <Button variant="secondary" onClick={() => setStep(file.state.status === 'ready' && file.state.format === 'csv' ? 'map' : 'file')}>
               {t('reconciliation.wizard.back')}
             </Button>
-            <Button onClick={commit} loading={committing} disabled={dedup.newLines.length === 0 || committing}>
-              {t('reconciliation.commit.import')}
+            <Button onClick={() => setStep('confirm')} disabled={dedup.newLines.length === 0}>
+              {t('reconciliation.wizard.next')}
             </Button>
           </div>
         </Card>
       )}
+
+      {step === 'confirm' && parsed && dedup && account && (
+        <Card elevation="plain" className="flex flex-col gap-4 p-4">
+          <h2 className="text-lg font-semibold text-ink">{t('reconciliation.confirm.title')}</h2>
+
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <SummaryRow label={t('reconciliation.confirm.account')} value={account.name} />
+            <SummaryRow label={t('reconciliation.confirm.format')} value={file.state.status === 'ready' ? file.state.format.toUpperCase() : ''} />
+            <SummaryRow label={t('reconciliation.confirm.currency')} value={account.currency} />
+            <SummaryRow
+              label={t('reconciliation.confirm.period')}
+              value={parsed.meta.periodStart || parsed.meta.periodEnd ? `${parsed.meta.periodStart ?? '—'} → ${parsed.meta.periodEnd ?? '—'}` : '—'}
+            />
+            <SummaryRow label={t('reconciliation.confirm.opening')} value={parsed.meta.openingBalance != null ? money(parsed.meta.openingBalance) : '—'} />
+            <SummaryRow label={t('reconciliation.confirm.closing')} value={parsed.meta.closingBalance != null ? money(parsed.meta.closingBalance) : '—'} />
+            <SummaryRow label={t('reconciliation.confirm.totalLines')} value={String(parsed.lines.length + parsed.errors.length)} />
+            <SummaryRow label={t('reconciliation.confirm.validLines')} value={String(parsed.lines.length)} />
+            <SummaryRow label={t('reconciliation.confirm.duplicates')} value={String(dedup.duplicateCount)} />
+            <SummaryRow label={t('reconciliation.confirm.invalidLines')} value={String(parsed.errors.length)} />
+            <SummaryRow label={t('reconciliation.confirm.willImport')} value={String(dedup.newLines.length)} strong />
+            <SummaryRow label={t('reconciliation.confirm.profile')} value={appliedProfileName ?? t('reconciliation.confirm.noProfile')} />
+          </dl>
+
+          {parsed.errors.length > 0 && (
+            <Alert tone="warning">{t('reconciliation.confirm.warnings')}: {parsed.errors.length}</Alert>
+          )}
+          {hashCheck.data && hashCheck.data.length > 0 && (
+            <Alert tone="warning">{t('reconciliation.wizard.repeatWarning')}</Alert>
+          )}
+          <Alert tone="info">{t('reconciliation.confirm.rawNotUploaded')}</Alert>
+
+          {commitError && <Alert tone="danger">{commitError}</Alert>}
+
+          <div className="flex items-center justify-between">
+            <Button variant="secondary" onClick={() => setStep('preview')} disabled={committing}>
+              {t('reconciliation.confirm.back')}
+            </Button>
+            <Button onClick={commit} loading={committing} disabled={dedup.newLines.length === 0 || committing}>
+              {commitError ? t('reconciliation.confirm.retry') : t('reconciliation.confirm.confirm')}
+            </Button>
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function SummaryRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-2">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={'text-right ' + (strong ? 'font-semibold text-ink' : 'text-ink')}>{value}</dd>
     </div>
   )
 }
@@ -292,6 +353,7 @@ function Stepper({ current, isCsv }: { current: Step; isCsv: boolean }) {
     { key: 'file', label: t('reconciliation.wizard.stepFile') },
     ...(isCsv ? [{ key: 'map' as Step, label: t('reconciliation.wizard.stepMap') }] : []),
     { key: 'preview', label: t('reconciliation.wizard.stepPreview') },
+    { key: 'confirm', label: t('reconciliation.wizard.stepConfirm') },
   ]
   const currentIdx = steps.findIndex((s) => s.key === current)
   return (

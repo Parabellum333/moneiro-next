@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Save, Trash2 } from 'lucide-react'
-import { Button, Card, Checkbox, Input, Select } from '@/components/ui'
+import { Archive, Check, Pencil, Save } from 'lucide-react'
+import { Alert, Button, Card, Checkbox, Input, Select } from '@/components/ui'
+import { useHousehold } from '@/features/finance/useFinance'
 import { parseCsvRows } from '../parsers/csv'
 import type { CsvMapping, Delimiter, SignMode } from '../parsers/csv'
 import { COMMON_DATE_FORMATS } from '../parsers/dates'
-import { deleteProfile, loadProfiles, saveProfile } from '../mappingProfiles'
-import type { MappingProfile } from '../mappingProfiles'
+import { mappingToProfileConfig, profileToMapping } from '../profileMapping'
+import { useArchiveProfile, useCreateProfile, useImportProfiles, useUpdateProfile } from '../useProfiles'
+import { SyncProfilesCard } from './SyncProfilesCard'
 
 /**
  * Interactive CSV column mapping. The user confirms the delimiter, header,
  * date/number formats, sign convention and what each column means. The debit/
- * credit meaning is never assumed. Mappings can be saved as local profiles.
+ * credit meaning is never assumed. Mappings can be saved as synced profiles
+ * (stored in the account, available on all devices).
  */
 
 interface Props {
@@ -19,6 +22,8 @@ interface Props {
   delimiter: Delimiter
   mapping: CsvMapping
   onChange: (m: CsvMapping) => void
+  accountId: string | null
+  onProfileApplied: (name: string | null) => void
   onBack: () => void
   onNext: () => void
 }
@@ -39,17 +44,50 @@ const COL_LABEL: Record<ColKey, string> = {
   currency: 'reconciliation.csv.colCurrency',
 }
 
-export function CsvMappingForm({ text, delimiter, mapping, onChange, onBack, onNext }: Props) {
+export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, onProfileApplied, onBack, onNext }: Props) {
   const { t } = useTranslation()
-  const [profiles, setProfiles] = useState<MappingProfile[]>([])
+  const household = useHousehold()
+  const profiles = useImportProfiles()
+  const createProfile = useCreateProfile()
+  const updateProfile = useUpdateProfile()
+  const archiveProfile = useArchiveProfile()
   const [profileName, setProfileName] = useState('')
-
-  useEffect(() => setProfiles(loadProfiles()), [])
+  const [institution, setInstitution] = useState('')
+  const [forThisAccount, setForThisAccount] = useState(false)
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
+  const [profileError, setProfileError] = useState<string | null>(null)
 
   const activeDelim = mapping.delimiter ?? delimiter
   const rows = useMemo(() => parseCsvRows(text, activeDelim), [text, activeDelim])
   const colCount = rows.reduce((max, r) => Math.max(max, r.length), 0)
   const sampleRows = mapping.hasHeader ? rows.slice(1, 4) : rows.slice(0, 3)
+  const headerRow = mapping.hasHeader ? rows[0] ?? [] : []
+
+  const applyProfile = (id: string) => {
+    const p = (profiles.data ?? []).find((x) => x.id === id)
+    if (!p) return
+    onChange(profileToMapping(p.config, headerRow))
+    onProfileApplied(p.name)
+  }
+
+  const saveProfile = async () => {
+    if (profileName.trim() === '' || !household.data) return
+    setProfileError(null)
+    try {
+      await createProfile.mutateAsync({
+        householdId: household.data,
+        name: profileName.trim(),
+        institutionName: institution.trim() || null,
+        accountId: forThisAccount ? accountId : null,
+        config: mappingToProfileConfig(mapping, headerRow),
+      })
+      setProfileName('')
+      setInstitution('')
+      onProfileApplied(profileName.trim())
+    } catch {
+      setProfileError(t('reconciliation.errors.generic'))
+    }
+  }
 
   const colOptions = useMemo(() => {
     const header = mapping.hasHeader ? rows[0] ?? [] : []
@@ -175,53 +213,87 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, onBack, onN
         </div>
       </section>
 
-      {/* Profiles */}
-      <section className="flex flex-col gap-2 rounded-md bg-surface-muted p-3">
-        <span className="text-sm font-medium text-ink">{t('reconciliation.csv.profile')}</span>
-        {profiles.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {profiles.map((p) => (
-              <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs">
-                <button
-                  type="button"
-                  className="min-h-touch font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  onClick={() => onChange({ ...p.mapping })}
-                >
-                  {p.name}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('reconciliation.csv.profileDelete')}
-                  className="text-ink-subtle hover:text-danger"
-                  onClick={() => setProfiles(deleteProfile(p.id))}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-[12rem] flex-1">
-            <Input
-              label={t('reconciliation.csv.profileName')}
-              value={profileName}
-              onChange={(e) => setProfileName(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="secondary"
-            leadingIcon={<Save className="h-4 w-4" aria-hidden="true" />}
-            disabled={profileName.trim() === ''}
-            onClick={() => {
-              setProfiles(saveProfile(profileName.trim(), mapping))
-              setProfileName('')
-            }}
-          >
-            {t('reconciliation.csv.profileSave')}
-          </Button>
+      {/* Profiles (synced to the account) */}
+      <SyncProfilesCard />
+      <section className="flex flex-col gap-3 rounded-md bg-surface-muted p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-ink">{t('reconciliation.csv.profile')}</span>
+          <span className="text-xs text-ink-subtle">{t('reconciliation.csv.profileAllDevices')}</span>
         </div>
-        <p className="text-xs text-ink-subtle">{t('reconciliation.csv.profileHint')}</p>
+
+        {(profiles.data ?? []).length === 0 ? (
+          <p className="text-xs text-ink-subtle">{t('reconciliation.csv.profileEmpty')}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {(profiles.data ?? []).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface px-2 py-1.5">
+                {renaming?.id === p.id ? (
+                  <div className="flex flex-1 items-center gap-2">
+                    <input
+                      className="min-h-touch flex-1 rounded-md border border-border bg-surface px-2 text-sm"
+                      value={renaming.name}
+                      aria-label={t('reconciliation.csv.profileRenamePrompt')}
+                      onChange={(e) => setRenaming({ id: p.id, name: e.target.value })}
+                    />
+                    <Button
+                      variant="ghost"
+                      leadingIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => {
+                        if (renaming.name.trim()) updateProfile.mutate({ id: p.id, name: renaming.name.trim() })
+                        setRenaming(null)
+                      }}
+                    >
+                      {t('common.save')}
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="min-h-touch flex-1 text-left text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      onClick={() => applyProfile(p.id)}
+                    >
+                      {p.name}
+                      {p.institutionName ? <span className="ml-1 text-xs font-normal text-ink-subtle">· {p.institutionName}</span> : null}
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" onClick={() => applyProfile(p.id)}>{t('reconciliation.csv.profileUse')}</Button>
+                      <Button variant="ghost" leadingIcon={<Pencil className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation.csv.profileRename')} onClick={() => setRenaming({ id: p.id, name: p.name })}>
+                        {t('reconciliation.csv.profileRename')}
+                      </Button>
+                      <Button variant="ghost" leadingIcon={<Archive className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation.csv.profileArchive')} onClick={() => archiveProfile.mutate(p.id)}>
+                        {t('reconciliation.csv.profileArchive')}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {profileError && <Alert tone="danger">{profileError}</Alert>}
+        <div className="flex flex-col gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input label={t('reconciliation.csv.profileName')} value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+            <Input label={t('reconciliation.csv.profileInstitution')} value={institution} onChange={(e) => setInstitution(e.target.value)} />
+          </div>
+          {accountId && (
+            <Checkbox label={t('reconciliation.csv.profileForAccount')} checked={forThisAccount} onChange={(e) => setForThisAccount(e.target.checked)} />
+          )}
+          <div>
+            <Button
+              variant="secondary"
+              leadingIcon={<Save className="h-4 w-4" aria-hidden="true" />}
+              disabled={profileName.trim() === '' || createProfile.isPending}
+              loading={createProfile.isPending}
+              onClick={saveProfile}
+            >
+              {t('reconciliation.csv.profileSave')}
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs text-ink-subtle">{t('reconciliation.csv.profileSyncedHint')}</p>
       </section>
 
       <div className="flex items-center justify-between">

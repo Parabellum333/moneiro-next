@@ -37,10 +37,15 @@ export interface CreateImportInput {
   openingBalance: string | null
   closingBalance: string | null
   importedBy: string
+  /** Stable per import attempt so a retry does not create a duplicate import. */
+  clientRequestId: string
 }
 
+/** Creates the import row idempotently: a retry with the same clientRequestId
+ *  returns the already-created import instead of inserting a duplicate. */
 export async function createImport(input: CreateImportInput): Promise<string> {
-  const { data, error } = await getSupabaseClient()
+  const client = getSupabaseClient()
+  const { data, error } = await client
     .from('bank_statement_imports')
     .insert({
       household_id: input.householdId,
@@ -54,11 +59,22 @@ export async function createImport(input: CreateImportInput): Promise<string> {
       statement_opening_balance: input.openingBalance,
       statement_closing_balance: input.closingBalance,
       imported_by: input.importedBy,
-      client_request_id: crypto.randomUUID(),
+      client_request_id: input.clientRequestId,
     } as unknown as BankStatementImportInsert)
     .select('id')
     .single()
-  if (error) throw error
+  if (error) {
+    // Unique violation on client_request_id → the import already exists (retry).
+    if ((error as { code?: string }).code === '23505') {
+      const existing = await client
+        .from('bank_statement_imports')
+        .select('id')
+        .eq('client_request_id', input.clientRequestId)
+        .single()
+      if (existing.data) return (existing.data as { id: string }).id
+    }
+    throw error
+  }
   return (data as { id: string }).id
 }
 
@@ -216,6 +232,29 @@ export async function confirmMatch(matchId: string): Promise<void> {
 
 export async function unconfirmMatch(matchId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('unconfirm_statement_match', { p_match_id: matchId })
+  if (error) throw error
+}
+
+export interface AllocationInput {
+  transactionId: string
+  allocatedAmount: string
+}
+
+/** Atomically replaces a line's confirmed allocations across transactions.
+ *  Validation + writes happen in one DB transaction (no partial state). */
+export async function confirmAllocations(
+  lineId: string,
+  allocations: AllocationInput[],
+  clientRequestId: string,
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('confirm_statement_allocations', {
+    p_line_id: lineId,
+    p_allocations: allocations.map((a) => ({
+      transaction_id: a.transactionId,
+      allocated_amount: a.allocatedAmount,
+    })),
+    p_client_request_id: clientRequestId,
+  })
   if (error) throw error
 }
 

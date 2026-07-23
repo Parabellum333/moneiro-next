@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Plus, Undo2, X } from 'lucide-react'
-import { Badge, Button } from '@/components/ui'
+import { Check, Plus, Split, Undo2, X } from 'lucide-react'
+import { Alert, Badge, Button } from '@/components/ui'
 import { formatMoney } from '@/features/finance/money'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import type { BankStatementLineRow, StatementMatchRow } from '@/lib/supabase/database.types'
@@ -10,9 +10,10 @@ import { suggestMatches } from '../domain/statementMatchingEngine'
 import type { MatchCandidate } from '../domain/statementMatchingEngine'
 import { describeSign } from '../parsers/normalize'
 import { lineToMatchLine } from '../reconMatching'
-import { useConfirmMatch, useProposeMatch, useRestoreLine, useUnconfirmMatch } from '../useReconciliation'
+import { useConfirmAllocations, useConfirmMatch, useProposeMatch, useRestoreLine, useUnconfirmMatch } from '../useReconciliation'
 import { CreateFromLineModal } from './CreateFromLineModal'
 import { IgnoreLineModal } from './IgnoreLineModal'
+import { AllocationEditorModal } from './AllocationEditorModal'
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   unmatched: 'neutral',
@@ -41,21 +42,29 @@ interface Props {
   matchesForLine: StatementMatchRow[]
   txLabel: (id: string) => string
   householdId: string
+  /** True once the line's reconciliation is completed → read-only. */
+  locked?: boolean
 }
 
-export function StatementLineItem({ line, account, accounts, categories, candidates, matchesForLine, txLabel, householdId }: Props) {
+export function StatementLineItem({ line, account, accounts, categories, candidates, matchesForLine, txLabel, householdId, locked = false }: Props) {
   const { t, i18n } = useTranslation()
   const propose = useProposeMatch()
   const confirm = useConfirmMatch()
   const unconfirm = useUnconfirmMatch()
   const restore = useRestoreLine()
+  const confirmAllocations = useConfirmAllocations()
   const [createOpen, setCreateOpen] = useState(false)
   const [ignoreOpen, setIgnoreOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false)
 
   const result = suggestMatches(lineToMatchLine(line), candidates)
   const suggestions = result.suggestions.slice(0, 3)
   const confirmedMatches = matchesForLine.filter((m) => m.status === 'confirmed')
+  const initialAllocations = confirmedMatches.map((m) => ({ transactionId: m.transaction_id, amount: String(m.allocated_amount) }))
   const isResolved = line.status === 'matched' || line.status === 'created' || line.status === 'ignored'
+
+  const backToSuggestions = () =>
+    confirmAllocations.mutate({ lineId: line.id, allocations: [], clientRequestId: crypto.randomUUID() })
   const sign = describeSign(String(line.balance_delta), account?.is_liability ? 'liability' : 'asset')
   const money = formatMoney(String(line.balance_delta), line.currency, i18n.language)
 
@@ -90,26 +99,41 @@ export function StatementLineItem({ line, account, accounts, categories, candida
         </div>
       </div>
 
-      {/* Confirmed matches */}
+      {/* Confirmed matches / allocations */}
       {confirmedMatches.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-2 text-sm">
+        <div className="flex flex-col gap-2 rounded-md bg-surface-muted p-2 text-sm">
           {confirmedMatches.map((m) => (
             <div key={m.id} className="flex items-center justify-between gap-2">
               <span className="truncate text-ink">
                 {t('reconciliation.detail.matchedTo')}: {txLabel(m.transaction_id)}
+                {confirmedMatches.length > 1 && <span className="ml-1 text-xs text-ink-muted">({formatMoney(String(m.allocated_amount), line.currency, i18n.language)})</span>}
               </span>
-              {line.status === 'matched' && (
+              {!locked && line.status !== 'created' && (
                 <Button variant="ghost" leadingIcon={<Undo2 className="h-4 w-4" aria-hidden="true" />} onClick={() => unconfirm.mutate(m.id)}>
                   {t('reconciliation.detail.unconfirm')}
                 </Button>
               )}
             </div>
           ))}
+          {locked ? (
+            <Alert tone="info">{t('reconciliation.detail.completedReadonly')}</Alert>
+          ) : (
+            line.status !== 'created' && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" leadingIcon={<Split className="h-4 w-4" aria-hidden="true" />} onClick={() => setSplitOpen(true)}>
+                  {t('reconciliation.detail.editAllocation')}
+                </Button>
+                <Button variant="ghost" leadingIcon={<Undo2 className="h-4 w-4" aria-hidden="true" />} onClick={backToSuggestions} loading={confirmAllocations.isPending}>
+                  {t('reconciliation.detail.backToSuggestions')}
+                </Button>
+              </div>
+            )
+          )}
         </div>
       )}
 
       {/* Suggestions for still-open lines */}
-      {!isResolved && suggestions.length > 0 && (
+      {!isResolved && !locked && suggestions.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-ink-muted">{t('reconciliation.detail.suggestions')}</span>
           {suggestions.map((s) => (
@@ -138,17 +162,20 @@ export function StatementLineItem({ line, account, accounts, categories, candida
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-2">
-        {!isResolved && (
+        {!isResolved && !locked && (
           <>
             <Button variant="secondary" leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setCreateOpen(true)}>
               {t('reconciliation.detail.create')}
+            </Button>
+            <Button variant="secondary" leadingIcon={<Split className="h-4 w-4" aria-hidden="true" />} onClick={() => setSplitOpen(true)}>
+              {t('reconciliation.detail.split')}
             </Button>
             <Button variant="ghost" leadingIcon={<X className="h-4 w-4" aria-hidden="true" />} onClick={() => setIgnoreOpen(true)}>
               {t('reconciliation.detail.ignore')}
             </Button>
           </>
         )}
-        {line.status === 'ignored' && (
+        {line.status === 'ignored' && !locked && (
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             {line.ignored_reason && <span className="text-xs text-ink-muted">{t('reconciliation.detail.ignoredReason')}: {line.ignored_reason}</span>}
             <Button variant="ghost" leadingIcon={<Undo2 className="h-4 w-4" aria-hidden="true" />} onClick={() => restore.mutate(line.id)}>
@@ -157,6 +184,14 @@ export function StatementLineItem({ line, account, accounts, categories, candida
           </div>
         )}
       </div>
+
+      <AllocationEditorModal
+        open={splitOpen}
+        onClose={() => setSplitOpen(false)}
+        line={line}
+        candidates={candidates}
+        initialAllocations={initialAllocations}
+      />
 
       <CreateFromLineModal open={createOpen} onClose={() => setCreateOpen(false)} line={line} account={account} accounts={accounts} categories={categories} />
       <IgnoreLineModal open={ignoreOpen} onClose={() => setIgnoreOpen(false)} lineId={line.id} />

@@ -5,6 +5,7 @@ import { ArrowLeft, Scale } from 'lucide-react'
 import { Alert, Badge, Button, Input, Skeleton } from '@/components/ui'
 import { useAccounts, useCategories, useHousehold, useTransactions } from '@/features/finance/useFinance'
 import {
+  useReconciliations,
   useStatementImports,
   useStatementLines,
   useStatementMatches,
@@ -28,12 +29,22 @@ export function StatementImportDetailPage() {
   const transactions = useTransactions()
   const accounts = useAccounts()
   const categories = useCategories()
+  const reconciliations = useReconciliations()
 
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
 
   const imp = (imports.data ?? []).find((i) => i.id === importId) ?? null
   const account = imp ? (accounts.data ?? []).find((a) => a.id === imp.account_id) ?? null : null
+
+  // The import is read-only once a completed reconciliation covers it.
+  const locked = useMemo(
+    () =>
+      (reconciliations.data ?? []).some(
+        (r) => r.status === 'completed' && r.account_id === imp?.account_id && (r.import_id === importId || r.import_id == null),
+      ),
+    [reconciliations.data, imp?.account_id, importId],
+  )
 
   const candidates = useMemo(
     () => buildCandidates(effects.data ?? [], transactions.data ?? [], matches.data ?? []),
@@ -151,6 +162,7 @@ export function StatementImportDetailPage() {
               matchesForLine={matchesByLine.get(line.id) ?? []}
               txLabel={txLabel}
               householdId={household.data ?? ''}
+              locked={locked}
             />
           ))}
         </ul>

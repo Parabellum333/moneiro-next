@@ -1974,6 +1974,105 @@ export type Database = {
           },
         ]
       }
+      statement_import_profiles: {
+        Row: {
+          account_id: string | null
+          column_mapping: Json
+          created_at: string
+          created_by: string
+          date_format: string
+          decimal_separator: string
+          delimiter: string
+          encoding: string
+          format: string
+          has_header: boolean
+          household_id: string
+          id: string
+          institution_name: string | null
+          is_archived: boolean
+          name: string
+          sign_convention: string
+          thousands_separator: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id?: string | null
+          column_mapping: Json
+          created_at?: string
+          created_by?: string
+          date_format: string
+          decimal_separator: string
+          delimiter: string
+          encoding?: string
+          format?: string
+          has_header?: boolean
+          household_id: string
+          id?: string
+          institution_name?: string | null
+          is_archived?: boolean
+          name: string
+          sign_convention: string
+          thousands_separator?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string | null
+          column_mapping?: Json
+          created_at?: string
+          created_by?: string
+          date_format?: string
+          decimal_separator?: string
+          delimiter?: string
+          encoding?: string
+          format?: string
+          has_header?: boolean
+          household_id?: string
+          id?: string
+          institution_name?: string | null
+          is_archived?: boolean
+          name?: string
+          sign_convention?: string
+          thousands_separator?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'statement_import_profiles_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'statement_import_profiles_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'statement_import_profiles_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_import_profiles_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_import_profiles_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       statement_transaction_matches: {
         Row: {
           account_id: string
@@ -2496,6 +2595,14 @@ export type Database = {
         Args: { p_reconciliation_id: string }
         Returns: undefined
       }
+      confirm_statement_allocations: {
+        Args: {
+          p_allocations: Json
+          p_client_request_id: string
+          p_line_id: string
+        }
+        Returns: undefined
+      }
       confirm_statement_match: {
         Args: { p_match_id: string }
         Returns: undefined
@@ -2965,6 +3072,11 @@ export type AccountReconciliationRow = Tbl['account_reconciliations']['Row']
 export type ReconciliationItemRow = Tbl['reconciliation_items']['Row']
 export type ReconciliationAuditRow = Tbl['reconciliation_audit_events']['Row']
 export type TransactionEffectRow = Vw['transaction_effects']['Row']
+export type StatementImportProfileRow = Tbl['statement_import_profiles']['Row']
+export type StatementImportProfileInsert =
+  Tbl['statement_import_profiles']['Insert']
+export type StatementImportProfileUpdate =
+  Tbl['statement_import_profiles']['Update']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {

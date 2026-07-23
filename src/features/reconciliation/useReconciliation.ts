@@ -3,6 +3,7 @@ import { useHousehold } from '@/features/finance/useFinance'
 import {
   addLines,
   completeReconciliation,
+  confirmAllocations,
   confirmMatch,
   createAdjustment,
   createImport,
@@ -23,6 +24,7 @@ import {
 } from './reconciliationService'
 import type {
   AdjustmentInput,
+  AllocationInput,
   CreateFromLineInput,
   CreateImportInput,
   CreateReconciliationInput,
@@ -118,6 +120,15 @@ export function useConfirmMatch() {
 export function useUnconfirmMatch() {
   const invalidate = useReconInvalidate()
   return useMutation({ mutationFn: (matchId: string) => unconfirmMatch(matchId), onSuccess: invalidate })
+}
+
+export function useConfirmAllocations() {
+  const invalidate = useReconInvalidate()
+  return useMutation({
+    mutationFn: ({ lineId, allocations, clientRequestId }: { lineId: string; allocations: AllocationInput[]; clientRequestId: string }) =>
+      confirmAllocations(lineId, allocations, clientRequestId),
+    onSuccess: invalidate,
+  })
 }
 
 export function useIgnoreLine() {

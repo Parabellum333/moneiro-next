@@ -155,6 +155,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  const AllocationEditorHarness = lazy(() =>
+    import('@/features/dev/AllocationEditorHarness').then((m) => ({
+      default: m.AllocationEditorHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/allocation-editor',
+    element: (
+      <Suspense fallback={null}>
+        <AllocationEditorHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })
