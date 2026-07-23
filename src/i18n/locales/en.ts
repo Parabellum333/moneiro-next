@@ -53,6 +53,11 @@ export const en: Dictionary = {
     title: 'Configuration missing',
     body: 'The application is not configured. Please contact the administrator.',
   },
+  household: {
+    errorTitle: 'We couldn’t set up your space',
+    errorBody: 'Something went wrong during initialization. Please try again.',
+    retry: 'Try again',
+  },
   auth: {
     showPassword: 'Show password',
     hidePassword: 'Hide password',

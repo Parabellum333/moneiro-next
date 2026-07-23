@@ -25,6 +25,9 @@ export function useHousehold() {
     queryFn: ensurePersonalHousehold,
     enabled: Boolean(user?.id),
     staleTime: Infinity,
+    // Bootstrap must not retry-loop on failure: fail fast and let the user
+    // retry explicitly (see HouseholdGate).
+    retry: false,
   })
 }
 

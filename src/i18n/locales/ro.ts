@@ -54,6 +54,11 @@ export const ro = {
     title: 'Configurare incompletă',
     body: 'Aplicația nu este configurată. Contactează administratorul.',
   },
+  household: {
+    errorTitle: 'Nu am putut pregăti spațiul tău',
+    errorBody: 'A apărut o problemă la inițializare. Încearcă din nou.',
+    retry: 'Încearcă din nou',
+  },
   auth: {
     showPassword: 'Arată parola',
     hidePassword: 'Ascunde parola',

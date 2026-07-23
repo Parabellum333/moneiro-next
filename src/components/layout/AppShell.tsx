@@ -9,6 +9,7 @@ import { MOBILE_MENU } from '@/app/navigation'
 import type { NavItem } from '@/app/navigation'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { AddFlow } from '@/features/finance/components/AddFlow'
+import { HouseholdGate } from '@/components/routing/HouseholdGate'
 import { cn } from '@/lib/cn'
 
 /**
@@ -47,7 +48,9 @@ export function AppShell() {
           id="main-content"
           className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10"
         >
-          <Outlet />
+          <HouseholdGate>
+            <Outlet />
+          </HouseholdGate>
         </main>
       </div>
 

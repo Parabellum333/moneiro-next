@@ -29,7 +29,19 @@ function allFinanceSql(): string {
     .toLowerCase()
 }
 
+/** Reads just the household-bootstrap RLS-recursion fix migration. */
+function bootstrapSql(): string {
+  const file = readdirSync(migrationsDir).find((f) =>
+    /fix_household_bootstrap_rls/.test(f),
+  )
+  if (!file) throw new Error('bootstrap migration not found')
+  return readFileSync(join(migrationsDir, file), 'utf8')
+    .replace(/--[^\n]*/g, '')
+    .toLowerCase()
+}
+
 const sql = allFinanceSql()
+const bootstrap = bootstrapSql()
 const TABLES = [
   'households',
   'household_members',
@@ -129,6 +141,60 @@ describe('finance hardening invariants', () => {
     expect(sql).toContain('transactions_category_household_idx')
     expect(sql).toContain('transactions_to_account_household_idx')
     expect(sql).toContain('transactions_to_account_currency_idx')
+  })
+})
+
+describe('household bootstrap RLS-recursion fix', () => {
+  it('replaces the INSERT policy without any subquery to households', () => {
+    // The recursion cause was the INSERT policy reading households. The DDL body
+    // (comments stripped) must recreate the policy and never reference households.
+    expect(bootstrap).toContain(
+      'create policy household_members_insert on public.household_members',
+    )
+    const insertPolicy = bootstrap.slice(
+      bootstrap.indexOf('create policy household_members_insert'),
+      bootstrap.indexOf(';', bootstrap.indexOf('create policy household_members_insert')),
+    )
+    expect(insertPolicy).not.toContain('households')
+    expect(insertPolicy).toContain("role = 'owner'")
+    expect(insertPolicy).toContain('user_id = (select auth.uid())')
+    expect(insertPolicy).toContain('(select auth.uid()) is not null')
+  })
+
+  it('moves ownership validation into a BEFORE INSERT trigger', () => {
+    expect(bootstrap).toContain(
+      'before insert on public.household_members',
+    )
+    expect(bootstrap).toContain('check_household_member_bootstrap')
+  })
+
+  it('keeps the trigger function SECURITY INVOKER with a fixed empty search_path', () => {
+    expect(bootstrap).toContain('security invoker')
+    expect(bootstrap).not.toContain('security definer')
+    expect(bootstrap).toContain("set search_path = ''")
+  })
+
+  it('makes the trigger function not directly callable', () => {
+    expect(bootstrap).toContain(
+      'revoke all on function public.check_household_member_bootstrap() from public',
+    )
+    expect(bootstrap).toContain(
+      'revoke all on function public.check_household_member_bootstrap() from anon',
+    )
+    expect(bootstrap).toContain(
+      'revoke all on function public.check_household_member_bootstrap() from authenticated',
+    )
+  })
+
+  it('rejects non-owner, non-self, and unowned-household bootstraps', () => {
+    expect(bootstrap).toContain('can only add yourself to a household')
+    expect(bootstrap).toContain('only the owner role may be created from the browser')
+    expect(bootstrap).toContain('household not found or not owned by the caller')
+  })
+
+  it('never disables row level security', () => {
+    expect(bootstrap).not.toContain('disable row level security')
+    expect(bootstrap).not.toContain('bypassrls')
   })
 })
 
