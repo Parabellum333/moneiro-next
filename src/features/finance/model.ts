@@ -55,6 +55,8 @@ export interface AccountView {
   is_archived: boolean
   /** Current balance in the account's own currency (derived in the DB). */
   balance: string
+  /** Overdraft credit line for a checking account (never spendable money). */
+  overdraft_limit: string | null
 }
 
 /** Asset/liability semantics by account type ("other" is user-chosen). */
@@ -80,6 +82,41 @@ export const SPENDABLE_DEFAULT_ON: readonly AccountType[] = [
   'checking',
   'ewallet',
 ]
+
+// --- Savings products (1:1 with a savings asset account) --------------------
+
+export const SAVINGS_KINDS = ['flexible', 'term_deposit'] as const
+export type SavingsKind = (typeof SAVINGS_KINDS)[number]
+
+export const COMPOUNDING_FREQUENCIES = [
+  'daily',
+  'monthly',
+  'quarterly',
+  'annually',
+  'none',
+] as const
+export type CompoundingFrequency = (typeof COMPOUNDING_FREQUENCIES)[number]
+
+export const CONTRIBUTION_FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
+export type ContributionFrequency = (typeof CONTRIBUTION_FREQUENCIES)[number]
+
+/** Money/rate fields are decimal strings; dates are YYYY-MM-DD (no time zone). */
+export interface SavingsDetailView {
+  id: string
+  household_id: string
+  account_id: string
+  savings_kind: SavingsKind
+  apy: string
+  compounding: CompoundingFrequency
+  start_date: string | null
+  maturity_date: string | null
+  goal_amount: string | null
+  goal_date: string | null
+  planned_contribution: string | null
+  contribution_frequency: ContributionFrequency | null
+  notice_period_days: number | null
+  is_archived: boolean
+}
 
 export interface CategoryView {
   id: string

@@ -77,17 +77,59 @@ export interface BudgetProgressView {
   unconverted_count: number
 }
 
+// --- Debt product terms (card + loan) ---------------------------------------
+
+/** Loan sub-types; a card uses product_kind 'card'. */
+export const LOAN_PRODUCT_KINDS = [
+  'personal',
+  'mortgage',
+  'auto',
+  'student',
+  'credit_line',
+  'other',
+] as const
+export type LoanProductKind = (typeof LOAN_PRODUCT_KINDS)[number]
+export type DebtProductKind = LoanProductKind | 'card'
+
+export const INTEREST_RATE_TYPES = ['fixed', 'variable'] as const
+export type InterestRateType = (typeof INTEREST_RATE_TYPES)[number]
+
+export const PAYMENT_FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
+export type PaymentFrequency = (typeof PAYMENT_FREQUENCIES)[number]
+
+export const MIN_PAYMENT_MODES = ['fixed', 'percent', 'percent_or_floor'] as const
+export type MinPaymentMode = (typeof MIN_PAYMENT_MODES)[number]
+
 export interface DebtDetailView {
   id: string
   household_id: string
   account_id: string
+  product_kind: DebtProductKind | null
   creditor: string | null
   initial_principal: string | null
   apr: string
+  interest_rate_type: InterestRateType | null
   min_payment: string | null
+  min_payment_mode: MinPaymentMode | null
+  min_payment_percent: string | null
+  min_payment_floor: string | null
   due_day: number | null
   statement_day: number | null
   start_date: string | null
   strategy: 'minimum' | 'snowball' | 'avalanche' | null
+  // Loan amortization / schedule
+  term_months: number | null
+  maturity_date: string | null
+  scheduled_payment: string | null
+  payment_frequency: PaymentFrequency | null
+  next_payment_date: string | null
+  rate_reset_date: string | null
+  // Card terms
+  credit_limit: string | null
+  annual_fee: string | null
+  grace_period_days: number | null
+  promo_apr: string | null
+  promo_end_date: string | null
+  allows_extra_payment: boolean
   is_archived: boolean
 }

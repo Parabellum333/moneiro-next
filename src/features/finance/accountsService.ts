@@ -17,6 +17,8 @@ export interface AccountInput {
   include_in_net_worth: boolean
   is_liability: boolean
   available_for_spending: boolean
+  /** Checking overdraft credit line (decimal string); null otherwise. */
+  overdraft_limit?: string | null
 }
 
 interface AccountRowText {
@@ -30,6 +32,7 @@ interface AccountRowText {
   is_liability: boolean
   available_for_spending: boolean
   is_archived: boolean
+  overdraft_limit: string | null
 }
 
 /**
@@ -44,7 +47,7 @@ export async function listAccounts(householdId: string): Promise<AccountView[]> 
     supabase
       .from('accounts')
       .select(
-        'id, name, type, currency, initial_balance::text, institution, include_in_net_worth, is_liability, available_for_spending, is_archived',
+        'id, name, type, currency, initial_balance::text, institution, include_in_net_worth, is_liability, available_for_spending, is_archived, overdraft_limit::text',
       )
       .eq('household_id', householdId)
       .order('created_at', { ascending: true })

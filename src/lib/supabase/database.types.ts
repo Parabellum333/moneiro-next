@@ -34,6 +34,7 @@ export type Database = {
           is_archived: boolean
           is_liability: boolean
           name: string
+          overdraft_limit: number | null
           type: string
           updated_at: string
         }
@@ -49,6 +50,7 @@ export type Database = {
           is_archived?: boolean
           is_liability?: boolean
           name: string
+          overdraft_limit?: number | null
           type: string
           updated_at?: string
         }
@@ -64,6 +66,7 @@ export type Database = {
           is_archived?: boolean
           is_liability?: boolean
           name?: string
+          overdraft_limit?: number | null
           type?: string
           updated_at?: string
         }
@@ -245,50 +248,101 @@ export type Database = {
       debt_details: {
         Row: {
           account_id: string
+          allows_extra_payment: boolean
+          annual_fee: number | null
           apr: number
           created_at: string
+          credit_limit: number | null
           creditor: string | null
           due_day: number | null
+          grace_period_days: number | null
           household_id: string
           id: string
           initial_principal: number | null
+          interest_rate_type: string | null
           is_archived: boolean
+          maturity_date: string | null
           min_payment: number | null
+          min_payment_floor: number | null
+          min_payment_mode: string | null
+          min_payment_percent: number | null
+          next_payment_date: string | null
+          payment_frequency: string | null
+          product_kind: string | null
+          promo_apr: number | null
+          promo_end_date: string | null
+          rate_reset_date: string | null
+          scheduled_payment: number | null
           start_date: string | null
           statement_day: number | null
           strategy: string | null
+          term_months: number | null
           updated_at: string
         }
         Insert: {
           account_id: string
+          allows_extra_payment?: boolean
+          annual_fee?: number | null
           apr?: number
           created_at?: string
+          credit_limit?: number | null
           creditor?: string | null
           due_day?: number | null
+          grace_period_days?: number | null
           household_id: string
           id?: string
           initial_principal?: number | null
+          interest_rate_type?: string | null
           is_archived?: boolean
+          maturity_date?: string | null
           min_payment?: number | null
+          min_payment_floor?: number | null
+          min_payment_mode?: string | null
+          min_payment_percent?: number | null
+          next_payment_date?: string | null
+          payment_frequency?: string | null
+          product_kind?: string | null
+          promo_apr?: number | null
+          promo_end_date?: string | null
+          rate_reset_date?: string | null
+          scheduled_payment?: number | null
           start_date?: string | null
           statement_day?: number | null
           strategy?: string | null
+          term_months?: number | null
           updated_at?: string
         }
         Update: {
           account_id?: string
+          allows_extra_payment?: boolean
+          annual_fee?: number | null
           apr?: number
           created_at?: string
+          credit_limit?: number | null
           creditor?: string | null
           due_day?: number | null
+          grace_period_days?: number | null
           household_id?: string
           id?: string
           initial_principal?: number | null
+          interest_rate_type?: string | null
           is_archived?: boolean
+          maturity_date?: string | null
           min_payment?: number | null
+          min_payment_floor?: number | null
+          min_payment_mode?: string | null
+          min_payment_percent?: number | null
+          next_payment_date?: string | null
+          payment_frequency?: string | null
+          product_kind?: string | null
+          promo_apr?: number | null
+          promo_end_date?: string | null
+          rate_reset_date?: string | null
+          scheduled_payment?: number | null
           start_date?: string | null
           statement_day?: number | null
           strategy?: string | null
+          term_months?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -677,6 +731,99 @@ export type Database = {
           },
         ]
       }
+      savings_details: {
+        Row: {
+          account_id: string
+          apy: number
+          compounding: string
+          contribution_frequency: string | null
+          created_at: string
+          goal_amount: number | null
+          goal_date: string | null
+          household_id: string
+          id: string
+          is_archived: boolean
+          maturity_date: string | null
+          notice_period_days: number | null
+          planned_contribution: number | null
+          savings_kind: string
+          start_date: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          apy?: number
+          compounding?: string
+          contribution_frequency?: string | null
+          created_at?: string
+          goal_amount?: number | null
+          goal_date?: string | null
+          household_id: string
+          id?: string
+          is_archived?: boolean
+          maturity_date?: string | null
+          notice_period_days?: number | null
+          planned_contribution?: number | null
+          savings_kind?: string
+          start_date?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          apy?: number
+          compounding?: string
+          contribution_frequency?: string | null
+          created_at?: string
+          goal_amount?: number | null
+          goal_date?: string | null
+          household_id?: string
+          id?: string
+          is_archived?: boolean
+          maturity_date?: string | null
+          notice_period_days?: number | null
+          planned_contribution?: number | null
+          savings_kind?: string
+          start_date?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "savings_details_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "savings_details_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "savings_details_account_same_household"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "savings_details_account_same_household"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "savings_details_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transaction_splits: {
         Row: {
           amount: number
@@ -914,6 +1061,7 @@ export type Database = {
           household_id: string | null
           include_in_net_worth: boolean | null
           is_liability: boolean | null
+          overdraft_limit: number | null
         }
         Relationships: [
           {
@@ -979,6 +1127,65 @@ export type Database = {
       }
     }
     Functions: {
+      create_account_with_debt: {
+        Args: {
+          p_allows_extra_payment?: boolean
+          p_annual_fee?: string
+          p_apr?: string
+          p_credit_limit?: string
+          p_creditor?: string
+          p_currency: string
+          p_current_balance: string
+          p_due_day?: number
+          p_grace_period_days?: number
+          p_household_id: string
+          p_include_in_net_worth?: boolean
+          p_initial_principal?: string
+          p_institution?: string
+          p_interest_rate_type?: string
+          p_maturity_date?: string
+          p_min_payment?: string
+          p_min_payment_floor?: string
+          p_min_payment_mode?: string
+          p_min_payment_percent?: string
+          p_name: string
+          p_next_payment_date?: string
+          p_payment_frequency?: string
+          p_product_kind?: string
+          p_promo_apr?: string
+          p_promo_end_date?: string
+          p_rate_reset_date?: string
+          p_scheduled_payment?: string
+          p_start_date?: string
+          p_statement_day?: number
+          p_strategy?: string
+          p_term_months?: number
+          p_type: string
+        }
+        Returns: string
+      }
+      create_account_with_savings: {
+        Args: {
+          p_apy?: string
+          p_available_for_spending?: boolean
+          p_compounding?: string
+          p_contribution_frequency?: string
+          p_currency: string
+          p_current_balance: string
+          p_goal_amount?: string
+          p_goal_date?: string
+          p_household_id: string
+          p_include_in_net_worth?: boolean
+          p_institution?: string
+          p_maturity_date?: string
+          p_name: string
+          p_notice_period_days?: number
+          p_planned_contribution?: string
+          p_savings_kind?: string
+          p_start_date?: string
+        }
+        Returns: string
+      }
       ensure_personal_setup: { Args: never; Returns: string }
       generate_occurrences: {
         Args: { p_rule: string; p_until: string }
@@ -993,6 +1200,60 @@ export type Database = {
         Returns: undefined
       }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
+      update_account_with_debt: {
+        Args: {
+          p_account_id: string
+          p_allows_extra_payment?: boolean
+          p_annual_fee?: string
+          p_apr?: string
+          p_credit_limit?: string
+          p_creditor?: string
+          p_due_day?: number
+          p_grace_period_days?: number
+          p_include_in_net_worth?: boolean
+          p_initial_principal?: string
+          p_institution?: string
+          p_interest_rate_type?: string
+          p_maturity_date?: string
+          p_min_payment?: string
+          p_min_payment_floor?: string
+          p_min_payment_mode?: string
+          p_min_payment_percent?: string
+          p_name: string
+          p_next_payment_date?: string
+          p_payment_frequency?: string
+          p_product_kind?: string
+          p_promo_apr?: string
+          p_promo_end_date?: string
+          p_rate_reset_date?: string
+          p_scheduled_payment?: string
+          p_start_date?: string
+          p_statement_day?: number
+          p_strategy?: string
+          p_term_months?: number
+        }
+        Returns: undefined
+      }
+      update_account_with_savings: {
+        Args: {
+          p_account_id: string
+          p_apy?: string
+          p_available_for_spending?: boolean
+          p_compounding?: string
+          p_contribution_frequency?: string
+          p_goal_amount?: string
+          p_goal_date?: string
+          p_include_in_net_worth?: boolean
+          p_institution?: string
+          p_maturity_date?: string
+          p_name: string
+          p_notice_period_days?: number
+          p_planned_contribution?: string
+          p_savings_kind?: string
+          p_start_date?: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -1148,6 +1409,8 @@ export type BudgetAllocationRow = Tbl['budget_allocations']['Insert']
 export type BudgetProgressRow = Vw['budget_progress']['Row']
 export type DebtDetailRow = Tbl['debt_details']['Row']
 export type DebtDetailInsert = Tbl['debt_details']['Insert']
+export type SavingsDetailRow = Tbl['savings_details']['Row']
+export type SavingsDetailInsert = Tbl['savings_details']['Insert']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {

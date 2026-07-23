@@ -8,6 +8,24 @@ import {
   updateAccount,
 } from './accountsService'
 import type { AccountInput } from './accountsService'
+import {
+  createAccountWithDebt,
+  updateAccountWithDebt,
+} from '@/features/planning/debtService'
+import type {
+  DebtAccountCore,
+  DebtTermsInput,
+} from '@/features/planning/debtService'
+import {
+  archiveSavings,
+  createAccountWithSavings,
+  listSavings,
+  updateAccountWithSavings,
+} from './savingsService'
+import type {
+  SavingsAccountCore,
+  SavingsTermsInput,
+} from './savingsService'
 import { archiveCategory, createCategory, listCategories } from './categoriesService'
 import {
   archiveTransaction,
@@ -62,13 +80,24 @@ export function useTransactions() {
   })
 }
 
-/** Invalidates the finance queries whose values a write can change. */
+export function useSavings() {
+  const household = useHousehold()
+  const householdId = household.data
+  return useQuery({
+    queryKey: ['savings', householdId],
+    queryFn: () => listSavings(householdId!),
+    enabled: Boolean(householdId),
+  })
+}
+
+/** Invalidates the finance queries whose values a write can change. Includes
+ *  the product-detail queries (debts/savings) so account changes refresh them. */
 function useInvalidateFinance() {
   const queryClient = useQueryClient()
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ['accounts'] })
-    void queryClient.invalidateQueries({ queryKey: ['transactions'] })
-    void queryClient.invalidateQueries({ queryKey: ['categories'] })
+    for (const key of ['accounts', 'transactions', 'categories', 'debts', 'savings']) {
+      void queryClient.invalidateQueries({ queryKey: [key] })
+    }
   }
 }
 
@@ -94,6 +123,82 @@ export function useArchiveAccount() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: (id: string) => archiveAccount(id),
+    onSuccess: invalidate,
+  })
+}
+
+// --- Smart product accounts (atomic account + details) ----------------------
+
+export function useCreateAccountWithDebt() {
+  const household = useHousehold()
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({
+      core,
+      terms,
+    }: {
+      core: DebtAccountCore & {
+        type: 'card' | 'loan' | 'other'
+        currency: string
+        currentBalance: string
+      }
+      terms: DebtTermsInput
+    }) => createAccountWithDebt(household.data!, core, terms),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateAccountWithDebt() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      core,
+      terms,
+    }: {
+      accountId: string
+      core: DebtAccountCore
+      terms: DebtTermsInput
+    }) => updateAccountWithDebt(accountId, core, terms),
+    onSuccess: invalidate,
+  })
+}
+
+export function useCreateAccountWithSavings() {
+  const household = useHousehold()
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({
+      core,
+      terms,
+    }: {
+      core: SavingsAccountCore & { currency: string; currentBalance: string }
+      terms: SavingsTermsInput
+    }) => createAccountWithSavings(household.data!, core, terms),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateAccountWithSavings() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      core,
+      terms,
+    }: {
+      accountId: string
+      core: SavingsAccountCore
+      terms: SavingsTermsInput
+    }) => updateAccountWithSavings(accountId, core, terms),
+    onSuccess: invalidate,
+  })
+}
+
+export function useArchiveSavings() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: (id: string) => archiveSavings(id),
     onSuccess: invalidate,
   })
 }

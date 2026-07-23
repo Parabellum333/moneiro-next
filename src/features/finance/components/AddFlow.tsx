@@ -4,7 +4,7 @@ import { ArrowLeftRight, PlusCircle, Wallet } from 'lucide-react'
 import { BottomSheet, Button } from '@/components/ui'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useCategories } from '../useFinance'
-import { AccountFormModal } from './AccountFormModal'
+import { AccountWizard } from './AccountWizard'
 import { TransactionFormModal } from './TransactionFormModal'
 import { TransferFormModal } from './TransferFormModal'
 
@@ -79,7 +79,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
         onClose={() => setModal('none')}
         accounts={accounts}
       />
-      <AccountFormModal
+      <AccountWizard
         open={modal === 'account'}
         onClose={() => setModal('none')}
         defaultCurrency={defaultCurrency}

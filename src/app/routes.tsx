@@ -9,6 +9,7 @@ import {
 } from '@/components/routing/guards'
 import { TodayPage } from '@/features/today/TodayPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
+import { AccountDetailPage } from '@/features/money/AccountDetailPage'
 import { PlansPage } from '@/features/plans/PlansPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
@@ -27,6 +28,7 @@ const appChildren: RouteObject[] = [
   { index: true, element: <Navigate to="today" replace /> },
   { path: 'today', element: <TodayPage /> },
   { path: 'money', element: <MoneyPage /> },
+  { path: 'money/:accountId', element: <AccountDetailPage /> },
   { path: 'plans', element: <PlansPage /> },
   { path: 'documents', element: <DocumentsPage /> },
   { path: 'reports', element: <ReportsPage /> },

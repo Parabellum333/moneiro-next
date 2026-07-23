@@ -62,6 +62,11 @@ export function DebtsTab() {
             const payoff = debt && debt.min_payment
               ? estimatePayoff({ owed, apr: debt.apr, monthlyPayment: debt.min_payment })
               : null
+            // Etapa 3C.1 limit: a plain transfer wrongly reduces the whole
+            // balance by the payment. It is only shown for cards and 0% loans;
+            // splitting principal/interest/fee arrives in Etapa 3C.2.
+            const interestBearingLoan =
+              account.type !== 'card' && toMinorUnits(debt?.apr ?? '0') > 0n
             return (
               <li key={account.id}>
                 <Card elevation="plain" className="flex flex-col gap-4 p-4">
@@ -77,11 +82,17 @@ export function DebtsTab() {
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => setConfigFor(account.id)}>
                         {debt ? t('planning.debt.edit') : t('planning.debt.configure')}
                       </Button>
-                      <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayTo(account.id)}>
-                        {t('planning.debt.pay')}
-                      </Button>
+                      {!interestBearingLoan && (
+                        <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayTo(account.id)}>
+                          {t('planning.debt.pay')}
+                        </Button>
+                      )}
                     </div>
                   </div>
+
+                  {interestBearingLoan && (
+                    <p className="text-sm text-ink-subtle">{t('planning.debt.payLater')}</p>
+                  )}
 
                   {debt && debt.strategy && (
                     <Badge tone="neutral">{tk(t, `planning.debt.strategy${debt.strategy[0]!.toUpperCase()}${debt.strategy.slice(1)}`)}</Badge>
