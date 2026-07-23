@@ -10,6 +10,10 @@ import {
 import { TodayPage } from '@/features/today/TodayPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
 import { AccountDetailPage } from '@/features/money/AccountDetailPage'
+import { StatementsListPage } from '@/features/reconciliation/pages/StatementsListPage'
+import { StatementImportPage } from '@/features/reconciliation/pages/StatementImportPage'
+import { StatementImportDetailPage } from '@/features/reconciliation/pages/StatementImportDetailPage'
+import { ReconcilePage } from '@/features/reconciliation/pages/ReconcilePage'
 import { PlansPage } from '@/features/plans/PlansPage'
 import { DebtContractPage } from '@/features/planning/components/DebtContractPage'
 import { GoalDetailPage } from '@/features/planning/components/GoalDetailPage'
@@ -30,7 +34,11 @@ const appChildren: RouteObject[] = [
   { index: true, element: <Navigate to="today" replace /> },
   { path: 'today', element: <TodayPage /> },
   { path: 'money', element: <MoneyPage /> },
+  { path: 'money/statements', element: <StatementsListPage /> },
+  { path: 'money/statements/import', element: <StatementImportPage /> },
+  { path: 'money/statements/:importId', element: <StatementImportDetailPage /> },
   { path: 'money/:accountId', element: <AccountDetailPage /> },
+  { path: 'money/:accountId/reconcile', element: <ReconcilePage /> },
   { path: 'plans', element: <PlansPage /> },
   { path: 'plans/debt/:accountId', element: <DebtContractPage /> },
   { path: 'plans/goals/:goalId', element: <GoalDetailPage /> },
@@ -130,6 +138,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     element: (
       <Suspense fallback={null}>
         <SavingsSimHarness />
+      </Suspense>
+    ),
+  })
+
+  const StatementImportHarness = lazy(() =>
+    import('@/features/dev/StatementImportHarness').then((m) => ({
+      default: m.StatementImportHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/statement-import',
+    element: (
+      <Suspense fallback={null}>
+        <StatementImportHarness />
       </Suspense>
     ),
   })

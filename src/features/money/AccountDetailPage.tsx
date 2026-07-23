@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Archive, Pencil } from 'lucide-react'
+import { ArrowLeft, Archive, FileUp, Pencil, Scale } from 'lucide-react'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { useAccounts, useArchiveAccount, useSavings } from '@/features/finance/useFinance'
 import { useDebts } from '@/features/planning/usePlanning'
@@ -118,6 +118,28 @@ export function AccountDetailPage() {
           {account.is_archived && <Badge tone="warning">{t('finance.account.archived')}</Badge>}
         </div>
       </Card>
+
+      {!account.is_archived && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            leadingIcon={<FileUp className="h-5 w-5" aria-hidden="true" />}
+            onClick={() => navigate(`/app/money/statements/import?account=${account.id}`)}
+          >
+            {t('reconciliation.actions.import')}
+          </Button>
+          <Button
+            variant="secondary"
+            leadingIcon={<Scale className="h-5 w-5" aria-hidden="true" />}
+            onClick={() => navigate(`/app/money/${account.id}/reconcile`)}
+          >
+            {t('reconciliation.actions.reconcile')}
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/app/money/statements')}>
+            {t('reconciliation.actions.viewStatements')}
+          </Button>
+        </div>
+      )}
 
       {/* Adaptive terms + estimates */}
       {draft && (account.type === 'card') && (

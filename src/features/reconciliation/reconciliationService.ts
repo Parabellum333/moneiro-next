@@ -181,8 +181,8 @@ export interface ProposeMatchInput {
   reasons: string[]
 }
 
-export async function proposeMatch(input: ProposeMatchInput): Promise<void> {
-  const { error } = await getSupabaseClient()
+export async function proposeMatch(input: ProposeMatchInput): Promise<string> {
+  const { data, error } = await getSupabaseClient()
     .from('statement_transaction_matches')
     .insert({
       household_id: input.householdId,
@@ -193,7 +193,10 @@ export async function proposeMatch(input: ProposeMatchInput): Promise<void> {
       confidence: input.confidence,
       reasons: input.reasons,
     } as unknown as StatementMatchInsert)
+    .select('id')
+    .single()
   if (error) throw error
+  return (data as { id: string }).id
 }
 
 export async function listMatches(householdId: string): Promise<StatementMatchRow[]> {
