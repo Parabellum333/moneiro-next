@@ -4,7 +4,7 @@
 -- the other's accounts or transactions.
 
 begin;
-select plan(11);
+select plan(14);
 
 -- Two real auth users (exist only inside this rolled-back transaction).
 insert into auth.users (id, email) values
@@ -105,6 +105,33 @@ select throws_ok(
      where type = 'income' $$,
   'P0001', null,
   'household_id cannot be moved via UPDATE');
+
+-- --- Base currency invariants ----------------------------------------------
+-- A household cannot exist without a base currency (NOT NULL).
+select throws_ok(
+  $$ insert into public.households (created_by, base_currency)
+     values ('00000000-0000-0000-0000-0000000000a1', null) $$,
+  '23502', null,
+  'household base_currency is NOT NULL');
+
+-- Base currency cannot change once transactions exist (A already has one).
+select throws_ok(
+  $$ update public.households set base_currency = 'JPY'
+     where created_by = '00000000-0000-0000-0000-0000000000a1' $$,
+  'P0001', null,
+  'base_currency cannot change once transactions exist');
+
+-- A user whose profile is incomplete cannot set up a household.
+insert into auth.users (id, email)
+values ('00000000-0000-0000-0000-0000000000c1', 'c@example.test');
+insert into public.profiles (id, onboarding_completed)
+values ('00000000-0000-0000-0000-0000000000c1', false);
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select throws_ok(
+  $$ select public.ensure_personal_setup() $$,
+  'P0001', null,
+  'ensure_personal_setup refuses an incomplete profile');
 
 select * from finish();
 rollback;

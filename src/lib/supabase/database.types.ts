@@ -155,7 +155,7 @@ export type Database = {
       }
       households: {
         Row: {
-          base_currency: string | null
+          base_currency: string
           created_at: string
           created_by: string
           id: string
@@ -163,7 +163,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          base_currency?: string | null
+          base_currency: string
           created_at?: string
           created_by: string
           id?: string
@@ -171,7 +171,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          base_currency?: string | null
+          base_currency?: string
           created_at?: string
           created_by?: string
           id?: string

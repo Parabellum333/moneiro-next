@@ -19,7 +19,7 @@ const migrationsDir = join(
 function allFinanceSql(): string {
   return readdirSync(migrationsDir)
     .filter((f) =>
-      /finance_core|balances_view_grants|transfer_effective_rate|finance_hardening|finance_fk_indexes/.test(
+      /finance_core|balances_view_grants|transfer_effective_rate|finance_hardening|finance_fk_indexes|require_household_base_currency/.test(
         f,
       ),
     )
@@ -129,5 +129,30 @@ describe('finance hardening invariants', () => {
     expect(sql).toContain('transactions_category_household_idx')
     expect(sql).toContain('transactions_to_account_household_idx')
     expect(sql).toContain('transactions_to_account_currency_idx')
+  })
+})
+
+describe('household base currency requirement', () => {
+  it('makes households.base_currency NOT NULL', () => {
+    expect(sql).toContain(
+      'alter column base_currency set not null',
+    )
+  })
+
+  it('ties a completed profile to all required regional fields', () => {
+    expect(sql).toContain('profiles_onboarding_complete_fields')
+    expect(sql).toContain('onboarding_completed = false')
+  })
+
+  it('refuses household setup for an incomplete profile', () => {
+    expect(sql).toContain(
+      'profile is incomplete; complete onboarding before creating a household',
+    )
+  })
+
+  it('refuses a transaction when the household has no base currency', () => {
+    expect(sql).toContain(
+      'household base currency is required before recording transactions',
+    )
   })
 })

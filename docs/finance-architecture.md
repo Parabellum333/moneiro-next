@@ -26,11 +26,18 @@ RLS alone.
   transfers, `(to_account_id, to_currency) → accounts(id, currency)` enforces
   the destination leg. An account's currency therefore cannot change once it has
   transactions (the FK blocks it); the UI locks the currency field on edit.
-- **Household base currency:** `households.base_currency` (valid ISO 4217).
-  `ensure_personal_setup()` initializes it from the caller's completed profile —
-  no invented fallback. It may be set once (null → value) but **cannot change
-  once transactions exist** (`guard_base_currency_change` trigger), so historical
-  base amounts stay coherent.
+- **Household base currency:** `households.base_currency` is **`NOT NULL`** and
+  valid ISO 4217. `ensure_personal_setup()` sets it from the caller's **complete**
+  profile and **refuses to create a household** if the profile is incomplete
+  (any of `country_code`, `fiscal_residence_country_code`, `locale`,
+  `base_currency`, `timezone` is null) — no invented fallback. A profile that has
+  `onboarding_completed = true` must have all those fields set
+  (`profiles_onboarding_complete_fields` check).
+- **Base currency is stable:** `guard_base_currency_change` blocks **any** change
+  to `base_currency` once the household has transactions (including a defensive
+  null → value case), so historical base amounts stay coherent.
+- **No transactions without a base:** `set_transaction_rates` refuses to record a
+  transaction if the household has no base currency.
 
 ## Rates (two distinct meanings)
 
