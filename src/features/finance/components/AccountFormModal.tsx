@@ -6,7 +6,13 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select, Switch } from '@/components/ui'
 import { currencyOptions } from '@/features/onboarding/options'
 import { tk } from '@/i18n/tk'
-import { ACCOUNT_TYPES, LIABILITY_TYPES, ASSET_TYPES } from '../model'
+import {
+  ACCOUNT_TYPES,
+  LIABILITY_TYPES,
+  ASSET_TYPES,
+  SPENDABLE_TYPES,
+  SPENDABLE_DEFAULT_ON,
+} from '../model'
 import type { AccountType, AccountView } from '../model'
 import { normalizeAmountInput } from '../money'
 import { useCreateAccount, useUpdateAccount } from '../useFinance'
@@ -25,6 +31,7 @@ const schema = z.object({
   institution: z.string().trim().max(120),
   includeInNetWorth: z.boolean(),
   isLiability: z.boolean(),
+  availableForSpending: z.boolean(),
 })
 type FormValues = z.input<typeof schema>
 
@@ -32,6 +39,16 @@ type FormValues = z.input<typeof schema>
 function deriveLiability(type: AccountType, chosen: boolean): boolean {
   if (LIABILITY_TYPES.includes(type)) return true
   if (ASSET_TYPES.includes(type)) return false
+  return chosen
+}
+
+/** Only eligible asset types may be spendable; the DB also enforces this. */
+function deriveSpendable(
+  type: AccountType,
+  isLiability: boolean,
+  chosen: boolean,
+): boolean {
+  if (isLiability || !SPENDABLE_TYPES.includes(type)) return false
   return chosen
 }
 
@@ -65,10 +82,14 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
       institution: account?.institution ?? '',
       includeInNetWorth: account?.include_in_net_worth ?? true,
       isLiability: account?.is_liability ?? false,
+      availableForSpending:
+        account?.available_for_spending ??
+        SPENDABLE_DEFAULT_ON.includes((account?.type ?? 'cash') as AccountType),
     },
   })
 
   const currentType = watch('type')
+  const spendableEligible = SPENDABLE_TYPES.includes(currentType)
 
   const typeOptions = ACCOUNT_TYPES.map((tp) => ({
     value: tp,
@@ -85,6 +106,11 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
       institution: parsed.institution ? parsed.institution : null,
       include_in_net_worth: parsed.includeInNetWorth,
       is_liability: deriveLiability(parsed.type, parsed.isLiability),
+      available_for_spending: deriveSpendable(
+        parsed.type,
+        deriveLiability(parsed.type, parsed.isLiability),
+        parsed.availableForSpending,
+      ),
     }
     if (account) await updateAccount.mutateAsync({ id: account.id, input })
     else await createAccount.mutateAsync(input)
@@ -154,6 +180,17 @@ export function AccountFormModal({ open, onClose, account, defaultCurrency }: Pr
             label={t('finance.account.isLiability')}
             {...register('isLiability')}
           />
+        )}
+        {spendableEligible && (
+          <div className="flex flex-col gap-1">
+            <Switch
+              label={t('finance.account.availableForSpending')}
+              {...register('availableForSpending')}
+            />
+            <p className="text-sm text-ink-subtle">
+              {t('finance.account.availableForSpendingHint')}
+            </p>
+          </div>
         )}
       </form>
     </Modal>

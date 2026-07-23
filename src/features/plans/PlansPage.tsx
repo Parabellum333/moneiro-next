@@ -1,8 +1,37 @@
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Target } from 'lucide-react'
-import { PagePlaceholder } from '@/features/common/PagePlaceholder'
+import { Tabs } from '@/components/ui'
+import { OverviewTab } from '@/features/planning/components/OverviewTab'
+import { RecurringTab } from '@/features/planning/components/RecurringTab'
+import { BudgetTab } from '@/features/planning/components/BudgetTab'
+import { DebtsTab } from '@/features/planning/components/DebtsTab'
+
+const TAB_VALUES = ['overview', 'recurring', 'budget', 'debts'] as const
 
 export function PlansPage() {
   const { t } = useTranslation()
-  return <PagePlaceholder title={t('placeholders.plans')} icon={Target} />
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('tab')
+  const active = TAB_VALUES.includes(requested as (typeof TAB_VALUES)[number])
+    ? (requested as string)
+    : 'overview'
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('plans.title')}</h1>
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <Tabs
+          aria-label={t('plans.title')}
+          value={active}
+          onValueChange={(v) => setParams({ tab: v }, { replace: true })}
+          items={[
+            { value: 'overview', label: t('plans.tabs.overview'), content: <OverviewTab /> },
+            { value: 'recurring', label: t('plans.tabs.recurring'), content: <RecurringTab /> },
+            { value: 'budget', label: t('plans.tabs.budget'), content: <BudgetTab /> },
+            { value: 'debts', label: t('plans.tabs.debts'), content: <DebtsTab /> },
+          ]}
+        />
+      </div>
+    </div>
+  )
 }

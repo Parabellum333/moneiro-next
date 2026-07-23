@@ -23,6 +23,7 @@ export type Database = {
     Tables: {
       accounts: {
         Row: {
+          available_for_spending: boolean
           created_at: string
           currency: string
           household_id: string
@@ -37,6 +38,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          available_for_spending?: boolean
           created_at?: string
           currency: string
           household_id: string
@@ -51,6 +53,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          available_for_spending?: boolean
           created_at?: string
           currency?: string
           household_id?: string
@@ -905,6 +908,7 @@ export type Database = {
       account_balances: {
         Row: {
           account_id: string | null
+          available_for_spending: boolean | null
           balance: number | null
           currency: string | null
           household_id: string | null
@@ -988,6 +992,7 @@ export type Database = {
         Args: { p_occurrence: string }
         Returns: undefined
       }
+      restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

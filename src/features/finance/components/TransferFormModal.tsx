@@ -31,11 +31,16 @@ interface Props {
   open: boolean
   onClose: () => void
   accounts: AccountView[]
+  /** Preselect the destination account (e.g. paying a debt). */
+  defaultToAccountId?: string
 }
 
-export function TransferFormModal({ open, onClose, accounts }: Props) {
+export function TransferFormModal({ open, onClose, accounts, defaultToAccountId }: Props) {
   const { t } = useTranslation()
   const createTransfer = useCreateTransfer()
+
+  const preTo = defaultToAccountId ?? accounts[1]?.id ?? ''
+  const preFrom = accounts.find((a) => a.id !== preTo)?.id ?? ''
 
   const {
     register,
@@ -46,9 +51,9 @@ export function TransferFormModal({ open, onClose, accounts }: Props) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      fromAccountId: accounts[0]?.id ?? '',
-      toAccountId: accounts[1]?.id ?? '',
+    values: {
+      fromAccountId: preFrom,
+      toAccountId: preTo,
       fromAmount: '',
       toAmount: '',
       occurredAt: today(),

@@ -14,6 +14,7 @@ import { Button, Card, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useTransactions } from '@/features/finance/useFinance'
+import { SafeToSpendCard } from '@/features/planning/components/SafeToSpendCard'
 import { formatMoney, sumAmounts } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
@@ -84,6 +85,8 @@ function Overview({
           {t('today.balancesTitle')}
         </h1>
       </header>
+
+      <SafeToSpendCard />
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">

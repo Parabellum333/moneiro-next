@@ -1,0 +1,190 @@
+import { useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useTranslation } from 'react-i18next'
+import { Alert, Button, Input, Modal, Select } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '@/features/finance/money'
+import { categoryLabel } from '@/features/finance/model'
+import type { AccountView, CategoryView } from '@/features/finance/model'
+import { FREQUENCIES } from '../model'
+import type { RecurringKind, RecurringRuleView } from '../model'
+import { useCreateRule, useUpdateRule } from '../usePlanning'
+
+const schema = z.object({
+  amount: positiveAmountSchema,
+  accountId: z.string().min(1, 'finance.validation.accountRequired'),
+  categoryId: z.string(),
+  toAccountId: z.string(),
+  toAmount: z.string(),
+  merchant: z.string().trim().max(120),
+  description: z.string().trim().max(500),
+  frequency: z.enum(FREQUENCIES),
+  startDate: z.string().min(1),
+  endDate: z.string(),
+})
+type FormValues = z.input<typeof schema>
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  accounts: AccountView[]
+  categories: CategoryView[]
+  rule?: RecurringRuleView | null
+}
+
+export function RecurringRuleFormModal({ open, onClose, accounts, categories, rule }: Props) {
+  const { t } = useTranslation()
+  const createRule = useCreateRule()
+  const updateRule = useUpdateRule()
+  const [kind, setKind] = useState<RecurringKind>(rule?.kind ?? 'expense')
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    values: {
+      amount: rule?.amount ?? '',
+      accountId: rule?.account_id ?? accounts[0]?.id ?? '',
+      categoryId: rule?.category_id ?? '',
+      toAccountId: rule?.to_account_id ?? '',
+      toAmount: rule?.to_amount ?? '',
+      merchant: rule?.merchant ?? '',
+      description: rule?.description ?? '',
+      frequency: rule?.frequency ?? 'monthly',
+      startDate: rule?.start_date ?? today(),
+      endDate: rule?.end_date ?? '',
+    },
+  })
+
+  const accountOptions = accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
+  const categoryOptions = useMemo(
+    () => [
+      { value: '', label: t('finance.txn.noCategory') },
+      ...categories
+        .filter((c) => c.kind === kind && !c.is_archived)
+        .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
+    ],
+    [categories, kind, t],
+  )
+
+  const fromId = watch('accountId')
+  const toId = watch('toAccountId')
+  const fromAccount = accounts.find((a) => a.id === fromId)
+  const toAccount = accounts.find((a) => a.id === toId)
+  const crossCurrency = kind === 'transfer' && fromAccount && toAccount && fromAccount.currency !== toAccount.currency
+
+  const disabled = accounts.length === 0 || (kind === 'transfer' && accounts.length < 2)
+
+  const onSubmit = handleSubmit(async (values) => {
+    const parsed = schema.parse(values)
+    const from = accounts.find((a) => a.id === parsed.accountId)
+    if (!from) return
+    const to = kind === 'transfer' ? accounts.find((a) => a.id === parsed.toAccountId) : undefined
+    if (kind === 'transfer') {
+      if (!to || to.id === from.id) {
+        setError('toAccountId', { message: 'finance.validation.sameAccount' })
+        return
+      }
+    }
+    const same = to && from.currency === to.currency
+    const toAmount = kind === 'transfer' ? (same ? parsed.amount : normalizeAmountInput(parsed.toAmount)) : null
+    if (kind === 'transfer' && !same && !isPositiveAmount(toAmount ?? '')) {
+      setError('toAmount', { message: 'finance.validation.amountInvalid' })
+      return
+    }
+
+    const input = {
+      kind,
+      accountId: from.id,
+      categoryId: kind === 'transfer' ? null : parsed.categoryId || null,
+      amount: parsed.amount,
+      currency: from.currency,
+      toAccountId: kind === 'transfer' ? to!.id : null,
+      toAmount: kind === 'transfer' ? toAmount : null,
+      toCurrency: kind === 'transfer' ? to!.currency : null,
+      merchant: parsed.merchant || null,
+      description: parsed.description || null,
+      frequency: parsed.frequency,
+      startDate: parsed.startDate,
+      endDate: parsed.endDate || null,
+    }
+    if (rule) await updateRule.mutateAsync({ id: rule.id, input })
+    else await createRule.mutateAsync(input)
+    reset()
+    onClose()
+  })
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={rule ? t('planning.recurring.editRule') : t('planning.recurring.newRule')}
+      closeLabel={t('common.close')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>{t('common.save')}</Button>
+        </>
+      }
+    >
+      {disabled ? (
+        <Alert tone="info">{kind === 'transfer' ? t('finance.transfer.needTwo') : t('finance.txn.needAccount')}</Alert>
+      ) : (
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          {(createRule.isError || updateRule.isError) && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+
+          <div role="tablist" aria-label={t('planning.recurring.kind')} className="inline-flex gap-1 rounded-lg bg-surface-muted p-1">
+            {(['expense', 'income', 'transfer'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={kind === k}
+                onClick={() => setKind(k)}
+                className={'min-h-touch flex-1 rounded-md px-3 text-sm font-medium transition-colors ' + (kind === k ? 'bg-surface text-ink shadow-card' : 'text-ink-muted hover:text-ink')}
+              >
+                {tk(t, `planning.recurring.kind${k[0]!.toUpperCase()}${k.slice(1)}`)}
+              </button>
+            ))}
+          </div>
+
+          <Input label={t('planning.common.amount')} inputMode="decimal" autoFocus
+            error={errors.amount ? tk(t, errors.amount.message ?? '') : undefined} {...register('amount')} />
+          <Select label={kind === 'transfer' ? t('planning.recurring.fromAccount') : t('planning.common.account')}
+            options={accountOptions} error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined} {...register('accountId')} />
+
+          {kind === 'transfer' ? (
+            <>
+              <Select label={t('planning.recurring.toAccount')} options={accountOptions}
+                error={errors.toAccountId ? tk(t, errors.toAccountId.message ?? '') : undefined} {...register('toAccountId')} />
+              {crossCurrency && (
+                <Input label={t('planning.recurring.toAmount')} inputMode="decimal"
+                  error={errors.toAmount ? tk(t, errors.toAmount.message ?? '') : undefined} {...register('toAmount')} />
+              )}
+            </>
+          ) : (
+            <Select label={t('planning.common.category')} options={categoryOptions} {...register('categoryId')} />
+          )}
+
+          <Select label={t('planning.common.frequency')}
+            options={FREQUENCIES.map((f) => ({ value: f, label: t(`planning.frequency.${f}`) }))} {...register('frequency')} />
+          <Input label={t('planning.common.startDate')} type="date" {...register('startDate')} />
+          <Input label={t('planning.common.endDate')} type="date" {...register('endDate')} />
+          {kind !== 'transfer' && <Input label={t('planning.common.merchant')} {...register('merchant')} />}
+          <Input label={t('planning.common.description')} {...register('description')} />
+        </form>
+      )}
+    </Modal>
+  )
+}

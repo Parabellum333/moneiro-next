@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
+import { useProfile } from '@/features/profile/useProfile'
 import {
   createRule,
   generateOccurrences,
@@ -7,10 +8,12 @@ import {
   listRules,
   markOccurrencePaid,
   markOccurrenceSkipped,
+  restoreOccurrence,
   setRuleStatus,
   updateRule,
 } from './recurringService'
 import type { RecurringRuleInput } from './recurringService'
+import { addDays } from './safeToSpend'
 import {
   archivePeriod,
   budgetProgress,
@@ -57,6 +60,43 @@ export function useOccurrences() {
     queryKey: ['occurrences', id],
     queryFn: () => listOccurrences(id!),
     enabled: Boolean(id),
+  })
+}
+
+export function todayISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** The household base currency from the profile (null until loaded). */
+export function useProfileBase(): string | null {
+  const profile = useProfile()
+  return profile.data?.base_currency ?? null
+}
+
+/**
+ * Deterministically generates occurrences for the interval the UI needs (no
+ * cron, no auto-payments). Runs once per rule-set + horizon, then refreshes the
+ * occurrence list.
+ */
+export function useEnsureHorizon(days = 62) {
+  const household = useHousehold()
+  const rules = useRecurringRules()
+  const queryClient = useQueryClient()
+  const active = (rules.data ?? []).filter((r) => r.status === 'active')
+  const ids = active
+    .map((r) => r.id)
+    .sort()
+    .join(',')
+  const until = addDays(todayISO(), days)
+  return useQuery({
+    queryKey: ['ensure-horizon', household.data, ids, until],
+    enabled: Boolean(household.data) && active.length > 0,
+    staleTime: Infinity,
+    queryFn: async () => {
+      for (const rule of active) await generateOccurrences(rule.id, until)
+      await queryClient.invalidateQueries({ queryKey: ['occurrences'] })
+      return until
+    },
   })
 }
 
@@ -115,6 +155,14 @@ export function useMarkOccurrenceSkipped() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
     mutationFn: (occurrenceId: string) => markOccurrenceSkipped(occurrenceId),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRestoreOccurrence() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (occurrenceId: string) => restoreOccurrence(occurrenceId),
     onSuccess: invalidate,
   })
 }

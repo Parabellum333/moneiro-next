@@ -73,6 +73,43 @@ export async function archivePeriod(id: string): Promise<void> {
   if (error) throw error
 }
 
+export interface BudgetReserveRow {
+  category_id: string
+  month: string
+  planned: string
+  spent_cleared: string
+  spent_pending: string
+}
+
+/** Budget reserves (planned/spent) for the ACTIVE periods within a month range,
+ *  used by the safe-to-spend calculation. Money arrives as exact strings. */
+export async function budgetReservesInRange(
+  householdId: string,
+  startMonth: string,
+  endMonth: string,
+): Promise<BudgetReserveRow[]> {
+  const supabase = getSupabaseClient()
+  const { data: periods, error: pErr } = await supabase
+    .from('budget_periods')
+    .select('id')
+    .eq('household_id', householdId)
+    .eq('status', 'active')
+    .gte('month', startMonth)
+    .lte('month', endMonth)
+    .returns<{ id: string }[]>()
+  if (pErr) throw pErr
+  const ids = (periods ?? []).map((p) => p.id)
+  if (ids.length === 0) return []
+
+  const { data, error } = await supabase
+    .from('budget_progress')
+    .select('category_id, month, planned, spent_cleared, spent_pending')
+    .in('period_id', ids)
+    .returns<BudgetReserveRow[]>()
+  if (error) throw error
+  return data ?? []
+}
+
 /** Budget progress for a period: planned / spent (cleared & pending) / remaining,
  *  plus a count of transactions that could not be converted to the base currency. */
 export async function budgetProgress(

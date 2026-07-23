@@ -34,7 +34,13 @@ vi.mock('@/lib/supabase/client', () => ({
   }),
 }))
 
-import { createRule, generateOccurrences, markOccurrencePaid } from './recurringService'
+import {
+  createRule,
+  generateOccurrences,
+  markOccurrencePaid,
+  markOccurrenceSkipped,
+  restoreOccurrence,
+} from './recurringService'
 import { createPeriod, upsertAllocation } from './budgetService'
 import { upsertDebt } from './debtService'
 
@@ -83,6 +89,16 @@ describe('recurringService', () => {
       fn: 'mark_occurrence_paid',
       args: { p_occurrence: 'occ-1', p_paid_date: '2026-02-01' },
     })
+  })
+
+  it('skips and restores occurrences through their RPCs', async () => {
+    await markOccurrenceSkipped('occ-2')
+    await restoreOccurrence('occ-2')
+    expect(captured.rpcs.map((r) => r.fn)).toEqual([
+      'mark_occurrence_skipped',
+      'restore_occurrence',
+    ])
+    expect(captured.rpcs[1]!.args).toEqual({ p_occurrence: 'occ-2' })
   })
 })
 

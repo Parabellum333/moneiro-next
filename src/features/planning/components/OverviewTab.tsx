@@ -1,0 +1,39 @@
+import { useTranslation } from 'react-i18next'
+import { Card } from '@/components/ui'
+import { useDebts, useBudgetPeriods, useRecurringRules } from '../usePlanning'
+import { SafeToSpendCard } from './SafeToSpendCard'
+
+function currentMonthFirst(): string {
+  return `${new Date().toISOString().slice(0, 7)}-01`
+}
+
+export function OverviewTab() {
+  const { t } = useTranslation()
+  const rules = useRecurringRules()
+  const periods = useBudgetPeriods()
+  const debts = useDebts()
+
+  const activeRules = (rules.data ?? []).filter((r) => r.status === 'active').length
+  const budgetActive = (periods.data ?? []).some((p) => p.month === currentMonthFirst() && p.status === 'active')
+  const activeDebts = (debts.data ?? []).filter((d) => !d.is_archived).length
+
+  const stats: { label: string; value: string }[] = [
+    { label: t('planning.overview.recurring'), value: String(activeRules) },
+    { label: t('planning.overview.budget'), value: budgetActive ? t('planning.overview.budgetActive') : t('planning.overview.budgetNone') },
+    { label: t('planning.overview.debts'), value: String(activeDebts) },
+  ]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SafeToSpendCard />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stats.map((s) => (
+          <Card key={s.label} elevation="plain" className="flex flex-col gap-1 p-4">
+            <span className="text-sm text-ink-muted">{s.label}</span>
+            <span className="text-xl font-semibold text-ink">{s.value}</span>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}

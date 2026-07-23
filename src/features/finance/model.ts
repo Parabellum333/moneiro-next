@@ -50,6 +50,8 @@ export interface AccountView {
   /** Card/loan (and optionally "other") are liabilities; their balance is
    *  negative (money owed). Net worth is the sum of signed balances. */
   is_liability: boolean
+  /** Counts toward "safe to spend". Only assets of an eligible type. */
+  available_for_spending: boolean
   is_archived: boolean
   /** Current balance in the account's own currency (derived in the DB). */
   balance: string
@@ -62,6 +64,20 @@ export const ASSET_TYPES: readonly AccountType[] = [
   'checking',
   'savings',
   'investment',
+  'ewallet',
+]
+
+/** Account types eligible to be marked "available for spending". */
+export const SPENDABLE_TYPES: readonly AccountType[] = [
+  'cash',
+  'checking',
+  'savings',
+  'ewallet',
+]
+/** Types spendable by default (savings defaults off; the user can enable it). */
+export const SPENDABLE_DEFAULT_ON: readonly AccountType[] = [
+  'cash',
+  'checking',
   'ewallet',
 ]
 

@@ -16,6 +16,7 @@ export interface AccountInput {
   institution: string | null
   include_in_net_worth: boolean
   is_liability: boolean
+  available_for_spending: boolean
 }
 
 interface AccountRowText {
@@ -27,6 +28,7 @@ interface AccountRowText {
   institution: string | null
   include_in_net_worth: boolean
   is_liability: boolean
+  available_for_spending: boolean
   is_archived: boolean
 }
 
@@ -42,7 +44,7 @@ export async function listAccounts(householdId: string): Promise<AccountView[]> 
     supabase
       .from('accounts')
       .select(
-        'id, name, type, currency, initial_balance::text, institution, include_in_net_worth, is_liability, is_archived',
+        'id, name, type, currency, initial_balance::text, institution, include_in_net_worth, is_liability, available_for_spending, is_archived',
       )
       .eq('household_id', householdId)
       .order('created_at', { ascending: true })

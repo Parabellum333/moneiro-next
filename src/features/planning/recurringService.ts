@@ -143,3 +143,11 @@ export async function markOccurrenceSkipped(occurrenceId: string): Promise<void>
   })
   if (error) throw error
 }
+
+/** Restores a skipped occurrence back to planned/overdue (concurrency-safe RPC). */
+export async function restoreOccurrence(occurrenceId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_occurrence', {
+    p_occurrence: occurrenceId,
+  })
+  if (error) throw error
+}

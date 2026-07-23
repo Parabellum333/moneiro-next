@@ -1,0 +1,195 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { Plus, Pencil, Pause, Play, Archive, Check, SkipForward, RotateCcw } from 'lucide-react'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  Input,
+  Modal,
+  Skeleton,
+} from '@/components/ui'
+import type { BadgeTone } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { CalendarClock } from 'lucide-react'
+import { formatMoney } from '@/features/finance/money'
+import { categoryLabel } from '@/features/finance/model'
+import type { CategoryView } from '@/features/finance/model'
+import {
+  useCategories,
+  useAccounts,
+} from '@/features/finance/useFinance'
+import {
+  useEnsureHorizon,
+  useMarkOccurrencePaid,
+  useMarkOccurrenceSkipped,
+  useRecurringRules,
+  useOccurrences,
+  useRestoreOccurrence,
+  useSetRuleStatus,
+} from '../usePlanning'
+import { effectiveOccurrenceStatus } from '../model'
+import type { RecurringRuleView } from '../model'
+import { RecurringRuleFormModal } from './RecurringRuleFormModal'
+
+function ruleLabel(rule: RecurringRuleView, categories: CategoryView[], t: TFunction): string {
+  if (rule.merchant) return rule.merchant
+  const cat = categories.find((c) => c.id === rule.category_id)
+  if (cat) return categoryLabel(cat, (k) => tk(t, k))
+  return tk(t, `planning.recurring.kind${rule.kind[0]!.toUpperCase()}${rule.kind.slice(1)}`)
+}
+
+const STATUS_TONE: Record<string, BadgeTone> = {
+  planned: 'primary',
+  overdue: 'danger',
+  paid: 'positive',
+  skipped: 'neutral',
+}
+
+export function RecurringTab() {
+  const { t, i18n } = useTranslation()
+  const rules = useRecurringRules()
+  const occurrences = useOccurrences()
+  const accounts = useAccounts()
+  const categories = useCategories()
+  useEnsureHorizon(62)
+  const setStatus = useSetRuleStatus()
+  const markPaid = useMarkOccurrencePaid()
+  const markSkipped = useMarkOccurrenceSkipped()
+  const restore = useRestoreOccurrence()
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<RecurringRuleView | null>(null)
+  const [payOccurrence, setPayOccurrence] = useState<string | null>(null)
+  const [payDate, setPayDate] = useState('')
+  const [skipOccurrence, setSkipOccurrence] = useState<string | null>(null)
+
+  if (rules.isLoading || rules.isPending) {
+    return <div className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+  }
+  if (rules.isError) {
+    return <Alert tone="danger">{t('planning.common.loadError')}</Alert>
+  }
+
+  const allRules = rules.data ?? []
+  const cats = categories.data ?? []
+  const today = new Date().toISOString().slice(0, 10)
+  const ruleById = new Map(allRules.map((r) => [r.id, r]))
+
+  const openNew = () => { setEditing(null); setFormOpen(true) }
+  const openEdit = (r: RecurringRuleView) => { setEditing(r); setFormOpen(true) }
+
+  const occ = (occurrences.data ?? []).map((o) => ({ ...o, eff: effectiveOccurrenceStatus(o, today) }))
+  const openOcc = occ.filter((o) => o.eff === 'planned' || o.eff === 'overdue')
+    .sort((a, b) => (a.due_date < b.due_date ? -1 : 1))
+  const skippedOcc = occ.filter((o) => o.eff === 'skipped')
+
+  const money = (amt: string, cur: string) => formatMoney(amt, cur, i18n.language)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold text-ink">{t('planning.recurring.title')}</h2>
+        <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={openNew}>
+          {t('planning.recurring.addRule')}
+        </Button>
+      </div>
+
+      {allRules.length === 0 ? (
+        <EmptyState icon={CalendarClock} title={t('planning.recurring.empty')} description={t('planning.recurring.emptyBody')}
+          actions={<Button onClick={openNew} leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}>{t('planning.recurring.addRule')}</Button>} />
+      ) : (
+        <>
+          {/* Due items */}
+          <section className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold text-ink">{t('planning.recurring.occurrencesTitle')}</h3>
+            {openOcc.length === 0 && skippedOcc.length === 0 ? (
+              <p className="text-sm text-ink-muted">{t('planning.recurring.noOccurrences')}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {[...openOcc, ...skippedOcc].map((o) => {
+                  const r = ruleById.get(o.rule_id)
+                  if (!r) return null
+                  return (
+                    <li key={o.id}>
+                      <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
+                          <span className="text-sm text-ink-muted">{o.due_date}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge tone={STATUS_TONE[o.eff]}>{tk(t, `planning.recurring.status${o.eff[0]!.toUpperCase()}${o.eff.slice(1)}`)}</Badge>
+                          <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
+                          {o.eff === 'skipped' ? (
+                            <IconButton label={t('planning.recurring.restore')} icon={<RotateCcw className="h-5 w-5" />} onClick={() => restore.mutate(o.id)} />
+                          ) : (
+                            <>
+                              <IconButton label={t('planning.recurring.markPaid')} variant="primary" icon={<Check className="h-5 w-5" />} onClick={() => { setPayOccurrence(o.id); setPayDate(o.due_date) }} />
+                              <IconButton label={t('planning.recurring.skip')} icon={<SkipForward className="h-5 w-5" />} onClick={() => setSkipOccurrence(o.id)} />
+                            </>
+                          )}
+                        </div>
+                      </Card>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Rules by status */}
+          {(['active', 'suspended', 'archived'] as const).map((status) => {
+            const group = allRules.filter((r) => r.status === status)
+            if (group.length === 0) return null
+            return (
+              <section key={status} className="flex flex-col gap-3">
+                <h3 className="text-base font-semibold text-ink">{t(`planning.recurring.${status}`)}</h3>
+                <ul className="flex flex-col gap-2">
+                  {group.map((r) => (
+                    <li key={r.id}>
+                      <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
+                          <span className="text-sm text-ink-muted">
+                            {t(`planning.frequency.${r.frequency}`)}{r.next_due_date ? ` · ${r.next_due_date}` : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
+                          <IconButton label={t('common.edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
+                          {r.status === 'active' && <IconButton label={t('planning.recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
+                          {r.status === 'suspended' && <IconButton label={t('planning.recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'active' })} />}
+                          {r.status !== 'archived' && <IconButton label={t('finance.account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
+                        </div>
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+        </>
+      )}
+
+      <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />
+
+      {/* Mark paid with a real payment date */}
+      <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning.recurring.markPaid')} closeLabel={t('common.close')}
+        footer={<><Button variant="secondary" onClick={() => setPayOccurrence(null)}>{t('common.cancel')}</Button>
+          <Button loading={markPaid.isPending} onClick={() => { if (payOccurrence) markPaid.mutate({ occurrenceId: payOccurrence, paidDate: payDate || null }, { onSuccess: () => setPayOccurrence(null) }) }}>{t('planning.recurring.confirmPay')}</Button></>}>
+        <Input label={t('planning.recurring.paidDate')} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+      </Modal>
+
+      {/* Skip confirmation */}
+      <Modal open={skipOccurrence !== null} onClose={() => setSkipOccurrence(null)} title={t('planning.recurring.skipConfirmTitle')} closeLabel={t('common.close')}
+        footer={<><Button variant="secondary" onClick={() => setSkipOccurrence(null)}>{t('common.cancel')}</Button>
+          <Button variant="danger" loading={markSkipped.isPending} onClick={() => { if (skipOccurrence) markSkipped.mutate(skipOccurrence, { onSuccess: () => setSkipOccurrence(null) }) }}>{t('planning.recurring.skip')}</Button></>}>
+        <p className="text-base text-ink-muted">{t('planning.recurring.skipConfirmBody')}</p>
+      </Modal>
+    </div>
+  )
+}

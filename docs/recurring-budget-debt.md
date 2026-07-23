@@ -108,6 +108,14 @@ validation, and always within the same household:
   never aggregated across currencies without a valid `base_amount` — unconverted
   amounts are reported separately, never invented.
 
+## Safe to spend
+
+The "safe to spend" calculation that consumes budgets, recurring bills and
+spendable account balances is documented separately in
+[safe-to-spend.md](./safe-to-spend.md). `accounts.available_for_spending`
+(NOT NULL, eligible asset types only, enforced by a CHECK + trigger, exposed on
+`account_balances`) selects which balances count.
+
 ## Future FX
 
 Until an FX service exists, a transaction in a currency other than the household
