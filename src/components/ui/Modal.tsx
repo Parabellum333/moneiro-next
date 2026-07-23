@@ -71,18 +71,21 @@ export function Modal({
           aria-modal="true"
           aria-labelledby={titleId}
           className={cn(
-            'relative z-10 flex w-full flex-col bg-surface shadow-pop',
+            // A bounded flex column: header + footer stay put, only the body
+            // scrolls. `dvh` tracks the visible viewport (mobile URL bar and
+            // on-screen keyboard), so the last field is always reachable.
+            'relative z-10 flex w-full flex-col overflow-hidden bg-surface shadow-pop',
             asSheet
-              ? 'max-h-[90vh] rounded-t-2xl'
-              : 'max-w-lg rounded-xl',
+              ? 'max-h-[90dvh] rounded-t-2xl'
+              : 'max-h-[calc(100dvh-2rem)] max-w-lg rounded-xl',
           )}
         >
           {asSheet && (
-            <div className="flex justify-center pt-3" aria-hidden="true">
+            <div className="flex shrink-0 justify-center pt-3" aria-hidden="true">
               <span className="h-1.5 w-10 rounded-full bg-border" />
             </div>
           )}
-          <div className="flex items-start justify-between gap-4 p-6 pb-4">
+          <div className="flex shrink-0 items-start justify-between gap-4 p-6 pb-4">
             <h2 id={titleId} className="text-base font-semibold text-ink">
               {title}
             </h2>
@@ -92,11 +95,19 @@ export function Modal({
               onClick={onClose}
             />
           </div>
-          <div className="overflow-y-auto px-6 pb-6 text-base text-ink-muted">
+          <div
+            className={cn(
+              // The only scrollable region. `min-h-0` lets it shrink inside the
+              // bounded column; `overscroll-contain` stops scroll chaining to
+              // the locked page behind.
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 text-base text-ink-muted',
+              footer ? 'pb-6' : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
+            )}
+          >
             {children}
           </div>
           {footer && (
-            <div className="flex flex-col-reverse gap-3 border-t border-border p-6 sm:flex-row sm:justify-end">
+            <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-border p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">
               {footer}
             </div>
           )}

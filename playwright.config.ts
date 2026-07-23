@@ -17,8 +17,8 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'desktop-1440',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      name: 'desktop-1366',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } },
     },
     {
       name: 'tablet-768',
@@ -45,6 +45,8 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: 'https://placeholder.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder_not_a_real_key',
+      // Enables the /dev/modal-scroll e2e harness in this build only.
+      VITE_E2E: 'true',
     },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,

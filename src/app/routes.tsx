@@ -87,6 +87,24 @@ if (import.meta.env.DEV) {
   })
 }
 
+// Modal-scroll e2e harness. Available in dev, and in the Playwright build (which
+// sets VITE_E2E), but excluded from real production builds.
+if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
+  const ModalScrollHarness = lazy(() =>
+    import('@/features/dev/ModalScrollHarness').then((m) => ({
+      default: m.ModalScrollHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/modal-scroll',
+    element: (
+      <Suspense fallback={null}>
+        <ModalScrollHarness />
+      </Suspense>
+    ),
+  })
+}
+
 routes.push({ path: '*', element: <NotFoundPage /> })
 
 export const router = createBrowserRouter(routes)
