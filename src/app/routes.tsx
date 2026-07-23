@@ -12,6 +12,7 @@ import { MoneyPage } from '@/features/money/MoneyPage'
 import { AccountDetailPage } from '@/features/money/AccountDetailPage'
 import { PlansPage } from '@/features/plans/PlansPage'
 import { DebtContractPage } from '@/features/planning/components/DebtContractPage'
+import { GoalDetailPage } from '@/features/planning/components/GoalDetailPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AiPage } from '@/features/ai/AiPage'
@@ -32,6 +33,7 @@ const appChildren: RouteObject[] = [
   { path: 'money/:accountId', element: <AccountDetailPage /> },
   { path: 'plans', element: <PlansPage /> },
   { path: 'plans/debt/:accountId', element: <DebtContractPage /> },
+  { path: 'plans/goals/:goalId', element: <GoalDetailPage /> },
   { path: 'documents', element: <DocumentsPage /> },
   { path: 'reports', element: <ReportsPage /> },
   { path: 'ai', element: <AiPage /> },
@@ -114,6 +116,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     element: (
       <Suspense fallback={null}>
         <RateChangeHarness />
+      </Suspense>
+    ),
+  })
+
+  const SavingsSimHarness = lazy(() =>
+    import('@/features/dev/SavingsSimHarness').then((m) => ({
+      default: m.SavingsSimHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/savings-sim',
+    element: (
+      <Suspense fallback={null}>
+        <SavingsSimHarness />
       </Suspense>
     ),
   })

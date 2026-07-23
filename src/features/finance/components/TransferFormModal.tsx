@@ -27,20 +27,33 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/** Prefill for the transfer form — used by goal "Add money", savings transfer and
+ *  the simulator "use this contribution". Never executes automatically; the user
+ *  still confirms. */
+export interface TransferInitialValues {
+  fromAccountId?: string
+  toAccountId?: string
+  fromAmount?: string
+  occurredAt?: string
+  description?: string
+}
+
 interface Props {
   open: boolean
   onClose: () => void
   accounts: AccountView[]
   /** Preselect the destination account (e.g. paying a debt). */
   defaultToAccountId?: string
+  /** Fuller prefill (source, destination, amount, date). */
+  initialValues?: TransferInitialValues
 }
 
-export function TransferFormModal({ open, onClose, accounts, defaultToAccountId }: Props) {
+export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues }: Props) {
   const { t } = useTranslation()
   const createTransfer = useCreateTransfer()
 
-  const preTo = defaultToAccountId ?? accounts[1]?.id ?? ''
-  const preFrom = accounts.find((a) => a.id !== preTo)?.id ?? ''
+  const preTo = initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''
+  const preFrom = initialValues?.fromAccountId ?? accounts.find((a) => a.id !== preTo)?.id ?? ''
 
   const {
     register,
@@ -54,10 +67,10 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId 
     values: {
       fromAccountId: preFrom,
       toAccountId: preTo,
-      fromAmount: '',
+      fromAmount: initialValues?.fromAmount ?? '',
       toAmount: '',
-      occurredAt: today(),
-      description: '',
+      occurredAt: initialValues?.occurredAt ?? today(),
+      description: initialValues?.description ?? '',
     },
   })
 

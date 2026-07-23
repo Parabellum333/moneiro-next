@@ -1,89 +1,132 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, PlusCircle, Wallet } from 'lucide-react'
+import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft } from 'lucide-react'
 import { BottomSheet, Button } from '@/components/ui'
 import { useProfile } from '@/features/profile/useProfile'
-import { useAccounts, useCategories } from '../useFinance'
+import { useAccounts, useCategories, useHouseholdRole } from '../useFinance'
+import { useGoals } from '@/features/planning/usePlanning'
+import { GoalWizard } from '@/features/planning/components/GoalWizard'
+import { GoalReserveModal } from '@/features/planning/components/GoalReserveModal'
+import { RecordInterestModal } from '@/features/planning/components/RecordInterestModal'
+import type { SavingsGoalView } from '@/features/planning/model'
+import type { AccountView } from '../model'
 import { AccountWizard } from './AccountWizard'
 import { TransactionFormModal } from './TransactionFormModal'
 import { TransferFormModal } from './TransferFormModal'
+import { formatMoney } from '../money'
 
-type OpenModal = 'none' | 'transaction' | 'transfer' | 'account'
+type OpenModal = 'none' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest'
+type Step = 'menu' | 'pickGoal' | 'pickSavings'
 
 /**
- * The central "Add" flow: a choice sheet (transaction / transfer / account)
- * that opens the matching real form. Mounted once in the app shell.
+ * The central "Add" flow: a grouped choice sheet (Money / Plans & savings) that
+ * opens the matching real form. Contextual — reserve/interest only appear when
+ * an eligible goal/account exists (otherwise a real CTA). Viewers never see write
+ * actions. Mounted once in the app shell.
  */
 export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const profile = useProfile()
   const accountsQuery = useAccounts()
   const categoriesQuery = useCategories()
+  const goalsQuery = useGoals()
+  const role = useHouseholdRole()
   const [modal, setModal] = useState<OpenModal>('none')
+  const [step, setStep] = useState<Step>('menu')
+  const [reserveGoal, setReserveGoal] = useState<SavingsGoalView | null>(null)
+  const [interestAccount, setInterestAccount] = useState<AccountView | null>(null)
 
   const accounts = (accountsQuery.data ?? []).filter((a) => !a.is_archived)
   const categories = categoriesQuery.data ?? []
   const defaultCurrency = profile.data?.base_currency ?? 'RON'
+  const canWrite = role.data == null || role.data !== 'viewer'
+  const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
 
-  const pick = (which: OpenModal) => {
-    onClose()
-    setModal(which)
-  }
+  const virtualGoals = (goalsQuery.data ?? []).filter((g) => g.funding_mode === 'virtual_reserve' && g.status === 'active')
+  const savingsAccounts = accounts.filter((a) => a.type === 'savings')
+
+  const close = () => { setStep('menu'); onClose() }
+  const openModal = (which: OpenModal) => { setStep('menu'); onClose(); setModal(which) }
+
+  const reserveOptions = reserveGoal
+    ? accounts.filter((a) => !a.is_liability && a.currency === reserveGoal.currency).map((a) => ({ value: a.id, label: `${a.name} · ${money(a.balance, a.currency)}` }))
+    : []
 
   return (
     <>
-      <BottomSheet
-        open={open}
-        onClose={onClose}
-        title={t('finance.add.title')}
-        closeLabel={t('common.close')}
-      >
-        <div className="flex flex-col gap-3">
-          <Button
-            size="lg"
-            fullWidth
-            leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => pick('transaction')}
-          >
-            {t('finance.add.transaction')}
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            fullWidth
-            leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => pick('transfer')}
-          >
-            {t('finance.add.transfer')}
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            fullWidth
-            leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => pick('account')}
-          >
-            {t('finance.add.account')}
-          </Button>
-        </div>
+      <BottomSheet open={open} onClose={close} title={t('finance.add.title')} closeLabel={t('common.close')}>
+        {step === 'menu' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('finance.add.groupMoney')}</span>
+              <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('finance.add.transaction')}</Button>
+              <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('finance.add.transfer')}</Button>
+              <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('finance.add.account')}</Button>
+            </div>
+
+            {canWrite && (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('finance.add.groupPlans')}</span>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('finance.add.goal')}</Button>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<PiggyBank className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickGoal')}>{t('finance.add.reserve')}</Button>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<TrendingUp className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickSavings')}>{t('finance.add.interest')}</Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 'pickGoal' && (
+          <div className="flex flex-col gap-2">
+            <BackButton onClick={() => setStep('menu')} label={t('finance.wizard.back')} />
+            {virtualGoals.length === 0 ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-ink-muted">{t('finance.add.noVirtualGoal')}</p>
+                <Button fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('finance.add.createGoalCta')}</Button>
+              </div>
+            ) : (
+              virtualGoals.map((g) => (
+                <Button key={g.id} variant="secondary" fullWidth onClick={() => { setReserveGoal(g); openModal('reserve') }}>{g.title}</Button>
+              ))
+            )}
+          </div>
+        )}
+
+        {step === 'pickSavings' && (
+          <div className="flex flex-col gap-2">
+            <BackButton onClick={() => setStep('menu')} label={t('finance.wizard.back')} />
+            {savingsAccounts.length === 0 ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-ink-muted">{t('finance.add.noSavings')}</p>
+                <Button fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('finance.add.addSavingsCta')}</Button>
+              </div>
+            ) : (
+              savingsAccounts.map((a) => (
+                <Button key={a.id} variant="secondary" fullWidth onClick={() => { setInterestAccount(a); openModal('interest') }}>{a.name}</Button>
+              ))
+            )}
+          </div>
+        )}
       </BottomSheet>
 
-      <TransactionFormModal
-        open={modal === 'transaction'}
-        onClose={() => setModal('none')}
-        accounts={accounts}
-        categories={categories}
-      />
-      <TransferFormModal
-        open={modal === 'transfer'}
-        onClose={() => setModal('none')}
-        accounts={accounts}
-      />
-      <AccountWizard
-        open={modal === 'account'}
-        onClose={() => setModal('none')}
-        defaultCurrency={defaultCurrency}
-      />
+      <TransactionFormModal open={modal === 'transaction'} onClose={() => setModal('none')} accounts={accounts} categories={categories} />
+      <TransferFormModal open={modal === 'transfer'} onClose={() => setModal('none')} accounts={accounts} />
+      <AccountWizard open={modal === 'account'} onClose={() => setModal('none')} defaultCurrency={defaultCurrency} />
+      <GoalWizard open={modal === 'goal'} onClose={() => setModal('none')} />
+      {reserveGoal && (
+        <GoalReserveModal open={modal === 'reserve'} onClose={() => setModal('none')} goal={reserveGoal} mode="reserve" accountOptions={reserveOptions} />
+      )}
+      {interestAccount && (
+        <RecordInterestModal open={modal === 'interest'} onClose={() => setModal('none')} account={interestAccount} />
+      )}
     </>
+  )
+}
+
+function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </button>
   )
 }

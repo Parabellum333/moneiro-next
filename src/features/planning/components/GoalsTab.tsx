@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Target, Plus } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
@@ -29,6 +30,7 @@ const STATUS_TONE: Record<GoalStatus, BadgeTone> = {
 
 export function GoalsTab() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
   const reserveEvents = useReserveEvents()
@@ -146,6 +148,9 @@ export function GoalsTab() {
                         )}
                       </div>
                     </div>
+                    <Button variant="secondary" onClick={() => navigate(`/app/plans/goals/${goal.id}`)}>
+                      {t('planning.goal.details')}
+                    </Button>
                   </div>
 
                   {progress.percent !== null && (

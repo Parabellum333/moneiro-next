@@ -3,82 +3,85 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, normalizeAmountInput } from '@/features/finance/money'
+import { addMonthsISO } from '@/features/finance/loanCalculations'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
   earlyWithdrawalEstimate,
-  projectSavings,
+  projectSavingsByDate,
 } from '../domain/savingsProjectionEngine'
-import type { Compounding, InterestMethod, RateKind } from '../domain/savingsProjectionEngine'
+import type { Compounding, ContributionFrequency, RateKind } from '../domain/savingsProjectionEngine'
+import { todayISO } from '../usePlanning'
 
 interface Props {
   open: boolean
   onClose: () => void
   account: AccountView
   detail: SavingsDetailView | null
+  /** "Use this contribution" opens the prefilled transfer for the given amount. */
+  onUseContribution?: (amount: string) => void
 }
 
 type Tool = 'simulate' | 'early'
-const COMPOUNDINGS: Compounding[] = ['monthly', 'quarterly', 'annually', 'daily']
+const COMPOUNDINGS: Compounding[] = ['daily', 'monthly', 'quarterly', 'annually']
+const CONTRIB_FREQS: ContributionFrequency[] = ['weekly', 'biweekly', 'monthly']
 
-/** Savings projection + early-withdrawal estimate. Estimate only: never records a
+/** Savings projection (contributions at their own frequency, interest compounded
+ *  separately) + early-withdrawal estimate. Estimate only: never records a
  *  transaction and never changes safe-to-spend. */
-export function SavingsSimulatorModal({ open, onClose, account, detail }: Props) {
+export function SavingsSimulatorModal({ open, onClose, account, detail, onUseContribution }: Props) {
   const { t, i18n } = useTranslation()
   const [tool, setTool] = useState<Tool>('simulate')
   const decimals = currencyDecimals(account.currency)
   const money = (v: string) => formatMoney(v, account.currency, i18n.language)
-  const owed = account.balance
 
-  const [principal, setPrincipal] = useState(owed)
+  const [principal, setPrincipal] = useState(account.balance)
   const [rate, setRate] = useState(detail?.apy ?? '0')
   const [rateKind, setRateKind] = useState<RateKind>(detail?.rate_kind ?? 'APY')
-  const [method, setMethod] = useState<InterestMethod>(detail?.interest_method ?? 'compound')
   const [compounding, setCompounding] = useState<Compounding>(
     (COMPOUNDINGS.includes(detail?.compounding as Compounding) ? detail!.compounding : 'monthly') as Compounding,
   )
-  const [periods, setPeriods] = useState('12')
+  const [contribFreq, setContribFreq] = useState<ContributionFrequency>('monthly')
   const [contribution, setContribution] = useState('')
   const [timing, setTiming] = useState<'begin' | 'end'>('end')
+  const [startDate, setStartDate] = useState(todayISO())
+  const [months, setMonths] = useState('12')
 
-  const [withdrawAmount, setWithdrawAmount] = useState(owed)
+  const [withdrawAmount, setWithdrawAmount] = useState(account.balance)
 
   const projection = useMemo(() => {
-    const n = Math.max(0, Math.trunc(Number(periods) || 0))
-    if (n <= 0) return null
+    const m = Math.max(0, Math.trunc(Number(months) || 0))
+    if (m <= 0) return null
+    const endDate = addMonthsISO(startDate, m)
     const common = {
       principal: normalizeAmountInput(principal || '0'),
       rateKind,
-      method,
       compounding,
-      periods: n,
       contributionPerPeriod: contribution.trim() ? normalizeAmountInput(contribution) : null,
+      contributionFrequency: contribFreq,
       contributionTiming: timing,
+      startDate,
+      endDate,
       currencyDecimals: decimals,
     }
-    const withInterest = projectSavings({ ...common, annualRate: normalizeAmountInput(rate || '0') })
-    const withoutInterest = projectSavings({ ...common, annualRate: '0' })
-    return { withInterest, withoutInterest }
-  }, [principal, rate, rateKind, method, compounding, periods, contribution, timing, decimals])
+    return {
+      withInterest: projectSavingsByDate({ ...common, annualRate: normalizeAmountInput(rate || '0') }),
+      withoutInterest: projectSavingsByDate({ ...common, annualRate: '0' }),
+    }
+  }, [principal, rate, rateKind, compounding, contribFreq, contribution, timing, startDate, months, decimals])
 
   const withdrawal = useMemo(
-    () =>
-      earlyWithdrawalEstimate(
-        normalizeAmountInput(withdrawAmount || account.balance),
-        detail?.early_withdrawal_penalty_type ?? 'none',
-        detail?.early_withdrawal_penalty_value ?? null,
-        decimals,
-      ),
+    () => earlyWithdrawalEstimate(
+      normalizeAmountInput(withdrawAmount || account.balance),
+      detail?.early_withdrawal_penalty_type ?? 'none',
+      detail?.early_withdrawal_penalty_value ?? null,
+      decimals,
+    ),
     [withdrawAmount, detail, decimals, account.balance],
   )
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t('planning.savings.toolsTitle')}
-      closeLabel={t('common.close')}
-      footer={<Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>}
-    >
+    <Modal open={open} onClose={onClose} title={t('planning.savings.toolsTitle')} closeLabel={t('common.close')}
+      footer={<Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>}>
       <div className="flex flex-col gap-4">
         <div className="flex gap-2">
           <button type="button" onClick={() => setTool('simulate')} aria-pressed={tool === 'simulate'} className={tabClass(tool === 'simulate')}>{t('planning.savings.simulator')}</button>
@@ -93,16 +96,18 @@ export function SavingsSimulatorModal({ open, onClose, account, detail }: Props)
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Select label={t('planning.savings.rateKind')} options={[{ value: 'APY', label: 'APY' }, { value: 'APR', label: 'APR' }]} value={rateKind} onChange={(e) => setRateKind(e.target.value as RateKind)} />
-              <Select label={t('planning.savings.method')} options={[{ value: 'compound', label: t('planning.savings.compound') }, { value: 'simple', label: t('planning.savings.simple') }]} value={method} onChange={(e) => setMethod(e.target.value as InterestMethod)} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
               <Select label={t('planning.savings.compounding')} options={COMPOUNDINGS.map((c) => ({ value: c, label: tk(t, `planning.savings.compounding_${c}`) }))} value={compounding} onChange={(e) => setCompounding(e.target.value as Compounding)} />
-              <Input label={t('planning.savings.periods')} inputMode="numeric" value={periods} onChange={(e) => setPeriods(e.target.value)} />
             </div>
+            <p className="text-xs text-ink-subtle">{t('planning.savings.freqExplain')}</p>
             <div className="grid grid-cols-2 gap-3">
               <Input label={t('planning.savings.contribution')} inputMode="decimal" value={contribution} onChange={(e) => setContribution(e.target.value)} />
-              <Select label={t('planning.savings.timing')} options={[{ value: 'end', label: t('planning.savings.timingEnd') }, { value: 'begin', label: t('planning.savings.timingBegin') }]} value={timing} onChange={(e) => setTiming(e.target.value as 'begin' | 'end')} />
+              <Select label={t('planning.savings.contribFrequency')} options={CONTRIB_FREQS.map((f) => ({ value: f, label: tk(t, `planning.frequency.${f}`) }))} value={contribFreq} onChange={(e) => setContribFreq(e.target.value as ContributionFrequency)} />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Select label={t('planning.savings.timing')} options={[{ value: 'end', label: t('planning.savings.timingEnd') }, { value: 'begin', label: t('planning.savings.timingBegin') }]} value={timing} onChange={(e) => setTiming(e.target.value as 'begin' | 'end')} />
+              <Input label={t('planning.savings.horizonMonths')} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
+            </div>
+            <Input label={t('planning.savings.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
 
             {projection && (
               <div className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3 text-sm">
@@ -111,6 +116,9 @@ export function SavingsSimulatorModal({ open, onClose, account, detail }: Props)
                 <Row label={t('planning.savings.estimatedInterest')} value={money(projection.withInterest.totalInterest)} />
                 <Row label={t('planning.savings.withoutInterest')} value={money(projection.withoutInterest.futureValue)} />
               </div>
+            )}
+            {onUseContribution && contribution.trim() !== '' && (
+              <Button variant="secondary" onClick={() => onUseContribution(normalizeAmountInput(contribution))}>{t('planning.savings.useContribution')}</Button>
             )}
           </div>
         ) : (

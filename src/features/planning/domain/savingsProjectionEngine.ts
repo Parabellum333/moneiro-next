@@ -6,6 +6,8 @@ import {
   percentToScaled,
   powFixed,
 } from '@/features/finance/calcMath'
+import { addMonthsISO } from '@/features/finance/loanCalculations'
+import { addDays } from '../safeToSpend'
 
 /**
  * Deterministic savings-projection engine — pure, no Supabase, no UI, no float.
@@ -385,5 +387,122 @@ export function goalProjection(
     periodsToReach: iterate(r),
     periodsToReachNoInterest: iterate(0n),
     reached: false,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Date-driven projection: contributions at their own frequency (weekly /
+// biweekly / monthly), interest compounded at a SEPARATE frequency (daily /
+// monthly / quarterly / annually). Deterministic calendar: weekly = +7 days,
+// biweekly = +14, monthly/quarterly/annually anchored (clamping 29/30/31 and
+// leap years via addMonthsISO). Exact BigInt throughout. Contributions are never
+// added after the end (target) date.
+// ---------------------------------------------------------------------------
+
+export type ContributionFrequency = 'weekly' | 'biweekly' | 'monthly'
+
+const MAX_DATE_STEPS = 20_000
+
+function advanceDate(start: string, freq: Compounding | ContributionFrequency, i: number): string {
+  switch (freq) {
+    case 'weekly':
+      return addDays(start, 7 * i)
+    case 'biweekly':
+      return addDays(start, 14 * i)
+    case 'daily':
+      return addDays(start, i)
+    case 'quarterly':
+      return addMonthsISO(start, 3 * i)
+    case 'annually':
+    case 'at_maturity':
+      return addMonthsISO(start, 12 * i)
+    default: // monthly / none
+      return addMonthsISO(start, i)
+  }
+}
+
+/** Boundary dates strictly after `start`, up to and including `until`. */
+function boundaryDates(start: string, freq: Compounding | ContributionFrequency, until: string): string[] {
+  const out: string[] = []
+  for (let i = 1; i <= MAX_DATE_STEPS; i += 1) {
+    const d = advanceDate(start, freq, i)
+    if (d > until) break
+    out.push(d)
+  }
+  return out
+}
+
+export interface DatedProjectionInput {
+  principal: string
+  annualRate: string
+  rateKind: RateKind
+  compounding: Compounding
+  contributionPerPeriod?: string | null
+  contributionFrequency: ContributionFrequency
+  contributionTiming?: ContributionTiming
+  startDate: string
+  /** Target/end date — the projection horizon (contributions stop here). */
+  endDate: string
+  currencyDecimals: number
+}
+
+export function projectSavingsByDate(input: DatedProjectionInput): ProjectionResult {
+  const decimals = input.currencyDecimals
+  const round = (v4: bigint) => toMinorUnits(roundToDecimals(fromMinorUnits(v4), decimals))
+  const principal4 = toMinorUnits(input.principal)
+  const contribution4 = input.contributionPerPeriod ? round(toMinorUnits(input.contributionPerPeriod)) : 0n
+  const timing = input.contributionTiming ?? 'end'
+  const r = periodicRate(input.annualRate, input.rateKind, periodsPerYear(input.compounding))
+
+  if (input.endDate <= input.startDate) {
+    return {
+      futureValue: fromMinorUnits(principal4),
+      totalContributions: '0.0000',
+      totalInterest: '0.0000',
+      principal: fromMinorUnits(principal4),
+    }
+  }
+
+  const interestDates = new Set(boundaryDates(input.startDate, input.compounding, input.endDate))
+  const bounds = boundaryDates(input.startDate, input.contributionFrequency, input.endDate)
+  // 'end' contributes at each period end; 'begin' shifts one period earlier
+  // (first at the start date), so contributions earn one more period of interest.
+  const contribDates =
+    timing === 'begin'
+      ? bounds.length > 0
+        ? [input.startDate, ...bounds.slice(0, bounds.length - 1)]
+        : []
+      : bounds
+  const contribCount = new Map<string, number>()
+  for (const d of contribDates) contribCount.set(d, (contribCount.get(d) ?? 0) + 1)
+
+  const allDates = Array.from(new Set([...interestDates, ...contribDates])).sort()
+  let balance = principal4
+  let totalInterest = 0n
+  let totalContributions = 0n
+  for (const date of allDates) {
+    const c = contribCount.get(date) ?? 0
+    if (timing === 'begin' && c > 0) {
+      const add = contribution4 * BigInt(c)
+      balance += add
+      totalContributions += add
+    }
+    if (interestDates.has(date) && r > 0n) {
+      const interest = round(moneyTimesFraction(balance, r))
+      balance += interest
+      totalInterest += interest
+    }
+    if (timing === 'end' && c > 0) {
+      const add = contribution4 * BigInt(c)
+      balance += add
+      totalContributions += add
+    }
+  }
+
+  return {
+    futureValue: fromMinorUnits(balance),
+    totalContributions: fromMinorUnits(totalContributions),
+    totalInterest: fromMinorUnits(totalInterest),
+    principal: fromMinorUnits(principal4),
   }
 }

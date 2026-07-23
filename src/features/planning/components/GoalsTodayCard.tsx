@@ -79,7 +79,7 @@ export function GoalsTodayCard() {
       {primary && progress && (
         <button
           type="button"
-          onClick={() => navigate('/app/plans?tab=goals')}
+          onClick={() => navigate(`/app/plans/goals/${primary.id}`)}
           className="flex flex-col gap-2 rounded-lg border border-border p-3 text-start hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <div className="flex items-center gap-2">

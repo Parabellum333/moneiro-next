@@ -9,7 +9,9 @@ import {
   periodsForTerm,
   periodsPerYear,
   projectSavings,
+  projectSavingsByDate,
 } from './savingsProjectionEngine'
+import type { DatedProjectionInput } from './savingsProjectionEngine'
 import type { ProjectionInput } from './savingsProjectionEngine'
 
 function base(over: Partial<ProjectionInput>): ProjectionInput {
@@ -217,5 +219,82 @@ describe('goalProjection', () => {
     const r = goalProjection(g({ contributionPerPeriod: '0' }), null)
     expect(r.periodsToReach).toBeNull()
     expect(r.periodsToReachNoInterest).toBeNull()
+  })
+})
+
+describe('projectSavingsByDate — contribution frequency independent of compounding', () => {
+  function dbase(over: Partial<DatedProjectionInput>): DatedProjectionInput {
+    return {
+      principal: '0',
+      annualRate: '0',
+      rateKind: 'APY',
+      compounding: 'monthly',
+      contributionPerPeriod: '100',
+      contributionFrequency: 'weekly',
+      contributionTiming: 'end',
+      startDate: '2026-01-01',
+      endDate: '2026-02-01',
+      currencyDecimals: 2,
+      ...over,
+    }
+  }
+
+  it('adds a weekly contribution every 7 days up to the end date (APR 0)', () => {
+    // 2026-01-08/15/22/29 — 4 weeks fit before 2026-02-01.
+    const r = projectSavingsByDate(dbase({}))
+    expect(r.totalContributions).toBe('400.0000')
+    expect(r.totalInterest).toBe('0.0000')
+    expect(r.futureValue).toBe('400.0000')
+  })
+
+  it('adds a biweekly contribution every 14 days', () => {
+    const r = projectSavingsByDate(dbase({ contributionFrequency: 'biweekly', endDate: '2026-03-01' }))
+    // 01-15, 01-29, 02-12, 02-26 → 4 contributions.
+    expect(r.totalContributions).toBe('400.0000')
+  })
+
+  it('anchors monthly contributions across a leap February (29/30/31)', () => {
+    const r = projectSavingsByDate(dbase({
+      contributionFrequency: 'monthly', startDate: '2024-01-31', endDate: '2024-04-30',
+    }))
+    // 2024-02-29 (leap clamp), 2024-03-31, 2024-04-30 → 3 contributions.
+    expect(r.totalContributions).toBe('300.0000')
+  })
+
+  it('never adds a contribution after the target date', () => {
+    const r = projectSavingsByDate(dbase({
+      contributionFrequency: 'monthly', startDate: '2026-01-15', endDate: '2026-04-10',
+    }))
+    // 02-15, 03-15 fit; 04-15 is after 04-10.
+    expect(r.totalContributions).toBe('200.0000')
+  })
+
+  it('begin-of-period contributions earn more interest than end-of-period', () => {
+    const common = { principal: '0', annualRate: '12', rateKind: 'APR' as const, compounding: 'monthly' as const, contributionPerPeriod: '100', contributionFrequency: 'weekly' as const, startDate: '2026-01-01', endDate: '2026-06-01', currencyDecimals: 2 }
+    const begin = projectSavingsByDate({ ...common, contributionTiming: 'begin' })
+    const end = projectSavingsByDate({ ...common, contributionTiming: 'end' })
+    expect(begin.totalContributions).toBe(end.totalContributions) // same count
+    expect(toMinorUnits(begin.futureValue) > toMinorUnits(end.futureValue)).toBe(true)
+  })
+
+  it('compounds at its own frequency: daily earns more than monthly (no contributions)', () => {
+    const common = { principal: '10000', annualRate: '12', rateKind: 'APR' as const, contributionPerPeriod: '0', contributionFrequency: 'monthly' as const, startDate: '2026-01-01', endDate: '2027-01-01', currencyDecimals: 2 }
+    const daily = projectSavingsByDate({ ...common, compounding: 'daily' })
+    const monthly = projectSavingsByDate({ ...common, compounding: 'monthly' })
+    expect(toMinorUnits(daily.totalInterest) > toMinorUnits(monthly.totalInterest)).toBe(true)
+  })
+
+  it('matches the period engine for a no-contribution monthly year', () => {
+    const dated = projectSavingsByDate({
+      principal: '12000', annualRate: '12', rateKind: 'APR', compounding: 'monthly',
+      contributionPerPeriod: '0', contributionFrequency: 'monthly',
+      startDate: '2026-01-01', endDate: '2027-01-01', currencyDecimals: 2,
+    })
+    const period = projectSavings({
+      principal: '12000', annualRate: '12', rateKind: 'APR', method: 'compound',
+      compounding: 'monthly', periods: 12, currencyDecimals: 2,
+    })
+    expect(dated.totalInterest).toBe(period.totalInterest)
+    expect(dated.futureValue).toBe(period.futureValue)
   })
 })

@@ -15,6 +15,8 @@ import {
 import type { SavingsInterestEventView } from '../model'
 import { depositMaturity } from '../domain/savingsProjectionEngine'
 import type { Compounding } from '../domain/savingsProjectionEngine'
+import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
+import type { TransferInitialValues } from '@/features/finance/components/TransferFormModal'
 import { RecordInterestModal } from './RecordInterestModal'
 import { SavingsRateChangeModal } from './SavingsRateChangeModal'
 import { SavingsSimulatorModal } from './SavingsSimulatorModal'
@@ -34,6 +36,7 @@ export function SavingsTab() {
   const [rateFor, setRateFor] = useState<{ account: AccountView; detail: SavingsDetailView } | null>(null)
   const [historyFor, setHistoryFor] = useState<AccountView | null>(null)
   const [archiveId, setArchiveId] = useState<string | null>(null)
+  const [transferFor, setTransferFor] = useState<TransferInitialValues | null>(null)
 
   const canWrite = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
@@ -134,7 +137,7 @@ export function SavingsTab() {
                       <Button variant="secondary" onClick={() => setRateFor({ account, detail })}>{t('planning.contract.addRateChange')}</Button>
                     )}
                     {canWrite && (
-                      <Button variant="secondary" leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/money/${account.id}`)}>
+                      <Button variant="secondary" leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setTransferFor({ toAccountId: account.id })}>
                         {t('planning.savings.transfer')}
                       </Button>
                     )}
@@ -152,7 +155,26 @@ export function SavingsTab() {
       )}
 
       {interestFor && <RecordInterestModal open onClose={() => setInterestFor(null)} account={interestFor} />}
-      {toolsFor && <SavingsSimulatorModal open onClose={() => setToolsFor(null)} account={toolsFor.account} detail={toolsFor.detail} />}
+      {toolsFor && (
+        <SavingsSimulatorModal
+          open
+          onClose={() => setToolsFor(null)}
+          account={toolsFor.account}
+          detail={toolsFor.detail}
+          onUseContribution={(amount) => {
+            setTransferFor({ toAccountId: toolsFor.account.id, fromAmount: amount })
+            setToolsFor(null)
+          }}
+        />
+      )}
+      {transferFor && (
+        <TransferFormModal
+          open
+          onClose={() => setTransferFor(null)}
+          accounts={(accounts.data ?? []).filter((a) => !a.is_archived)}
+          initialValues={transferFor}
+        />
+      )}
       {rateFor && (
         <SavingsRateChangeModal
           open
