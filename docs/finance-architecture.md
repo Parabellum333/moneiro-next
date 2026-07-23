@@ -82,6 +82,14 @@ All finance functions are `SECURITY INVOKER` with `set search_path = ''` and are
 not executable by `anon`/`public` (trigger functions are executable by nobody;
 `ensure_personal_setup` is granted only to `authenticated`).
 
+## Planning (recurring, budgets, debts)
+
+The planning foundation (recurring rules & occurrences, monthly budgets, debt
+details) builds on these same invariants — same-household composite FKs, RLS
+`TO authenticated` with viewer-read-only, no anon, no DELETE, `SECURITY INVOKER`
+functions. See [recurring-budget-debt.md](./recurring-budget-debt.md) for the
+full model and its invariants.
+
 ## Advisor status (known/accepted)
 
 - `auth_leaked_password_protection` (WARN) — a Dashboard Auth toggle.

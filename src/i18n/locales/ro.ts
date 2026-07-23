@@ -280,6 +280,14 @@ export const ro = {
       needTwo: 'Ai nevoie de cel puțin două conturi.',
     },
   },
+  planning: {
+    debt: {
+      assumptionFixedPayment:
+        'Estimare cu o plată lunară fixă, fără cheltuieli noi pe cont.',
+      assumptionNotAdvice:
+        'Estimare orientativă, nu consultanță financiară.',
+    },
+  },
   categories: {
     salary: 'Salariu',
     business: 'Afacere',

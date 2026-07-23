@@ -39,15 +39,27 @@ function toScaled(value: string): bigint {
   return neg ? -scaled : scaled
 }
 
-/** Exact sum of decimal money strings (BigInt-based; never uses floats). */
-export function sumAmounts(values: string[]): string {
-  const total = values.reduce((acc, v) => acc + toScaled(v), 0n)
-  const neg = total < 0n
-  const abs = neg ? -total : total
+/** Parses a decimal money string to integer minor units (scale 4), exactly. */
+export function toMinorUnits(value: string): bigint {
+  return toScaled(value)
+}
+
+/** Formats integer minor units (scale 4) back to a decimal money string. */
+export function fromMinorUnits(minor: bigint): string {
+  const neg = minor < 0n
+  const abs = neg ? -minor : minor
   const intPart = abs / SCALE_FACTOR
   const frac = (abs % SCALE_FACTOR).toString().padStart(4, '0')
   return `${neg ? '-' : ''}${intPart.toString()}.${frac}`
 }
+
+/** Exact sum of decimal money strings (BigInt-based; never uses floats). */
+export function sumAmounts(values: string[]): string {
+  const total = values.reduce((acc, v) => acc + toScaled(v), 0n)
+  return fromMinorUnits(total)
+}
+
+export { SCALE_FACTOR as MONEY_SCALE_FACTOR }
 
 /**
  * Formats a decimal money string for display in the given currency/locale.

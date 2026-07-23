@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatMoney,
+  fromMinorUnits,
   isPositiveAmount,
   normalizeAmountInput,
   positiveAmountSchema,
   sumAmounts,
+  toMinorUnits,
 } from './money'
 
 describe('money helpers', () => {
@@ -34,6 +36,14 @@ describe('money helpers', () => {
   it('zod schema rejects invalid and accepts valid amounts', () => {
     expect(positiveAmountSchema.safeParse('12,50').success).toBe(true)
     expect(positiveAmountSchema.safeParse('0').success).toBe(false)
+  })
+
+  it('round-trips through integer minor units exactly (BigInt, no float)', () => {
+    for (const v of ['0.0000', '1234.5678', '999999999999.9999', '0.0001']) {
+      expect(fromMinorUnits(toMinorUnits(v))).toBe(v)
+    }
+    expect(toMinorUnits('1.5')).toBe(15000n)
+    expect(fromMinorUnits(-15000n)).toBe('-1.5000')
   })
 
   it('formats money for a currency/locale', () => {

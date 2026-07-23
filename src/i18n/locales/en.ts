@@ -278,6 +278,13 @@ export const en: Dictionary = {
       needTwo: 'You need at least two accounts.',
     },
   },
+  planning: {
+    debt: {
+      assumptionFixedPayment:
+        'Estimated with a fixed monthly payment and no new charges on the account.',
+      assumptionNotAdvice: 'An estimate for guidance, not financial advice.',
+    },
+  },
   categories: {
     salary: 'Salary',
     business: 'Business',
