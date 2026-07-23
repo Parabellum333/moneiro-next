@@ -16,6 +16,118 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_reconciliations: {
+        Row: {
+          account_id: string
+          calculated_closing_balance: number | null
+          client_request_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          currency: string
+          difference: number | null
+          household_id: string
+          id: string
+          import_id: string | null
+          note: string | null
+          period_end: string | null
+          period_start: string | null
+          reopened_at: string | null
+          reopened_by: string | null
+          statement_closing_balance: number
+          statement_opening_balance: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          calculated_closing_balance?: number | null
+          client_request_id: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          currency: string
+          difference?: number | null
+          household_id: string
+          id?: string
+          import_id?: string | null
+          note?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          statement_closing_balance: number
+          statement_opening_balance: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          calculated_closing_balance?: number | null
+          client_request_id?: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          currency?: string
+          difference?: number | null
+          household_id?: string
+          id?: string
+          import_id?: string | null
+          note?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          statement_closing_balance?: number
+          statement_opening_balance?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'account_reconciliations_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'account_reconciliations_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'account_reconciliations_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'account_reconciliations_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'account_reconciliations_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'account_reconciliations_import_id_fkey'
+            columns: ['import_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_imports'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       accounts: {
         Row: {
           available_for_spending: boolean
@@ -72,6 +184,215 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'households'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      bank_statement_imports: {
+        Row: {
+          account_id: string
+          client_request_id: string
+          created_at: string
+          currency: string
+          file_hash: string
+          file_name: string | null
+          format: string
+          household_id: string
+          id: string
+          imported_by: string
+          period_end: string | null
+          period_start: string | null
+          statement_closing_balance: number | null
+          statement_opening_balance: number | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          client_request_id: string
+          created_at?: string
+          currency: string
+          file_hash: string
+          file_name?: string | null
+          format: string
+          household_id: string
+          id?: string
+          imported_by: string
+          period_end?: string | null
+          period_start?: string | null
+          statement_closing_balance?: number | null
+          statement_opening_balance?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          client_request_id?: string
+          created_at?: string
+          currency?: string
+          file_hash?: string
+          file_name?: string | null
+          format?: string
+          household_id?: string
+          id?: string
+          imported_by?: string
+          period_end?: string | null
+          period_start?: string | null
+          statement_closing_balance?: number | null
+          statement_opening_balance?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'bank_statement_imports_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_imports_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'bank_statement_imports_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_imports_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_imports_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      bank_statement_lines: {
+        Row: {
+          account_id: string
+          balance_after: number | null
+          balance_delta: number
+          booking_date: string
+          created_at: string
+          currency: string
+          description: string
+          external_id: string | null
+          fingerprint: string
+          household_id: string
+          id: string
+          ignored_reason: string | null
+          import_id: string
+          is_archived: boolean
+          merchant: string | null
+          raw_amount: number
+          reference: string | null
+          status: string
+          value_date: string | null
+        }
+        Insert: {
+          account_id: string
+          balance_after?: number | null
+          balance_delta: number
+          booking_date: string
+          created_at?: string
+          currency: string
+          description: string
+          external_id?: string | null
+          fingerprint: string
+          household_id: string
+          id?: string
+          ignored_reason?: string | null
+          import_id: string
+          is_archived?: boolean
+          merchant?: string | null
+          raw_amount: number
+          reference?: string | null
+          status?: string
+          value_date?: string | null
+        }
+        Update: {
+          account_id?: string
+          balance_after?: number | null
+          balance_delta?: number
+          booking_date?: string
+          created_at?: string
+          currency?: string
+          description?: string
+          external_id?: string | null
+          fingerprint?: string
+          household_id?: string
+          id?: string
+          ignored_reason?: string | null
+          import_id?: string
+          is_archived?: boolean
+          merchant?: string | null
+          raw_amount?: number
+          reference?: string | null
+          status?: string
+          value_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'bank_statement_lines_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_import_id_fkey'
+            columns: ['import_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_imports'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'bank_statement_lines_import_same_household'
+            columns: ['import_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_imports'
+            referencedColumns: ['id', 'household_id']
           },
         ]
       }
@@ -860,6 +1181,144 @@ export type Database = {
         }
         Relationships: []
       }
+      reconciliation_audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          household_id: string
+          id: string
+          metadata: Json
+          reconciliation_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          household_id: string
+          id?: string
+          metadata?: Json
+          reconciliation_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          household_id?: string
+          id?: string
+          metadata?: Json
+          reconciliation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'reconciliation_audit_events_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_audit_events_reconciliation_id_fkey'
+            columns: ['reconciliation_id']
+            isOneToOne: false
+            referencedRelation: 'account_reconciliations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      reconciliation_items: {
+        Row: {
+          account_id: string
+          created_at: string
+          effect_amount: number
+          household_id: string
+          id: string
+          is_archived: boolean
+          reconciliation_id: string
+          statement_line_id: string | null
+          transaction_id: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          effect_amount: number
+          household_id: string
+          id?: string
+          is_archived?: boolean
+          reconciliation_id: string
+          statement_line_id?: string | null
+          transaction_id: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          effect_amount?: number
+          household_id?: string
+          id?: string
+          is_archived?: boolean
+          reconciliation_id?: string
+          statement_line_id?: string | null
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'reconciliation_items_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_recon_same_household'
+            columns: ['reconciliation_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_reconciliations'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_reconciliation_id_fkey'
+            columns: ['reconciliation_id']
+            isOneToOne: false
+            referencedRelation: 'account_reconciliations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_statement_line_id_fkey'
+            columns: ['statement_line_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_lines'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_transaction_id_fkey'
+            columns: ['transaction_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'reconciliation_items_txn_same_household'
+            columns: ['transaction_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
+          },
+        ]
+      }
       recurring_occurrences: {
         Row: {
           created_at: string
@@ -1515,6 +1974,115 @@ export type Database = {
           },
         ]
       }
+      statement_transaction_matches: {
+        Row: {
+          account_id: string
+          allocated_amount: number
+          confidence: number | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          household_id: string
+          id: string
+          reasons: string[]
+          statement_line_id: string
+          status: string
+          transaction_id: string
+        }
+        Insert: {
+          account_id: string
+          allocated_amount: number
+          confidence?: number | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          household_id: string
+          id?: string
+          reasons?: string[]
+          statement_line_id: string
+          status?: string
+          transaction_id: string
+        }
+        Update: {
+          account_id?: string
+          allocated_amount?: number
+          confidence?: number | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          household_id?: string
+          id?: string
+          reasons?: string[]
+          statement_line_id?: string
+          status?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'statement_matches_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_matches_account_same_household'
+            columns: ['account_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_matches_line_same_household'
+            columns: ['statement_line_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_lines'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_matches_txn_same_household'
+            columns: ['transaction_id', 'household_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id', 'household_id']
+          },
+          {
+            foreignKeyName: 'statement_transaction_matches_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'account_balances'
+            referencedColumns: ['account_id']
+          },
+          {
+            foreignKeyName: 'statement_transaction_matches_account_id_fkey'
+            columns: ['account_id']
+            isOneToOne: false
+            referencedRelation: 'accounts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'statement_transaction_matches_household_id_fkey'
+            columns: ['household_id']
+            isOneToOne: false
+            referencedRelation: 'households'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'statement_transaction_matches_statement_line_id_fkey'
+            columns: ['statement_line_id']
+            isOneToOne: false
+            referencedRelation: 'bank_statement_lines'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'statement_transaction_matches_transaction_id_fkey'
+            columns: ['transaction_id']
+            isOneToOne: false
+            referencedRelation: 'transactions'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       transaction_splits: {
         Row: {
           amount: number
@@ -1893,6 +2461,19 @@ export type Database = {
           },
         ]
       }
+      transaction_effects: {
+        Row: {
+          account_id: string | null
+          currency: string | null
+          effect: number | null
+          household_id: string | null
+          is_archived: boolean | null
+          occurred_at: string | null
+          status: string | null
+          transaction_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       advance_debt_due: {
@@ -1910,6 +2491,27 @@ export type Database = {
       archive_savings_interest: {
         Args: { p_event_id: string }
         Returns: undefined
+      }
+      complete_account_reconciliation: {
+        Args: { p_reconciliation_id: string }
+        Returns: undefined
+      }
+      confirm_statement_match: {
+        Args: { p_match_id: string }
+        Returns: undefined
+      }
+      create_account_reconciliation: {
+        Args: {
+          p_account_id: string
+          p_client_request_id: string
+          p_closing_balance: string
+          p_import_id?: string
+          p_note?: string
+          p_opening_balance: string
+          p_period_end?: string
+          p_period_start?: string
+        }
+        Returns: string
       }
       create_account_with_debt: {
         Args: {
@@ -1970,6 +2572,28 @@ export type Database = {
         }
         Returns: string
       }
+      create_reconciliation_adjustment: {
+        Args: {
+          p_amount: string
+          p_client_request_id: string
+          p_date: string
+          p_reason: string
+          p_reconciliation_id: string
+        }
+        Returns: string
+      }
+      create_transaction_from_statement_line: {
+        Args: {
+          p_category_id?: string
+          p_client_request_id: string
+          p_line_id: string
+          p_source_account_id?: string
+          p_to_amount?: string
+          p_transfer_exchange_rate?: string
+          p_type: string
+        }
+        Returns: string
+      }
       ensure_personal_setup: { Args: never; Returns: string }
       generate_occurrences: {
         Args: { p_rule: string; p_until: string }
@@ -2012,6 +2636,15 @@ export type Database = {
         }
         Returns: string
       }
+      record_reconciliation_audit: {
+        Args: {
+          p_action: string
+          p_household_id: string
+          p_metadata?: Json
+          p_reconciliation_id: string
+        }
+        Returns: undefined
+      }
       record_savings_interest: {
         Args: {
           p_client_request_id: string
@@ -2034,6 +2667,10 @@ export type Database = {
           p_occurred_at: string
         }
         Returns: string
+      }
+      reopen_account_reconciliation: {
+        Args: { p_reconciliation_id: string }
+        Returns: undefined
       }
       reserve_goal_funds: {
         Args: {
@@ -2093,6 +2730,10 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      unconfirm_statement_match: {
+        Args: { p_match_id: string }
+        Returns: undefined
       }
       update_account_with_debt: {
         Args: {
@@ -2314,6 +2955,16 @@ export type SavingsRatePeriodInsert = Tbl['savings_rate_periods']['Insert']
 export type SavingsInterestEventRow = Tbl['savings_interest_events']['Row']
 export type AccountReservedTotalRow = Vw['account_reserved_totals']['Row']
 export type GoalReservedTotalRow = Vw['goal_reserved_totals']['Row']
+export type BankStatementImportRow = Tbl['bank_statement_imports']['Row']
+export type BankStatementImportInsert = Tbl['bank_statement_imports']['Insert']
+export type BankStatementLineRow = Tbl['bank_statement_lines']['Row']
+export type BankStatementLineInsert = Tbl['bank_statement_lines']['Insert']
+export type StatementMatchRow = Tbl['statement_transaction_matches']['Row']
+export type StatementMatchInsert = Tbl['statement_transaction_matches']['Insert']
+export type AccountReconciliationRow = Tbl['account_reconciliations']['Row']
+export type ReconciliationItemRow = Tbl['reconciliation_items']['Row']
+export type ReconciliationAuditRow = Tbl['reconciliation_audit_events']['Row']
+export type TransactionEffectRow = Vw['transaction_effects']['Row']
 
 /** Columns the client may write on a profile (id/timestamps excluded). */
 export type ProfileUpdate = {
