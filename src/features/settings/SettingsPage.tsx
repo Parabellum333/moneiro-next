@@ -18,10 +18,9 @@ import { getCountry } from '@/lib/regions/countries'
 import {
   countryOptions,
   currencyOptions,
-  localeOptions,
   timeZoneOptions,
 } from '@/features/onboarding/options'
-import { SUPPORTED_LANGUAGES } from '@/i18n/config'
+import { useUiLanguage } from '@/i18n/useUiLanguage'
 import { displayNameSchema } from '@/features/onboarding/validation'
 import { tk } from '@/i18n/tk'
 
@@ -39,29 +38,36 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
   const updateProfile = useUpdateProfile()
   const { toast } = useToast()
   const uiLocale = i18n.language
+  // The UI LANGUAGE is a single, immediately-persisted choice (Etapa 5A.1) —
+  // separate from country / fiscal residence / base currency / timezone below.
+  const uiLanguage = useUiLanguage()
 
   const [displayName, setDisplayName] = useState(profile.display_name ?? '')
   const [countryCode, setCountryCode] = useState(profile.country_code ?? '')
   const [fiscal, setFiscal] = useState(profile.fiscal_residence_country_code ?? '')
-  const [locale, setLocale] = useState(profile.locale ?? '')
   const [currency, setCurrency] = useState(profile.base_currency ?? '')
   const [timezone, setTimezone] = useState(profile.timezone ?? '')
   const [simpleMode, setSimpleMode] = useState(profile.simple_mode)
   const [nameError, setNameError] = useState<string | null>(null)
 
-  const touched = useRef({ fiscal: false, locale: false, currency: false })
+  const touched = useRef({ fiscal: false, currency: false })
 
   const countries = useMemo(() => countryOptions(uiLocale), [uiLocale])
   const currencies = useMemo(() => currencyOptions(uiLocale), [uiLocale])
-  const locales = useMemo(() => localeOptions(), [])
   const zones = useMemo(() => timeZoneOptions(), [])
 
+  const onLanguageChange = (tag: string) => {
+    uiLanguage.setLanguage(tag)
+    toast({ message: t('settings.saved'), tone: 'positive' })
+  }
+
+  // The country may SUGGEST currency/fiscal residence (never the language, which
+  // is chosen independently above and is not derived from the country).
   const onCountryChange = (code: string) => {
     setCountryCode(code)
     const c = getCountry(code)
     if (!c) return
     if (!touched.current.currency) setCurrency(c.currency)
-    if (!touched.current.locale) setLocale(c.locale)
     if (!touched.current.fiscal) setFiscal(code)
   }
 
@@ -77,7 +83,6 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         display_name: displayName.trim() ? displayName.trim() : null,
         country_code: countryCode || null,
         fiscal_residence_country_code: fiscal || null,
-        locale: locale || null,
         base_currency: currency || null,
         timezone: timezone || null,
         simple_mode: simpleMode,
@@ -148,13 +153,10 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         />
         <Select
           label={t('onboarding.region.language')}
-          placeholder={t('onboarding.region.selectPlaceholder')}
-          options={locales}
-          value={locale}
-          onChange={(e) => {
-            touched.current.locale = true
-            setLocale(e.target.value)
-          }}
+          options={uiLanguage.options}
+          value={uiLanguage.current}
+          onChange={(e) => onLanguageChange(e.target.value)}
+          data-testid="settings-language"
         />
         <Select
           label={t('onboarding.region.currency')}
@@ -185,27 +187,6 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         <p className="text-sm text-ink-subtle">
           {t('onboarding.preferences.simpleModeHint')}
         </p>
-      </Card>
-
-      {/* App language (UI) — separate from the data locale above. */}
-      <Card className="flex flex-col gap-4">
-        <CardHeader
-          title={t('settings.language')}
-          description={t('settings.languageHint')}
-        />
-        <div className="max-w-xs">
-          <Select
-            label={t('language.label')}
-            value={
-              SUPPORTED_LANGUAGES.find((l) => i18n.language.startsWith(l)) ?? 'ro'
-            }
-            onChange={(e) => void i18n.changeLanguage(e.target.value)}
-            options={SUPPORTED_LANGUAGES.map((l) => ({
-              value: l,
-              label: t(`language.${l}`),
-            }))}
-          />
-        </div>
       </Card>
 
       <div className="flex justify-end">
