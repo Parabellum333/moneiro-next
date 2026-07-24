@@ -18,6 +18,7 @@ export const MAX_HISTORY_DAYS = 3660 // ~10 years back
 export const BACKFILL_DAYS = 7
 export const DEFAULT_COOLDOWN_SECONDS = 3600
 const STALE_DAYS = 3
+const BLEND: FxProviderSource = 'FRANKFURTER_BLEND'
 
 export interface StoredRate {
   id: string
@@ -110,11 +111,21 @@ export async function handleFxRates(input: FxHandlerInput, deps: FxHandlerDeps):
   const source: FxProviderSource =
     input.source && input.source !== 'AUTO' ? input.source : chooseReferenceSource(base, quote, input.residency ?? 'OTHER').source
 
-  // 1. Exact cache hit — zero external calls.
+  const ok = (rate: StoredRate, extra: FxWarning[], externalCalls: number): FxHandlerResult => {
+    const staleDays = Math.max(0, daysBetween(date, rate.effectiveDate))
+    return { status: 'ok', rate, requestedDate: date, effectiveDate: rate.effectiveDate, staleDays, warnings: staleWarnings(staleDays, extra), isReference: true, externalCalls }
+  }
+
+  // 1. Exact cache hit for the preferred source — zero external calls.
   const cached = await deps.getCachedRate(base, quote, source, date)
-  if (cached) {
-    const staleDays = Math.max(0, daysBetween(date, cached.effectiveDate))
-    return { status: 'ok', rate: cached, requestedDate: date, effectiveDate: cached.effectiveDate, staleDays, warnings: staleWarnings(staleDays), isReference: true, externalCalls: 0 }
+  if (cached) return ok(cached, [], 0)
+  // A pair the preferred provider does not cover may have been resolved earlier
+  // via the blend fallback and cached under FRANKFURTER_BLEND. ECB is the only
+  // preferred source that can leave such a gap (NBM always covers its MDL pairs),
+  // so consult the blend cache before spending a call.
+  if (source === 'ECB') {
+    const blendCached = await deps.getCachedRate(base, quote, BLEND, date)
+    if (blendCached) return ok(blendCached, [], 0)
   }
 
   // 2. Cooldown — a recent failed/missing attempt suppresses another provider hit.
@@ -127,43 +138,62 @@ export async function handleFxRates(input: FxHandlerInput, deps: FxHandlerDeps):
 
   let externalCalls = 0
   if (!inCooldown) {
-    externalCalls = 1
-    let resp: ProviderResponse
-    try {
-      resp = await deps.fetchProvider(buildProviderUrl(base, quote, date, source, deps.config))
-    } catch {
-      resp = { ok: false, status: 0, text: '' }
-    }
-    if (resp.ok) {
-      const parsed = parseFrankfurterRate(resp.text, quote)
-      if (parsed && !isFutureDate(parsed.effectiveDate, today)) {
-        const staleDays = Math.max(0, daysBetween(date, parsed.effectiveDate))
-        const saved = await deps.saveRate({
-          base,
-          quote,
-          source,
-          rateKind: rateKindFor(source),
-          rate: parsed.rate,
-          rateDate: date,
-          effectiveDate: parsed.effectiveDate,
-          isStale: staleDays > STALE_DAYS,
-          providerKey: `frankfurter:${source}`,
-        })
-        await deps.recordSync(base, quote, source, 'ok', parsed.effectiveDate)
-        return { status: 'ok', rate: saved, requestedDate: date, effectiveDate: parsed.effectiveDate, staleDays, warnings: staleWarnings(staleDays), isReference: true, externalCalls }
+    // Try the preferred source, then the blend as a coverage fallback (the blend
+    // draws on all 84 central banks). A transport outage stops the loop so a
+    // valid cached rate is never overwritten; a coverage gap (404/422/parse
+    // miss) falls through to the next source and, ultimately, missing_rate.
+    const attempts: FxProviderSource[] = source === BLEND ? [BLEND] : [source, BLEND]
+    let outage = false
+    for (const src of attempts) {
+      if (src !== source) {
+        // The blend rate for this pair/date may already be cached — reuse it.
+        const blendCached = await deps.getCachedRate(base, quote, src, date)
+        if (blendCached) {
+          await deps.recordSync(base, quote, source, 'missing')
+          return ok(blendCached, [], externalCalls)
+        }
       }
-      await deps.recordSync(base, quote, source, 'missing')
-    } else {
-      // A provider outage must NOT overwrite a valid rate; fall through to cache.
-      await deps.recordSync(base, quote, source, 'error')
+      externalCalls++
+      let resp: ProviderResponse
+      try {
+        resp = await deps.fetchProvider(buildProviderUrl(base, quote, date, src, deps.config))
+      } catch {
+        resp = { ok: false, status: 0, text: '' }
+      }
+      if (!resp.ok && (resp.status === 0 || resp.status >= 500)) {
+        outage = true // transient — do not fall back or overwrite; use the cache
+        break
+      }
+      if (resp.ok) {
+        const parsed = parseFrankfurterRate(resp.text, quote)
+        if (parsed && !isFutureDate(parsed.effectiveDate, today)) {
+          const staleDays = Math.max(0, daysBetween(date, parsed.effectiveDate))
+          const saved = await deps.saveRate({
+            base,
+            quote,
+            source: src,
+            rateKind: rateKindFor(src),
+            rate: parsed.rate,
+            rateDate: date,
+            effectiveDate: parsed.effectiveDate,
+            isStale: staleDays > STALE_DAYS,
+            providerKey: `frankfurter:${src}`,
+          })
+          await deps.recordSync(base, quote, source, 'ok', parsed.effectiveDate)
+          return ok(saved, [], externalCalls)
+        }
+      }
+      // Coverage gap for `src` (404/422/parse miss) → try the next source.
     }
+    await deps.recordSync(base, quote, source, outage ? 'error' : 'missing')
   }
 
-  // 3. Provider miss / outage / cooldown → last cached rate within the window.
-  const prev = await deps.getBackfillRate(base, quote, source, date, addDays(date, -BACKFILL_DAYS))
-  if (prev) {
-    const staleDays = Math.max(0, daysBetween(date, prev.effectiveDate))
-    return { status: 'ok', rate: prev, requestedDate: date, effectiveDate: prev.effectiveDate, staleDays, warnings: staleWarnings(staleDays, ['previous_rate_used']), isReference: true, externalCalls }
-  }
+  // 3. Provider miss / outage / cooldown → last cached rate within the window
+  //    (the preferred source, then the blend for a fallback pair).
+  const min = addDays(date, -BACKFILL_DAYS)
+  const prev =
+    (await deps.getBackfillRate(base, quote, source, date, min)) ??
+    (source !== BLEND ? await deps.getBackfillRate(base, quote, BLEND, date, min) : null)
+  if (prev) return ok(prev, ['previous_rate_used'], externalCalls)
   return { status: 'missing_rate', requestedDate: date, source, externalCalls }
 }

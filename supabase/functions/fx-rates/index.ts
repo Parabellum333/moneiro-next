@@ -1,9 +1,11 @@
-// Etapa 3C.6 — fx-rates edge function. The ONLY writer of public.fx_rates
-// (service role). Requires an authenticated user, reads the cache first, calls
-// Frankfurter at most once on a miss, is idempotent + concurrency-safe, backfills
-// up to 7 days for weekends/holidays, never returns a future rate, and NEVER
-// sends any personal/financial data to the provider (only the pair, date and
-// provider filter). This ports the pure, unit-tested logic in
+// Etapa 3C.6 (+ hotfix 3C.6a: Frankfurter v2) — fx-rates edge function. The ONLY
+// writer of public.fx_rates (service role). Requires an authenticated user, reads
+// the cache first, calls Frankfurter v2 (/rate/{base}/{quote}) at most once per
+// source on a miss — the preferred source then, only for a coverage gap, the
+// global blend — is idempotent + concurrency-safe, backfills up to 7 days for
+// weekends/holidays, never returns a future rate, and NEVER sends any
+// personal/financial data to the provider (only the pair, date and provider
+// filter). This ports the pure, unit-tested logic in
 // src/features/fx/{edgeHandler,provider,sources,dates}.ts.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -52,17 +54,26 @@ function chooseSource(b: string, q: string, residency: string): Source {
 const providerFilterFor = (s: Source) => (s === 'ECB' ? 'ECB' : s === 'NBM' ? 'NBM' : null)
 const rateKindFor = (s: Source) => (s === 'FRANKFURTER_BLEND' ? 'blended_reference' : 'official_reference')
 
+const cc = (c: string) => c.trim().toUpperCase().replace(/[^A-Z]/g, '')
+// Frankfurter v2: GET /v2/rate/{base}/{quote}?date=YYYY-MM-DD[&providers=ECB|NBM]
 function buildProviderUrl(base: string, quote: string, date: string, source: Source, baseUrl: string): string {
-  const params = new URLSearchParams({ base, symbols: quote })
+  const params = new URLSearchParams({ date })
   const f = providerFilterFor(source)
   if (f) params.set('providers', f)
-  return `${baseUrl.replace(/\/$/, '')}/${date}?${params.toString()}`
+  return `${baseUrl.replace(/\/$/, '')}/rate/${cc(base)}/${cc(quote)}?${params.toString()}`
 }
+// Lossless: extract the exact lexical rate from the v2 body's "rate" field. Error
+// bodies ({"status":404|422,...}) and pair mismatches yield null (no invented rate).
 function parseFrankfurterRate(rawText: string, quote: string): { rate: string; effectiveDate: string } | null {
+  if (/"status"\s*:\s*\d/.test(rawText)) return null
+  const quoteMatch = rawText.match(/"quote"\s*:\s*"([A-Za-z]{3})"/)
+  if (quoteMatch && quoteMatch[1].toUpperCase() !== cc(quote)) return null
   const dateMatch = rawText.match(/"date"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)
-  const rateMatch = rawText.match(new RegExp(`"${quote}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)`))
+  const rateMatch = rawText.match(/"rate"\s*:\s*(-?\d+(?:\.\d+)?)/)
   if (!dateMatch || !rateMatch) return null
-  return { rate: rateMatch[1], effectiveDate: dateMatch[1] }
+  const rate = rateMatch[1]
+  if (!/^\d+(\.\d+)?$/.test(rate) || /^0+(\.0+)?$/.test(rate)) return null
+  return { rate, effectiveDate: dateMatch[1] }
 }
 
 const STALE_DAYS = 3
@@ -79,7 +90,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-  const providerBase = Deno.env.get('FX_PROVIDER_BASE_URL') ?? 'https://api.frankfurter.dev/v1'
+  const providerBase = Deno.env.get('FX_PROVIDER_BASE_URL') ?? 'https://api.frankfurter.dev/v2'
   const cooldownSeconds = Number(Deno.env.get('FX_PROVIDER_COOLDOWN_SECONDS') ?? '3600')
 
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } })
@@ -112,18 +123,28 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey)
   const SEL = 'id, base_currency, quote_currency, source, rate_kind, rate::text, rate_date, provider_effective_date, is_stale, provider_key'
   type Row = { id: string; base_currency: string; quote_currency: string; source: Source; rate_kind: string; rate: string; rate_date: string; provider_effective_date: string; is_stale: boolean; provider_key: string | null }
-  const shape = (r: Row) => ({ id: r.id, rate: r.rate, rateKind: r.rate_kind, providerKey: r.provider_key ?? undefined })
 
-  const okResult = (r: Row, effectiveDate: string, warnings: string[], externalCalls: number) => {
+  // The result reflects the REAL source that served the rate (a blend fallback
+  // reports FRANKFURTER_BLEND, never the preferred source it stood in for).
+  const okResult = (r: Row, warnings: string[], externalCalls: number) => {
+    const effectiveDate = r.provider_effective_date
     const staleDays = Math.max(0, daysBetween(date, effectiveDate))
     const w = [...warnings]
     if (staleDays > STALE_DAYS && !w.includes('stale_rate')) w.push('stale_rate')
-    const s = shape(r)
-    return json({ status: 'ok', rate: s.rate, base, quote, source, rateKind: s.rateKind, requestedDate: date, effectiveDate, staleDays, isReference: true, fxRateId: s.id, provider: s.providerKey, warnings: w, externalCalls })
+    return json({ status: 'ok', rate: r.rate, base, quote, source: r.source, rateKind: r.rate_kind, requestedDate: date, effectiveDate, staleDays, isReference: true, fxRateId: r.id, provider: r.provider_key ?? undefined, warnings: w, externalCalls })
   }
+  const getCached = async (src: Source) =>
+    (await admin.from('fx_rates').select(SEL).eq('base_currency', base).eq('quote_currency', quote).eq('source', src).eq('rate_date', date).maybeSingle()).data as Row | null
+  const getBackfill = async (src: Source) =>
+    (await admin.from('fx_rates').select(SEL).eq('base_currency', base).eq('quote_currency', quote).eq('source', src).lte('rate_date', date).gte('rate_date', addDays(date, -BACKFILL_DAYS)).order('rate_date', { ascending: false }).limit(1).maybeSingle()).data as Row | null
 
-  const cached = await admin.from('fx_rates').select(SEL).eq('base_currency', base).eq('quote_currency', quote).eq('source', source).eq('rate_date', date).maybeSingle()
-  if (cached.data) return okResult(cached.data as Row, (cached.data as Row).provider_effective_date, [], 0)
+  // 1. Exact cache hit (preferred, then blend for an ECB-coverage-gap pair).
+  const cached = await getCached(source)
+  if (cached) return okResult(cached, [], 0)
+  if (source === 'ECB') {
+    const bc = await getCached('FRANKFURTER_BLEND')
+    if (bc) return okResult(bc, [], 0)
+  }
 
   const syncRow = await admin.from('fx_sync_state').select('last_attempt_at, last_status').eq('base_currency', base).eq('quote_currency', quote).eq('source', source).maybeSingle()
   const inCooldown = syncRow.data && (syncRow.data.last_status === 'error' || syncRow.data.last_status === 'missing') && (Date.now() - Date.parse(syncRow.data.last_attempt_at)) / 1000 < cooldownSeconds
@@ -132,34 +153,46 @@ Deno.serve(async (req: Request) => {
 
   let externalCalls = 0
   if (!inCooldown) {
-    externalCalls = 1
-    let resp: { ok: boolean; text: string }
-    try {
-      const r = await fetch(buildProviderUrl(base, quote, date, source, providerBase), { headers: { Accept: 'application/json' } })
-      resp = { ok: r.ok, text: await r.text() }
-    } catch {
-      resp = { ok: false, text: '' }
-    }
-    if (resp.ok) {
-      const parsed = parseFrankfurterRate(resp.text, quote)
-      if (parsed && !isFutureDate(parsed.effectiveDate, today)) {
-        const staleDays = Math.max(0, daysBetween(date, parsed.effectiveDate))
-        const up = await admin.from('fx_rates').upsert(
-          { base_currency: base, quote_currency: quote, source, rate_kind: rateKindFor(source), rate: parsed.rate, rate_date: date, provider_effective_date: parsed.effectiveDate, is_stale: staleDays > STALE_DAYS, provider_key: `frankfurter:${source}` },
-          { onConflict: 'base_currency,quote_currency,rate_date,source', ignoreDuplicates: true },
-        ).select(SEL)
-        await recordSync('ok', parsed.effectiveDate)
-        const row = up.data && up.data[0] ? (up.data[0] as Row) : ((await admin.from('fx_rates').select(SEL).eq('base_currency', base).eq('quote_currency', quote).eq('source', source).eq('rate_date', date).maybeSingle()).data as Row)
-        return okResult(row, parsed.effectiveDate, [], externalCalls)
+    // Preferred source, then the blend as a coverage fallback. A transport outage
+    // stops the loop (never overwrite a valid cached rate); a coverage gap
+    // (404/422/parse miss) falls through to the next source.
+    const attempts: Source[] = source === 'FRANKFURTER_BLEND' ? ['FRANKFURTER_BLEND'] : [source, 'FRANKFURTER_BLEND']
+    let outage = false
+    for (const src of attempts) {
+      if (src !== source) {
+        const bc = await getCached(src)
+        if (bc) { await recordSync('missing'); return okResult(bc, [], externalCalls) }
       }
-      await recordSync('missing')
-    } else {
-      await recordSync('error')
+      externalCalls++
+      let resp: { ok: boolean; status: number; text: string }
+      try {
+        const r = await fetch(buildProviderUrl(base, quote, date, src, providerBase), { headers: { Accept: 'application/json' } })
+        resp = { ok: r.ok, status: r.status, text: await r.text() }
+      } catch {
+        resp = { ok: false, status: 0, text: '' }
+      }
+      if (!resp.ok && (resp.status === 0 || resp.status >= 500)) { outage = true; break }
+      if (resp.ok) {
+        const parsed = parseFrankfurterRate(resp.text, quote)
+        if (parsed && !isFutureDate(parsed.effectiveDate, today)) {
+          const staleDays = Math.max(0, daysBetween(date, parsed.effectiveDate))
+          await admin.from('fx_rates').upsert(
+            { base_currency: base, quote_currency: quote, source: src, rate_kind: rateKindFor(src), rate: parsed.rate, rate_date: date, provider_effective_date: parsed.effectiveDate, is_stale: staleDays > STALE_DAYS, provider_key: `frankfurter:${src}` },
+            { onConflict: 'base_currency,quote_currency,rate_date,source', ignoreDuplicates: true },
+          )
+          await recordSync('ok', parsed.effectiveDate)
+          const row = await getCached(src)
+          if (row) return okResult(row, [], externalCalls)
+        }
+      }
+      // Coverage gap for `src` → try the next source.
     }
+    await recordSync(outage ? 'error' : 'missing')
   }
 
-  const prev = await admin.from('fx_rates').select(SEL).eq('base_currency', base).eq('quote_currency', quote).eq('source', source).lte('rate_date', date).gte('rate_date', addDays(date, -BACKFILL_DAYS)).order('rate_date', { ascending: false }).limit(1).maybeSingle()
-  if (prev.data) return okResult(prev.data as Row, (prev.data as Row).provider_effective_date, ['previous_rate_used'], externalCalls)
+  // 2. Miss / outage / cooldown → last cached rate in the window (preferred, then blend).
+  const prev = (await getBackfill(source)) ?? (source !== 'FRANKFURTER_BLEND' ? await getBackfill('FRANKFURTER_BLEND') : null)
+  if (prev) return okResult(prev, ['previous_rate_used'], externalCalls)
 
   return json({ status: 'missing_rate', base, quote, source, requestedDate: date, externalCalls }, 200)
 })
