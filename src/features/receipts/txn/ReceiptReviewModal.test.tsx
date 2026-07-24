@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { ToastProvider } from '@/components/ui'
 import type { AccountView, CategoryView } from '@/features/finance/model'
+import type { FxRateProvider } from '@/features/fx/fxService'
 import type { ReceiptOcrResult } from '../ocr/ocrTypes'
 import { ReceiptReviewModal } from './ReceiptReviewModal'
 import type { RecordReceiptInput, RecordReceiptResult } from './receiptTransactionService'
@@ -99,5 +100,45 @@ describe('ReceiptReviewModal', () => {
     await waitFor(() => expect(calls).toHaveLength(2))
     expect(calls[0]!.possibleDuplicateConfirmed).toBe(false)
     expect(calls[1]!.possibleDuplicateConfirmed).toBe(true)
+  })
+
+  it('keeps the receipt→account and account→base conversions separate (EUR→USD→MDL)', async () => {
+    const user = userEvent.setup()
+    // Two DISTINCT rates: EUR→USD for the charge, USD→MDL for the base snapshot.
+    const fx: FxRateProvider = {
+      async lookup(input) {
+        if (input.base === 'EUR' && input.quote === 'USD') return { status: 'ok', rate: '1.08', base: 'EUR', quote: 'USD', source: 'ECB', rateKind: 'official_reference', requestedDate: input.date, effectiveDate: input.date, staleDays: 0, isReference: true, fxRateId: 'fx-eurusd', provider: 'frankfurter:ECB', warnings: [] }
+        if (input.base === 'USD' && input.quote === 'MDL') return { status: 'ok', rate: '17.60', base: 'USD', quote: 'MDL', source: 'ECB', rateKind: 'official_reference', requestedDate: input.date, effectiveDate: input.date, staleDays: 0, isReference: true, fxRateId: 'fx-usdmdl', provider: 'frankfurter:ECB', warnings: [] }
+        return { status: 'missing_rate', base: input.base, quote: input.quote, source: 'FRANKFURTER_BLEND', requestedDate: input.date }
+      },
+    }
+    const eurDraft: ReceiptOcrResult = { ...draft(), currency: { value: 'EUR', confidence: 0.9, evidence: [ev], reason: '', source: 'printed' }, total: { value: { amount: '100.00', rawText: '100', currency: 'EUR', confidence: 0.9, evidence: ev }, confidence: 0.9, evidence: [ev], reason: '', source: 'printed' }, items: [] }
+    const usd: AccountView = { ...account, id: 'acc-usd', currency: 'USD' }
+    const calls: RecordReceiptInput[] = []
+    const recordFn = vi.fn(async (i: RecordReceiptInput) => { calls.push(i); return { receiptId: 'r1', transactionId: 't1', duplicate: 'none' as const } })
+    render(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={eurDraft} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[usd]} categories={[category]} baseCurrency="MDL" profileCurrency="EUR" onSaved={vi.fn()} makeRequestId={() => 'req-1'} fxProvider={fx} recordFn={recordFn} />
+      </ToastProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: i18n.t('common.next') }))
+    await user.selectOptions(screen.getByTestId('receipt-account'), 'acc-usd')
+    await user.click(screen.getByRole('button', { name: i18n.t('common.next') }))
+    // Both selectors resolve their reference rate; save then becomes enabled.
+    await waitFor(() => expect(screen.getByTestId('receipt-save')).toBeEnabled())
+    await user.click(screen.getByTestId('receipt-save'))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    const i0 = calls[0]!
+    // receipt → account (EUR→USD): the account charge.
+    expect(i0.receiptCurrency).toBe('EUR')
+    expect(i0.receiptTotal).toBe('100.00')
+    expect(i0.charge.chargeAmount).toBe('108') // engine trims trailing zeros; the DB compares numerically
+    expect(i0.charge.origin).toBe('ECB')
+    expect(i0.charge.fxRateId).toBe('fx-eurusd')
+    // account → base (USD→MDL): kept SEPARATE, a different snapshot.
+    expect(i0.baseRate).toBe('17.60')
+    expect(i0.baseRateOrigin).toBe('ECB')
+    expect(i0.baseFxRateId).toBe('fx-usdmdl')
+    expect(i0.charge.fxRateId).not.toBe(i0.baseFxRateId)
   })
 })

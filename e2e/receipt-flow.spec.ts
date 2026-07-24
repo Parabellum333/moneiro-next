@@ -74,4 +74,45 @@ test.describe('verified receipt flow', () => {
       }
     }
   })
+
+  test('cross-currency EUR→USD→MDL keeps the two conversions separate', async ({ page }) => {
+    const requests: { url: string; post: string | null }[] = []
+    page.on('request', (r) => requests.push({ url: r.url(), post: r.postData() }))
+
+    await page.goto('/dev/receipt-flow?xc=1')
+    await page.getByTestId('receipt-gallery-input').setInputFiles({ name: 'xc-secret.png', mimeType: 'image/png', buffer: makePng(500, 700) })
+    await page.getByRole('button', { name: captureBtn }).click()
+    await page.getByRole('button', { name: readBtn }).click()
+    await page.getByRole('button', { name: continueBtn }).click({ timeout: 15_000 })
+
+    // The receipt keeps its EUR total; pick the USD account.
+    await expect(page.getByTestId('receipt-total')).toHaveValue('100.00')
+    await page.getByTestId('receipt-next').click()
+    await page.getByTestId('receipt-account').selectOption('acc-usd')
+    await page.getByTestId('receipt-next').click()
+    await expect(page.getByTestId('receipt-step-confirm')).toBeVisible()
+
+    // The receipt→account (EUR→USD) charge, its source and the reference-rate
+    // warning are all visible.
+    await expect(page.getByTestId('receipt-charge-amount')).toContainText(/108/)
+    await expect(page.getByText(/Estimate|Estimare/)).toBeVisible()
+    await expect(page.getByText(/ECB|BCE/).first()).toBeVisible()
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+    expect(overflow).toBe(false)
+
+    await page.getByTestId('receipt-save').click()
+    await expect(page.getByTestId('flow-saved')).toHaveText('rcpt-1')
+    // receipt→account and account→base are kept SEPARATE in the saved payload.
+    await expect(page.getByTestId('flow-charge')).toContainText(/108/) // EUR→USD charge
+    await expect(page.getByTestId('flow-base')).toContainText(/17\.6/) // USD→MDL base rate
+
+    for (const { url, post } of requests) {
+      expect(url).not.toContain('xc-secret')
+      if (post) {
+        expect(post.toLowerCase()).not.toContain('base64')
+        expect(post).not.toContain('data:image')
+      }
+    }
+  })
 })

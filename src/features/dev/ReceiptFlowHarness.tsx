@@ -45,11 +45,18 @@ const fakeOcr: UseReceiptOcrDeps = {
   enhance: async (blob) => blob,
 }
 
+// A EUR receipt (for the cross-currency flow: EUR receipt → USD account → MDL base).
+function eurResult(): ReceiptOcrResult {
+  const r = deterministicResult()
+  return { ...r, currency: { ...r.currency!, value: 'EUR' }, total: { ...r.total!, value: { ...r.total!.value, amount: '100.00', currency: 'EUR' } }, items: [] }
+}
+
 const fakeFx: FxRateProvider = {
   async lookup(input) {
-    if (input.base === 'EUR' && input.quote === 'RON') {
-      return { status: 'ok', rate: '4.97', base: 'EUR', quote: 'RON', source: 'ECB', rateKind: 'official_reference', requestedDate: input.date, effectiveDate: input.date, staleDays: 0, isReference: true, fxRateId: 'fx-1', provider: 'frankfurter:ECB', warnings: [] }
-    }
+    const pair = `${input.base}/${input.quote}`
+    const rates: Record<string, { rate: string; id: string }> = { 'EUR/USD': { rate: '1.08', id: 'fx-eurusd' }, 'USD/MDL': { rate: '17.60', id: 'fx-usdmdl' }, 'EUR/RON': { rate: '4.97', id: 'fx-eurron' } }
+    const hit = rates[pair]
+    if (hit) return { status: 'ok', rate: hit.rate, base: input.base, quote: input.quote, source: 'ECB', rateKind: 'official_reference', requestedDate: input.date, effectiveDate: input.date, staleDays: 0, isReference: true, fxRateId: hit.id, provider: 'frankfurter:ECB', warnings: [] }
     return { status: 'missing_rate', base: input.base, quote: input.quote, source: 'FRANKFURTER_BLEND', requestedDate: input.date }
   },
 }
@@ -58,15 +65,19 @@ const account: AccountView = {
   id: 'acc-ron', name: 'Cash', type: 'cash', currency: 'RON', initial_balance: '0', institution: null,
   include_in_net_worth: true, is_liability: false, available_for_spending: true, is_archived: false, balance: '0', overdraft_limit: null,
 }
+const usdAccount: AccountView = { ...account, id: 'acc-usd', name: 'USD acc', type: 'checking', currency: 'USD' }
 const category: CategoryView = { id: 'cat-groceries', key: 'groceries', name: null, kind: 'expense', is_default: true, is_essential: false, is_archived: false }
 
 export function ReceiptFlowHarness() {
+  const xc = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('xc')
   const [draft, setDraft] = useState<{ result: ReceiptOcrResult; sha256: string } | null>(null)
   const [savedId, setSavedId] = useState<string | null>(null)
   const [lastCharge, setLastCharge] = useState<string>('')
+  const [lastBase, setLastBase] = useState<string>('')
 
   const recordFn = async (input: RecordReceiptInput): Promise<RecordReceiptResult> => {
     setLastCharge(input.charge.chargeAmount)
+    setLastBase(input.baseRate ?? '')
     return { receiptId: 'rcpt-1', transactionId: 'txn-1', duplicate: 'none' }
   }
 
@@ -78,10 +89,12 @@ export function ReceiptFlowHarness() {
         <dd data-testid="flow-saved">{savedId ?? ''}</dd>
         <dt>Charge amount</dt>
         <dd data-testid="flow-charge">{lastCharge}</dd>
+        <dt>Base rate</dt>
+        <dd data-testid="flow-base">{lastBase}</dd>
       </dl>
 
       {!draft && (
-        <ReceiptScanModal open onClose={() => setDraft(null)} onDraft={(result, sha256) => setDraft({ result, sha256 })} defaultLanguage={suggestOcrLanguage('ro', 'ro')} profileCurrency="RON" ocrDeps={fakeOcr} />
+        <ReceiptScanModal open onClose={() => setDraft(null)} onDraft={(result, sha256) => setDraft({ result: xc ? eurResult() : result, sha256 })} defaultLanguage={suggestOcrLanguage('ro', 'ro')} profileCurrency="RON" ocrDeps={fakeOcr} />
       )}
       {draft && (
         <ReceiptReviewModal
@@ -90,10 +103,10 @@ export function ReceiptFlowHarness() {
           draft={draft.result}
           imageSha256={draft.sha256}
           householdId="hh-test"
-          accounts={[account]}
+          accounts={xc ? [usdAccount] : [account]}
           categories={[category]}
-          baseCurrency="RON"
-          profileCurrency="RON"
+          baseCurrency={xc ? 'MDL' : 'RON'}
+          profileCurrency={xc ? 'EUR' : 'RON'}
           fxProvider={fakeFx}
           makeRequestId={() => 'req-test'}
           recordFn={recordFn}
