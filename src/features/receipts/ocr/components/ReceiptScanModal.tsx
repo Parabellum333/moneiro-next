@@ -20,8 +20,8 @@ import { ReceiptDraftPreview } from './ReceiptDraftPreview'
 interface Props {
   open: boolean
   onClose: () => void
-  /** Produces the local draft for stage 4C — nothing is saved here. */
-  onDraft: (result: ReceiptOcrResult) => void
+  /** Produces the local draft + image hash for stage 4C — nothing is saved here. */
+  onDraft: (result: ReceiptOcrResult, imageSha256: string) => void
   defaultLanguage: OcrLanguage
   profileCurrency?: string
   /** Injectable OCR provider/enhancer (deterministic in tests). */
@@ -92,9 +92,9 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
         <Button variant="secondary" onClick={ocr.cancel} leadingIcon={<X className="h-5 w-5" aria-hidden="true" />}>
           {t('receipts.ocr.cancel')}
         </Button>
-      ) : readyResult ? (
+      ) : readyResult && processed ? (
         <Button
-          onClick={() => onDraft(readyResult)}
+          onClick={() => onDraft(readyResult, processed.sha256)}
           leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />}
         >
           {t('receipts.ocr.continue')}

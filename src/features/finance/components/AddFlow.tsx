@@ -11,8 +11,12 @@ import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
 const ReceiptScanModal = lazy(() =>
   import('@/features/receipts/ocr/components/ReceiptScanModal').then((m) => ({ default: m.ReceiptScanModal })),
 )
+// Stage 4C review + confirm — lazy so it stays out of the main bundle too.
+const ReceiptReviewModal = lazy(() =>
+  import('@/features/receipts/txn/ReceiptReviewModal').then((m) => ({ default: m.ReceiptReviewModal })),
+)
 import { useProfile } from '@/features/profile/useProfile'
-import { useAccounts, useCategories, useHouseholdRole } from '../useFinance'
+import { useAccounts, useCategories, useHousehold, useHouseholdRole } from '../useFinance'
 import { useGoals } from '@/features/planning/usePlanning'
 import { GoalWizard } from '@/features/planning/components/GoalWizard'
 import { GoalReserveModal } from '@/features/planning/components/GoalReserveModal'
@@ -37,6 +41,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
   const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const profile = useProfile()
+  const household = useHousehold()
   const accountsQuery = useAccounts()
   const categoriesQuery = useCategories()
   const goalsQuery = useGoals()
@@ -45,6 +50,8 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
   const [step, setStep] = useState<Step>('menu')
   const [reserveGoal, setReserveGoal] = useState<SavingsGoalView | null>(null)
   const [interestAccount, setInterestAccount] = useState<AccountView | null>(null)
+  // The verified OCR draft handed from 4B to the 4C review — in memory only.
+  const [receiptDraft, setReceiptDraft] = useState<{ result: ReceiptOcrResult; sha256: string } | null>(null)
 
   const accounts = (accountsQuery.data ?? []).filter((a) => !a.is_archived)
   const categories = categoriesQuery.data ?? []
@@ -142,14 +149,34 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
           />
         </Suspense>
       )}
+      {receiptScanEnabled && receiptDraft && household.data && (
+        <Suspense fallback={null}>
+          <ReceiptReviewModal
+            open
+            onClose={() => setReceiptDraft(null)}
+            draft={receiptDraft.result}
+            imageSha256={receiptDraft.sha256}
+            householdId={household.data}
+            accounts={accounts}
+            categories={categories}
+            baseCurrency={defaultCurrency}
+            profileCurrency={defaultCurrency}
+            onSaved={() => {
+              setReceiptDraft(null)
+              toast({ message: t('receipts.review.saved'), tone: 'positive' })
+            }}
+          />
+        </Suspense>
+      )}
     </>
   )
 
-  function handleReceipt(_result: ReceiptOcrResult) {
-    // Etapa 4B: the OCR draft stays local and is NOT saved; confirmation and the
-    // transaction come in 4C. Confirm the private, on-device read and close.
-    toast({ message: t('receipts.ocr.privacyNote'), tone: 'positive' })
+  // Etapa 4C: the verified OCR draft opens the real review. Nothing is saved yet;
+  // the raw text/photo never leave the device. Closing the scan modal drops its
+  // blob/worker; the draft here holds only the structured, in-memory result.
+  function handleReceipt(result: ReceiptOcrResult, sha256: string) {
     setModal('none')
+    setReceiptDraft({ result, sha256 })
   }
 }
 

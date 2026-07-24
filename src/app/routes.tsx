@@ -222,6 +222,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  const ReceiptFlowHarness = lazy(() =>
+    import('@/features/dev/ReceiptFlowHarness').then((m) => ({
+      default: m.ReceiptFlowHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/receipt-flow',
+    element: (
+      <Suspense fallback={null}>
+        <ReceiptFlowHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

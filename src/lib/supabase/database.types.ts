@@ -1062,6 +1062,133 @@ export type Database = {
         }
         Relationships: []
       }
+      receipts: {
+        Row: {
+          account_charge_amount: string
+          account_currency: string
+          client_request_id: string
+          content_fingerprint: string
+          created_at: string
+          created_by: string
+          description: string | null
+          discount: string | null
+          household_id: string
+          id: string
+          image_sha256: string
+          is_archived: boolean
+          merchant: string | null
+          ocr_locale: string | null
+          possible_duplicate_confirmed: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate: string | null
+          receipt_exchange_rate_date: string | null
+          receipt_exchange_rate_origin: string | null
+          receipt_exchange_rate_provider: string | null
+          receipt_fx_rate_id: string | null
+          receipt_total: string
+          subtotal: string | null
+          tax: string | null
+          tip: string | null
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_charge_amount: string
+          account_currency: string
+          client_request_id: string
+          content_fingerprint: string
+          created_at?: string
+          created_by: string
+          description?: string | null
+          discount?: string | null
+          household_id: string
+          id?: string
+          image_sha256: string
+          is_archived?: boolean
+          merchant?: string | null
+          ocr_locale?: string | null
+          possible_duplicate_confirmed?: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate?: string | null
+          receipt_exchange_rate_date?: string | null
+          receipt_exchange_rate_origin?: string | null
+          receipt_exchange_rate_provider?: string | null
+          receipt_fx_rate_id?: string | null
+          receipt_total: string
+          subtotal?: string | null
+          tax?: string | null
+          tip?: string | null
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_charge_amount?: string
+          account_currency?: string
+          is_archived?: boolean
+          merchant?: string | null
+          receipt_date?: string
+        }
+        Relationships: []
+      }
+      receipt_items: {
+        Row: {
+          created_at: string
+          description: string
+          household_id: string
+          id: string
+          line_total: string | null
+          position: number
+          quantity: string | null
+          receipt_id: string
+          unit_price: string | null
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          household_id: string
+          id?: string
+          line_total?: string | null
+          position: number
+          quantity?: string | null
+          receipt_id: string
+          unit_price?: string | null
+        }
+        Update: {
+          description?: string
+          line_total?: string | null
+          position?: number
+          quantity?: string | null
+          unit_price?: string | null
+        }
+        Relationships: []
+      }
+      receipt_audit_events: {
+        Row: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          household_id: string
+          id: string
+          receipt_id: string
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          detail?: Json
+          event_type: string
+          household_id: string
+          id?: string
+          receipt_id: string
+        }
+        Update: {
+          detail?: Json
+          event_type?: string
+        }
+        Relationships: []
+      }
       goal_reserve_events: {
         Row: {
           account_id: string
@@ -2709,6 +2836,67 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: undefined
       }
+      archive_receipt: {
+        Args: { p_receipt_id: string }
+        Returns: undefined
+      }
+      restore_receipt: {
+        Args: { p_receipt_id: string }
+        Returns: undefined
+      }
+      record_receipt_expense: {
+        Args: {
+          p_client_request_id: string
+          p_account_id: string
+          p_category_id: string | null
+          p_status: string
+          p_note: string | null
+          p_merchant: string | null
+          p_description: string | null
+          p_receipt_date: string
+          p_receipt_currency: string
+          p_receipt_total: string
+          p_subtotal: string | null
+          p_tax: string | null
+          p_discount: string | null
+          p_tip: string | null
+          p_account_charge_amount: string
+          p_account_decimals: number
+          p_receipt_rate: string | null
+          p_receipt_rate_origin: string | null
+          p_receipt_fx_rate_id: string | null
+          p_receipt_rate_date: string | null
+          p_receipt_provider: string | null
+          p_base_rate: string | null
+          p_base_rate_origin: string | null
+          p_base_fx_rate_id: string | null
+          p_base_rate_date: string | null
+          p_base_provider: string | null
+          p_image_sha256: string
+          p_content_fingerprint: string
+          p_ocr_locale: string | null
+          p_possible_duplicate_confirmed: boolean
+          p_items: Json
+        }
+        Returns: Json
+      }
+      update_receipt_expense: {
+        Args: {
+          p_receipt_id: string
+          p_category_id: string | null
+          p_status: string
+          p_note: string | null
+          p_merchant: string | null
+          p_description: string | null
+          p_receipt_date: string
+          p_subtotal: string | null
+          p_tax: string | null
+          p_discount: string | null
+          p_tip: string | null
+          p_items: Json
+        }
+        Returns: undefined
+      }
       complete_account_reconciliation: {
         Args: { p_reconciliation_id: string }
         Returns: undefined
@@ -3213,3 +3401,6 @@ export type ProfileUpdate = {
 export type FxRateRow = Tbl['fx_rates']['Row']
 export type FxRateInsert = Tbl['fx_rates']['Insert']
 export type FxSyncStateRow = Tbl['fx_sync_state']['Row']
+export type ReceiptRow = Tbl['receipts']['Row']
+export type ReceiptItemRow = Tbl['receipt_items']['Row']
+export type ReceiptAuditRow = Tbl['receipt_audit_events']['Row']

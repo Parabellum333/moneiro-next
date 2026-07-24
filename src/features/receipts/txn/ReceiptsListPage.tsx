@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { Receipt as ReceiptIcon } from 'lucide-react'
+import { Alert, Button } from '@/components/ui'
+import { formatMoney } from '@/features/finance/money'
+import { useReceipts } from './useReceiptTransactions'
+import { ReceiptDetailModal } from './ReceiptDetailModal'
+
+/**
+ * Etapa 4C — Documents → Receipts. A real, accessible list of saved receipts
+ * (merchant, date, total and the amount charged to the account); each opens a
+ * detail view linked to its transaction. The photo is never shown — it was
+ * never kept.
+ */
+export function ReceiptsListPage() {
+  const { t, i18n } = useTranslation()
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const receipts = useReceipts(includeArchived)
+  const [selected, setSelected] = useState<string | null>(null)
+
+  const rows = receipts.data ?? []
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold text-ink">{t('receipts.list.title')}</h1>
+        <Button variant="secondary" onClick={() => setIncludeArchived((v) => !v)}>
+          {includeArchived ? t('receipts.list.hideArchived') : t('receipts.list.showArchived')}
+        </Button>
+      </div>
+
+      {receipts.isError && <Alert tone="danger">{t('common.errorTitle')}</Alert>}
+
+      {rows.length === 0 && !receipts.isLoading ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center">
+          <ReceiptIcon className="h-8 w-8 text-ink-subtle" aria-hidden="true" />
+          <p className="text-sm text-ink-muted">{t('receipts.list.empty')}</p>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2" data-testid="receipts-list">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => setSelected(r.id)}
+                className="min-h-touch flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium text-ink">{r.merchant || t('receipts.detail.title')}</span>
+                  <span className="text-xs text-ink-subtle tabular-nums">{r.receipt_date}{r.is_archived ? ` · ${t('receipts.list.archived')}` : ''}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block text-ink">{formatMoney(r.receipt_total, r.receipt_currency, i18n.language)}</span>
+                  {r.account_currency !== r.receipt_currency && (
+                    <span className="block text-xs text-ink-subtle">{formatMoney(r.account_charge_amount, r.account_currency, i18n.language)}</span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="text-xs text-ink-subtle">
+        <Link to="/app/money" className="text-primary hover:underline">{t('receipts.detail.viewTransaction')}</Link>
+      </p>
+
+      {selected && <ReceiptDetailModal receiptId={selected} onClose={() => setSelected(null)} />}
+    </div>
+  )
+}

@@ -22,6 +22,7 @@ vi.mock('../useFinance', () => ({
   useAccounts: () => ({ data: mockAccounts }),
   useCategories: () => ({ data: [] }),
   useHouseholdRole: () => ({ data: mockRole }),
+  useHousehold: () => ({ data: 'hh-test' }),
 }))
 vi.mock('@/features/planning/usePlanning', () => ({ useGoals: () => ({ data: mockGoals }) }))
 vi.mock('@/features/profile/useProfile', () => ({ useProfile: () => ({ data: { base_currency: 'RON' } }) }))
