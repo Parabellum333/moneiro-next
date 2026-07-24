@@ -22,6 +22,7 @@ const named = <T extends Record<string, unknown>, K extends keyof T>(
   name: K,
 ) => lazy(() => loader().then((m) => ({ default: m[name] as ComponentType })))
 
+const FxConverterPage = named(() => import('@/features/fx/pages/FxConverterPage'), 'FxConverterPage')
 const StatementsListPage = named(() => import('@/features/reconciliation/pages/StatementsListPage'), 'StatementsListPage')
 const StatementImportPage = named(() => import('@/features/reconciliation/pages/StatementImportPage'), 'StatementImportPage')
 const StatementImportDetailPage = named(() => import('@/features/reconciliation/pages/StatementImportDetailPage'), 'StatementImportDetailPage')
@@ -43,6 +44,7 @@ const appChildren: RouteObject[] = [
   { index: true, element: <Navigate to="today" replace /> },
   { path: 'today', element: <TodayPage /> },
   { path: 'money', element: <MoneyPage /> },
+  { path: 'money/converter', element: <FxConverterPage /> },
   { path: 'money/statements', element: <StatementsListPage /> },
   { path: 'money/statements/import', element: <StatementImportPage /> },
   { path: 'money/statements/:importId', element: <StatementImportDetailPage /> },
@@ -203,6 +205,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     element: (
       <Suspense fallback={null}>
         <ReceiptScanHarness />
+      </Suspense>
+    ),
+  })
+
+  const FxConverterHarness = lazy(() =>
+    import('@/features/dev/FxConverterHarness').then((m) => ({
+      default: m.FxConverterHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/fx-converter',
+    element: (
+      <Suspense fallback={null}>
+        <FxConverterHarness />
       </Suspense>
     ),
   })

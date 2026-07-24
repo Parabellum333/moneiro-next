@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus, ChevronRight, Wallet } from 'lucide-react'
+import { Plus, ChevronRight, Wallet, ArrowLeftRight } from 'lucide-react'
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts } from '@/features/finance/useFinance'
@@ -42,6 +42,14 @@ export function MoneyPage() {
           </Button>
         )}
       </header>
+
+      <Link
+        to="/app/money/converter"
+        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+        {t('fx.open')}
+      </Link>
 
       {accountsQuery.isLoading || accountsQuery.isPending ? (
         <div className="flex flex-col gap-3">

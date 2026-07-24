@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
+import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
+import { useProfile } from '@/features/profile/useProfile'
 import { positiveAmountSchema } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView } from '../model'
@@ -34,11 +36,15 @@ interface Props {
 export function TransactionFormModal({ open, onClose, accounts, categories }: Props) {
   const { t } = useTranslation()
   const createTxn = useCreateIncomeExpense()
+  const profile = useProfile()
+  const baseCurrency = profile.data?.base_currency ?? null
   const [kind, setKind] = useState<'income' | 'expense'>('expense')
+  const [fxChoice, setFxChoice] = useState<FxRateChoice | null>(null)
 
   const {
     register,
     handleSubmit,
+    watch,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
@@ -68,10 +74,33 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
     label: `${a.name} · ${a.currency}`,
   }))
 
+  const selectedAccountId = watch('accountId')
+  const occurredAt = watch('occurredAt')
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
+  // A foreign-currency transaction needs a base-conversion rate to compute the
+  // base_amount; same currency (or unknown base) stays 1:1 in the DB trigger.
+  const foreignCurrency =
+    !!selectedAccount && !!baseCurrency && selectedAccount.currency !== baseCurrency
+
   const onSubmit = handleSubmit(async (values) => {
     const parsed = schema.parse(values)
     const account = accounts.find((a) => a.id === parsed.accountId)
     if (!account) return
+
+    // Record WHERE the base-conversion rate came from, when the user chose one.
+    const isProvider =
+      fxChoice?.origin === 'NBM' || fxChoice?.origin === 'ECB' || fxChoice?.origin === 'FRANKFURTER_BLEND'
+    const provenance =
+      foreignCurrency && fxChoice
+        ? {
+            fxRateId: isProvider ? (fxChoice.fxRateId ?? null) : null,
+            exchangeRate: fxChoice.rate,
+            exchangeRateOrigin: fxChoice.origin,
+            exchangeRateDate: (isProvider ? fxChoice.effectiveDate : undefined) ?? parsed.occurredAt,
+            exchangeRateProvider: isProvider ? (fxChoice.provider ?? null) : null,
+          }
+        : {}
+
     await createTxn.mutateAsync({
       type: kind,
       accountId: account.id,
@@ -82,8 +111,10 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
       description: parsed.description || null,
       occurredAt: parsed.occurredAt,
       status: 'cleared',
+      ...provenance,
     })
     reset()
+    setFxChoice(null)
     onClose()
   })
 
@@ -161,6 +192,14 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
             type="date"
             {...register('occurredAt')}
           />
+          {foreignCurrency && selectedAccount && baseCurrency && (
+            <FxRateSelector
+              base={selectedAccount.currency}
+              quote={baseCurrency}
+              date={occurredAt || today()}
+              onChange={setFxChoice}
+            />
+          )}
         </form>
       )}
     </Modal>

@@ -29,6 +29,13 @@ export interface IncomeExpenseInput {
   description: string | null
   occurredAt: string
   status: TransactionStatus
+  /** Optional base-currency FX provenance when the account currency differs from
+   *  the household base currency (Etapa 3C.6). The rate itself is `exchangeRate`. */
+  fxRateId?: string | null
+  exchangeRate?: string | null
+  exchangeRateOrigin?: string | null
+  exchangeRateDate?: string | null
+  exchangeRateProvider?: string | null
 }
 
 export interface TransferInput {
@@ -41,6 +48,11 @@ export interface TransferInput {
   description: string | null
   occurredAt: string
   status: TransactionStatus
+  /** Optional FX provenance for a cross-currency transfer (Etapa 3C.6). */
+  transferFxRateId?: string | null
+  transferExchangeRateOrigin?: string | null
+  transferExchangeRateDate?: string | null
+  transferExchangeRateProvider?: string | null
 }
 
 export async function listTransactions(
@@ -66,7 +78,19 @@ export async function createIncomeOrExpense(
 ): Promise<void> {
   // The base-currency snapshot (base_currency / exchange_rate / base_amount) is
   // set by the database trigger from the household's base currency — never
-  // invented client-side.
+  // invented client-side. When the user recorded a base-conversion rate for a
+  // foreign-currency transaction we send its provenance (Etapa 3C.6); otherwise
+  // we send nothing and the trigger decides (same currency ⇒ 1:1).
+  const fx =
+    input.exchangeRateOrigin != null
+      ? {
+          fx_rate_id: input.fxRateId ?? null,
+          exchange_rate: input.exchangeRate ?? null,
+          exchange_rate_origin: input.exchangeRateOrigin,
+          exchange_rate_date: input.exchangeRateDate ?? null,
+          exchange_rate_provider: input.exchangeRateProvider ?? null,
+        }
+      : {}
   const { error } = await getSupabaseClient()
     .from('transactions')
     .insert(
@@ -82,6 +106,7 @@ export async function createIncomeOrExpense(
         merchant: input.merchant,
         description: input.description,
         occurred_at: input.occurredAt,
+        ...fx,
       }),
     )
   if (error) throw error
@@ -95,6 +120,19 @@ export async function createTransfer(
   householdId: string,
   input: TransferInput,
 ): Promise<void> {
+  // FX provenance is sent only for a cross-currency transfer where the user
+  // recorded WHERE the rate came from. The DB guard validates it: a provider
+  // origin links an fx_rate snapshot; bank/manual carry none. Absent provenance
+  // leaves the insert exactly as before (effective rate still computed in the DB).
+  const fx =
+    input.transferExchangeRateOrigin != null
+      ? {
+          transfer_fx_rate_id: input.transferFxRateId ?? null,
+          transfer_exchange_rate_origin: input.transferExchangeRateOrigin,
+          transfer_exchange_rate_date: input.transferExchangeRateDate ?? null,
+          transfer_exchange_rate_provider: input.transferExchangeRateProvider ?? null,
+        }
+      : {}
   const { error } = await getSupabaseClient()
     .from('transactions')
     .insert(
@@ -111,6 +149,7 @@ export async function createTransfer(
         to_currency: input.toCurrency,
         description: input.description,
         occurred_at: input.occurredAt,
+        ...fx,
       }),
     )
   if (error) throw error

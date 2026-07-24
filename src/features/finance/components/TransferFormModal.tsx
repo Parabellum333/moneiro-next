@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
+import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
 import type { AccountView } from '../model'
 import { useCreateTransfer } from '../useFinance'
@@ -74,8 +76,11 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     },
   })
 
+  const [fxChoice, setFxChoice] = useState<FxRateChoice | null>(null)
+
   const fromId = watch('fromAccountId')
   const toId = watch('toAccountId')
+  const occurredAt = watch('occurredAt')
   const fromAccount = accounts.find((a) => a.id === fromId)
   const toAccount = accounts.find((a) => a.id === toId)
   const crossCurrency =
@@ -99,6 +104,22 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       return
     }
 
+    // Cross-currency: record WHERE the recorded rate came from (reference snapshot,
+    // real bank rate, or manual). A provider origin links the fx_rate snapshot; the
+    // actual effective rate (to_amount/from_amount) is still what the user entered.
+    const isProvider =
+      fxChoice?.origin === 'NBM' || fxChoice?.origin === 'ECB' || fxChoice?.origin === 'FRANKFURTER_BLEND'
+    const provenance =
+      !same && fxChoice
+        ? {
+            transferFxRateId: isProvider ? (fxChoice.fxRateId ?? null) : null,
+            transferExchangeRateOrigin: fxChoice.origin,
+            transferExchangeRateDate:
+              (isProvider ? fxChoice.effectiveDate : undefined) ?? parsed.occurredAt,
+            transferExchangeRateProvider: isProvider ? (fxChoice.provider ?? null) : null,
+          }
+        : {}
+
     await createTransfer.mutateAsync({
       fromAccountId: from.id,
       toAccountId: to.id,
@@ -109,8 +130,10 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       description: parsed.description || null,
       occurredAt: parsed.occurredAt,
       status: 'cleared',
+      ...provenance,
     })
     reset()
+    setFxChoice(null)
     onClose()
   })
 
@@ -169,6 +192,14 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
               inputMode="decimal"
               error={errors.toAmount ? tk(t, errors.toAmount.message ?? '') : undefined}
               {...register('toAmount')}
+            />
+          )}
+          {crossCurrency && fromAccount && toAccount && (
+            <FxRateSelector
+              base={fromAccount.currency}
+              quote={toAccount.currency}
+              date={occurredAt || today()}
+              onChange={setFxChoice}
             />
           )}
           <Input
