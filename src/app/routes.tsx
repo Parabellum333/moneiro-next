@@ -192,6 +192,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  const ReceiptScanHarness = lazy(() =>
+    import('@/features/dev/ReceiptScanHarness').then((m) => ({
+      default: m.ReceiptScanHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/receipt-scan',
+    element: (
+      <Suspense fallback={null}>
+        <ReceiptScanHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

@@ -91,10 +91,14 @@ export interface ReceiptImageProcessor {
   ): Promise<ProcessedReceiptImage>
 }
 
+/** The structured OCR draft model (defined in ./ocr/ocrTypes, implemented in 4B). */
+import type { ReceiptOcrResult } from './ocr/ocrTypes'
+export type { ReceiptOcrResult }
+
 /**
- * OCR contract for stage 4B — declared now so a future on-device engine (e.g. a
- * LocalOcrProvider) can be plugged in without reshaping the pipeline. No OCR is
- * implemented in 4A, and there is intentionally no cloud/Azure provider.
+ * OCR contract — a local, on-device engine (the 4B LocalOcrProvider) plugs in
+ * here without reshaping the pipeline. There is intentionally no cloud/Azure
+ * provider.
  */
 export interface ReceiptOcrProvider {
   /** Stable identifier, e.g. 'local'. */
@@ -105,16 +109,4 @@ export interface ReceiptOcrProvider {
   isAvailable(): boolean | Promise<boolean>
   /** Extract text/fields from an already-processed, on-device image. */
   extract(image: ProcessedReceiptImage, hooks?: ReceiptProcessHooks): Promise<ReceiptOcrResult>
-}
-
-/**
- * Placeholder OCR result shape. The concrete field extractor (merchant, amount,
- * date, …) is defined in 4B; `fields` is intentionally left open so amounts can
- * be modelled as decimal strings there — never as Number/float.
- */
-export interface ReceiptOcrResult {
-  /** Raw recognized text, line-preserving. */
-  rawText: string
-  /** Structured fields — populated in 4B. */
-  fields: Record<string, unknown>
 }

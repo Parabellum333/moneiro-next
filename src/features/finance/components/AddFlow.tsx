@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine } from 'lucide-react'
 import { BottomSheet, Button, useToast } from '@/components/ui'
 import { receiptScanEnabled } from '@/lib/env'
-import type { ProcessedReceiptImage } from '@/features/receipts/types'
+import type { ReceiptOcrResult } from '@/features/receipts/types'
+import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
 
-// Loaded on demand and only when the opt-in flag is on, so the receipt pipeline
-// stays out of the main bundle when the feature is disabled.
-const ReceiptCaptureModal = lazy(() =>
-  import('@/features/receipts/components/ReceiptCaptureModal').then((m) => ({ default: m.ReceiptCaptureModal })),
+// Loaded on demand and only when the opt-in flag is on, so the receipt + OCR
+// pipeline stays out of the main bundle when the feature is disabled.
+const ReceiptScanModal = lazy(() =>
+  import('@/features/receipts/ocr/components/ReceiptScanModal').then((m) => ({ default: m.ReceiptScanModal })),
 )
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useCategories, useHouseholdRole } from '../useFinance'
@@ -132,17 +133,22 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
       )}
       {receiptScanEnabled && modal === 'receipt' && (
         <Suspense fallback={null}>
-          <ReceiptCaptureModal open onClose={() => setModal('none')} onUse={handleReceipt} />
+          <ReceiptScanModal
+            open
+            onClose={() => setModal('none')}
+            onDraft={handleReceipt}
+            defaultLanguage={suggestOcrLanguage(profile.data?.locale, i18n.language)}
+            profileCurrency={defaultCurrency}
+          />
         </Suspense>
       )}
     </>
   )
 
-  function handleReceipt(_result: ProcessedReceiptImage) {
-    // Etapa 4A: the processed image stays local and is NOT persisted; field
-    // extraction (4B) will consume it. Confirm the private, on-device processing
-    // and close. The capture modal revokes the result URL on close.
-    toast({ message: t('receipts.privacyNotice'), tone: 'positive' })
+  function handleReceipt(_result: ReceiptOcrResult) {
+    // Etapa 4B: the OCR draft stays local and is NOT saved; confirmation and the
+    // transaction come in 4C. Confirm the private, on-device read and close.
+    toast({ message: t('receipts.ocr.privacyNote'), tone: 'positive' })
     setModal('none')
   }
 }
