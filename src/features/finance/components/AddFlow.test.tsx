@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '@/components/ui'
+
+// AddFlow uses the toast context (for the receipt flow); provide it in tests.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <ToastProvider dismissLabel="close">{children}</ToastProvider>
+)
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
@@ -34,7 +41,7 @@ describe('AddFlow (global add menu)', () => {
   beforeEach(() => { mockRole = 'owner'; mockAccounts = []; mockGoals = [] })
 
   it('shows the Money and Plans groups for a writable member', () => {
-    render(<AddFlow open onClose={vi.fn()} />)
+    render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     expect(screen.getByRole('button', { name: 'finance.add.transaction' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'finance.add.goal' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'finance.add.reserve' })).toBeInTheDocument()
@@ -43,13 +50,13 @@ describe('AddFlow (global add menu)', () => {
 
   it('hides the plans (write) actions from a viewer', () => {
     mockRole = 'viewer'
-    render(<AddFlow open onClose={vi.fn()} />)
+    render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     expect(screen.queryByRole('button', { name: 'finance.add.goal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'finance.add.reserve' })).not.toBeInTheDocument()
   })
 
   it('offers a create-goal CTA when there is no virtual goal to reserve for', async () => {
-    render(<AddFlow open onClose={vi.fn()} />)
+    render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: 'finance.add.reserve' }))
     expect(screen.getByText('finance.add.noVirtualGoal')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'finance.add.createGoalCta' })).toBeInTheDocument()
@@ -57,13 +64,13 @@ describe('AddFlow (global add menu)', () => {
 
   it('lists eligible virtual goals to reserve for', async () => {
     mockGoals = [virtualGoal]
-    render(<AddFlow open onClose={vi.fn()} />)
+    render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: 'finance.add.reserve' }))
     expect(screen.getByRole('button', { name: 'Trip' })).toBeInTheDocument()
   })
 
   it('offers an add-savings CTA when there is no savings account', async () => {
-    render(<AddFlow open onClose={vi.fn()} />)
+    render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: 'finance.add.interest' }))
     expect(screen.getByText('finance.add.noSavings')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'finance.add.addSavingsCta' })).toBeInTheDocument()

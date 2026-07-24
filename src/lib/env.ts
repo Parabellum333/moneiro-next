@@ -22,3 +22,11 @@ export const supabaseConfig: SupabaseConfig | null =
 export const isSupabaseConfigured = supabaseConfig !== null
 
 export const isProduction = import.meta.env.PROD
+
+/**
+ * Receipt scanning (Etapa 4A) is opt-in and OFF by default. The in-app entry
+ * point appears only when this flag is explicitly 'true'; the /dev harness is
+ * gated separately on DEV/VITE_E2E. Never enabled in a normal production build
+ * unless deliberately set.
+ */
+export const receiptScanEnabled = read('VITE_RECEIPT_SCAN_ENABLED') === 'true'

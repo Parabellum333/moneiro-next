@@ -178,6 +178,20 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  const ReceiptCaptureHarness = lazy(() =>
+    import('@/features/dev/ReceiptCaptureHarness').then((m) => ({
+      default: m.ReceiptCaptureHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/receipt-capture',
+    element: (
+      <Suspense fallback={null}>
+        <ReceiptCaptureHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

@@ -1,7 +1,15 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft } from 'lucide-react'
-import { BottomSheet, Button } from '@/components/ui'
+import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine } from 'lucide-react'
+import { BottomSheet, Button, useToast } from '@/components/ui'
+import { receiptScanEnabled } from '@/lib/env'
+import type { ProcessedReceiptImage } from '@/features/receipts/types'
+
+// Loaded on demand and only when the opt-in flag is on, so the receipt pipeline
+// stays out of the main bundle when the feature is disabled.
+const ReceiptCaptureModal = lazy(() =>
+  import('@/features/receipts/components/ReceiptCaptureModal').then((m) => ({ default: m.ReceiptCaptureModal })),
+)
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useCategories, useHouseholdRole } from '../useFinance'
 import { useGoals } from '@/features/planning/usePlanning'
@@ -15,7 +23,7 @@ import { TransactionFormModal } from './TransactionFormModal'
 import { TransferFormModal } from './TransferFormModal'
 import { formatMoney } from '../money'
 
-type OpenModal = 'none' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest'
+type OpenModal = 'none' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest' | 'receipt'
 type Step = 'menu' | 'pickGoal' | 'pickSavings'
 
 /**
@@ -26,6 +34,7 @@ type Step = 'menu' | 'pickGoal' | 'pickSavings'
  */
 export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const { toast } = useToast()
   const profile = useProfile()
   const accountsQuery = useAccounts()
   const categoriesQuery = useCategories()
@@ -62,6 +71,9 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
               <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('finance.add.transaction')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('finance.add.transfer')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('finance.add.account')}</Button>
+              {receiptScanEnabled && (
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('receipts.addAction')}</Button>
+              )}
             </div>
 
             {canWrite && (
@@ -118,8 +130,21 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
       {interestAccount && (
         <RecordInterestModal open={modal === 'interest'} onClose={() => setModal('none')} account={interestAccount} />
       )}
+      {receiptScanEnabled && modal === 'receipt' && (
+        <Suspense fallback={null}>
+          <ReceiptCaptureModal open onClose={() => setModal('none')} onUse={handleReceipt} />
+        </Suspense>
+      )}
     </>
   )
+
+  function handleReceipt(_result: ProcessedReceiptImage) {
+    // Etapa 4A: the processed image stays local and is NOT persisted; field
+    // extraction (4B) will consume it. Confirm the private, on-device processing
+    // and close. The capture modal revokes the result URL on close.
+    toast({ message: t('receipts.privacyNotice'), tone: 'positive' })
+    setModal('none')
+  }
 }
 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
