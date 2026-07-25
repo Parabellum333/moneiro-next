@@ -8,6 +8,15 @@ select plan(28);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'e41@example.test');
+
+-- fx_rates intentionally grants `authenticated` SELECT only (rates come solely
+-- from the server-only Edge Function in production, never a client insert), so
+-- this fixture is seeded with the privileged test-setup role, before the switch
+-- to `authenticated` below.
+insert into public.fx_rates (id, rate_date, base_currency, quote_currency, rate, source, provider_key, rate_kind, provider_effective_date) values
+  ('00000000-0000-0000-0000-0000000000f1','2026-07-20','EUR','USD',1.08,'ECB','frankfurter:ECB','official_reference','2026-07-20'),
+  ('00000000-0000-0000-0000-0000000000f2','2026-07-20','USD','MDL',17.60,'ECB','frankfurter:ECB','official_reference','2026-07-20');
+
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}', true);
@@ -23,9 +32,6 @@ insert into public.accounts (id,household_id,name,type,currency,initial_balance)
   ('00000000-0000-0000-0000-000000a51000','00000000-0000-0000-0000-0000000c1000','Cash','cash','RON',1000),
   ('00000000-0000-0000-0000-000000ca1000','00000000-0000-0000-0000-0000000c1000','Card','card','RON',-1000),
   ('00000000-0000-0000-0000-0000000d1000','00000000-0000-0000-0000-0000000c2000','USD acc','checking','USD',0);
-insert into public.fx_rates (id, rate_date, base_currency, quote_currency, rate, source, provider_key, rate_kind, provider_effective_date) values
-  ('00000000-0000-0000-0000-0000000000f1','2026-07-20','EUR','USD',1.08,'ECB','frankfurter:ECB','official_reference','2026-07-20'),
-  ('00000000-0000-0000-0000-0000000000f2','2026-07-20','USD','MDL',17.60,'ECB','frankfurter:ECB','official_reference','2026-07-20');
 
 select ok(true, 'setup complete');
 

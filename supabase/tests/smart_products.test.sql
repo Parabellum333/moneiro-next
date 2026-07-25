@@ -10,6 +10,14 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a3c1@example.test'),
   ('00000000-0000-0000-0000-0000000000b1', 'b3c1@example.test');
 
+-- A complete profile for user A — ensure_personal_setup() refuses to create a
+-- household until country/fiscal/locale/base currency/timezone are all set.
+-- User B sets up its household directly below and never calls it.
+insert into public.profiles
+  (id, country_code, fiscal_residence_country_code, locale, base_currency, timezone, onboarding_completed)
+values
+  ('00000000-0000-0000-0000-0000000000a1', 'RO', 'RO', 'ro-RO', 'RON', 'Europe/Chisinau', true);
+
 set local role authenticated;
 
 -- --- User B sets up a household with a known id (for the isolation test) -----

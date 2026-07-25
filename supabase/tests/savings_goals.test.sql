@@ -93,10 +93,20 @@ select throws_ok(
        (select id from t_goal), '00000000-0000-0000-0000-0000000b4001','10', current_date) $$,
   null, 'A cannot reserve from another household''s account');
 
--- 9. Real interest records net = gross − withholding − fee.
+-- 9. Real interest records net = gross − withholding − fee. The RPC is called
+-- as its own statement (a volatile function inside a WHERE clause is never
+-- guaranteed to run against a table that starts out empty), then the created
+-- event is queried separately.
+do $$
+declare v_event uuid;
+begin
+  v_event := public.record_savings_interest(
+     gen_random_uuid(),'00000000-0000-0000-0000-0000000a4002','100','10','5', current_date);
+  create temp table _interest_evt(id uuid);
+  insert into _interest_evt values (v_event);
+end $$;
 select is(
-  (select net_amount from public.savings_interest_events where id = public.record_savings_interest(
-     gen_random_uuid(),'00000000-0000-0000-0000-0000000a4002','100','10','5', current_date)),
+  (select net_amount from public.savings_interest_events where id = (select id from _interest_evt)),
   85::numeric(20,4), 'net interest = gross − withholding − fee');
 
 -- 10. One active dedicated goal per account.
