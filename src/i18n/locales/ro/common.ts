@@ -46,4 +46,12 @@ export default {
     yearly: 'Anual',
     annually: 'Anual',
   },
+  language: {
+    label: 'Limbă',
+  },
+  sectionBody: 'Această secțiune se construiește în etapele următoare.',
+  config: {
+    title: 'Configurare incompletă',
+    body: 'Aplicația nu este configurată. Contactează administratorul.',
+  },
 } as const

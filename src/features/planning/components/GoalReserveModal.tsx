@@ -30,7 +30,7 @@ interface Props {
  * money — a reservation is a claim on money that stays in the account.
  */
 export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const reserve = useReserveFunds()
   const release = useReleaseFunds()
   const [accountId, setAccountId] = useState(accountOptions[0]?.value ?? '')

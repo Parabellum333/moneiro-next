@@ -31,21 +31,21 @@ interface Props {
 type ColKey = keyof CsvMapping['columns']
 
 const COL_LABEL: Record<ColKey, string> = {
-  bookingDate: 'reconciliation.csv.colDate',
-  valueDate: 'reconciliation.csv.colValueDate',
-  amount: 'reconciliation.csv.colAmount',
-  debit: 'reconciliation.csv.colDebit',
-  credit: 'reconciliation.csv.colCredit',
-  description: 'reconciliation.csv.colDescription',
-  merchant: 'reconciliation.csv.colMerchant',
-  reference: 'reconciliation.csv.colReference',
-  externalId: 'reconciliation.csv.colExternalId',
-  balanceAfter: 'reconciliation.csv.colBalanceAfter',
-  currency: 'reconciliation.csv.colCurrency',
+  bookingDate: 'reconciliation:csv.colDate',
+  valueDate: 'reconciliation:csv.colValueDate',
+  amount: 'reconciliation:csv.colAmount',
+  debit: 'reconciliation:csv.colDebit',
+  credit: 'reconciliation:csv.colCredit',
+  description: 'reconciliation:csv.colDescription',
+  merchant: 'reconciliation:csv.colMerchant',
+  reference: 'reconciliation:csv.colReference',
+  externalId: 'reconciliation:csv.colExternalId',
+  balanceAfter: 'reconciliation:csv.colBalanceAfter',
+  currency: 'reconciliation:csv.colCurrency',
 }
 
 export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, onProfileApplied, onBack, onNext }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const household = useHousehold()
   const profiles = useImportProfiles()
   const createProfile = useCreateProfile()
@@ -85,13 +85,13 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
       setInstitution('')
       onProfileApplied(profileName.trim())
     } catch {
-      setProfileError(t('reconciliation.errors.generic'))
+      setProfileError(t('reconciliation:errors.generic'))
     }
   }
 
   const colOptions = useMemo(() => {
     const header = mapping.hasHeader ? rows[0] ?? [] : []
-    const opts = [{ value: '-1', label: t('reconciliation.csv.colNone') }]
+    const opts: { value: string; label: string }[] = [{ value: '-1', label: t('reconciliation:csv.colNone') }]
     for (let i = 0; i < colCount; i += 1) {
       opts.push({ value: String(i), label: mapping.hasHeader ? header[i] || `#${i + 1}` : `#${i + 1}` })
     }
@@ -114,80 +114,80 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
   return (
     <Card elevation="plain" className="flex flex-col gap-5 p-4">
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-ink">{t('reconciliation.csv.options')}</h2>
+        <h2 className="text-lg font-semibold text-ink">{t('reconciliation:csv.options')}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
-            label={t('reconciliation.csv.delimiter')}
+            label={t('reconciliation:csv.delimiter')}
             value={activeDelim}
             onChange={(e) => set({ delimiter: e.target.value as Delimiter })}
             options={[
-              { value: ',', label: t('reconciliation.csv.delimiterComma') },
-              { value: ';', label: t('reconciliation.csv.delimiterSemicolon') },
-              { value: '\t', label: t('reconciliation.csv.delimiterTab') },
+              { value: ',', label: t('reconciliation:csv.delimiterComma') },
+              { value: ';', label: t('reconciliation:csv.delimiterSemicolon') },
+              { value: '\t', label: t('reconciliation:csv.delimiterTab') },
             ]}
           />
           <Select
-            label={t('reconciliation.csv.dateFormat')}
+            label={t('reconciliation:csv.dateFormat')}
             value={mapping.dateFormat}
             onChange={(e) => set({ dateFormat: e.target.value })}
             options={COMMON_DATE_FORMATS.map((f) => ({ value: f, label: f }))}
           />
           <Select
-            label={t('reconciliation.csv.decimalSeparator')}
+            label={t('reconciliation:csv.decimalSeparator')}
             value={mapping.decimalSeparator ?? ''}
             onChange={(e) => set({ decimalSeparator: (e.target.value || undefined) as CsvMapping['decimalSeparator'] })}
             options={[
-              { value: '', label: t('reconciliation.csv.sepAuto') },
-              { value: '.', label: t('reconciliation.csv.sepDot') },
-              { value: ',', label: t('reconciliation.csv.sepComma') },
+              { value: '', label: t('reconciliation:csv.sepAuto') },
+              { value: '.', label: t('reconciliation:csv.sepDot') },
+              { value: ',', label: t('reconciliation:csv.sepComma') },
             ]}
           />
           <Select
-            label={t('reconciliation.csv.thousandsSeparator')}
+            label={t('reconciliation:csv.thousandsSeparator')}
             value={mapping.thousandsSeparator ?? ''}
             onChange={(e) => set({ thousandsSeparator: (e.target.value || undefined) as CsvMapping['thousandsSeparator'] })}
             options={[
-              { value: '', label: t('reconciliation.csv.sepAuto') },
-              { value: '.', label: t('reconciliation.csv.sepDot') },
-              { value: ',', label: t('reconciliation.csv.sepComma') },
-              { value: ' ', label: t('reconciliation.csv.sepSpace') },
+              { value: '', label: t('reconciliation:csv.sepAuto') },
+              { value: '.', label: t('reconciliation:csv.sepDot') },
+              { value: ',', label: t('reconciliation:csv.sepComma') },
+              { value: ' ', label: t('reconciliation:csv.sepSpace') },
             ]}
           />
           <Select
-            label={t('reconciliation.csv.signMode')}
+            label={t('reconciliation:csv.signMode')}
             value={mapping.signMode}
             onChange={(e) => set({ signMode: e.target.value as SignMode })}
             options={[
-              { value: 'signed', label: t('reconciliation.csv.signSigned') },
-              { value: 'debit_credit', label: t('reconciliation.csv.signDebitCredit') },
+              { value: 'signed', label: t('reconciliation:csv.signSigned') },
+              { value: 'debit_credit', label: t('reconciliation:csv.signDebitCredit') },
             ]}
           />
         </div>
         <div className="flex flex-col gap-2">
           <Checkbox
-            label={t('reconciliation.csv.hasHeader')}
+            label={t('reconciliation:csv.hasHeader')}
             checked={mapping.hasHeader}
             onChange={(e) => set({ hasHeader: e.target.checked })}
           />
           <Checkbox
-            label={t('reconciliation.csv.invertSign')}
+            label={t('reconciliation:csv.invertSign')}
             checked={Boolean(mapping.invertSign)}
             onChange={(e) => set({ invertSign: e.target.checked })}
           />
-          <p className="text-xs text-ink-subtle">{t('reconciliation.csv.invertHint')}</p>
+          <p className="text-xs text-ink-subtle">{t('reconciliation:csv.invertHint')}</p>
         </div>
       </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold text-ink">{t('reconciliation.csv.columns')}</h2>
-          <p className="text-xs text-ink-subtle">{t('reconciliation.csv.columnsHint')}</p>
+          <h2 className="text-lg font-semibold text-ink">{t('reconciliation:csv.columns')}</h2>
+          <p className="text-xs text-ink-subtle">{t('reconciliation:csv.columnsHint')}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {columnFields.map((key) => (
             <Select
               key={key}
-              label={t(COL_LABEL[key] as 'reconciliation.csv.colDate')}
+              label={t(COL_LABEL[key] as 'reconciliation:csv.colDate')}
               value={colValue(key)}
               onChange={(e) => setCol(key, e.target.value)}
               options={colOptions}
@@ -217,12 +217,12 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
       <SyncProfilesCard />
       <section className="flex flex-col gap-3 rounded-md bg-surface-muted p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-ink">{t('reconciliation.csv.profile')}</span>
-          <span className="text-xs text-ink-subtle">{t('reconciliation.csv.profileAllDevices')}</span>
+          <span className="text-sm font-medium text-ink">{t('reconciliation:csv.profile')}</span>
+          <span className="text-xs text-ink-subtle">{t('reconciliation:csv.profileAllDevices')}</span>
         </div>
 
         {(profiles.data ?? []).length === 0 ? (
-          <p className="text-xs text-ink-subtle">{t('reconciliation.csv.profileEmpty')}</p>
+          <p className="text-xs text-ink-subtle">{t('reconciliation:csv.profileEmpty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(profiles.data ?? []).map((p) => (
@@ -232,7 +232,7 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
                     <input
                       className="min-h-touch flex-1 rounded-md border border-border bg-surface px-2 text-sm"
                       value={renaming.name}
-                      aria-label={t('reconciliation.csv.profileRenamePrompt')}
+                      aria-label={t('reconciliation:csv.profileRenamePrompt')}
                       onChange={(e) => setRenaming({ id: p.id, name: e.target.value })}
                     />
                     <Button
@@ -257,12 +257,12 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
                       {p.institutionName ? <span className="ml-1 text-xs font-normal text-ink-subtle">· {p.institutionName}</span> : null}
                     </button>
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" onClick={() => applyProfile(p.id)}>{t('reconciliation.csv.profileUse')}</Button>
-                      <Button variant="ghost" leadingIcon={<Pencil className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation.csv.profileRename')} onClick={() => setRenaming({ id: p.id, name: p.name })}>
-                        {t('reconciliation.csv.profileRename')}
+                      <Button variant="ghost" onClick={() => applyProfile(p.id)}>{t('reconciliation:csv.profileUse')}</Button>
+                      <Button variant="ghost" leadingIcon={<Pencil className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation:csv.profileRename')} onClick={() => setRenaming({ id: p.id, name: p.name })}>
+                        {t('reconciliation:csv.profileRename')}
                       </Button>
-                      <Button variant="ghost" leadingIcon={<Archive className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation.csv.profileArchive')} onClick={() => archiveProfile.mutate(p.id)}>
-                        {t('reconciliation.csv.profileArchive')}
+                      <Button variant="ghost" leadingIcon={<Archive className="h-4 w-4" aria-hidden="true" />} aria-label={t('reconciliation:csv.profileArchive')} onClick={() => archiveProfile.mutate(p.id)}>
+                        {t('reconciliation:csv.profileArchive')}
                       </Button>
                     </div>
                   </>
@@ -275,11 +275,11 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
         {profileError && <Alert tone="danger">{profileError}</Alert>}
         <div className="flex flex-col gap-2">
           <div className="grid gap-2 sm:grid-cols-2">
-            <Input label={t('reconciliation.csv.profileName')} value={profileName} onChange={(e) => setProfileName(e.target.value)} />
-            <Input label={t('reconciliation.csv.profileInstitution')} value={institution} onChange={(e) => setInstitution(e.target.value)} />
+            <Input label={t('reconciliation:csv.profileName')} value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+            <Input label={t('reconciliation:csv.profileInstitution')} value={institution} onChange={(e) => setInstitution(e.target.value)} />
           </div>
           {accountId && (
-            <Checkbox label={t('reconciliation.csv.profileForAccount')} checked={forThisAccount} onChange={(e) => setForThisAccount(e.target.checked)} />
+            <Checkbox label={t('reconciliation:csv.profileForAccount')} checked={forThisAccount} onChange={(e) => setForThisAccount(e.target.checked)} />
           )}
           <div>
             <Button
@@ -289,16 +289,16 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
               loading={createProfile.isPending}
               onClick={saveProfile}
             >
-              {t('reconciliation.csv.profileSave')}
+              {t('reconciliation:csv.profileSave')}
             </Button>
           </div>
         </div>
-        <p className="text-xs text-ink-subtle">{t('reconciliation.csv.profileSyncedHint')}</p>
+        <p className="text-xs text-ink-subtle">{t('reconciliation:csv.profileSyncedHint')}</p>
       </section>
 
       <div className="flex items-center justify-between">
-        <Button variant="secondary" onClick={onBack}>{t('reconciliation.wizard.back')}</Button>
-        <Button onClick={onNext}>{t('reconciliation.wizard.next')}</Button>
+        <Button variant="secondary" onClick={onBack}>{t('reconciliation:wizard.back')}</Button>
+        <Button onClick={onNext}>{t('reconciliation:wizard.next')}</Button>
       </div>
     </Card>
   )

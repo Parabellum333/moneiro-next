@@ -268,6 +268,23 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  // Etapa 5A.1d — the last feature-namespace surfaces (receipts, reconciliation,
+  // documents, reports, ai, help), each rendered without auth to exercise its lazy
+  // namespace chunk in a real browser.
+  const gate = (el: ReactElement) => <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
+  const DocumentsPageHarness = named(() => import('@/features/dev/DocumentsPageHarness'), 'DocumentsPageHarness')
+  const ReceiptsListHarness = named(() => import('@/features/dev/ReceiptsListHarness'), 'ReceiptsListHarness')
+  const ReconciliationHarness = named(() => import('@/features/dev/ReconciliationHarness'), 'ReconciliationHarness')
+  const ReportsPageHarness = named(() => import('@/features/dev/ReportsPageHarness'), 'ReportsPageHarness')
+  const AiPageHarness = named(() => import('@/features/dev/AiPageHarness'), 'AiPageHarness')
+  const HelpPageHarness = named(() => import('@/features/dev/HelpPageHarness'), 'HelpPageHarness')
+  routes.push({ path: '/dev/documents', element: gate(<DocumentsPageHarness />) })
+  routes.push({ path: '/dev/receipts', element: gate(<ReceiptsListHarness />) })
+  routes.push({ path: '/dev/reconciliation', element: gate(<ReconciliationHarness />) })
+  routes.push({ path: '/dev/reports', element: gate(<ReportsPageHarness />) })
+  routes.push({ path: '/dev/ai', element: gate(<AiPageHarness />) })
+  routes.push({ path: '/dev/help', element: gate(<HelpPageHarness />) })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

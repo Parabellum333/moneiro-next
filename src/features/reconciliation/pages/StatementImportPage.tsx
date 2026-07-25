@@ -2,6 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+
+/** A `t` bound to this page's namespaces — helpers receive it from the component. */
+type RecT = TFunction<['common', 'navigation', 'errors', 'accessibility', 'reconciliation']>
 import { ArrowLeft, FileUp, Loader2, Upload, X } from 'lucide-react'
 import { Alert, Badge, Button, Card, Select } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -36,7 +39,7 @@ const DEFAULT_MAPPING: CsvMapping = {
 }
 
 export function StatementImportPage() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { user } = useAuth()
@@ -137,7 +140,7 @@ export function StatementImportPage() {
       if (build.newInputs.length > 0) await addLines.mutateAsync(build.newInputs)
       navigate(`/app/money/statements/${importId}`)
     } catch {
-      setCommitError(t('reconciliation.errors.generic'))
+      setCommitError(t('reconciliation:errors.generic'))
     } finally {
       setCommitting(false)
     }
@@ -152,12 +155,12 @@ export function StatementImportPage() {
         className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {t('reconciliation.detail.back')}
+        {t('reconciliation:detail.back')}
       </Link>
 
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('reconciliation.wizard.title')}</h1>
-        <p className="text-sm text-ink-muted">{t('reconciliation.wizard.privacy')}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('reconciliation:wizard.title')}</h1>
+        <p className="text-sm text-ink-muted">{t('reconciliation:wizard.privacy')}</p>
       </header>
 
       <Stepper current={step} isCsv={file.state.status === 'ready' && file.state.format === 'csv'} />
@@ -165,10 +168,10 @@ export function StatementImportPage() {
       {step === 'file' && (
         <Card elevation="plain" className="flex flex-col gap-4 p-4">
           <Select
-            label={t('reconciliation.wizard.account')}
+            label={t('reconciliation:wizard.account')}
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            placeholder={t('reconciliation.wizard.selectAccount')}
+            placeholder={t('reconciliation:wizard.selectAccount')}
             options={accountList.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))}
           />
 
@@ -181,7 +184,7 @@ export function StatementImportPage() {
             }}
           >
             <FileUp className="h-8 w-8 text-ink-subtle" aria-hidden="true" />
-            <p className="text-sm text-ink-muted">{t('reconciliation.wizard.dropHint')}</p>
+            <p className="text-sm text-ink-muted">{t('reconciliation:wizard.dropHint')}</p>
             <input
               ref={inputRef}
               type="file"
@@ -195,22 +198,22 @@ export function StatementImportPage() {
               onClick={() => inputRef.current?.click()}
               disabled={!accountId}
             >
-              {file.state.status === 'ready' ? t('reconciliation.wizard.chooseAnother') : t('reconciliation.wizard.chooseFile')}
+              {file.state.status === 'ready' ? t('reconciliation:wizard.chooseAnother') : t('reconciliation:wizard.chooseFile')}
             </Button>
-            <p className="text-xs text-ink-subtle">{t('reconciliation.wizard.maxSize')}</p>
-            <p className="text-xs text-ink-subtle">{t('reconciliation.wizard.formats')}</p>
+            <p className="text-xs text-ink-subtle">{t('reconciliation:wizard.maxSize')}</p>
+            <p className="text-xs text-ink-subtle">{t('reconciliation:wizard.formats')}</p>
           </div>
 
-          {!accountId && <Alert tone="info">{t('reconciliation.wizard.needAccount')}</Alert>}
+          {!accountId && <Alert tone="info">{t('reconciliation:wizard.needAccount')}</Alert>}
 
           {file.state.status === 'processing' && (
             <div className="flex items-center justify-between gap-3 rounded-md bg-surface-muted p-3">
               <span className="inline-flex items-center gap-2 text-sm text-ink">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                {t('reconciliation.wizard.processing')}
+                {t('reconciliation:wizard.processing')}
               </span>
               <Button variant="ghost" leadingIcon={<X className="h-4 w-4" aria-hidden="true" />} onClick={file.cancel}>
-                {t('reconciliation.wizard.cancel')}
+                {t('reconciliation:wizard.cancel')}
               </Button>
             </div>
           )}
@@ -221,17 +224,17 @@ export function StatementImportPage() {
             <div className="flex flex-col gap-2 rounded-md bg-surface-muted p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium text-ink">{file.state.fileName}</span>
-                <Badge tone="neutral">{t('reconciliation.wizard.detectedFormat')}: {file.state.format.toUpperCase()}</Badge>
+                <Badge tone="neutral">{t('reconciliation:wizard.detectedFormat')}: {file.state.format.toUpperCase()}</Badge>
               </div>
               {hashCheck.data && hashCheck.data.length > 0 && (
-                <Alert tone="warning">{t('reconciliation.wizard.repeatWarning')}</Alert>
+                <Alert tone="warning">{t('reconciliation:wizard.repeatWarning')}</Alert>
               )}
             </div>
           )}
 
           <div className="flex justify-end">
             <Button onClick={goAfterFile} disabled={file.state.status !== 'ready' || !accountId}>
-              {t('reconciliation.wizard.next')}
+              {t('reconciliation:wizard.next')}
             </Button>
           </div>
         </Card>
@@ -252,19 +255,19 @@ export function StatementImportPage() {
 
       {step === 'preview' && parsed && dedup && account && (
         <Card elevation="plain" className="flex flex-col gap-4 p-4">
-          <h2 className="text-lg font-semibold text-ink">{t('reconciliation.preview.title')}</h2>
+          <h2 className="text-lg font-semibold text-ink">{t('reconciliation:preview.title')}</h2>
 
           <div className="flex flex-wrap gap-2">
-            <Badge tone="positive">{t('reconciliation.preview.newLines')}: {dedup.newLines.length}</Badge>
-            <Badge tone="neutral">{t('reconciliation.preview.duplicates')}: {dedup.duplicateCount}</Badge>
-            {parsed.errors.length > 0 && <Badge tone="warning">{t('reconciliation.preview.errors')}: {parsed.errors.length}</Badge>}
-            <Badge tone="neutral">{t('reconciliation.preview.total')}: {parsed.lines.length}</Badge>
+            <Badge tone="positive">{t('reconciliation:preview.newLines')}: {dedup.newLines.length}</Badge>
+            <Badge tone="neutral">{t('reconciliation:preview.duplicates')}: {dedup.duplicateCount}</Badge>
+            {parsed.errors.length > 0 && <Badge tone="warning">{t('reconciliation:preview.errors')}: {parsed.errors.length}</Badge>}
+            <Badge tone="neutral">{t('reconciliation:preview.total')}: {parsed.lines.length}</Badge>
           </div>
 
           {parsed.meta.openingBalance != null && (
             <p className="text-sm text-ink-muted">
-              {t('reconciliation.reconcile.opening')}: {money(parsed.meta.openingBalance)}
-              {parsed.meta.closingBalance != null && ` · ${t('reconciliation.reconcile.closing')}: ${money(parsed.meta.closingBalance)}`}
+              {t('reconciliation:reconcile.opening')}: {money(parsed.meta.openingBalance)}
+              {parsed.meta.closingBalance != null && ` · ${t('reconciliation:reconcile.closing')}: ${money(parsed.meta.closingBalance)}`}
             </p>
           )}
 
@@ -273,20 +276,20 @@ export function StatementImportPage() {
           {parsed.errors.length > 0 && (
             <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-3">
               {parsed.errors.slice(0, 8).map((err, i) => (
-                <p key={i} className="text-xs text-ink-muted">{t('reconciliation.preview.errorRow', { row: err.row, message: err.message })}</p>
+                <p key={i} className="text-xs text-ink-muted">{t('reconciliation:preview.errorRow', { row: err.row, message: err.message })}</p>
               ))}
             </div>
           )}
 
-          {dedup.newLines.length === 0 && <Alert tone="info">{t('reconciliation.preview.noNew')}</Alert>}
+          {dedup.newLines.length === 0 && <Alert tone="info">{t('reconciliation:preview.noNew')}</Alert>}
 
           {/* Step 3 (preview) never writes to the server — it only continues. */}
           <div className="flex items-center justify-between">
             <Button variant="secondary" onClick={() => setStep(file.state.status === 'ready' && file.state.format === 'csv' ? 'map' : 'file')}>
-              {t('reconciliation.wizard.back')}
+              {t('reconciliation:wizard.back')}
             </Button>
             <Button onClick={() => setStep('confirm')} disabled={dedup.newLines.length === 0}>
-              {t('reconciliation.wizard.next')}
+              {t('reconciliation:wizard.next')}
             </Button>
           </div>
         </Card>
@@ -294,42 +297,42 @@ export function StatementImportPage() {
 
       {step === 'confirm' && parsed && dedup && account && (
         <Card elevation="plain" className="flex flex-col gap-4 p-4">
-          <h2 className="text-lg font-semibold text-ink">{t('reconciliation.confirm.title')}</h2>
+          <h2 className="text-lg font-semibold text-ink">{t('reconciliation:confirm.title')}</h2>
 
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            <SummaryRow label={t('reconciliation.confirm.account')} value={account.name} />
-            <SummaryRow label={t('reconciliation.confirm.format')} value={file.state.status === 'ready' ? file.state.format.toUpperCase() : ''} />
-            <SummaryRow label={t('reconciliation.confirm.currency')} value={account.currency} />
+            <SummaryRow label={t('reconciliation:confirm.account')} value={account.name} />
+            <SummaryRow label={t('reconciliation:confirm.format')} value={file.state.status === 'ready' ? file.state.format.toUpperCase() : ''} />
+            <SummaryRow label={t('reconciliation:confirm.currency')} value={account.currency} />
             <SummaryRow
-              label={t('reconciliation.confirm.period')}
+              label={t('reconciliation:confirm.period')}
               value={parsed.meta.periodStart || parsed.meta.periodEnd ? `${parsed.meta.periodStart ?? '—'} → ${parsed.meta.periodEnd ?? '—'}` : '—'}
             />
-            <SummaryRow label={t('reconciliation.confirm.opening')} value={parsed.meta.openingBalance != null ? money(parsed.meta.openingBalance) : '—'} />
-            <SummaryRow label={t('reconciliation.confirm.closing')} value={parsed.meta.closingBalance != null ? money(parsed.meta.closingBalance) : '—'} />
-            <SummaryRow label={t('reconciliation.confirm.totalLines')} value={String(parsed.lines.length + parsed.errors.length)} />
-            <SummaryRow label={t('reconciliation.confirm.validLines')} value={String(parsed.lines.length)} />
-            <SummaryRow label={t('reconciliation.confirm.duplicates')} value={String(dedup.duplicateCount)} />
-            <SummaryRow label={t('reconciliation.confirm.invalidLines')} value={String(parsed.errors.length)} />
-            <SummaryRow label={t('reconciliation.confirm.willImport')} value={String(dedup.newLines.length)} strong />
-            <SummaryRow label={t('reconciliation.confirm.profile')} value={appliedProfileName ?? t('reconciliation.confirm.noProfile')} />
+            <SummaryRow label={t('reconciliation:confirm.opening')} value={parsed.meta.openingBalance != null ? money(parsed.meta.openingBalance) : '—'} />
+            <SummaryRow label={t('reconciliation:confirm.closing')} value={parsed.meta.closingBalance != null ? money(parsed.meta.closingBalance) : '—'} />
+            <SummaryRow label={t('reconciliation:confirm.totalLines')} value={String(parsed.lines.length + parsed.errors.length)} />
+            <SummaryRow label={t('reconciliation:confirm.validLines')} value={String(parsed.lines.length)} />
+            <SummaryRow label={t('reconciliation:confirm.duplicates')} value={String(dedup.duplicateCount)} />
+            <SummaryRow label={t('reconciliation:confirm.invalidLines')} value={String(parsed.errors.length)} />
+            <SummaryRow label={t('reconciliation:confirm.willImport')} value={String(dedup.newLines.length)} strong />
+            <SummaryRow label={t('reconciliation:confirm.profile')} value={appliedProfileName ?? t('reconciliation:confirm.noProfile')} />
           </dl>
 
           {parsed.errors.length > 0 && (
-            <Alert tone="warning">{t('reconciliation.confirm.warnings')}: {parsed.errors.length}</Alert>
+            <Alert tone="warning">{t('reconciliation:confirm.warnings')}: {parsed.errors.length}</Alert>
           )}
           {hashCheck.data && hashCheck.data.length > 0 && (
-            <Alert tone="warning">{t('reconciliation.wizard.repeatWarning')}</Alert>
+            <Alert tone="warning">{t('reconciliation:wizard.repeatWarning')}</Alert>
           )}
-          <Alert tone="info">{t('reconciliation.confirm.rawNotUploaded')}</Alert>
+          <Alert tone="info">{t('reconciliation:confirm.rawNotUploaded')}</Alert>
 
           {commitError && <Alert tone="danger">{commitError}</Alert>}
 
           <div className="flex items-center justify-between">
             <Button variant="secondary" onClick={() => setStep('preview')} disabled={committing}>
-              {t('reconciliation.confirm.back')}
+              {t('reconciliation:confirm.back')}
             </Button>
             <Button onClick={commit} loading={committing} disabled={dedup.newLines.length === 0 || committing}>
-              {commitError ? t('reconciliation.confirm.retry') : t('reconciliation.confirm.confirm')}
+              {commitError ? t('reconciliation:confirm.retry') : t('reconciliation:confirm.confirm')}
             </Button>
           </div>
         </Card>
@@ -348,16 +351,16 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
 }
 
 function Stepper({ current, isCsv }: { current: Step; isCsv: boolean }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const steps: { key: Step; label: string }[] = [
-    { key: 'file', label: t('reconciliation.wizard.stepFile') },
-    ...(isCsv ? [{ key: 'map' as Step, label: t('reconciliation.wizard.stepMap') }] : []),
-    { key: 'preview', label: t('reconciliation.wizard.stepPreview') },
-    { key: 'confirm', label: t('reconciliation.wizard.stepConfirm') },
+    { key: 'file', label: t('reconciliation:wizard.stepFile') },
+    ...(isCsv ? [{ key: 'map' as Step, label: t('reconciliation:wizard.stepMap') }] : []),
+    { key: 'preview', label: t('reconciliation:wizard.stepPreview') },
+    { key: 'confirm', label: t('reconciliation:wizard.stepConfirm') },
   ]
   const currentIdx = steps.findIndex((s) => s.key === current)
   return (
-    <ol className="flex flex-wrap gap-2" aria-label={t('reconciliation.wizard.title')}>
+    <ol className="flex flex-wrap gap-2" aria-label={t('reconciliation:wizard.title')}>
       {steps.map((s, i) => (
         <li
           key={s.key}
@@ -384,7 +387,7 @@ function PreviewTable({
   isLiability: boolean
   money: (v: string) => string
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const shown = rows.slice(0, 20)
   const kind = isLiability ? 'liability' : 'asset'
   return (
@@ -392,10 +395,10 @@ function PreviewTable({
       <table className="w-full min-w-[32rem] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-ink-muted">
-            <th className="py-2 pe-3 font-medium">{t('reconciliation.preview.colDate')}</th>
-            <th className="py-2 pe-3 font-medium">{t('reconciliation.preview.colDescription')}</th>
-            <th className="py-2 pe-3 font-medium">{t('reconciliation.preview.colDirection')}</th>
-            <th className="py-2 text-right font-medium">{t('reconciliation.preview.colAmount')}</th>
+            <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDate')}</th>
+            <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDescription')}</th>
+            <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDirection')}</th>
+            <th className="py-2 text-right font-medium">{t('reconciliation:preview.colAmount')}</th>
           </tr>
         </thead>
         <tbody>
@@ -414,29 +417,29 @@ function PreviewTable({
         </tbody>
       </table>
       {rows.length > shown.length && (
-        <p className="mt-2 text-xs text-ink-subtle">{t('reconciliation.preview.moreRows', { count: rows.length - shown.length })}</p>
+        <p className="mt-2 text-xs text-ink-subtle">{t('reconciliation:preview.moreRows', { count: rows.length - shown.length })}</p>
       )}
     </div>
   )
 }
 
-function directionLabel(sign: ReturnType<typeof describeSign>, t: TFunction): string {
+function directionLabel(sign: ReturnType<typeof describeSign>, t: RecT): string {
   if (sign.direction === 'zero') return '—'
-  if (sign.debtEffect) return t(sign.debtEffect === 'decrease' ? 'reconciliation.preview.debtDown' : 'reconciliation.preview.debtUp')
-  return t(sign.direction === 'in' ? 'reconciliation.preview.in' : 'reconciliation.preview.out')
+  if (sign.debtEffect) return t(sign.debtEffect === 'decrease' ? 'reconciliation:preview.debtDown' : 'reconciliation:preview.debtUp')
+  return t(sign.direction === 'in' ? 'reconciliation:preview.in' : 'reconciliation:preview.out')
 }
 
-function fileErrorMessage(code: string, t: TFunction): string {
+function fileErrorMessage(code: string, t: RecT): string {
   switch (code) {
     case 'file_too_large':
-      return t('reconciliation.errors.file_too_large')
+      return t('reconciliation:errors.file_too_large')
     case 'unknown_format':
-      return t('reconciliation.errors.unknown_format')
+      return t('reconciliation:errors.unknown_format')
     case 'read_failed':
-      return t('reconciliation.errors.read_failed')
+      return t('reconciliation:errors.read_failed')
     case 'parse_failed':
-      return t('reconciliation.errors.parse_failed')
+      return t('reconciliation:errors.parse_failed')
     default:
-      return t('reconciliation.errors.generic')
+      return t('reconciliation:errors.generic')
   }
 }

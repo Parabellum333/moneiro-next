@@ -25,7 +25,7 @@ interface Props {
 }
 
 export function AllocationEditorModal({ open, onClose, line, candidates, initialAllocations }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const confirmAllocations = useConfirmAllocations()
   const [rows, setRows] = useState(initialAllocations)
   const [search, setSearch] = useState('')
@@ -87,7 +87,7 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
       })
       onClose()
     } catch {
-      setError(t('reconciliation.split.confirmError'))
+      setError(t('reconciliation:split.confirmError'))
     }
   }
 
@@ -95,13 +95,13 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
     <Modal
       open={open}
       onClose={onClose}
-      title={t('reconciliation.split.title')}
+      title={t('reconciliation:split.title')}
       closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" data-testid="alloc-cancel" onClick={onClose}>{t('reconciliation.split.cancel')}</Button>
+          <Button variant="secondary" data-testid="alloc-cancel" onClick={onClose}>{t('reconciliation:split.cancel')}</Button>
           <Button data-testid="alloc-confirm" onClick={confirm} loading={confirmAllocations.isPending} disabled={!summary.valid || confirmAllocations.isPending}>
-            {t('reconciliation.split.confirm')}
+            {t('reconciliation:split.confirm')}
           </Button>
         </>
       }
@@ -111,21 +111,21 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
 
         {/* Totals */}
         <dl className="grid grid-cols-3 gap-2 rounded-md bg-surface-muted p-3 text-sm">
-          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation.split.lineTotal')}</dt><dd className="tabular-nums font-medium text-ink">{money(summary.lineAbs)}</dd></div>
-          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation.split.allocatedTotal')}</dt><dd className="tabular-nums font-medium text-ink">{money(summary.allocatedTotal)}</dd></div>
-          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation.split.remaining')}</dt><dd data-testid="alloc-remaining" className={'tabular-nums font-medium ' + (summary.isOverAllocated ? 'text-danger' : 'text-ink')}>{money(summary.remaining)}</dd></div>
+          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation:split.lineTotal')}</dt><dd className="tabular-nums font-medium text-ink">{money(summary.lineAbs)}</dd></div>
+          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation:split.allocatedTotal')}</dt><dd className="tabular-nums font-medium text-ink">{money(summary.allocatedTotal)}</dd></div>
+          <div className="flex flex-col"><dt className="text-ink-muted">{t('reconciliation:split.remaining')}</dt><dd data-testid="alloc-remaining" className={'tabular-nums font-medium ' + (summary.isOverAllocated ? 'text-danger' : 'text-ink')}>{money(summary.remaining)}</dd></div>
         </dl>
 
-        {summary.isOverAllocated && <div data-testid="alloc-over"><Alert tone="danger">{t('reconciliation.split.overAllocated', { amount: money(summary.overAllocatedBy) })}</Alert></div>}
+        {summary.isOverAllocated && <div data-testid="alloc-over"><Alert tone="danger">{t('reconciliation:split.overAllocated', { amount: money(summary.overAllocatedBy) })}</Alert></div>}
         {!summary.isComplete && !summary.isOverAllocated && rows.length > 0 && (
-          <p className="text-xs text-ink-subtle">{t('reconciliation.split.partialNote')}</p>
+          <p className="text-xs text-ink-subtle">{t('reconciliation:split.partialNote')}</p>
         )}
 
         {/* Selected allocations */}
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium text-ink-muted">{t('reconciliation.split.selected')}</span>
+          <span className="text-xs font-medium text-ink-muted">{t('reconciliation:split.selected')}</span>
           {rows.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t('reconciliation.split.empty')}</p>
+            <p className="text-sm text-ink-muted">{t('reconciliation:split.empty')}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {rows.map((r) => {
@@ -135,20 +135,20 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
                   <li key={r.transactionId} className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2">
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm text-ink">{c?.description || c?.merchant || r.transactionId.slice(0, 8)}</span>
-                      <span className="text-xs text-ink-muted">{c?.occurred_at} · {t('reconciliation.split.txEffect')}: {money(c?.effect ?? '0')}</span>
+                      <span className="text-xs text-ink-muted">{c?.occurred_at} · {t('reconciliation:split.txEffect')}: {money(c?.effect ?? '0')}</span>
                     </div>
                     <div className="w-28">
                       <Input
-                        aria-label={t('reconciliation.split.allocated')}
+                        aria-label={t('reconciliation:split.allocated')}
                         data-testid={`alloc-amount-${r.transactionId}`}
                         inputMode="decimal"
                         value={r.amount}
-                        error={over ? t('reconciliation.split.overAllocated', { amount: money(absStr(c?.effect ?? '0')) }) : undefined}
+                        error={over ? t('reconciliation:split.overAllocated', { amount: money(absStr(c?.effect ?? '0')) }) : undefined}
                         onChange={(e) => setAmount(r.transactionId, e.target.value)}
                       />
                     </div>
-                    <Button variant="ghost" aria-label={t('reconciliation.split.remove')} data-testid={`alloc-remove-${r.transactionId}`} leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={() => removeRow(r.transactionId)}>
-                      {t('reconciliation.split.remove')}
+                    <Button variant="ghost" aria-label={t('reconciliation:split.remove')} data-testid={`alloc-remove-${r.transactionId}`} leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={() => removeRow(r.transactionId)}>
+                      {t('reconciliation:split.remove')}
                     </Button>
                   </li>
                 )
@@ -159,10 +159,10 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
 
         {/* Available transactions to add */}
         <div className="flex flex-col gap-2">
-          <Input label={t('reconciliation.split.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <span className="text-xs font-medium text-ink-muted">{t('reconciliation.split.available')}</span>
+          <Input label={t('reconciliation:split.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <span className="text-xs font-medium text-ink-muted">{t('reconciliation:split.available')}</span>
           {available.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t('reconciliation.split.noResults')}</p>
+            <p className="text-sm text-ink-muted">{t('reconciliation:split.noResults')}</p>
           ) : (
             <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
               {available.slice(0, 30).map((c) => (
@@ -172,7 +172,7 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
                     <span className="text-xs text-ink-muted">{c.occurred_at} · {money(c.effect)}</span>
                   </div>
                   <Button variant="ghost" data-testid={`alloc-add-${c.transaction_id}`} leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => addCandidate(c)}>
-                    {t('reconciliation.split.add')}
+                    {t('reconciliation:split.add')}
                   </Button>
                 </li>
               ))}

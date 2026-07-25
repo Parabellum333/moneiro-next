@@ -26,7 +26,7 @@ interface Props {
 }
 
 export function FxConverter({ provider, residency, today }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [amount, setAmount] = useState('100')
   const [from, setFrom] = useState('EUR')

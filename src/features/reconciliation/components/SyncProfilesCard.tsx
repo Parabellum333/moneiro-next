@@ -17,7 +17,7 @@ const DISMISS_KEY = 'moneiro:csv-sync-dismissed:v1'
  * copy is created; a failed request never loses the local profile.
  */
 export function SyncProfilesCard() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const household = useHousehold()
   const serverProfiles = useImportProfiles()
   const createProfile = useCreateProfile()
@@ -57,7 +57,7 @@ export function SyncProfilesCard() {
       for (const d of plan.duplicates) deleteProfile(d.id)
       setTick((n) => n + 1)
     } catch {
-      setError(t('reconciliation.errors.generic'))
+      setError(t('reconciliation:errors.generic'))
     } finally {
       setBusy(false)
     }
@@ -76,12 +76,12 @@ export function SyncProfilesCard() {
     <Card elevation="plain" className="flex flex-col gap-3 border border-primary/30 bg-primary/5 p-4">
       <div className="flex items-center gap-2">
         <CloudUpload className="h-5 w-5 text-primary" aria-hidden="true" />
-        <span className="text-sm font-medium text-ink">{t('reconciliation.sync.title')}</span>
+        <span className="text-sm font-medium text-ink">{t('reconciliation:sync.title')}</span>
       </div>
-      <p className="text-sm text-ink-muted">{t('reconciliation.sync.found', { count: local.length })}</p>
+      <p className="text-sm text-ink-muted">{t('reconciliation:sync.found', { count: local.length })}</p>
       <div className="flex flex-wrap gap-2">
-        <Badge tone="positive">{t('reconciliation.sync.willCreate')}: {plan.toCreate.length}</Badge>
-        {plan.duplicates.length > 0 && <Badge tone="neutral">{t('reconciliation.sync.duplicates')}: {plan.duplicates.length}</Badge>}
+        <Badge tone="positive">{t('reconciliation:sync.willCreate')}: {plan.toCreate.length}</Badge>
+        {plan.duplicates.length > 0 && <Badge tone="neutral">{t('reconciliation:sync.duplicates')}: {plan.duplicates.length}</Badge>}
       </div>
       <ul className="flex flex-wrap gap-1">
         {plan.toCreate.map((p) => (
@@ -89,12 +89,12 @@ export function SyncProfilesCard() {
         ))}
       </ul>
       {error && <Alert tone="danger">{error}</Alert>}
-      <p className="text-xs text-ink-subtle">{t('reconciliation.sync.note')}</p>
+      <p className="text-xs text-ink-subtle">{t('reconciliation:sync.note')}</p>
       <div className="flex items-center gap-2">
         <Button leadingIcon={<CloudUpload className="h-4 w-4" aria-hidden="true" />} onClick={sync} loading={busy}>
-          {t('reconciliation.sync.action')}
+          {t('reconciliation:sync.action')}
         </Button>
-        <Button variant="ghost" onClick={dismiss} disabled={busy}>{t('reconciliation.sync.dismiss')}</Button>
+        <Button variant="ghost" onClick={dismiss} disabled={busy}>{t('reconciliation:sync.dismiss')}</Button>
       </div>
     </Card>
   )

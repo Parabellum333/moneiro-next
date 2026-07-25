@@ -44,7 +44,7 @@ function isCard(account: AccountView): boolean {
 }
 
 export function DebtPaymentModal({ open, onClose, account, debt, accounts, intent, prefillTotal }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const record = useRecordDebtPayment()
   const cardMode = isCard(account) || intent === 'card'
 

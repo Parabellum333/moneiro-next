@@ -51,7 +51,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
 }
 
 export function RecurringTab() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const rules = useRecurringRules()
   const occurrences = useOccurrences()
   const accounts = useAccounts()

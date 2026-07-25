@@ -15,7 +15,7 @@ const APR_RE = /^\d{1,3}(\.\d{1,6})?$/
 const AMOUNT_RE = /^\d{1,15}(\.\d{1,4})?$/
 
 export function DebtFormModal({ open, onClose, accountId, debt }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const upsert = useUpsertDebt()
 
   const [creditor, setCreditor] = useState(debt?.creditor ?? '')

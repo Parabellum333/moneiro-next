@@ -17,7 +17,7 @@ interface Props {
  *  the card (increases the debt). The value is entered by the user — never
  *  invented. */
 export function CardChargeModal({ open, onClose, account }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const charge = useRecordCardCharge()
   const [requestId] = useState(() => crypto.randomUUID())
   const [kind, setKind] = useState<ChargeKind>('interest')

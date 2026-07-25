@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
+import appI18n from './index'
 
 /**
  * Etapa 5A.1b core + 5A.1c financial — proves i18next pluralization works for the
@@ -76,4 +77,34 @@ describe('pluralization', () => {
     expect(ro('months', { count: 21 })).toBe('21 de luni') // other
     expect(ro('months', { count: 101 })).toBe('101 luni') // few (n%100=1 ∈ 1..19)
   })
+})
+
+/**
+ * The real count-bearing keys moved in 5A.1d (single-form `{{count}}` interpolation
+ * — values unchanged by the migration). This proves each interpolates the count in
+ * BOTH locales at every required count, with no raw `ns:key` leak. Their namespaces
+ * are preloaded by the shared test setup.
+ */
+const COUNT_KEYS = [
+  'reconciliation:preview.willImport',
+  'reconciliation:preview.moreRows',
+  'reconciliation:commit.imported',
+  'reconciliation:reconcile.unresolvedCount',
+  'reconciliation:sync.found',
+  'receipts:review.possibleDuplicate',
+] as const
+
+describe('moved count-bearing keys interpolate in RO + EN', () => {
+  for (const lng of ['en', 'ro'] as const) {
+    it(`${lng.toUpperCase()}: every count key renders the count at 0,1,2,20,21,101`, async () => {
+      const t = appI18n.getFixedT(lng, null) as unknown as (k: string, o?: { count: number }) => string
+      for (const key of COUNT_KEYS) {
+        for (const count of COUNTS) {
+          const out = t(key, { count })
+          expect(out).toContain(String(count))
+          expect(out, `${key} @ ${count} (${lng})`).not.toMatch(/\b\w+:[a-zA-Z]/) // no raw ns:key
+        }
+      }
+    })
+  }
 })

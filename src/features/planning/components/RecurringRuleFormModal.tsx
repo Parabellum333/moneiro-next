@@ -39,7 +39,7 @@ interface Props {
 }
 
 export function RecurringRuleFormModal({ open, onClose, accounts, categories, rule }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const createRule = useCreateRule()
   const updateRule = useUpdateRule()
   const [kind, setKind] = useState<RecurringKind>(rule?.kind ?? 'expense')

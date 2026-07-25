@@ -23,7 +23,7 @@ function owedMagnitude(balance: string): string {
 
 export function AccountDetailPage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
@@ -126,17 +126,17 @@ export function AccountDetailPage() {
             leadingIcon={<FileUp className="h-5 w-5" aria-hidden="true" />}
             onClick={() => navigate(`/app/money/statements/import?account=${account.id}`)}
           >
-            {t('reconciliation.actions.import')}
+            {t('reconciliation:actions.import')}
           </Button>
           <Button
             variant="secondary"
             leadingIcon={<Scale className="h-5 w-5" aria-hidden="true" />}
             onClick={() => navigate(`/app/money/${account.id}/reconcile`)}
           >
-            {t('reconciliation.actions.reconcile')}
+            {t('reconciliation:actions.reconcile')}
           </Button>
           <Button variant="ghost" onClick={() => navigate('/app/money/statements')}>
-            {t('reconciliation.actions.viewStatements')}
+            {t('reconciliation:actions.viewStatements')}
           </Button>
         </div>
       )}
@@ -182,7 +182,7 @@ function TermsSection({ title, children }: { title: string; children: React.Reac
 }
 
 function BackLink() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
   return (
     <Link
       to="/app/money"

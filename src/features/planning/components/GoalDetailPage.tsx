@@ -36,7 +36,7 @@ const CONTRIB_PER_YEAR: Record<string, number> = { weekly: 52, biweekly: 26, mon
 
 export function GoalDetailPage() {
   const { goalId } = useParams()
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
   const reserveEvents = useReserveEvents()
@@ -296,7 +296,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">{label}</dt><dd className="font-medium text-ink">{value}</dd></div>
 }
 function BackLink() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   return (
     <Link to="/app/plans?tab=goals" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />

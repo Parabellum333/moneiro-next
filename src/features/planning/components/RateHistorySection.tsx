@@ -22,7 +22,7 @@ interface Props {
  * The household is resolved by the mutation hook, so it is not passed here.
  */
 export function RateHistorySection({ debt, periods, canWrite }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const [open, setOpen] = useState(false)
   const addRate = useAddRatePeriod()
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine } from 'lucide-react'
-import { BottomSheet, Button, useToast } from '@/components/ui'
+import { BottomSheet, Button } from '@/components/ui'
 import { receiptScanEnabled } from '@/lib/env'
 import type { ReceiptOcrResult } from '@/features/receipts/types'
 import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
@@ -38,8 +38,7 @@ type Step = 'menu' | 'pickGoal' | 'pickSavings'
  * actions. Mounted once in the app shell.
  */
 export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
-  const { toast } = useToast()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const profile = useProfile()
   const household = useHousehold()
   const accountsQuery = useAccounts()
@@ -80,7 +79,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('money:add.transfer')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.account')}</Button>
               {receiptScanEnabled && (
-                <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('receipts.addAction')}</Button>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('money:add.scanReceipt')}</Button>
               )}
             </div>
 
@@ -163,10 +162,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
             categories={categories}
             baseCurrency={defaultCurrency}
             profileCurrency={defaultCurrency}
-            onSaved={() => {
-              setReceiptDraft(null)
-              toast({ message: t('receipts.review.saved'), tone: 'positive' })
-            }}
+            onSaved={() => setReceiptDraft(null)}
           />
         </Suspense>
       )}

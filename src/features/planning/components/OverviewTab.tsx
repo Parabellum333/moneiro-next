@@ -8,7 +8,7 @@ function currentMonthFirst(): string {
 }
 
 export function OverviewTab() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'planning'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
   const rules = useRecurringRules()
   const periods = useBudgetPeriods()
   const debts = useDebts()

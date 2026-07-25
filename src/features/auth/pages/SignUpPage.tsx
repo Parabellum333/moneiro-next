@@ -12,7 +12,7 @@ import type { SignUpValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function SignUpPage() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
   const {

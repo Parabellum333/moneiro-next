@@ -3,6 +3,6 @@ import { BarChart3 } from 'lucide-react'
 import { PagePlaceholder } from '@/features/common/PagePlaceholder'
 
 export function ReportsPage() {
-  const { t } = useTranslation()
-  return <PagePlaceholder title={t('placeholders.reports')} icon={BarChart3} />
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reports'])
+  return <PagePlaceholder title={t('reports:title')} icon={BarChart3} />
 }

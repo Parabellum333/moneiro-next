@@ -11,7 +11,7 @@ import { SavingsTab } from '@/features/planning/components/SavingsTab'
 const TAB_VALUES = ['overview', 'recurring', 'budget', 'debts', 'goals', 'savings'] as const
 
 export function PlansPage() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'planning'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
   const [params, setParams] = useSearchParams()
   const requested = params.get('tab')
   const active = TAB_VALUES.includes(requested as (typeof TAB_VALUES)[number])

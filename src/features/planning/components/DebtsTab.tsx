@@ -23,7 +23,7 @@ function owedFromBalance(balance: string): string {
 }
 
 export function DebtsTab() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()

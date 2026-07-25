@@ -26,7 +26,7 @@ function exclusionLabel(ex: Exclusion, t: TFunction): string {
 }
 
 export function SafeToSpendCard() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'planning'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
   const navigate = useNavigate()
   const s = useSafeToSpend()
   const categories = useCategories()

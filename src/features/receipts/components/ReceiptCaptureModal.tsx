@@ -28,7 +28,7 @@ const ACCEPT = 'image/jpeg,image/png,image/webp'
 const DEFAULT_CROP: NormalizedRect = { x: 0.08, y: 0.08, width: 0.84, height: 0.84 }
 
 export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'receipts'])
   const { state, load, process, cancelProcessing, reset } = useReceiptImage()
 
   const [rotation, setRotation] = useState(0)
@@ -115,7 +115,7 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
   }
 
   const cornerLabel = (corner: CropCorner) =>
-    `${t('receipts.a11y.cropRegion')} · ${corner.toUpperCase()}`
+    `${t('receipts:a11y.cropRegion')} · ${corner.toUpperCase()}`
 
   const hasSource = state.status === 'loaded' || state.status === 'processing' || state.status === 'ready'
   const isProcessing = state.status === 'processing'
@@ -124,11 +124,11 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
   const footer = hasSource ? (
     <>
       <Button variant="secondary" onClick={retake} leadingIcon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}>
-        {t('receipts.actions.retake')}
+        {t('receipts:actions.retake')}
       </Button>
       {isProcessing ? (
         <Button variant="secondary" onClick={cancelProcessing} leadingIcon={<X className="h-5 w-5" aria-hidden="true" />}>
-          {t('receipts.actions.cancel')}
+          {t('receipts:actions.cancel')}
         </Button>
       ) : (
         <Button
@@ -137,18 +137,18 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
           disabled={isReady}
           leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />}
         >
-          {t('receipts.actions.use')}
+          {t('receipts:actions.use')}
         </Button>
       )}
     </>
   ) : undefined
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.title')} closeLabel={t('common:close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts:title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         <p className="inline-flex items-center gap-2 rounded-md bg-primary-soft px-3 py-2 text-sm text-primary">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {t('receipts.privacyNotice')}
+          {t('receipts:privacyNotice')}
         </p>
 
         {/* Hidden inputs: the camera one uses capture="environment" (rear camera
@@ -173,7 +173,7 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
         />
 
         {state.status === 'error' && (
-          <Alert tone="danger">{t(`receipts.errors.${state.code}` as 'receipts.errors.processing_failed')}</Alert>
+          <Alert tone="danger">{t(`receipts:errors.${state.code}` as 'receipts:errors.processing_failed')}</Alert>
         )}
 
         {!hasSource ? (
@@ -183,23 +183,23 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
             onDrop={onDrop}
           >
             <ImagePlus className="h-8 w-8 text-ink-subtle" aria-hidden="true" />
-            <p className="text-sm text-ink-muted">{t('receipts.dropHint')}</p>
+            <p className="text-sm text-ink-muted">{t('receipts:dropHint')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button
                 onClick={() => cameraInputRef.current?.click()}
                 leadingIcon={<Camera className="h-5 w-5" aria-hidden="true" />}
               >
-                {t('receipts.actions.capture')}
+                {t('receipts:actions.capture')}
               </Button>
               <Button
                 variant="secondary"
                 onClick={() => galleryInputRef.current?.click()}
                 leadingIcon={<ImagePlus className="h-5 w-5" aria-hidden="true" />}
               >
-                {t('receipts.actions.choose')}
+                {t('receipts:actions.choose')}
               </Button>
             </div>
-            <p className="text-xs text-ink-subtle">{t('receipts.formats')}</p>
+            <p className="text-xs text-ink-subtle">{t('receipts:formats')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -209,8 +209,8 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
               crop={crop}
               cropMode={cropMode}
               onCropChange={setCrop}
-              previewLabel={t('receipts.a11y.preview')}
-              cropLabel={t('receipts.a11y.cropRegion')}
+              previewLabel={t('receipts:a11y.preview')}
+              cropLabel={t('receipts:a11y.cropRegion')}
               cornerLabel={cornerLabel}
               processedUrl={isReady ? state.result.objectUrl : undefined}
             />
@@ -218,7 +218,7 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
             {isProcessing && (
               <div>
                 <div className="flex items-center justify-between text-sm text-ink-muted">
-                  <span>{t('receipts.processing')}</span>
+                  <span>{t('receipts:processing')}</span>
                   <span className="tabular-nums">{Math.round(state.progress * 100)}%</span>
                 </div>
                 <div
@@ -235,11 +235,11 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
 
             {isReady && (
               <dl className="grid grid-cols-2 gap-2 rounded-md bg-surface-muted p-3 text-sm">
-                <dt className="text-ink-muted">{t('receipts.result.dimensions')}</dt>
+                <dt className="text-ink-muted">{t('receipts:result.dimensions')}</dt>
                 <dd className="text-right tabular-nums text-ink">{state.result.width} × {state.result.height}</dd>
-                <dt className="text-ink-muted">{t('receipts.result.fileSize')}</dt>
+                <dt className="text-ink-muted">{t('receipts:result.fileSize')}</dt>
                 <dd className="text-right tabular-nums text-ink">{formatBytes(state.result.byteSize)}</dd>
-                <dt className="text-ink-muted">{t('receipts.result.format')}</dt>
+                <dt className="text-ink-muted">{t('receipts:result.format')}</dt>
                 <dd className="text-right uppercase text-ink">{state.result.mimeType.replace('image/', '')}</dd>
               </dl>
             )}
@@ -247,24 +247,24 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
             {state.status === 'loaded' && (
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={rotate} leadingIcon={<RotateCw className="h-4 w-4" aria-hidden="true" />}>
-                  {t('receipts.actions.rotate')}
+                  {t('receipts:actions.rotate')}
                 </Button>
                 <Button
                   variant={cropMode ? 'primary' : 'secondary'}
                   onClick={toggleCrop}
                   leadingIcon={<Crop className="h-4 w-4" aria-hidden="true" />}
                 >
-                  {cropMode ? t('receipts.actions.applyCrop') : t('receipts.actions.crop')}
+                  {cropMode ? t('receipts:actions.applyCrop') : t('receipts:actions.crop')}
                 </Button>
                 {crop && (
                   <Button variant="ghost" onClick={resetCrop}>
-                    {t('receipts.actions.resetCrop')}
+                    {t('receipts:actions.resetCrop')}
                   </Button>
                 )}
               </div>
             )}
 
-            {isReady && <p className="text-sm font-medium text-positive">{t('receipts.ready')}</p>}
+            {isReady && <p className="text-sm font-medium text-positive">{t('receipts:ready')}</p>}
           </div>
         )}
       </div>

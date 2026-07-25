@@ -19,7 +19,7 @@ const STATUS_TONE: Record<ScheduleRow['status'], BadgeTone> = {
 /** Accessible amortization schedule: a scrollable table on wider screens, an
  *  expandable card list on phones. No table ever exceeds the viewport width. */
 export function AmortizationSchedule({ rows, currency }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const [showAll, setShowAll] = useState(false)
   const money = (v: string) => formatMoney(v, currency, i18n.language)
   const visible = showAll ? rows : rows.slice(0, 12)

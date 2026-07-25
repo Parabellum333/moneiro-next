@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function TransactionFormModal({ open, onClose, accounts, categories }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const createTxn = useCreateIncomeExpense()
   const profile = useProfile()
   const baseCurrency = profile.data?.base_currency ?? null

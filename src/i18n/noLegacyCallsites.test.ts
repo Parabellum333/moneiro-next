@@ -9,7 +9,14 @@ import { describe, expect, it } from 'vitest'
  * shared bits in common, so every call-site MUST use `namespace:key`. This scan
  * walks the real source and fails on any surviving legacy i18n call.
  */
-const MIGRATED_ROOTS = ['household', 'today', 'categories', 'finance', 'fx', 'plans', 'planning']
+// Every root that ever lived in the legacy monolith. `app` is intentionally
+// excluded: its i18n keys were dropped (unused), and the only surviving `app.*`
+// strings are Postgres session vars (`current_setting('app.recon_ctx')`), which
+// are not i18n calls and must not be rewritten.
+const MIGRATED_ROOTS = [
+  'household', 'today', 'categories', 'finance', 'fx', 'plans', 'planning',
+  'language', 'config', 'placeholders', 'help', 'reconciliation', 'receipts', 'dev',
+]
 // A legacy call is one of the i18n entry points immediately followed by a quoted
 // key that starts with a migrated root + '.'. Table names (`.from('categories')`),
 // query keys (`['categories']`) and route paths (`path: 'today'`) never match.

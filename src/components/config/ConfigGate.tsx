@@ -23,9 +23,9 @@ export function ConfigGate({ children }: { children: ReactNode }) {
         </span>
         <div className="flex flex-col gap-2">
           <h1 className="text-lg font-semibold text-ink">
-            {t('config.title')}
+            {t('common:config.title')}
           </h1>
-          <p className="text-sm text-ink-muted">{t('config.body')}</p>
+          <p className="text-sm text-ink-muted">{t('common:config.body')}</p>
         </div>
         {!isProduction && (
           <pre className="w-full overflow-x-auto rounded-lg bg-surface-muted p-3 text-start text-sm text-ink">

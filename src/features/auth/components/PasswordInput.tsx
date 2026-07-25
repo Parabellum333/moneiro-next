@@ -13,7 +13,7 @@ interface PasswordInputProps
 /** Password field with a show/hide toggle. Integrates with react-hook-form. */
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ label, error, className, id, ...props }, ref) => {
-    const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
+    const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
     const autoId = useId()
     const inputId = id ?? autoId
     const errorId = `${inputId}-error`

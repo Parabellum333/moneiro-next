@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
-import { Alert, Button, Input, Modal, Select } from '@/components/ui'
+import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { currencyDecimals, formatMoney, isPositiveAmount, normalizeAmountInput } from '@/features/finance/money'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import type { FxRateProvider } from '@/features/fx/fxService'
@@ -48,7 +48,8 @@ interface Props {
 const uuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.round(Math.random() * 1e9)}`)
 
 export function ReceiptReviewModal({ open, onClose, draft, imageSha256, householdId, accounts, categories, baseCurrency, profileCurrency, onSaved, fxProvider, makeRequestId, recordFn }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'receipts'])
+  const { toast } = useToast()
   const record = useRecordReceiptExpense()
   const doRecord = recordFn ?? record.mutateAsync
 
@@ -154,6 +155,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
         possibleDuplicateConfirmed: confirmed,
         items: form.items,
       })
+      toast({ message: t('receipts:review.saved'), tone: 'positive' })
       onSaved(res.receiptId)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -183,21 +185,21 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
         <Button onClick={() => setStep('confirm')} disabled={!canConfirm} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
       )}
       {step === 'confirm' && (
-        <Button onClick={() => save()} loading={submitting} disabled={!canSave} leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-save">{t('receipts.review.save')}</Button>
+        <Button onClick={() => save()} loading={submitting} disabled={!canSave} leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-save">{t('receipts:review.save')}</Button>
       )}
     </>
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.review.title')} closeLabel={t('common:close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts:review.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
-        <Alert tone="info">{t('receipts.review.privacyNote')}</Alert>
+        <Alert tone="info">{t('receipts:review.privacyNote')}</Alert>
 
         {step === 'receipt' && (
           <div className="flex flex-col gap-3" data-testid="receipt-step-receipt">
-            <Input label={t('receipts.review.merchant')} value={form.merchant} onChange={(e) => set('merchant', e.target.value)} data-testid="receipt-merchant" />
-            <Input label={t('receipts.review.date')} type="date" value={form.date} onChange={(e) => set('date', e.target.value)} data-testid="receipt-date" hint={initial.context.ambiguousDate ? t('receipts.review.ambiguousDate') : undefined} />
-            <Input label={t('receipts.review.currency')} value={form.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} data-testid="receipt-currency" hint={initial.context.ambiguousCurrency ? t('receipts.review.ambiguousCurrency') : undefined} />
+            <Input label={t('receipts:review.merchant')} value={form.merchant} onChange={(e) => set('merchant', e.target.value)} data-testid="receipt-merchant" />
+            <Input label={t('receipts:review.date')} type="date" value={form.date} onChange={(e) => set('date', e.target.value)} data-testid="receipt-date" hint={initial.context.ambiguousDate ? t('receipts:review.ambiguousDate') : undefined} />
+            <Input label={t('receipts:review.currency')} value={form.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} data-testid="receipt-currency" hint={initial.context.ambiguousCurrency ? t('receipts:review.ambiguousCurrency') : undefined} />
             {initial.context.currencyAlternatives.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {initial.context.currencyAlternatives.map((alt) => (
@@ -205,7 +207,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
                 ))}
               </div>
             )}
-            <Input label={t('receipts.review.total')} inputMode="decimal" value={form.total} onChange={(e) => set('total', e.target.value)} data-testid="receipt-total" error={form.total && !totalValid ? tk(t, 'money:validation.amountInvalid') : undefined} />
+            <Input label={t('receipts:review.total')} inputMode="decimal" value={form.total} onChange={(e) => set('total', e.target.value)} data-testid="receipt-total" error={form.total && !totalValid ? tk(t, 'money:validation.amountInvalid') : undefined} />
             {initial.context.totalAlternatives.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {initial.context.totalAlternatives.map((alt) => (
@@ -214,46 +216,46 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('receipts.review.subtotal')} inputMode="decimal" value={form.subtotal} onChange={(e) => set('subtotal', e.target.value)} />
-              <Input label={t('receipts.review.tax')} inputMode="decimal" value={form.tax} onChange={(e) => set('tax', e.target.value)} />
-              <Input label={t('receipts.review.discount')} inputMode="decimal" value={form.discount} onChange={(e) => set('discount', e.target.value)} />
-              <Input label={t('receipts.review.tip')} inputMode="decimal" value={form.tip} onChange={(e) => set('tip', e.target.value)} />
+              <Input label={t('receipts:review.subtotal')} inputMode="decimal" value={form.subtotal} onChange={(e) => set('subtotal', e.target.value)} />
+              <Input label={t('receipts:review.tax')} inputMode="decimal" value={form.tax} onChange={(e) => set('tax', e.target.value)} />
+              <Input label={t('receipts:review.discount')} inputMode="decimal" value={form.discount} onChange={(e) => set('discount', e.target.value)} />
+              <Input label={t('receipts:review.tip')} inputMode="decimal" value={form.tip} onChange={(e) => set('tip', e.target.value)} />
             </div>
-            {initial.context.lowConfidence && <Alert tone="warning">{t('receipts.review.lowConfidence')}</Alert>}
+            {initial.context.lowConfidence && <Alert tone="warning">{t('receipts:review.lowConfidence')}</Alert>}
           </div>
         )}
 
         {step === 'accounting' && (
           <div className="flex flex-col gap-3" data-testid="receipt-step-accounting">
-            <Select label={t('receipts.review.account')} options={accountOptions} value={form.accountId} onChange={(e) => set('accountId', e.target.value)} data-testid="receipt-account" hint={accounts.length === 0 ? t('money:txn.needAccount') : undefined} />
-            <Select label={t('receipts.review.category')} options={categoryOptions} value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} data-testid="receipt-category" />
+            <Select label={t('receipts:review.account')} options={accountOptions} value={form.accountId} onChange={(e) => set('accountId', e.target.value)} data-testid="receipt-account" hint={accounts.length === 0 ? t('money:txn.needAccount') : undefined} />
+            <Select label={t('receipts:review.category')} options={categoryOptions} value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} data-testid="receipt-category" />
             <Select label={t('money:txn.status')} value={form.status} onChange={(e) => set('status', e.target.value as 'pending' | 'cleared')} options={[{ value: 'cleared', label: t('money:txn.cleared') }, { value: 'pending', label: t('money:txn.pending') }]} />
-            <Input label={t('receipts.review.note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
+            <Input label={t('receipts:review.note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
 
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-ink">{t('receipts.review.items')}</span>
-              <Button variant="secondary" onClick={addItem} leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>{t('receipts.review.addItem')}</Button>
+              <span className="text-sm font-medium text-ink">{t('receipts:review.items')}</span>
+              <Button variant="secondary" onClick={addItem} leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>{t('receipts:review.addItem')}</Button>
             </div>
             <div className="flex flex-col gap-2" data-testid="receipt-items">
               {form.items.map((it, i) => (
                 <div key={i} className="flex flex-col gap-2 rounded-md border border-border p-2">
                   <div className="flex items-end gap-2">
                     <div className="min-w-0 flex-1">
-                      <Input label={t('receipts.review.itemDescription')} value={it.description} onChange={(e) => updateItem(i, { description: e.target.value })} />
+                      <Input label={t('receipts:review.itemDescription')} value={it.description} onChange={(e) => updateItem(i, { description: e.target.value })} />
                     </div>
                     <Button variant="ghost" onClick={() => removeItem(i)} aria-label={t('common:remove')} leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
-                    <Input label={t('receipts.review.itemQty')} inputMode="decimal" value={it.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })} />
-                    <Input label={t('receipts.review.itemUnit')} inputMode="decimal" value={it.unitPrice} onChange={(e) => updateItem(i, { unitPrice: e.target.value })} />
-                    <Input label={t('receipts.review.itemTotal')} inputMode="decimal" value={it.lineTotal} onChange={(e) => updateItem(i, { lineTotal: e.target.value })} />
+                    <Input label={t('receipts:review.itemQty')} inputMode="decimal" value={it.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })} />
+                    <Input label={t('receipts:review.itemUnit')} inputMode="decimal" value={it.unitPrice} onChange={(e) => updateItem(i, { unitPrice: e.target.value })} />
+                    <Input label={t('receipts:review.itemTotal')} inputMode="decimal" value={it.lineTotal} onChange={(e) => updateItem(i, { lineTotal: e.target.value })} />
                   </div>
                 </div>
               ))}
             </div>
             {hasDifference && (
               <div data-testid="receipt-difference">
-                <Alert tone="info">{t('receipts.review.difference', { amount: formatMoney(difference, form.currency, i18n.language) })}</Alert>
+                <Alert tone="info">{t('receipts:review.difference', { amount: formatMoney(difference, form.currency, i18n.language) })}</Alert>
               </div>
             )}
           </div>
@@ -275,27 +277,27 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
             )}
             {accountVsBase && account && (
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-ink">{t('receipts.review.baseConversion', { from: accountCurrency, to: baseCurrency })}</span>
+                <span className="text-sm font-medium text-ink">{t('receipts:review.baseConversion', { from: accountCurrency, to: baseCurrency })}</span>
                 <FxRateSelector base={accountCurrency} quote={baseCurrency} date={form.date} provider={fxProvider} onChange={setBaseChoice} />
               </div>
             )}
 
             <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm">
-              <dt className="text-ink-muted">{t('receipts.review.merchant')}</dt>
+              <dt className="text-ink-muted">{t('receipts:review.merchant')}</dt>
               <dd className="text-right text-ink">{form.merchant || '—'}</dd>
-              <dt className="text-ink-muted">{t('receipts.review.receiptTotal')}</dt>
+              <dt className="text-ink-muted">{t('receipts:review.receiptTotal')}</dt>
               <dd className="text-right tabular-nums text-ink" data-testid="confirm-receipt-total">{formatMoney(normalizeAmountInput(form.total), form.currency, i18n.language)}</dd>
-              <dt className="text-ink-muted">{t('receipts.review.charged')}</dt>
+              <dt className="text-ink-muted">{t('receipts:review.charged')}</dt>
               <dd className="text-right tabular-nums text-ink" data-testid="confirm-charge">{effectiveCharge ? formatMoney(effectiveCharge.chargeAmount, accountCurrency || form.currency, i18n.language) : '—'}</dd>
               {effectiveCharge && effectiveCharge.origin !== 'IDENTITY' && (
                 <>
-                  <dt className="text-ink-muted">{t('receipts.review.rate')}</dt>
+                  <dt className="text-ink-muted">{t('receipts:review.rate')}</dt>
                   <dd className="text-right tabular-nums text-ink">1 {form.currency} = {effectiveCharge.rate} {accountCurrency} · {t(`money:fx.sources.${effectiveCharge.origin}` as 'money:fx.sources.ECB')}</dd>
                 </>
               )}
-              <dt className="text-ink-muted">{t('receipts.review.account')}</dt>
+              <dt className="text-ink-muted">{t('receipts:review.account')}</dt>
               <dd className="text-right text-ink">{account?.name ?? '—'}</dd>
-              <dt className="text-ink-muted">{t('receipts.review.category')}</dt>
+              <dt className="text-ink-muted">{t('receipts:review.category')}</dt>
               <dd className="text-right text-ink">{categoryOptions.find((o) => o.value === form.categoryId)?.label ?? '—'}</dd>
             </dl>
 
@@ -309,7 +311,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
 }
 
 function PossibleDuplicateWarning({ householdId, fingerprint, onConfirm }: { householdId?: string; fingerprint: string; onConfirm: () => void }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'receipts'])
   const [count, setCount] = useState<number | null>(null)
   useEffect(() => {
     let alive = true
@@ -319,8 +321,8 @@ function PossibleDuplicateWarning({ householdId, fingerprint, onConfirm }: { hou
   return (
     <Alert tone="warning">
       <div className="flex flex-col gap-2">
-        <span>{t('receipts.review.possibleDuplicate', { count: count ?? 1 })}</span>
-        <Button variant="secondary" onClick={onConfirm} data-testid="receipt-save-anyway">{t('receipts.review.saveAnyway')}</Button>
+        <span>{t('receipts:review.possibleDuplicate', { count: count ?? 1 })}</span>
+        <Button variant="secondary" onClick={onConfirm} data-testid="receipt-save-anyway">{t('receipts:review.saveAnyway')}</Button>
       </div>
     </Alert>
   )

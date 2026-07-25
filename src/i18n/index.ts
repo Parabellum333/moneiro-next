@@ -6,10 +6,9 @@ import {
   FALLBACK_LANGUAGE,
   SUPPORTED_LANGUAGES,
 } from './config'
-import { ro } from './locales/ro'
-import { en } from './locales/en'
 // Core namespaces are preloaded (always available, no flash): the shell chrome,
 // shared UI, errors and accessibility. Feature namespaces load lazily (below).
+// The legacy `translation` monolith was fully removed in Etapa 5A.1d.
 import commonEn from './locales/en/common'
 import commonRo from './locales/ro/common'
 import navEn from './locales/en/navigation'
@@ -19,19 +18,26 @@ import errRo from './locales/ro/errors'
 import a11yEn from './locales/en/accessibility'
 import a11yRo from './locales/ro/accessibility'
 
-/** Preloaded (bundled) resources: legacy `translation` (deferred modules) + the
- *  small core namespaces. auth/onboarding/settings are NOT here — they lazy-load. */
+/** Preloaded (bundled) resources: only the small core namespaces. Every feature
+ *  namespace (auth/onboarding/settings, the financial set, receipts, reconciliation,
+ *  documents, reports, ai, help) arrives through the lazy backend. */
 export const resources = {
-  en: { translation: en, common: commonEn, navigation: navEn, errors: errEn, accessibility: a11yEn },
-  ro: { translation: ro, common: commonRo, navigation: navRo, errors: errRo, accessibility: a11yRo },
+  en: { common: commonEn, navigation: navEn, errors: errEn, accessibility: a11yEn },
+  ro: { common: commonRo, navigation: navRo, errors: errRo, accessibility: a11yRo },
 } as const
 
-/** Namespaces preloaded at init; the rest arrive through the lazy backend. */
-export const CORE_NAMESPACES = ['translation', 'common', 'navigation', 'errors', 'accessibility'] as const
-// Feature namespaces load on demand. The financial set (Etapa 5A.1c) is split by
-// domain: money (accounts/transactions/fx/today), planning (budget/recurring/
-// safe-to-spend), debts (loans/cards/contracts), savings (goals/deposits/emergency).
-export const LAZY_NAMESPACES = ['auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings'] as const
+/** Namespaces preloaded at init; the rest arrive through the lazy backend.
+ *  `common` is the default namespace — there is no `translation` anymore. */
+export const CORE_NAMESPACES = ['common', 'navigation', 'errors', 'accessibility'] as const
+// Feature namespaces load on demand: auth/onboarding/settings (5A.1b), the financial
+// set money/planning/debts/savings (5A.1c), and receipts/reconciliation/documents/
+// reports/ai/help (5A.1d). `dev` is intentionally absent — it is bundled only into
+// the dev-only UI gallery, never shipped to production.
+export const LAZY_NAMESPACES = [
+  'auth', 'onboarding', 'settings',
+  'money', 'planning', 'debts', 'savings',
+  'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help',
+] as const
 
 // Vite splits each lazy namespace/locale into its own chunk; only the requested
 // one is fetched at runtime (Etapa 5A.1b/5A.1c). No extra i18n system, no new library.
@@ -46,7 +52,7 @@ void i18n
     ns: [...CORE_NAMESPACES],
     // The core namespaces are all "default" so `t('common:x')`, `t('navigation:x')`
     // etc. resolve (and type-check) anywhere without per-component declaration.
-    // Bare keys still resolve against 'translation' (first) — the deferred modules.
+    // `common` is first, so a bare unprefixed key resolves against it.
     defaultNS: [...CORE_NAMESPACES],
     fallbackLng: FALLBACK_LANGUAGE,
     supportedLngs: [...SUPPORTED_LANGUAGES],

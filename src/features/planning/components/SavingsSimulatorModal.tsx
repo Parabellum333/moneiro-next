@@ -29,7 +29,7 @@ const CONTRIB_FREQS: ContributionFrequency[] = ['weekly', 'biweekly', 'monthly']
  *  separately) + early-withdrawal estimate. Estimate only: never records a
  *  transaction and never changes safe-to-spend. */
 export function SavingsSimulatorModal({ open, onClose, account, detail, onUseContribution }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const [tool, setTool] = useState<Tool>('simulate')
   const decimals = currencyDecimals(account.currency)
   const money = (v: string) => formatMoney(v, account.currency, i18n.language)

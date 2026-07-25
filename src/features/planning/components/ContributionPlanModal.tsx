@@ -22,7 +22,7 @@ const FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
  * flow. Optionally counted in safe-to-spend as a future obligation.
  */
 export function ContributionPlanModal({ open, onClose, goal }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const accounts = useAccounts()
   const create = useCreateRule()
   const [sourceId, setSourceId] = useState('')

@@ -1,5 +1,4 @@
 import 'i18next'
-import type { Dictionary } from './locales/ro'
 import commonEn from './locales/en/common'
 import navigationEn from './locales/en/navigation'
 import authEn from './locales/en/auth'
@@ -11,20 +10,27 @@ import moneyEn from './locales/en/money'
 import planningEn from './locales/en/planning'
 import debtsEn from './locales/en/debts'
 import savingsEn from './locales/en/savings'
+import receiptsEn from './locales/en/receipts'
+import reconciliationEn from './locales/en/reconciliation'
+import documentsEn from './locales/en/documents'
+import reportsEn from './locales/en/reports'
+import aiEn from './locales/en/ai'
+import helpEn from './locales/en/help'
+import devEn from './locales/en/dev'
 
 /**
- * Full key type-safety for `t()`. `translation` is the legacy (deferred) module
- * set; the migrated namespaces are typed from the canonical EN files, so a wrong
- * `ns:key` is a compile error (Etapa 5A.1b core, 5A.1c financial). The financial
- * namespaces stay OUT of `defaultNS`: a component using `money:`/`planning:`/
- * `debts:`/`savings:` must declare it in `useTranslation`, which is exactly what
- * triggers the lazy load — so tsc guarantees every user of a namespace loads it.
+ * Full key type-safety for `t()`. There is no `translation` namespace anymore
+ * (removed in Etapa 5A.1d); `common` is the default. Every namespace is typed from
+ * its canonical EN file, so a wrong `ns:key` is a compile error. The non-core
+ * namespaces stay OUT of `defaultNS`: a component using e.g. `money:`/`receipts:`
+ * must declare it in `useTranslation`, which is exactly what triggers its lazy load
+ * — so tsc guarantees every user of a namespace also loads it. `dev` is types-only
+ * here (a .d.ts emits no JS); it is registered at runtime by the dev UI gallery.
  */
 declare module 'i18next' {
   interface CustomTypeOptions {
-    defaultNS: ['translation', 'common', 'navigation', 'errors', 'accessibility']
+    defaultNS: ['common', 'navigation', 'errors', 'accessibility']
     resources: {
-      translation: Dictionary
       common: typeof commonEn
       navigation: typeof navigationEn
       auth: typeof authEn
@@ -36,6 +42,13 @@ declare module 'i18next' {
       planning: typeof planningEn
       debts: typeof debtsEn
       savings: typeof savingsEn
+      receipts: typeof receiptsEn
+      reconciliation: typeof reconciliationEn
+      documents: typeof documentsEn
+      reports: typeof reportsEn
+      ai: typeof aiEn
+      help: typeof helpEn
+      dev: typeof devEn
     }
   }
 }

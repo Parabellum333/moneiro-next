@@ -26,7 +26,7 @@ const WINDOW_MONTHS = 3
  * manual value when history is insufficient. Guidance, not financial advice.
  */
 export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const categories = useCategories()
   const transactions = useTransactions()
   const setEssential = useSetCategoryEssential()

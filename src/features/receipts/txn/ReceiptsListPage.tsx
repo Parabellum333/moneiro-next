@@ -14,7 +14,7 @@ import { ReceiptDetailModal } from './ReceiptDetailModal'
  * never kept.
  */
 export function ReceiptsListPage() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'receipts'])
   const [includeArchived, setIncludeArchived] = useState(false)
   const receipts = useReceipts(includeArchived)
   const [selected, setSelected] = useState<string | null>(null)
@@ -24,9 +24,9 @@ export function ReceiptsListPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-ink">{t('receipts.list.title')}</h1>
+        <h1 className="text-xl font-semibold text-ink">{t('receipts:list.title')}</h1>
         <Button variant="secondary" onClick={() => setIncludeArchived((v) => !v)}>
-          {includeArchived ? t('receipts.list.hideArchived') : t('receipts.list.showArchived')}
+          {includeArchived ? t('receipts:list.hideArchived') : t('receipts:list.showArchived')}
         </Button>
       </div>
 
@@ -35,7 +35,7 @@ export function ReceiptsListPage() {
       {rows.length === 0 && !receipts.isLoading ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center">
           <ReceiptIcon className="h-8 w-8 text-ink-subtle" aria-hidden="true" />
-          <p className="text-sm text-ink-muted">{t('receipts.list.empty')}</p>
+          <p className="text-sm text-ink-muted">{t('receipts:list.empty')}</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-2" data-testid="receipts-list">
@@ -47,8 +47,8 @@ export function ReceiptsListPage() {
                 className="min-h-touch flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium text-ink">{r.merchant || t('receipts.detail.title')}</span>
-                  <span className="text-xs text-ink-subtle tabular-nums">{r.receipt_date}{r.is_archived ? ` · ${t('receipts.list.archived')}` : ''}</span>
+                  <span className="truncate font-medium text-ink">{r.merchant || t('receipts:detail.title')}</span>
+                  <span className="text-xs text-ink-subtle tabular-nums">{r.receipt_date}{r.is_archived ? ` · ${t('receipts:list.archived')}` : ''}</span>
                 </span>
                 <span className="shrink-0 text-right tabular-nums">
                   <span className="block text-ink">{formatMoney(r.receipt_total, r.receipt_currency, i18n.language)}</span>
@@ -63,7 +63,7 @@ export function ReceiptsListPage() {
       )}
 
       <p className="text-xs text-ink-subtle">
-        <Link to="/app/money" className="text-primary hover:underline">{t('receipts.detail.viewTransaction')}</Link>
+        <Link to="/app/money" className="text-primary hover:underline">{t('receipts:detail.viewTransaction')}</Link>
       </p>
 
       {selected && <ReceiptDetailModal receiptId={selected} onClose={() => setSelected(null)} />}

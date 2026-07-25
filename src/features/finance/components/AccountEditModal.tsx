@@ -44,7 +44,7 @@ interface Props {
  *  RPCs for debt/savings). Currency, type and balance stay fixed so no
  *  transaction history is rewritten. */
 export function AccountEditModal({ open, onClose, account, debt, savings }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const [draft, setDraft] = useState<AccountDraft>(() =>
     draftFromAccount(account, debt, savings),
   )

@@ -51,7 +51,7 @@ export function RateChangeModal({
   existingEffectiveFroms,
   onSubmit,
 }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [apr, setApr] = useState('')
   const [source, setSource] = useState<RatePeriodSource>('lender_notice')

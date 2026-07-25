@@ -25,7 +25,7 @@ describe('ConfigGate', () => {
         <div>APP</div>
       </ConfigGate>,
     )
-    expect(screen.getByText(i18n.t('config.title'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('common:config.title'))).toBeInTheDocument()
     expect(screen.queryByText('APP')).not.toBeInTheDocument()
   })
 

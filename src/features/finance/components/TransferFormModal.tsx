@@ -51,7 +51,7 @@ interface Props {
 }
 
 export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const createTransfer = useCreateTransfer()
 
   const preTo = initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''

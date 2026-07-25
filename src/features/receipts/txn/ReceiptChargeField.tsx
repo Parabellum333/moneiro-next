@@ -31,7 +31,7 @@ interface Props {
 }
 
 export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, receiptTotal, accountDecimals, residency, provider, language, onChange }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'receipts'])
   const { state, convert } = useFxConversion({ provider })
   const [mode, setMode] = useState<Mode>('reference')
   const [bankAmount, setBankAmount] = useState('')
@@ -69,15 +69,15 @@ export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, rec
   }, [mode, state, bankAmount, manualRate, receiptTotal, accountDecimals])
 
   const modeOptions = [
-    { value: 'reference', label: t('receipts.review.charge.reference') },
-    { value: 'bank', label: t('receipts.review.charge.bank') },
-    { value: 'manual', label: t('receipts.review.charge.manual') },
+    { value: 'reference', label: t('receipts:review.charge.reference') },
+    { value: 'bank', label: t('receipts:review.charge.bank') },
+    { value: 'manual', label: t('receipts:review.charge.manual') },
   ]
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-      <p className="text-sm font-medium text-ink">{t('receipts.review.charge.title', { from: receiptCurrency, to: accountCurrency })}</p>
-      <Select label={t('receipts.review.charge.mode')} value={mode} onChange={(e) => setMode(e.target.value as Mode)} options={modeOptions} data-testid="receipt-charge-mode" />
+      <p className="text-sm font-medium text-ink">{t('receipts:review.charge.title', { from: receiptCurrency, to: accountCurrency })}</p>
+      <Select label={t('receipts:review.charge.mode')} value={mode} onChange={(e) => setMode(e.target.value as Mode)} options={modeOptions} data-testid="receipt-charge-mode" />
 
       {mode === 'reference' ? (
         <>
@@ -90,7 +90,7 @@ export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, rec
               <p className="tabular-nums text-xs text-ink-subtle">
                 1 {receiptCurrency} = {state.conversion.rate} {accountCurrency} · {t(`money:fx.sources.${state.conversion.origin}` as 'money:fx.sources.ECB')}
               </p>
-              <p className="mt-1 text-xs text-ink-subtle">{t('receipts.review.charge.estimate')}</p>
+              <p className="mt-1 text-xs text-ink-subtle">{t('receipts:review.charge.estimate')}</p>
             </div>
           )}
           {state.status === 'missing' && <Alert tone="warning">{t('money:fx.missing')}</Alert>}
@@ -98,16 +98,16 @@ export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, rec
         </>
       ) : mode === 'bank' ? (
         <Input
-          label={t('receipts.review.charge.bankAmount', { currency: accountCurrency })}
+          label={t('receipts:review.charge.bankAmount', { currency: accountCurrency })}
           inputMode="decimal"
           value={bankAmount}
           onChange={(e) => setBankAmount(e.target.value)}
-          hint={t('receipts.review.charge.bankHint')}
+          hint={t('receipts:review.charge.bankHint')}
           data-testid="receipt-charge-bank"
         />
       ) : (
         <Input
-          label={t('receipts.review.charge.manualRate', { from: receiptCurrency, to: accountCurrency })}
+          label={t('receipts:review.charge.manualRate', { from: receiptCurrency, to: accountCurrency })}
           inputMode="decimal"
           value={manualRate}
           onChange={(e) => setManualRate(e.target.value)}

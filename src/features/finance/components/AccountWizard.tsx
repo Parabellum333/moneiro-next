@@ -66,7 +66,7 @@ interface Props {
 }
 
 export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const currencies = useMemo(() => currencyOptions(i18n.language), [i18n.language])
 
   const createPlain = useCreateAccount()
@@ -369,7 +369,7 @@ function TermsHeader({
   advanced: boolean
   onToggle: () => void
 }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const hasAdvanced = category === 'debt' || category === 'savings'
   return (
     <div className="flex items-center justify-between gap-3">

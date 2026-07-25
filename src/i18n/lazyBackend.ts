@@ -1,10 +1,13 @@
-// Etapa 5A.1b/5A.1c — the dependency-free i18next backend. Each lazy namespace/
+// Etapa 5A.1b→5A.1d — the dependency-free i18next backend. Each lazy namespace/
 // locale is its own Vite chunk (via import.meta.glob), fetched on demand. Shared
 // by the app instance (index.ts) and the lazy-loading test so both exercise the
 // exact same chunk-loading path — no second i18n system, no new library.
-const lazyModules = import.meta.glob('./locales/*/{auth,onboarding,settings,money,planning,debts,savings}.ts', {
-  import: 'default',
-})
+// `dev` is deliberately excluded: it is bundled only into the dev-only UI gallery
+// (which registers it via addResourceBundle), so it never ships to production.
+const lazyModules = import.meta.glob(
+  './locales/*/{auth,onboarding,settings,money,planning,debts,savings,receipts,reconciliation,documents,reports,ai,help}.ts',
+  { import: 'default' },
+)
 
 export const lazyBackend = {
   type: 'backend' as const,

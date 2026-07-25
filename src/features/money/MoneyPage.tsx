@@ -16,7 +16,7 @@ function displayBalance(balance: string, isLiability: boolean): string {
 }
 
 export function MoneyPage() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const profile = useProfile()
   const accountsQuery = useAccounts()
   const [wizardOpen, setWizardOpen] = useState(false)

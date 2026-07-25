@@ -123,6 +123,7 @@ export default {
     createGoalCta: 'Create a goal',
     noSavings: 'No savings account yet.',
     addSavingsCta: 'Add a savings account',
+    scanReceipt: 'Scan a receipt',
   },
   account: {
     title: 'Accounts',

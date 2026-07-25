@@ -66,6 +66,9 @@ test.describe('local receipt OCR', () => {
     page.on('request', (r) => requests.push({ url: r.url(), method: r.method(), post: r.postData() }))
 
     await page.goto('/dev/receipt-scan')
+    // The receipts namespace loads lazily (5A.1d), so wait for the picker input to
+    // attach before feeding it a file.
+    await page.locator('[data-testid="receipt-gallery-input"]').waitFor({ state: 'attached' })
 
     // Draw a clear synthetic receipt in the browser and feed it to the picker.
     await page.evaluate(async () => {

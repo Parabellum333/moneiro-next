@@ -25,7 +25,7 @@ function isDuplicate(e: unknown): boolean {
 /** Records a savings variable-rate change. Only future estimates are recomputed;
  *  recorded interest is never changed. Shown only for a variable-rate product. */
 export function SavingsRateChangeModal({ open, onClose, householdId, savingsDetailId, startDate, existingEffectiveFroms }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const add = useAddSavingsRatePeriod()
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [rate, setRate] = useState('')

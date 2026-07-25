@@ -22,7 +22,7 @@ import { SavingsRateChangeModal } from './SavingsRateChangeModal'
 import { SavingsSimulatorModal } from './SavingsSimulatorModal'
 
 export function SavingsTab() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const savings = useSavings()

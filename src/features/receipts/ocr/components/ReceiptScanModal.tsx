@@ -29,7 +29,7 @@ interface Props {
 }
 
 export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, profileCurrency, ocrDeps }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'receipts'])
   const ocr = useReceiptOcr(ocrDeps)
 
   const [phase, setPhase] = useState<'capture' | 'scan'>('capture')
@@ -86,32 +86,32 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
   const footer = (
     <>
       <Button variant="secondary" onClick={backToPhoto} leadingIcon={<ArrowLeft className="h-5 w-5" aria-hidden="true" />}>
-        {t('receipts.ocr.backToPhoto')}
+        {t('receipts:ocr.backToPhoto')}
       </Button>
       {status === 'running' ? (
         <Button variant="secondary" onClick={ocr.cancel} leadingIcon={<X className="h-5 w-5" aria-hidden="true" />}>
-          {t('receipts.ocr.cancel')}
+          {t('receipts:ocr.cancel')}
         </Button>
       ) : readyResult && processed ? (
         <Button
           onClick={() => onDraft(readyResult, processed.sha256)}
           leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />}
         >
-          {t('receipts.ocr.continue')}
+          {t('receipts:ocr.continue')}
         </Button>
       ) : (
         <Button onClick={() => startOcr(false)} leadingIcon={<ScanText className="h-5 w-5" aria-hidden="true" />}>
-          {status === 'error' ? t('receipts.ocr.reRead') : t('receipts.ocr.start')}
+          {status === 'error' ? t('receipts:ocr.reRead') : t('receipts:ocr.start')}
         </Button>
       )}
     </>
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.ocr.title')} closeLabel={t('common:close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts:ocr.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         {previewUrl && (
-          <img src={previewUrl} alt={t('receipts.a11y.preview')} className="mx-auto max-h-40 w-auto rounded-lg" />
+          <img src={previewUrl} alt={t('receipts:a11y.preview')} className="mx-auto max-h-40 w-auto rounded-lg" />
         )}
 
         {status === 'idle' && (
@@ -126,7 +126,7 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
         {status === 'running' && (
           <div>
             <div className="flex items-center justify-between text-sm text-ink-muted">
-              <span>{t('receipts.ocr.running')}</span>
+              <span>{t('receipts:ocr.running')}</span>
               <span className="tabular-nums">{Math.round((ocr.state.status === 'running' ? ocr.state.progress : 0) * 100)}%</span>
             </div>
             <div
@@ -144,7 +144,7 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
           </div>
         )}
 
-        {status === 'error' && <Alert tone="danger">{t('receipts.ocr.error')}</Alert>}
+        {status === 'error' && <Alert tone="danger">{t('receipts:ocr.error')}</Alert>}
 
         {status === 'ready' && (
           <>
@@ -156,10 +156,10 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
             />
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => startOcr(false)} leadingIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}>
-                {t('receipts.ocr.reRead')}
+                {t('receipts:ocr.reRead')}
               </Button>
               <Button variant="secondary" onClick={() => startOcr(true)} leadingIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}>
-                {t('receipts.ocr.retryEnhanced')}
+                {t('receipts:ocr.retryEnhanced')}
               </Button>
             </div>
             <ReceiptDraftPreview result={ocr.state.result} />

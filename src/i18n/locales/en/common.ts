@@ -46,4 +46,12 @@ export default {
     yearly: 'Yearly',
     annually: 'Annually',
   },
+  language: {
+    label: 'Language',
+  },
+  sectionBody: 'This section is being built in the next stages.',
+  config: {
+    title: 'Configuration missing',
+    body: 'The application is not configured. Please contact the administrator.',
+  },
 } as const

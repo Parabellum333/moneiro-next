@@ -33,7 +33,7 @@ export function SettingsPage() {
 }
 
 function SettingsForm({ profile }: { profile: ProfileRow }) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding', 'settings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const { user, signOut } = useAuth()
   const updateProfile = useUpdateProfile()
   const { toast } = useToast()

@@ -18,13 +18,13 @@ interface Props {
 }
 
 export function OcrLanguageSelect({ language, onLanguageChange, combineEnglish, onCombineChange, disabled }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'receipts'])
   const canCombine = language.script === 'latin' && language.tesseract !== 'eng'
 
   return (
     <div className="flex flex-col gap-2">
       <Select
-        label={t('receipts.ocr.selectLanguage')}
+        label={t('receipts:ocr.selectLanguage')}
         value={language.code}
         disabled={disabled}
         onChange={(e) => {
@@ -35,7 +35,7 @@ export function OcrLanguageSelect({ language, onLanguageChange, combineEnglish, 
       />
       {canCombine && (
         <Checkbox
-          label={t('receipts.ocr.combineEnglish')}
+          label={t('receipts:ocr.combineEnglish')}
           checked={combineEnglish}
           disabled={disabled}
           onChange={(e) => onCombineChange(e.target.checked)}

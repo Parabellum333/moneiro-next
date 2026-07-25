@@ -21,7 +21,7 @@ type Filter = 'all' | 'unmatched' | 'matched' | 'ignored'
 
 export function StatementImportDetailPage() {
   const { importId } = useParams()
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const navigate = useNavigate()
   const household = useHousehold()
   const imports = useStatementImports()
@@ -86,13 +86,13 @@ export function StatementImportDetailPage() {
   }, [matches.data])
 
   if (imports.isLoading || lines.isLoading) return <Skeleton className="h-64 w-full" />
-  if (!imp) return <Alert tone="warning">{t('reconciliation.statements.empty')}</Alert>
+  if (!imp) return <Alert tone="warning">{t('reconciliation:statements.empty')}</Alert>
 
   const filters: { id: Filter; label: string }[] = [
-    { id: 'all', label: t('reconciliation.detail.filterAll') },
-    { id: 'unmatched', label: t('reconciliation.detail.filterUnmatched') },
-    { id: 'matched', label: t('reconciliation.detail.filterMatched') },
-    { id: 'ignored', label: t('reconciliation.detail.filterIgnored') },
+    { id: 'all', label: t('reconciliation:detail.filterAll') },
+    { id: 'unmatched', label: t('reconciliation:detail.filterUnmatched') },
+    { id: 'matched', label: t('reconciliation:detail.filterMatched') },
+    { id: 'ignored', label: t('reconciliation:detail.filterIgnored') },
   ]
 
   return (
@@ -102,20 +102,20 @@ export function StatementImportDetailPage() {
         className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {t('reconciliation.detail.back')}
+        {t('reconciliation:detail.back')}
       </Link>
 
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{account?.name ?? t('reconciliation.detail.title')}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{account?.name ?? t('reconciliation:detail.title')}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
             <span className="uppercase">{imp.format}</span>
-            <Badge tone="neutral">{t(`reconciliation.statements.status.${imp.status}` as 'reconciliation.statements.status.staging')}</Badge>
+            <Badge tone="neutral">{t(`reconciliation:statements.status.${imp.status}` as 'reconciliation:statements.status.staging')}</Badge>
             {imp.file_name && <span className="truncate">{imp.file_name}</span>}
           </div>
           {/* Accessible explanation of the lifecycle state (F3). */}
           <p className="text-xs text-ink-subtle">
-            {t(`reconciliation.statements.statusExplain.${imp.status}` as 'reconciliation.statements.statusExplain.staging')}
+            {t(`reconciliation:statements.statusExplain.${imp.status}` as 'reconciliation:statements.statusExplain.staging')}
           </p>
         </div>
         {account && (
@@ -124,12 +124,12 @@ export function StatementImportDetailPage() {
             leadingIcon={<Scale className="h-5 w-5" aria-hidden="true" />}
             onClick={() => navigate(`/app/money/${account.id}/reconcile`)}
           >
-            {t('reconciliation.actions.reconcile')}
+            {t('reconciliation:actions.reconcile')}
           </Button>
         )}
       </header>
 
-      <div role="tablist" aria-label={t('reconciliation.detail.lines')} className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1">
+      <div role="tablist" aria-label={t('reconciliation:detail.lines')} className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1">
         {filters.map((f) => (
           <button
             key={f.id}
@@ -148,13 +148,13 @@ export function StatementImportDetailPage() {
       </div>
 
       <Input
-        label={t('reconciliation.detail.search')}
+        label={t('reconciliation:detail.search')}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
 
       {importLines.length === 0 ? (
-        <Alert tone="info">{t('reconciliation.detail.noSuggestions')}</Alert>
+        <Alert tone="info">{t('reconciliation:detail.noSuggestions')}</Alert>
       ) : (
         <ul className="flex flex-col gap-3">
           {importLines.map((line) => (

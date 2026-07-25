@@ -30,7 +30,7 @@ function currentMonth(): string {
 }
 
 export function BudgetTab() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const periods = useBudgetPeriods()
   const categories = useCategories()
   const base = useProfileBase()

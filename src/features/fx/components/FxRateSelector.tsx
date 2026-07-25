@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function FxRateSelector({ base, quote, date, residency, provider, onChange }: Props) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [mode, setMode] = useState<FxRateMode>('reference')
   const [manualRate, setManualRate] = useState('')

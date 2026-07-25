@@ -61,7 +61,7 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 }
 
 export function ContractModal({ open, onClose, account, debt }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const save = useSaveDebtContract()
   const [step, setStep] = useState(0)
   const [advanced, setAdvanced] = useState(false)

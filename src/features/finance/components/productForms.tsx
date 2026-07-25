@@ -53,7 +53,7 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 // Card
 // ---------------------------------------------------------------------------
 export function CardTermsFields({ draft, set, advanced }: FieldsProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <div className="flex flex-col gap-4">
       <Input
@@ -164,7 +164,7 @@ export function CardTermsFields({ draft, set, advanced }: FieldsProps) {
 }
 
 export function CardCalcPreview({ draft, currency, language }: PreviewProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const util = useMemo(
     () => cardUtilization({ owed: draft.currentBalance || '0', limit: draft.creditLimit || null }),
     [draft.currentBalance, draft.creditLimit],
@@ -206,7 +206,7 @@ export function CardCalcPreview({ draft, currency, language }: PreviewProps) {
 // Loan
 // ---------------------------------------------------------------------------
 export function LoanTermsFields({ draft, set, advanced }: FieldsProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <div className="flex flex-col gap-4">
       {draft.type === 'loan' && (
@@ -312,7 +312,7 @@ export function LoanTermsFields({ draft, set, advanced }: FieldsProps) {
 }
 
 export function LoanCalcPreview({ draft, currency, language }: PreviewProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const [extra, setExtra] = useState('')
   const principal = draft.initialPrincipal || draft.currentBalance || '0'
   const term = totalTermMonths(draft)
@@ -387,7 +387,7 @@ export function LoanCalcPreview({ draft, currency, language }: PreviewProps) {
 // Savings
 // ---------------------------------------------------------------------------
 export function SavingsTermsFields({ draft, set, advanced }: FieldsProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <div className="flex flex-col gap-4">
       <Select
@@ -469,7 +469,7 @@ export function SavingsTermsFields({ draft, set, advanced }: FieldsProps) {
 }
 
 export function SavingsCalcPreview({ draft, currency, language }: PreviewProps) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   // Horizon: months to maturity/goal, else a 12-month default projection.
   const horizon = useMemo(() => {
     const anchor = draft.maturityDate || draft.goalDate
@@ -543,7 +543,7 @@ export function SavingsCalcPreview({ draft, currency, language }: PreviewProps) 
 // Checking / cash / investment
 // ---------------------------------------------------------------------------
 export function CheckingFields({ draft, set }: Pick<FieldsProps, 'draft' | 'set'>) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <div className="flex flex-col gap-2">
       <Input
@@ -562,7 +562,7 @@ export function CheckingFields({ draft, set }: Pick<FieldsProps, 'draft' | 'set'
 }
 
 export function InvestmentNote() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return <Alert tone="info">{t('money:wizard.investmentNote')}</Alert>
 }
 

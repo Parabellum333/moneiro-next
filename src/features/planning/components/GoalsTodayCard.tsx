@@ -16,7 +16,7 @@ const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 }
 /** Today summary — the primary goal and a deposit near maturity. Renders nothing
  *  until there is real data (no invented values, no clutter). */
 export function GoalsTodayCard() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()

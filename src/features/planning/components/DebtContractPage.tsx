@@ -22,7 +22,7 @@ import { ContractModal } from './ContractModal'
 
 export function DebtContractPage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const accounts = useAccounts()
   const debts = useDebts()
   const ratePeriods = useRatePeriods()
@@ -200,7 +200,7 @@ function RowKV({ label, value, strong }: { label: string; value: string; strong?
   )
 }
 function MissingData({ missing }: { missing: string[] }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <Alert tone="info" title={t('debts:contract.missingTitle')}>
       <ul className="list-disc ps-4">
@@ -212,7 +212,7 @@ function MissingData({ missing }: { missing: string[] }) {
   )
 }
 function BackLink() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <Link to="/app/plans?tab=debts" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />

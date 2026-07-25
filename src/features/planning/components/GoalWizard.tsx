@@ -34,7 +34,7 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 }
 
 export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const accounts = useAccounts()
   const base = useProfileBase()
   const save = useSaveGoal()

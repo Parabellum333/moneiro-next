@@ -123,6 +123,7 @@ export default {
     createGoalCta: 'Creează un obiectiv',
     noSavings: 'Niciun cont de economii încă.',
     addSavingsCta: 'Adaugă un cont de economii',
+    scanReceipt: 'Scanează un bon',
   },
   account: {
     title: 'Conturi',

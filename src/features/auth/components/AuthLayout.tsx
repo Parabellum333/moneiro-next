@@ -22,7 +22,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
     <div className="flex min-h-screen flex-col bg-canvas">
       <div className="flex items-center justify-between px-4 py-4 sm:px-6">
         <Logo variant="full" className="h-7" />
-        <div className="flex items-center gap-1" role="group" aria-label={t('language.label')}>
+        <div className="flex items-center gap-1" role="group" aria-label={t('common:language.label')}>
           {SUPPORTED_LANGUAGES.map((lng) => (
             <button
               key={lng}

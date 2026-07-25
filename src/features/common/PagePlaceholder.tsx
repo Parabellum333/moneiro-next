@@ -19,7 +19,7 @@ export function PagePlaceholder({ title, icon }: PagePlaceholderProps) {
       <EmptyState
         icon={icon}
         title={title}
-        description={t('placeholders.sectionBody')}
+        description={t('common:sectionBody')}
       />
     </div>
   )

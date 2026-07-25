@@ -29,7 +29,7 @@ const STATUS_TONE: Record<GoalStatus, BadgeTone> = {
 }
 
 export function GoalsTab() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()

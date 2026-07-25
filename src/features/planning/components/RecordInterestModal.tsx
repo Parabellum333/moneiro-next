@@ -20,7 +20,7 @@ type Mode = 'simple' | 'advanced'
  * Retry-safe (the service mints a client_request_id); double submit is blocked.
  */
 export function RecordInterestModal({ open, onClose, account }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const record = useRecordSavingsInterest()
   const [mode, setMode] = useState<Mode>('simple')
   const [net, setNet] = useState('')

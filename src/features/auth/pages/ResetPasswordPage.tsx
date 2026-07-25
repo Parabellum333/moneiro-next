@@ -14,7 +14,7 @@ import type { ResetPasswordValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function ResetPasswordPage() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
   const { status } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)

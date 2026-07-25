@@ -24,7 +24,7 @@ import { useCategories } from '@/features/finance/useFinance'
 const ONBOARDING_TOTAL = 3
 
 export function TodayPage() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
   const profile = useProfile()
   const accountsQuery = useAccounts()
@@ -62,7 +62,7 @@ function Overview({
   accounts: AccountView[]
   onNavigate: (path: string) => void
 }) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const transactionsQuery = useTransactions()
   const categoriesQuery = useCategories()
 
@@ -180,7 +180,7 @@ function amountClass(type: string): string {
 
 /** Unchanged honest onboarding for a brand-new user (no data yet). */
 function Onboarding({ greeting }: { greeting: string }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
 
   const steps = [

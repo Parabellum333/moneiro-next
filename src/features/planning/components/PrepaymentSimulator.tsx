@@ -19,7 +19,7 @@ interface Props {
 /** A side-effect-free prepayment simulator. "Use this amount" only opens the
  *  extra-payment modal — it never records a payment. */
 export function PrepaymentSimulator({ account, debt, ratePeriods, onUseAmount }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const [mode, setMode] = useState<PrepaymentMode>('reduce_term')
   const [extra, setExtra] = useState('')
   const [recurring, setRecurring] = useState('false')
@@ -104,7 +104,7 @@ export function PrepaymentSimulator({ account, debt, ratePeriods, onUseAmount }:
 }
 
 function Compare({ label, a, b }: { label: string; a: string; b: string }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <div className="flex items-baseline justify-between gap-4">
       <span className="text-ink-muted">{label}</span>

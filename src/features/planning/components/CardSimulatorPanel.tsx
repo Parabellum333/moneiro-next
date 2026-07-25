@@ -17,7 +17,7 @@ interface Props {
 /** Card payoff simulator — estimate only; never records interest or changes the
  *  balance (those stay in the 3C.2 engine). A card is not amortized. */
 export function CardSimulatorPanel({ account, debt }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const owed = owedFromBalance(account.balance)
   const [payment, setPayment] = useState(debt?.min_payment ?? '')
   const [higher, setHigher] = useState('')

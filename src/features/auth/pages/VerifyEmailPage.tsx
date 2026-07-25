@@ -13,7 +13,7 @@ interface VerifyState {
 }
 
 export function VerifyEmailPage() {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const { status } = useAuth()
   const location = useLocation()
   const email = (location.state as VerifyState | null)?.email

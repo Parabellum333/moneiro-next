@@ -30,7 +30,7 @@ import {
 const TOTAL_STEPS = 3
 
 export function OnboardingPage() {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
   const navigate = useNavigate()
   const updateProfile = useUpdateProfile()
   const uiLocale = i18n.language
@@ -233,7 +233,7 @@ function StepProfile({
   onChange: (v: string) => void
   error?: string
 }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
   return (
     <div className="flex flex-col gap-4">
       <StepHeader
@@ -274,7 +274,7 @@ function StepRegion(props: {
   onCurrency: (v: string) => void
   onTimezone: (v: string) => void
 }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
   const err = (key: string) =>
     props.errors[key] ? tk(t, props.errors[key]!) : undefined
 
@@ -345,7 +345,7 @@ function StepPreferences({
   }
   submitError?: string
 }) {
-  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
   const rows: { label: string; value: string }[] = [
     { label: t('onboarding:profile.displayName'), value: summary.displayName || '—' },
     { label: t('onboarding:region.country'), value: summary.country },

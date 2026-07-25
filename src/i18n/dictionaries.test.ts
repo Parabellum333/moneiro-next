@@ -1,107 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { ro } from './locales/ro'
-import { en } from './locales/en'
-import commonEn from './locales/en/common'
-import commonRo from './locales/ro/common'
-import navigationEn from './locales/en/navigation'
-import navigationRo from './locales/ro/navigation'
-import authEn from './locales/en/auth'
-import authRo from './locales/ro/auth'
-import onboardingEn from './locales/en/onboarding'
-import onboardingRo from './locales/ro/onboarding'
-import settingsEn from './locales/en/settings'
-import settingsRo from './locales/ro/settings'
-import errorsEn from './locales/en/errors'
-import errorsRo from './locales/ro/errors'
-import accessibilityEn from './locales/en/accessibility'
-import accessibilityRo from './locales/ro/accessibility'
-import moneyEn from './locales/en/money'
-import moneyRo from './locales/ro/money'
-import planningEn from './locales/en/planning'
-import planningRo from './locales/ro/planning'
-import debtsEn from './locales/en/debts'
-import debtsRo from './locales/ro/debts'
-import savingsEn from './locales/en/savings'
-import savingsRo from './locales/ro/savings'
 
-/** Recursively collects dotted key paths from a nested dictionary object. */
+/**
+ * Etapa 5A.1d — the legacy `translation` monolith is gone; every string now lives
+ * in a physical per-namespace file under locales/<lng>/<ns>.ts. This loads them all
+ * (no hand-maintained import list) and enforces, per namespace: exact EN/RO key
+ * parity, no duplicates, and non-empty terminals. EN is the canonical contract.
+ */
+const enModules = import.meta.glob('./locales/en/*.ts', { eager: true, import: 'default' }) as Record<string, unknown>
+const roModules = import.meta.glob('./locales/ro/*.ts', { eager: true, import: 'default' }) as Record<string, unknown>
+
+const nsOf = (path: string) => path.replace(/.*\//, '').replace(/\.ts$/, '')
+const enByNs = Object.fromEntries(Object.entries(enModules).map(([p, m]) => [nsOf(p), m]))
+const roByNs = Object.fromEntries(Object.entries(roModules).map(([p, m]) => [nsOf(p), m]))
+
 function keyPaths(obj: unknown, prefix = ''): string[] {
   if (obj === null || typeof obj !== 'object') return [prefix]
-  return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
-    keyPaths(v, prefix ? `${prefix}.${k}` : k),
-  )
+  return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) => keyPaths(v, prefix ? `${prefix}.${k}` : k))
 }
 function values(obj: unknown): string[] {
   if (obj === null || typeof obj !== 'object') return [String(obj)]
   return Object.values(obj as Record<string, unknown>).flatMap(values)
 }
 
-const NAMESPACES: Record<string, [unknown, unknown]> = {
-  common: [commonEn, commonRo],
-  navigation: [navigationEn, navigationRo],
-  auth: [authEn, authRo],
-  onboarding: [onboardingEn, onboardingRo],
-  settings: [settingsEn, settingsRo],
-  errors: [errorsEn, errorsRo],
-  accessibility: [accessibilityEn, accessibilityRo],
-  // Financial namespaces (Etapa 5A.1c) — split from the legacy monolith by domain.
-  money: [moneyEn, moneyRo],
-  planning: [planningEn, planningRo],
-  debts: [debtsEn, debtsRo],
-  savings: [savingsEn, savingsRo],
-}
+describe('i18n namespaces (physical, no legacy monolith) — parity per namespace', () => {
+  it('EN and RO expose exactly the same set of namespace files', () => {
+    expect(Object.keys(roByNs).sort()).toEqual(Object.keys(enByNs).sort())
+    // sanity: the full set migrated across 5A.1b–5A.1d is present
+    for (const ns of ['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings', 'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help', 'dev']) {
+      expect(Object.keys(enByNs), `missing namespace ${ns}`).toContain(ns)
+    }
+  })
 
-describe('i18n namespaces (5A.1b core + 5A.1c financial) — parity per namespace', () => {
-  for (const [ns, [nsEn, nsRo]] of Object.entries(NAMESPACES)) {
-    it(`${ns}: EN and RO have exactly the same keys, all non-empty`, () => {
-      const enKeys = keyPaths(nsEn).sort()
-      const roKeys = keyPaths(nsRo).sort()
-      expect(roKeys, `${ns} key mismatch`).toEqual(enKeys) // no missing, no extra
-      expect(new Set(enKeys).size).toBe(enKeys.length) // no duplicates
-      for (const v of values(nsEn)) expect(v.length).toBeGreaterThan(0)
-      for (const v of values(nsRo)) expect(v.length).toBeGreaterThan(0)
+  for (const ns of Object.keys(enByNs).sort()) {
+    it(`${ns}: EN and RO have exactly the same keys, all non-empty, no duplicates`, () => {
+      const enKeys = keyPaths(enByNs[ns]).sort()
+      const roKeys = keyPaths(roByNs[ns]).sort()
+      expect(roKeys, `${ns} key mismatch`).toEqual(enKeys)
+      expect(new Set(enKeys).size).toBe(enKeys.length)
+      for (const v of values(enByNs[ns])) expect(v.length).toBeGreaterThan(0)
+      for (const v of values(roByNs[ns])) expect(v.length).toBeGreaterThan(0)
     })
   }
 
-  it('EN and RO differ (real translations, not copies) for sample keys', () => {
-    expect(authEn.signIn.title).not.toBe(authRo.signIn.title)
-    expect(commonEn.save).not.toBe(commonRo.save)
-    expect(moneyEn.today.title).not.toBe(moneyRo.today.title)
-    expect(debtsEn.debt.title).not.toBe(debtsRo.debt.title)
-    expect(savingsEn.goal.title).not.toBe(savingsRo.goal.title)
-  })
-})
-
-describe('legacy `translation` namespace — controlled allowlist', () => {
-  // Roots that MAY still live in the legacy monolith (deferred to 5A.1d).
-  const ALLOWED_LEGACY_ROOTS = new Set([
-    'app', 'language', 'config', 'placeholders', 'help', 'reconciliation', 'receipts', 'dev',
-  ])
-  // Roots migrated to physical namespaces (5A.1b core + 5A.1c financial) —
-  // MUST NOT reappear in the legacy dictionary.
-  const MIGRATED_ROOTS = [
-    // 5A.1b
-    'common', 'nav', 'auth', 'onboarding', 'settings', 'errors', 'a11y', 'accessibility', 'navigation',
-    // 5A.1c
-    'household', 'today', 'categories', 'finance', 'fx', 'plans', 'planning',
-  ]
-
-  it('legacy still mirrors EN/RO for the deferred modules', () => {
-    expect(keyPaths(en).sort()).toEqual(keyPaths(ro).sort())
-  })
-
-  it('no migrated root remains in the legacy dictionary', () => {
-    for (const root of MIGRATED_ROOTS) {
-      expect(root in en, `migrated root '${root}' still in legacy EN`).toBe(false)
-      expect(root in ro, `migrated root '${root}' still in legacy RO`).toBe(false)
-    }
-  })
-
-  it('only approved roots remain in legacy (no unapproved new root)', () => {
-    for (const root of Object.keys(ro)) {
-      expect(ALLOWED_LEGACY_ROOTS.has(root), `unapproved legacy root '${root}'`).toBe(true)
-    }
-    // and the allowlist is exactly the 8 remaining roots
-    expect(Object.keys(ro).sort()).toEqual([...ALLOWED_LEGACY_ROOTS].sort())
+  it('EN and RO differ (real translations) for sample keys across namespaces', () => {
+    const val = (m: unknown, k: string) => (m as Record<string, string>)[k]
+    expect(val(enByNs.common, 'save')).not.toBe(val(roByNs.common, 'save'))
+    expect(val(enByNs.reconciliation, 'title')).not.toBe(val(roByNs.reconciliation, 'title'))
+    expect(val(enByNs.help, 'title')).not.toBe(val(roByNs.help, 'title'))
   })
 })

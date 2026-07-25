@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+
+/** A `t` bound to this page's namespaces — helpers receive it from the component. */
+type RecT = TFunction<['common', 'navigation', 'errors', 'accessibility', 'reconciliation']>
 import { ArrowLeft, CheckCircle2, RotateCcw, Scale } from 'lucide-react'
 import { Alert, Button, Card, Input, Skeleton } from '@/components/ui'
 import { useAccounts } from '@/features/finance/useFinance'
@@ -25,7 +28,7 @@ import { AdjustmentModal } from '../components/AdjustmentModal'
 
 export function ReconcilePage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const [params] = useSearchParams()
   const accounts = useAccounts()
   const reconciliations = useReconciliations()
@@ -57,7 +60,7 @@ export function ReconcilePage() {
   }, [current, matches.data, effects.data, lines.data])
 
   if (accounts.isLoading || reconciliations.isLoading) return <Skeleton className="h-64 w-full" />
-  if (!account) return <Alert tone="warning">{t('reconciliation.reconcile.none')}</Alert>
+  if (!account) return <Alert tone="warning">{t('reconciliation:reconcile.none')}</Alert>
 
   const finalize = async () => {
     if (!current) return
@@ -65,7 +68,7 @@ export function ReconcilePage() {
     try {
       await complete.mutateAsync(current.id)
     } catch {
-      setFinalizeError(t('reconciliation.reconcile.cannotFinalize'))
+      setFinalizeError(t('reconciliation:reconcile.cannotFinalize'))
     }
   }
 
@@ -76,12 +79,12 @@ export function ReconcilePage() {
         className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {t('reconciliation.actions.back')}
+        {t('reconciliation:actions.back')}
       </Link>
 
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('reconciliation.reconcile.title')}</h1>
-        <p className="text-sm text-ink-muted">{account.name} · {t('reconciliation.explain')}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('reconciliation:reconcile.title')}</h1>
+        <p className="text-sm text-ink-muted">{account.name} · {t('reconciliation:explain')}</p>
       </header>
 
       {current && summary ? (
@@ -103,22 +106,22 @@ export function ReconcilePage() {
               loading={complete.isPending}
               disabled={!summary.canComplete}
             >
-              {t('reconciliation.reconcile.finalize')}
+              {t('reconciliation:reconcile.finalize')}
             </Button>
             <Button variant="secondary" onClick={() => setAdjustOpen(true)}>
-              {t('reconciliation.reconcile.addAdjustment')}
+              {t('reconciliation:reconcile.addAdjustment')}
             </Button>
             {current.import_id && (
               <Link
                 to={`/app/money/statements/${current.import_id}`}
                 className="inline-flex min-h-touch items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                {t('reconciliation.commit.viewImport')}
+                {t('reconciliation:commit.viewImport')}
               </Link>
             )}
           </div>
 
-          {!summary.canComplete && <p className="text-xs text-ink-subtle">{t('reconciliation.reconcile.cannotFinalize')}</p>}
+          {!summary.canComplete && <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.cannotFinalize')}</p>}
 
           <AdjustmentModal
             open={adjustOpen}
@@ -140,17 +143,17 @@ export function ReconcilePage() {
       {!current && latestCompleted && (
         <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex flex-col">
-            <span className="text-sm font-medium text-ink">{t('reconciliation.reconcile.current')}</span>
+            <span className="text-sm font-medium text-ink">{t('reconciliation:reconcile.current')}</span>
             <span className="text-xs text-ink-muted">
               {formatDate(new Date(latestCompleted.completed_at ?? latestCompleted.created_at), i18n.language)} · {money(String(latestCompleted.statement_closing_balance))}
             </span>
           </div>
           <Button variant="secondary" leadingIcon={<RotateCcw className="h-5 w-5" aria-hidden="true" />} onClick={() => reopen.mutate(latestCompleted.id)} loading={reopen.isPending}>
-            {t('reconciliation.reconcile.reopen')}
+            {t('reconciliation:reconcile.reopen')}
           </Button>
         </Card>
       )}
-      {!current && latestCompleted && <p className="text-xs text-ink-subtle">{t('reconciliation.reconcile.reopenHint')}</p>}
+      {!current && latestCompleted && <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.reopenHint')}</p>}
 
       <HistorySection reconIds={new Set(accountRecons.map((r) => r.id))} audit={audit.data ?? []} />
     </div>
@@ -168,7 +171,7 @@ function SummaryCard({
   closing: string
   summary: ReconciliationResult
   money: (v: string) => string
-  t: TFunction
+  t: RecT
 }) {
   const balanced = summary.canComplete
   return (
@@ -176,30 +179,30 @@ function SummaryCard({
       <div className="flex items-center gap-2">
         <Scale className={'h-5 w-5 ' + (balanced ? 'text-positive' : 'text-ink-subtle')} aria-hidden="true" />
         <span className={'text-sm font-medium ' + (balanced ? 'text-positive' : 'text-ink-muted')}>
-          {balanced ? t('reconciliation.reconcile.balanced') : t('reconciliation.reconcile.notBalanced')}
+          {balanced ? t('reconciliation:reconcile.balanced') : t('reconciliation:reconcile.notBalanced')}
         </span>
       </div>
       <dl className="grid gap-2 text-sm">
-        <Row label={t('reconciliation.reconcile.opening')} value={money(opening)} />
-        <Row label={t('reconciliation.reconcile.movements')} value={money(summary.reconciledMovements)} />
-        <Row label={t('reconciliation.reconcile.calculated')} value={money(summary.calculatedClosingBalance)} strong />
-        <Row label={t('reconciliation.reconcile.closing')} value={money(closing)} />
+        <Row label={t('reconciliation:reconcile.opening')} value={money(opening)} />
+        <Row label={t('reconciliation:reconcile.movements')} value={money(summary.reconciledMovements)} />
+        <Row label={t('reconciliation:reconcile.calculated')} value={money(summary.calculatedClosingBalance)} strong />
+        <Row label={t('reconciliation:reconcile.closing')} value={money(closing)} />
         <Row
-          label={t('reconciliation.reconcile.difference')}
+          label={t('reconciliation:reconcile.difference')}
           value={money(summary.difference)}
           tone={summary.balanced ? 'positive' : 'danger'}
           strong
         />
       </dl>
       {Number(summary.pendingTotal) !== 0 && (
-        <p className="text-xs text-ink-muted">{t('reconciliation.reconcile.pending')}: {money(summary.pendingTotal)}</p>
+        <p className="text-xs text-ink-muted">{t('reconciliation:reconcile.pending')}: {money(summary.pendingTotal)}</p>
       )}
       <p className={'text-xs ' + (summary.unresolvedLineCount === 0 ? 'text-ink-subtle' : 'text-warning')}>
         {summary.unresolvedLineCount === 0
-          ? t('reconciliation.reconcile.resolvedAll')
-          : t('reconciliation.reconcile.unresolvedCount', { count: summary.unresolvedLineCount })}
+          ? t('reconciliation:reconcile.resolvedAll')
+          : t('reconciliation:reconcile.unresolvedCount', { count: summary.unresolvedLineCount })}
       </p>
-      <p className="text-xs text-ink-subtle">{t('reconciliation.reconcile.greenHint')}</p>
+      <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.greenHint')}</p>
     </Card>
   )
 }
@@ -215,18 +218,18 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
 }
 
 function HistorySection({ reconIds, audit }: { reconIds: Set<string>; audit: ReconciliationAuditRow[] }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const events = audit.filter((e) => e.reconciliation_id != null && reconIds.has(e.reconciliation_id))
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold text-ink">{t('reconciliation.history.title')}</h2>
+      <h2 className="text-lg font-semibold text-ink">{t('reconciliation:history.title')}</h2>
       {events.length === 0 ? (
-        <p className="text-sm text-ink-muted">{t('reconciliation.history.empty')}</p>
+        <p className="text-sm text-ink-muted">{t('reconciliation:history.empty')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {events.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-2 rounded-md bg-surface-muted p-2 text-sm">
-              <span className="text-ink">{t(`reconciliation.history.action.${e.action}` as 'reconciliation.history.action.created')}</span>
+              <span className="text-ink">{t(`reconciliation:history.action.${e.action}` as 'reconciliation:history.action.created')}</span>
               <span className="text-xs text-ink-muted">{formatDate(new Date(e.created_at), i18n.language)}</span>
             </li>
           ))}
@@ -264,7 +267,7 @@ function StartReconciliation({
   onCreate: (input: StartInput) => void
   creating: boolean
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const [opening, setOpening] = useState('')
   const [closing, setClosing] = useState('')
   const [periodStart, setPeriodStart] = useState('')
@@ -298,18 +301,18 @@ function StartReconciliation({
   return (
     <Card elevation="plain" className="flex flex-col gap-4 p-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-ink">{t('reconciliation.reconcile.manualTitle')}</h2>
-        <p className="text-xs text-ink-subtle">{t('reconciliation.reconcile.manualHint')}</p>
+        <h2 className="text-lg font-semibold text-ink">{t('reconciliation:reconcile.manualTitle')}</h2>
+        <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.manualHint')}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label={`${t('reconciliation.reconcile.openingBalance')} (${accountCurrency})`} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
-        <Input label={`${t('reconciliation.reconcile.closingBalance')} (${accountCurrency})`} inputMode="decimal" value={closing} onChange={(e) => setClosing(e.target.value)} />
-        <Input label={t('reconciliation.reconcile.periodStart')} type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
-        <Input label={t('reconciliation.reconcile.periodEnd')} type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+        <Input label={`${t('reconciliation:reconcile.openingBalance')} (${accountCurrency})`} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
+        <Input label={`${t('reconciliation:reconcile.closingBalance')} (${accountCurrency})`} inputMode="decimal" value={closing} onChange={(e) => setClosing(e.target.value)} />
+        <Input label={t('reconciliation:reconcile.periodStart')} type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
+        <Input label={t('reconciliation:reconcile.periodEnd')} type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
       </div>
-      <Input label={t('reconciliation.reconcile.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+      <Input label={t('reconciliation:reconcile.note')} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex justify-end">
-        <Button onClick={submit} loading={creating}>{t('reconciliation.reconcile.create')}</Button>
+        <Button onClick={submit} loading={creating}>{t('reconciliation:reconcile.create')}</Button>
       </div>
     </Card>
   )

@@ -14,7 +14,7 @@ interface Props {
 /** Payment history for one debt account: principal / interest / fee / total,
  *  with a reversible archive. */
 export function DebtPaymentHistory({ payments, currency }: Props) {
-  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const archive = useArchiveDebtPayment()
   const rows = payments.filter((p) => !p.is_archived)
   const money = (v: string, cur = currency) => formatMoney(v, cur, i18n.language)
