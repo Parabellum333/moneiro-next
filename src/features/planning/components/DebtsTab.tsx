@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CreditCard, Settings2, ArrowLeftRight, Plus, Receipt, FileText } from 'lucide-react'
-import { Alert, Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
+import { CreditCard, Settings2, ArrowLeftRight, Plus, Receipt, FileText, Archive } from 'lucide-react'
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
 import type { AccountView } from '@/features/finance/model'
 import type { DebtPaymentView } from '../model'
-import { useDebtPayments, useDebts } from '../usePlanning'
+import { useArchiveDebt, useDebtPayments, useDebts } from '../usePlanning'
 import { estimatePayoff, orderDebts } from '../debtPayoff'
 import { DebtFormModal } from './DebtFormModal'
 import { DebtPaymentModal } from './DebtPaymentModal'
@@ -32,6 +32,10 @@ export function DebtsTab() {
   const [configFor, setConfigFor] = useState<string | null>(null)
   const [payFor, setPayFor] = useState<{ account: AccountView; intent: PaymentIntent } | null>(null)
   const [chargeFor, setChargeFor] = useState<AccountView | null>(null)
+  const [archiveDebt, setArchiveDebt] = useState<string | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const archive = useArchiveDebt()
+  const { toast } = useToast()
 
   const liabilityAccounts = (accounts.data ?? []).filter((a) => a.is_liability && !a.is_archived)
   const debtByAccount = new Map(
@@ -100,6 +104,18 @@ export function DebtsTab() {
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => setConfigFor(account.id)}>
                         {debt ? t('debts:debt.edit') : t('debts:debt.configure')}
                       </Button>
+                      {/* Micro-etapa 5B.1 (F-05) — soft-archive the debt setup.
+                          The payment history, contract and schedule are kept. */}
+                      {debt && (
+                        <Button
+                          variant="ghost"
+                          leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
+                          onClick={() => setArchiveDebt(debt.id)}
+                          data-testid={`debt-archive-${debt.id}`}
+                        >
+                          {t('debts:debt.archive')}
+                        </Button>
+                      )}
                       {isCard ? (
                         <>
                           <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'card' })}>
@@ -176,6 +192,32 @@ export function DebtsTab() {
       {chargeFor && (
         <CardChargeModal open onClose={() => setChargeFor(null)} account={chargeFor} />
       )}
+
+      <ConfirmDialog
+        open={archiveDebt !== null}
+        onClose={() => {
+          setArchiveDebt(null)
+          setArchiveError(null)
+        }}
+        onConfirm={() => {
+          if (!archiveDebt) return
+          setArchiveError(null)
+          archive.mutate(archiveDebt, {
+            onSuccess: () => {
+              toast({ message: t('debts:debt.archived'), tone: 'positive' })
+              setArchiveDebt(null)
+            },
+            onError: () => setArchiveError(t('common:saveError')),
+          })
+        }}
+        title={t('debts:debt.archiveTitle')}
+        body={t('debts:debt.archiveConfirm')}
+        confirmLabel={t('debts:debt.archive')}
+        cancelLabel={t('common:cancel')}
+        closeLabel={t('common:close')}
+        pending={archive.isPending}
+        error={archiveError}
+      />
     </div>
   )
 }

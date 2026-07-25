@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp } from 'lucide-react'
-import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
+import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp, Archive } from 'lucide-react'
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, sumAmounts } from '@/features/finance/money'
-import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
+import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
   useArchiveSavingsInterest,
@@ -36,6 +36,12 @@ export function SavingsTab() {
   const [rateFor, setRateFor] = useState<{ account: AccountView; detail: SavingsDetailView } | null>(null)
   const [historyFor, setHistoryFor] = useState<AccountView | null>(null)
   const [archiveId, setArchiveId] = useState<string | null>(null)
+  // Micro-etapa 5B.1 (F-05) — archiving the savings PRODUCT (savings_details),
+  // distinct from archiving a single recorded interest event above.
+  const [archiveProduct, setArchiveProduct] = useState<string | null>(null)
+  const [productError, setProductError] = useState<string | null>(null)
+  const archiveSavings = useArchiveSavings()
+  const { toast } = useToast()
   const [transferFor, setTransferFor] = useState<TransferInitialValues | null>(null)
 
   const canWrite = role.data != null && role.data !== 'viewer'
@@ -146,6 +152,18 @@ export function SavingsTab() {
                         {t('savings:savings.configure')}
                       </Button>
                     )}
+                    {/* Soft-archives the savings setup; the recorded interest,
+                        rate history and contributions all stay. */}
+                    {canWrite && detail && (
+                      <Button
+                        variant="ghost"
+                        leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
+                        onClick={() => setArchiveProduct(detail.id)}
+                        data-testid={`savings-archive-${detail.id}`}
+                      >
+                        {t('savings:savings.archiveProduct')}
+                      </Button>
+                    )}
                   </div>
                 </Card>
               </li>
@@ -227,6 +245,32 @@ export function SavingsTab() {
           <Alert tone="warning">{t('savings:savings.archiveInterestConfirm')}</Alert>
         </Modal>
       )}
+
+      <ConfirmDialog
+        open={archiveProduct !== null}
+        onClose={() => {
+          setArchiveProduct(null)
+          setProductError(null)
+        }}
+        onConfirm={() => {
+          if (!archiveProduct) return
+          setProductError(null)
+          archiveSavings.mutate(archiveProduct, {
+            onSuccess: () => {
+              toast({ message: t('savings:savings.archivedProduct'), tone: 'positive' })
+              setArchiveProduct(null)
+            },
+            onError: () => setProductError(t('common:saveError')),
+          })
+        }}
+        title={t('savings:savings.archiveProductTitle')}
+        body={t('savings:savings.archiveProductConfirm')}
+        confirmLabel={t('savings:savings.archiveProduct')}
+        cancelLabel={t('common:cancel')}
+        closeLabel={t('common:close')}
+        pending={archiveSavings.isPending}
+        error={productError}
+      />
     </div>
   )
 }

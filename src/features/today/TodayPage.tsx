@@ -9,16 +9,14 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { TFunction } from 'i18next'
 import { Button, Card, Skeleton } from '@/components/ui'
-import { tk } from '@/i18n/tk'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useTransactions } from '@/features/finance/useFinance'
 import { SafeToSpendCard } from '@/features/planning/components/SafeToSpendCard'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { formatMoney, sumAmounts } from '@/features/finance/money'
-import { categoryLabel } from '@/features/finance/model'
-import type { AccountView, CategoryView } from '@/features/finance/model'
+import { TransactionList } from '@/features/finance/components/TransactionList'
+import type { AccountView } from '@/features/finance/model'
 import { useCategories } from '@/features/finance/useFinance'
 
 const ONBOARDING_TOTAL = 3
@@ -117,65 +115,17 @@ function Overview({
           <h2 className="text-lg font-semibold tracking-tight text-ink">
             {t('money:today.recentTitle')}
           </h2>
-          <Card elevation="plain" padded={false}>
-            <ul className="divide-y divide-border">
-              {recent.map((txn) => {
-                const category = categories.find((c) => c.id === txn.category_id)
-                return (
-                  <li
-                    key={txn.id}
-                    className="flex items-center justify-between gap-4 px-4 py-3"
-                  >
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-base text-ink">
-                        {txn.merchant ||
-                          txn.description ||
-                          labelForType(txn.type, t) ||
-                          '—'}
-                      </span>
-                      <span className="truncate text-sm text-ink-muted">
-                        {categoryText(category, t)}
-                        {categoryText(category, t) ? ' · ' : ''}
-                        {txn.occurred_at}
-                      </span>
-                    </div>
-                    <span className={amountClass(txn.type)}>
-                      {sign(txn.type)}
-                      {formatMoney(txn.amount, txn.currency, i18n.language)}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </Card>
+          {/* Micro-etapa 5B.1 — each row can now be corrected or archived. */}
+          <TransactionList
+            transactions={recent}
+            accounts={accounts}
+            categories={categories}
+            language={i18n.language}
+          />
         </section>
       )}
     </div>
   )
-}
-
-function categoryText(category: CategoryView | undefined, t: TFunction): string {
-  if (!category) return ''
-  return categoryLabel(category, (k) => tk(t, k))
-}
-
-function labelForType(type: string, t: TFunction): string {
-  if (type === 'income') return tk(t, 'money:txn.income')
-  if (type === 'expense') return tk(t, 'money:txn.expense')
-  if (type === 'transfer') return tk(t, 'money:transfer.title')
-  return ''
-}
-
-function sign(type: string): string {
-  if (type === 'income') return '+'
-  if (type === 'expense') return '−'
-  return ''
-}
-
-function amountClass(type: string): string {
-  if (type === 'income') return 'shrink-0 text-base font-semibold text-positive'
-  if (type === 'expense') return 'shrink-0 text-base font-semibold text-ink'
-  return 'shrink-0 text-base font-semibold text-ink-muted'
 }
 
 /** Unchanged honest onboarding for a brand-new user (no data yet). */

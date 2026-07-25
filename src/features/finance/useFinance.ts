@@ -32,8 +32,15 @@ import {
   createIncomeOrExpense,
   createTransfer,
   listTransactions,
+  updateIncomeOrExpense,
+  updateTransfer,
 } from './transactionsService'
-import type { IncomeExpenseInput, TransferInput } from './transactionsService'
+import type {
+  IncomeExpenseEdit,
+  IncomeExpenseInput,
+  TransferEdit,
+  TransferInput,
+} from './transactionsService'
 import type { CategoryKind } from './model'
 
 export function useHousehold() {
@@ -232,6 +239,27 @@ export function useCreateTransfer() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: (input: TransferInput) => createTransfer(household.data!, input),
+    onSuccess: invalidate,
+  })
+}
+
+/** Micro-etapa 5B.1 — edits an existing income/expense (F-01). Same invalidation
+ *  fan-out as every other write, so balances, budgets and safe-to-spend refresh
+ *  from the database rather than being patched client-side. */
+export function useUpdateIncomeExpense() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: IncomeExpenseEdit }) =>
+      updateIncomeOrExpense(id, input),
+    onSuccess: invalidate,
+  })
+}
+
+/** Edits a transfer — one row, both legs, one statement (F-01). */
+export function useUpdateTransfer() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: TransferEdit }) => updateTransfer(id, input),
     onSuccess: invalidate,
   })
 }

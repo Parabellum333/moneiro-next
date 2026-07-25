@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
-import type { TransactionInsert } from '@/lib/supabase/database.types'
+import type { TransactionInsert, TransactionUpdate } from '@/lib/supabase/database.types'
 import type {
   TransactionStatus,
   TransactionType,
@@ -13,6 +13,9 @@ import type {
  */
 function asInsert(row: Record<string, unknown>): TransactionInsert {
   return row as unknown as TransactionInsert
+}
+function asUpdate(row: Record<string, unknown>): TransactionUpdate {
+  return row as unknown as TransactionUpdate
 }
 
 const MONEY_SELECT =
@@ -155,6 +158,81 @@ export async function createTransfer(
   if (error) throw error
 }
 
+/**
+ * Micro-etapa 5B.1 — edits an income/expense in place.
+ *
+ * The currency is NEVER sent: `(account_id, currency) → accounts(id, currency)`
+ * forces the pair to move together, and a stored base-conversion rate belongs to
+ * one specific currency. The form therefore only offers accounts in the
+ * transaction's own currency, and the currency column stays exactly as it was.
+ *
+ * The derived columns (`base_currency`, `base_amount`, `transfer_exchange_rate`)
+ * are recomputed by the `set_transaction_rates` trigger on UPDATE, and the FX
+ * provenance columns are left untouched so a recorded rate keeps its snapshot —
+ * no monetary value is ever computed in JavaScript.
+ */
+export interface IncomeExpenseEdit {
+  type: Extract<TransactionType, 'income' | 'expense'>
+  accountId: string
+  amount: string
+  categoryId: string | null
+  merchant: string | null
+  description: string | null
+  occurredAt: string
+}
+
+export async function updateIncomeOrExpense(id: string, input: IncomeExpenseEdit): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('transactions')
+    .update(
+      asUpdate({
+        type: input.type,
+        account_id: input.accountId,
+        category_id: input.categoryId,
+        amount: input.amount,
+        merchant: input.merchant,
+        description: input.description,
+        occurred_at: input.occurredAt,
+      }),
+    )
+    .eq('id', id)
+  if (error) throw error
+}
+
+/**
+ * Edits a transfer. Both legs live in a single row, so one statement updates
+ * them together — the two sides can never be saved apart. Currencies are not
+ * sent, for the same reason as above (each account keeps its own).
+ */
+export interface TransferEdit {
+  fromAccountId: string
+  toAccountId: string
+  fromAmount: string
+  toAmount: string
+  description: string | null
+  occurredAt: string
+}
+
+export async function updateTransfer(id: string, input: TransferEdit): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('transactions')
+    .update(
+      asUpdate({
+        account_id: input.fromAccountId,
+        amount: input.fromAmount,
+        to_account_id: input.toAccountId,
+        to_amount: input.toAmount,
+        description: input.description,
+        occurred_at: input.occurredAt,
+      }),
+    )
+    .eq('id', id)
+  if (error) throw error
+}
+
+/** Soft archive — the row is kept for audit and history; nothing is deleted.
+ *  The database refuses it for a reconciled transaction or one owned by a
+ *  receipt / debt payment / interest event / paid bill. */
 export async function archiveTransaction(id: string): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('transactions')

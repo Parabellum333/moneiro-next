@@ -29,6 +29,7 @@ const named = <T extends Record<string, unknown>, K extends keyof T>(
 ) => lazy(() => loader().then((m) => ({ default: m[name] as ComponentType })))
 
 const FxConverterPage = named(() => import('@/features/fx/pages/FxConverterPage'), 'FxConverterPage')
+const CategoriesPage = named(() => import('@/features/money/CategoriesPage'), 'CategoriesPage')
 const StatementsListPage = named(() => import('@/features/reconciliation/pages/StatementsListPage'), 'StatementsListPage')
 const StatementImportPage = named(() => import('@/features/reconciliation/pages/StatementImportPage'), 'StatementImportPage')
 const StatementImportDetailPage = named(() => import('@/features/reconciliation/pages/StatementImportDetailPage'), 'StatementImportDetailPage')
@@ -51,6 +52,7 @@ const appChildren: RouteObject[] = [
   { path: 'today', element: <TodayPage /> },
   { path: 'money', element: <MoneyPage /> },
   { path: 'money/converter', element: <FxConverterPage /> },
+  { path: 'money/categories', element: <CategoriesPage /> },
   { path: 'money/statements', element: <StatementsListPage /> },
   { path: 'money/statements/import', element: <StatementImportPage /> },
   { path: 'money/statements/:importId', element: <StatementImportDetailPage /> },
@@ -285,6 +287,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   routes.push({ path: '/dev/reports', element: gate(<ReportsPageHarness />) })
   routes.push({ path: '/dev/ai', element: gate(<AiPageHarness />) })
   routes.push({ path: '/dev/help', element: gate(<HelpPageHarness />) })
+
+  // Micro-etapa 5B.1 — the transaction edit/archive controls, driven without auth.
+  const TransactionEditHarness = named(
+    () => import('@/features/dev/TransactionEditHarness'),
+    'TransactionEditHarness',
+  )
+  routes.push({ path: '/dev/transaction-edit', element: gate(<TransactionEditHarness />) })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

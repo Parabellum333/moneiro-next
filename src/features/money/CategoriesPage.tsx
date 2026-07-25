@@ -1,0 +1,234 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { ArrowLeft, Plus } from 'lucide-react'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  Input,
+  Select,
+  Skeleton,
+  useToast,
+} from '@/components/ui'
+import { Archive, Tag } from 'lucide-react'
+import { tk } from '@/i18n/tk'
+import { useArchiveCategory, useCategories, useCreateCategory } from '@/features/finance/useFinance'
+import { categoryLabel, isSystemCategory } from '@/features/finance/model'
+import type { CategoryKind, CategoryView } from '@/features/finance/model'
+import { errorKeyFor } from '@/features/finance/writeErrors'
+
+/**
+ * Micro-etapa 5B.1 (F-02) — the category manager.
+ *
+ * Two clearly separated groups: the categories Moneiro seeds (translated from a
+ * stable key, read-only — the database refuses renaming or archiving them) and
+ * the household's own. A custom category can be added and soft-archived;
+ * archiving only stops it being offered for new entries, and every transaction
+ * that already uses it keeps both the link and a readable label.
+ */
+export function CategoriesPage() {
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { toast } = useToast()
+  const categories = useCategories()
+  const create = useCreateCategory()
+  const archive = useArchiveCategory()
+
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<CategoryKind>('expense')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
+  const [archiving, setArchiving] = useState<CategoryView | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+
+  const all = useMemo(() => categories.data ?? [], [categories.data])
+  const system = all.filter((c) => isSystemCategory(c))
+  const custom = all.filter((c) => !isSystemCategory(c))
+  const visibleCustom = showArchived ? custom : custom.filter((c) => !c.is_archived)
+  const hasArchived = custom.some((c) => c.is_archived)
+
+  const submit = () => {
+    const trimmed = name.trim()
+    if (trimmed === '') {
+      setFormError('money:categoryManager.nameRequired')
+      return
+    }
+    // Same-name check against what is already loaded; the database's unique
+    // index is the real authority and its 23505 is translated below.
+    const clash = custom.some(
+      (c) => (c.name ?? '').trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
+    )
+    if (clash) {
+      setFormError('money:categoryManager.duplicate')
+      return
+    }
+    setFormError(null)
+    create.mutate(
+      { name: trimmed, kind },
+      {
+        onSuccess: () => {
+          setName('')
+          toast({ message: t('money:categoryManager.created'), tone: 'positive' })
+        },
+        onError: (e) => setFormError(errorKeyFor(e, 'money:categoryManager.duplicate')),
+      },
+    )
+  }
+
+  const confirmArchive = () => {
+    if (!archiving) return
+    setArchiveError(null)
+    archive.mutate(archiving.id, {
+      onSuccess: () => {
+        toast({ message: t('money:categoryManager.archived'), tone: 'positive' })
+        setArchiving(null)
+      },
+      onError: (e) => setArchiveError(errorKeyFor(e)),
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link
+        to="/app/money"
+        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
+        {t('money:categoryManager.back')}
+      </Link>
+
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          {t('money:categoryManager.title')}
+        </h1>
+        <p className="text-sm text-ink-muted">{t('money:categoryManager.subtitle')}</p>
+      </header>
+
+      <Card className="flex flex-col gap-4">
+        <CardHeader title={t('money:categoryManager.add')} />
+        {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+          <Input
+            label={t('money:categoryManager.name')}
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            data-testid="category-name"
+          />
+          <Select
+            label={t('money:categoryManager.kind')}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as CategoryKind)}
+            options={[
+              { value: 'expense', label: t('money:txn.expense') },
+              { value: 'income', label: t('money:txn.income') },
+            ]}
+            data-testid="category-kind"
+          />
+          <Button
+            leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
+            onClick={submit}
+            loading={create.isPending}
+            disabled={create.isPending}
+            data-testid="category-create"
+          >
+            {t('money:categoryManager.create')}
+          </Button>
+        </div>
+      </Card>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">
+            {t('money:categoryManager.yours')}
+          </h2>
+          {hasArchived && (
+            <Button variant="ghost" onClick={() => setShowArchived((v) => !v)}>
+              {showArchived
+                ? t('money:categoryManager.hideArchived')
+                : t('money:categoryManager.showArchived')}
+            </Button>
+          )}
+        </div>
+
+        {categories.isLoading ? (
+          <Skeleton className="h-24 w-full" />
+        ) : visibleCustom.length === 0 ? (
+          <EmptyState
+            icon={Tag}
+            title={t('money:categoryManager.empty')}
+            description={t('money:categoryManager.emptyBody')}
+          />
+        ) : (
+          <Card elevation="plain" padded={false}>
+            <ul className="divide-y divide-border">
+              {visibleCustom.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-base text-ink">{c.name}</span>
+                    <Badge tone="neutral">
+                      {c.kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
+                    </Badge>
+                    {c.is_archived && (
+                      <Badge tone="warning">{t('money:categoryManager.archivedBadge')}</Badge>
+                    )}
+                  </div>
+                  {!c.is_archived && (
+                    <IconButton
+                      label={t('money:categoryManager.archive')}
+                      icon={<Archive className="h-5 w-5" />}
+                      onClick={() => setArchiving(c)}
+                      data-testid={`category-archive-${c.id}`}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold tracking-tight text-ink">
+          {t('money:categoryManager.system')}
+        </h2>
+        <p className="text-sm text-ink-subtle">{t('money:categoryManager.systemHint')}</p>
+        <Card elevation="plain" padded={false}>
+          <ul className="divide-y divide-border">
+            {system.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="truncate text-base text-ink">
+                  {categoryLabel(c, (k) => tk(t, k))}
+                </span>
+                <Badge tone="neutral">
+                  {c.kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
+
+      <ConfirmDialog
+        open={archiving !== null}
+        onClose={() => {
+          setArchiving(null)
+          setArchiveError(null)
+        }}
+        onConfirm={confirmArchive}
+        title={t('money:categoryManager.archiveTitle')}
+        body={t('money:categoryManager.archiveConfirm')}
+        confirmLabel={t('money:categoryManager.archive')}
+        cancelLabel={t('common:cancel')}
+        closeLabel={t('common:close')}
+        pending={archive.isPending}
+        error={archiveError ? tk(t, archiveError) : null}
+      />
+    </div>
+  )
+}

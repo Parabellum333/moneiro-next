@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Archive, Pencil } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import { Card, ConfirmDialog, IconButton, useToast } from '@/components/ui'
+import { tk } from '@/i18n/tk'
+import { formatMoney } from '../money'
+import { categoryLabel } from '../model'
+import type { AccountView, CategoryView, TransactionView } from '../model'
+import { useArchiveTransaction } from '../useFinance'
+import { errorKeyFor } from '../writeErrors'
+import { TransactionFormModal } from './TransactionFormModal'
+import { TransferFormModal } from './TransferFormModal'
+
+/**
+ * Micro-etapa 5B.1 (F-01) — the transaction list with per-row Edit and Archive.
+ *
+ * Archiving is a SOFT archive: the row is kept for history and audit, it simply
+ * stops counting. The database is the authority on what may be changed — a
+ * completed reconciliation, or a transaction owned by a receipt, a debt
+ * payment, an interest event or a paid bill, is refused there — so this list
+ * never pre-judges: it attempts the write and translates the refusal.
+ */
+interface Props {
+  transactions: TransactionView[]
+  accounts: AccountView[]
+  categories: CategoryView[]
+  language: string
+}
+
+export function TransactionList({ transactions, accounts, categories, language }: Props) {
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { toast } = useToast()
+  const archive = useArchiveTransaction()
+  const [editing, setEditing] = useState<TransactionView | null>(null)
+  const [archiving, setArchiving] = useState<TransactionView | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+
+  const closeArchive = () => {
+    setArchiving(null)
+    setArchiveError(null)
+  }
+
+  const confirmArchive = () => {
+    if (!archiving) return
+    setArchiveError(null)
+    archive.mutate(archiving.id, {
+      onSuccess: () => {
+        toast({ message: t('money:txn.archived'), tone: 'positive' })
+        closeArchive()
+      },
+      onError: (e) => setArchiveError(errorKeyFor(e)),
+    })
+  }
+
+  return (
+    <>
+      <Card elevation="plain" padded={false}>
+        <ul className="divide-y divide-border">
+          {transactions.map((txn) => {
+            const category = categories.find((c) => c.id === txn.category_id)
+            return (
+              <li key={txn.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-base text-ink">
+                    {txn.merchant || txn.description || labelForType(txn.type, t) || '—'}
+                  </span>
+                  <span className="truncate text-sm text-ink-muted">
+                    {category ? `${categoryLabel(category, (k) => tk(t, k))} · ` : ''}
+                    {txn.occurred_at}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className={amountClass(txn.type)}>
+                    {sign(txn.type)}
+                    {formatMoney(txn.amount, txn.currency, language)}
+                  </span>
+                  <div className="flex items-center" role="group" aria-label={t('money:txn.actions')}>
+                    <IconButton
+                      label={t('money:txn.edit')}
+                      icon={<Pencil className="h-5 w-5" />}
+                      onClick={() => setEditing(txn)}
+                      data-testid={`txn-edit-${txn.id}`}
+                    />
+                    <IconButton
+                      label={t('money:txn.archive')}
+                      icon={<Archive className="h-5 w-5" />}
+                      onClick={() => setArchiving(txn)}
+                      data-testid={`txn-archive-${txn.id}`}
+                    />
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
+
+      {/* Income/expense and transfers each reuse their own form in edit mode, so
+          a transfer's two legs are always saved together. */}
+      {editing && editing.type !== 'transfer' && (
+        <TransactionFormModal
+          open
+          onClose={() => setEditing(null)}
+          accounts={accounts}
+          categories={categories}
+          txn={editing}
+        />
+      )}
+      {editing && editing.type === 'transfer' && (
+        <TransferFormModal open onClose={() => setEditing(null)} accounts={accounts} txn={editing} />
+      )}
+
+      <ConfirmDialog
+        open={archiving !== null}
+        onClose={closeArchive}
+        onConfirm={confirmArchive}
+        title={t('money:txn.archiveTitle')}
+        body={t('money:txn.archiveConfirm')}
+        confirmLabel={t('money:txn.archive')}
+        cancelLabel={t('common:cancel')}
+        closeLabel={t('common:close')}
+        pending={archive.isPending}
+        error={archiveError ? tk(t, archiveError) : null}
+      />
+    </>
+  )
+}
+
+function labelForType(type: string, t: TFunction): string {
+  if (type === 'income') return tk(t, 'money:txn.income')
+  if (type === 'expense') return tk(t, 'money:txn.expense')
+  if (type === 'transfer') return tk(t, 'money:transfer.title')
+  return ''
+}
+
+function sign(type: string): string {
+  if (type === 'income') return '+'
+  if (type === 'expense') return '−'
+  return ''
+}
+
+function amountClass(type: string): string {
+  if (type === 'income') return 'shrink-0 text-base font-semibold text-positive'
+  if (type === 'expense') return 'shrink-0 text-base font-semibold text-ink'
+  return 'shrink-0 text-base font-semibold text-ink-muted'
+}

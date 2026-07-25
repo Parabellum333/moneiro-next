@@ -2,6 +2,10 @@
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
   debt: {
+    archive: 'Arhivează datoria',
+    archiveTitle: 'Arhivezi această datorie?',
+    archiveConfirm: 'Nu mai apare între datoriile active și nu mai intră în planurile de rambursare. Istoricul plăților, contractul și graficul se păstrează.',
+    archived: 'Datorie arhivată.',
     assumptionFixedPayment: 'Estimare cu o plată lunară fixă, fără cheltuieli noi pe cont.',
     assumptionNotAdvice: 'Estimare orientativă, nu consultanță financiară.',
     title: 'Datorii',

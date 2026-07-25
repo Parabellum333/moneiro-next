@@ -7,8 +7,9 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
-import type { AccountView } from '../model'
-import { useCreateTransfer } from '../useFinance'
+import type { AccountView, TransactionView } from '../model'
+import { useCreateTransfer, useUpdateTransfer } from '../useFinance'
+import { errorKeyFor } from '../writeErrors'
 
 const schema = z
   .object({
@@ -48,14 +49,27 @@ interface Props {
   defaultToAccountId?: string
   /** Fuller prefill (source, destination, amount, date). */
   initialValues?: TransferInitialValues
+  /** Present ⇒ the modal edits that transfer instead of creating one (F-01). */
+  txn?: TransactionView | null
 }
 
-export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues }: Props) {
+/**
+ * Records a transfer, or edits one when `txn` is given.
+ *
+ * A transfer is a SINGLE row holding both legs, so an edit saves both sides in
+ * one statement — they can never drift apart. As with income/expense, the two
+ * currencies are fixed on edit (the composite FKs tie each account to its
+ * currency), so each side is chosen among accounts in its own currency.
+ */
+export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues, txn = null }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const createTransfer = useCreateTransfer()
+  const updateTransferMutation = useUpdateTransfer()
+  const editing = txn != null
+  const [failure, setFailure] = useState<string | null>(null)
 
-  const preTo = initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''
-  const preFrom = initialValues?.fromAccountId ?? accounts.find((a) => a.id !== preTo)?.id ?? ''
+  const preTo = txn?.to_account_id ?? initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''
+  const preFrom = txn?.account_id ?? initialValues?.fromAccountId ?? accounts.find((a) => a.id !== preTo)?.id ?? ''
 
   const {
     register,
@@ -69,10 +83,10 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     values: {
       fromAccountId: preFrom,
       toAccountId: preTo,
-      fromAmount: initialValues?.fromAmount ?? '',
-      toAmount: '',
-      occurredAt: initialValues?.occurredAt ?? today(),
-      description: initialValues?.description ?? '',
+      fromAmount: txn?.amount ?? initialValues?.fromAmount ?? '',
+      toAmount: txn?.to_amount ?? '',
+      occurredAt: txn?.occurred_at ?? initialValues?.occurredAt ?? today(),
+      description: txn?.description ?? initialValues?.description ?? '',
     },
   })
 
@@ -86,12 +100,17 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
   const crossCurrency =
     fromAccount && toAccount && fromAccount.currency !== toAccount.currency
 
-  const accountOptions = accounts.map((a) => ({
-    value: a.id,
-    label: `${a.name} · ${a.currency}`,
-  }))
+  const optionsFor = (currency: string | null | undefined) =>
+    (currency ? accounts.filter((a) => a.currency === currency) : accounts).map((a) => ({
+      value: a.id,
+      label: `${a.name} · ${a.currency}`,
+    }))
+  // On edit each leg keeps its own currency (composite FK account_id+currency).
+  const accountOptions = optionsFor(editing ? txn.currency : null)
+  const toAccountOptions = optionsFor(editing ? txn.to_currency : null)
 
   const onSubmit = handleSubmit(async (values) => {
+    setFailure(null)
     const parsed = schema.parse(values)
     const from = accounts.find((a) => a.id === parsed.fromAccountId)
     const to = accounts.find((a) => a.id === parsed.toAccountId)
@@ -101,6 +120,29 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     const toAmount = same ? parsed.fromAmount : normalizeAmountInput(parsed.toAmount)
     if (!same && !isPositiveAmount(toAmount)) {
       setError('toAmount', { message: 'money:validation.amountInvalid' })
+      return
+    }
+
+    if (editing) {
+      try {
+        // One statement, both legs — the destination can never be saved alone.
+        await updateTransferMutation.mutateAsync({
+          id: txn.id,
+          input: {
+            fromAccountId: from.id,
+            toAccountId: to.id,
+            fromAmount: parsed.fromAmount,
+            toAmount,
+            description: parsed.description || null,
+            occurredAt: parsed.occurredAt,
+          },
+        })
+      } catch (e) {
+        setFailure(errorKeyFor(e))
+        return
+      }
+      reset()
+      onClose()
       return
     }
 
@@ -138,19 +180,20 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
   })
 
   const disabled = accounts.length < 2
+  const pending = isSubmitting || createTransfer.isPending || updateTransferMutation.isPending
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={t('money:transfer.title')}
+      title={editing ? t('money:txn.editTransfer') : t('money:transfer.title')}
       closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('common:cancel')}
           </Button>
-          <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>
+          <Button onClick={onSubmit} loading={pending} disabled={disabled || pending}>
             {t('common:save')}
           </Button>
         </>
@@ -160,7 +203,8 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
         <Alert tone="info">{t('money:transfer.needTwo')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {createTransfer.isError && (
+          {failure && <Alert tone="danger">{tk(t, failure)}</Alert>}
+          {!failure && (createTransfer.isError || updateTransferMutation.isError) && (
             <Alert tone="danger">{t('common:saveError')}</Alert>
           )}
           <Select
@@ -173,12 +217,17 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
           />
           <Select
             label={t('money:transfer.to')}
-            options={accountOptions}
+            options={toAccountOptions}
             error={
               errors.toAccountId ? tk(t, errors.toAccountId.message ?? '') : undefined
             }
             {...register('toAccountId')}
           />
+          {editing && (
+            <p className="text-xs text-ink-subtle">
+              {t('money:txn.sameCurrencyOnly', { currency: `${txn.currency} → ${txn.to_currency ?? txn.currency}` })}
+            </p>
+          )}
           <Input
             label={crossCurrency ? t('money:transfer.fromAmount') : t('money:transfer.amount')}
             inputMode="decimal"

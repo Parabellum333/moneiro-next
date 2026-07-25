@@ -134,6 +134,10 @@ export default {
     },
   },
   savings: {
+    archiveProduct: 'Archive savings',
+    archiveProductTitle: 'Archive this savings product?',
+    archiveProductConfirm: 'It stops appearing among your active savings and stops counting towards projections. The recorded interest, rate history and contributions are all kept.',
+    archivedProduct: 'Savings archived.',
     title: 'Savings & deposits',
     add: 'Add',
     addAccount: 'Add a savings account',

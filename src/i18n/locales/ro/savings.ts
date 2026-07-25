@@ -134,6 +134,10 @@ export default {
     },
   },
   savings: {
+    archiveProduct: 'Arhivează economia',
+    archiveProductTitle: 'Arhivezi acest produs de economii?',
+    archiveProductConfirm: 'Nu mai apare între economiile active și nu mai intră în proiecții. Dobânda înregistrată, istoricul ratelor și contribuțiile se păstrează.',
+    archivedProduct: 'Economie arhivată.',
     title: 'Economii și depozite',
     add: 'Adaugă',
     addAccount: 'Adaugă un cont de economii',

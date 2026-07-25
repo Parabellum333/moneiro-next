@@ -168,3 +168,12 @@ export function categoryLabel(
   if (category.key) return translate(`money:categories.${category.key}`)
   return category.name ?? ''
 }
+
+/**
+ * A SYSTEM category is one Moneiro seeded: it carries a stable translated `key`
+ * (or the default flag). The user may neither rename nor archive it — the
+ * database enforces that, and the UI shows it read-only (Micro-etapa 5B.1).
+ */
+export function isSystemCategory(category: Pick<CategoryView, 'key' | 'is_default'>): boolean {
+  return category.key !== null || category.is_default
+}

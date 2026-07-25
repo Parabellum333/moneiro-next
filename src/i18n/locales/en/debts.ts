@@ -2,6 +2,10 @@
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
   debt: {
+    archive: 'Archive debt',
+    archiveTitle: 'Archive this debt?',
+    archiveConfirm: 'It stops appearing among your active debts and stops counting towards payoff plans. The payment history, contract and schedule are all kept.',
+    archived: 'Debt archived.',
     assumptionFixedPayment: 'Estimated with a fixed monthly payment and no new charges on the account.',
     assumptionNotAdvice: 'An estimate for guidance, not financial advice.',
     title: 'Debts',
