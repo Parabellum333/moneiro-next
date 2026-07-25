@@ -55,10 +55,10 @@ export function AdjustmentModal({ open, onClose, reconciliationId, suggestedAmou
       open={open}
       onClose={onClose}
       title={t('reconciliation.adjustment.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
           <Button onClick={submit} loading={create.isPending}>{t('reconciliation.adjustment.confirm')}</Button>
         </>
       }

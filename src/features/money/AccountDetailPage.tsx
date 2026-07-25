@@ -82,7 +82,7 @@ export function AccountDetailPage() {
             leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
             onClick={() => setEditOpen(true)}
           >
-            {t('common.edit')}
+            {t('common:edit')}
           </Button>
           {!account.is_archived && (
             <Button

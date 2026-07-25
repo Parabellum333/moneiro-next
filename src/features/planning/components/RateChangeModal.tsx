@@ -102,7 +102,7 @@ export function RateChangeModal({
     } catch (e) {
       submitting.current = false
       setBusy(false)
-      setError(isDuplicateError(e) ? 'planning.contract.rateChange.errDuplicate' : 'settings.saveError')
+      setError(isDuplicateError(e) ? 'planning.contract.rateChange.errDuplicate' : 'common:saveError')
     }
   }
 
@@ -116,11 +116,11 @@ export function RateChangeModal({
       open={open}
       onClose={close}
       title={t('planning.contract.rateChange.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={close} disabled={busy}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={busy}>
             {t('planning.contract.rateChange.add')}

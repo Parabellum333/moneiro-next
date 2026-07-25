@@ -14,7 +14,7 @@ import type { ResetPasswordValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function ResetPasswordPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
   const { status } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
@@ -43,36 +43,36 @@ export function ResetPasswordPage() {
   if (status === 'unauthenticated') {
     return (
       <AuthLayout
-        title={t('auth.reset.title')}
+        title={t('auth:reset.title')}
         footer={
           <Link
             to="/auth/forgot-password"
             className="font-medium text-primary hover:underline"
           >
-            {t('auth.reset.requestNew')}
+            {t('auth:reset.requestNew')}
           </Link>
         }
       >
-        <Alert tone="warning" title={t('auth.reset.expiredTitle')}>
-          {t('auth.reset.expiredBody')}
+        <Alert tone="warning" title={t('auth:reset.expiredTitle')}>
+          {t('auth:reset.expiredBody')}
         </Alert>
       </AuthLayout>
     )
   }
 
   return (
-    <AuthLayout title={t('auth.reset.title')} subtitle={t('auth.reset.subtitle')}>
+    <AuthLayout title={t('auth:reset.title')} subtitle={t('auth:reset.subtitle')}>
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
         <PasswordInput
-          label={t('auth.fields.newPassword')}
+          label={t('auth:fields.newPassword')}
           autoComplete="new-password"
           autoFocus
           error={errors.password ? tk(t, errors.password.message ?? '') : undefined}
           {...register('password')}
         />
         <PasswordInput
-          label={t('auth.fields.confirmPassword')}
+          label={t('auth:fields.confirmPassword')}
           autoComplete="new-password"
           error={
             errors.confirmPassword
@@ -82,7 +82,7 @@ export function ResetPasswordPage() {
           {...register('confirmPassword')}
         />
         <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
-          {t('auth.reset.submit')}
+          {t('auth:reset.submit')}
         </Button>
       </form>
     </AuthLayout>

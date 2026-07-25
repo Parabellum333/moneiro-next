@@ -156,7 +156,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
       open={open}
       onClose={onClose}
       title={goal ? t('planning.goal.editTitle') : t('planning.goal.createTitle')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
@@ -171,7 +171,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
             {step < STEPS.length - 1 ? (
               <Button onClick={() => setStep((s) => s + 1)}>{t('finance.wizard.next')}</Button>
             ) : (
-              <Button onClick={() => void submit()} loading={pending}>{t('common.save')}</Button>
+              <Button onClick={() => void submit()} loading={pending}>{t('common:save')}</Button>
             )}
           </div>
         </div>
@@ -179,7 +179,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
     >
       <div className="flex flex-col gap-4">
         {(error || save.isError || reserve.isError) && (
-          <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>
+          <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
 
         {STEPS[step] === 'goal' && (

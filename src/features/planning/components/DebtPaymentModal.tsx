@@ -161,11 +161,11 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
       open={open}
       onClose={onClose}
       title={title}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={record.isPending}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={record.isPending} disabled={!source}>
             {t('planning.debtPay.confirm')}
@@ -175,7 +175,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
     >
       <div className="flex flex-col gap-4">
         {(error || record.isError) && (
-          <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>
+          <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
         {sources.length === 0 && (
           <Alert tone="warning">{t('planning.debtPay.noSource')}</Alert>
@@ -194,7 +194,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
           }))}
           value={sourceId}
           onChange={(e) => setSourceId(e.target.value)}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          placeholder={t('common:selectPlaceholder')}
         />
 
         {cardMode ? (

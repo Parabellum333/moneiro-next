@@ -125,14 +125,14 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
       open={open}
       onClose={onClose}
       title={kind === 'income' ? t('finance.txn.income') : t('finance.txn.expense')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>
-            {t('common.save')}
+            {t('common:save')}
           </Button>
         </>
       }
@@ -141,7 +141,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
         <Alert tone="info">{t('finance.txn.needAccount')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {createTxn.isError && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+          {createTxn.isError && <Alert tone="danger">{t('common:saveError')}</Alert>}
 
           <div
             role="tablist"

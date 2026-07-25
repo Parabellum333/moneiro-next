@@ -30,7 +30,7 @@ export function AppShell() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-ink focus:shadow-pop"
       >
-        {t('a11y.skipToContent')}
+        {t('accessibility:skipToContent')}
       </a>
 
       <Sidebar />
@@ -39,7 +39,7 @@ export function AppShell() {
         <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 sm:px-6 lg:hidden">
           <Logo variant="full" className="h-6" />
           <IconButton
-            label={t('a11y.openMenu')}
+            label={t('accessibility:openMenu')}
             icon={<Menu className="h-5 w-5" />}
             onClick={() => setMenuOpen(true)}
           />
@@ -63,7 +63,7 @@ export function AppShell() {
       <button
         type="button"
         onClick={() => setAddOpen(true)}
-        aria-label={t('nav.add')}
+        aria-label={t('navigation:add')}
         className="fixed bottom-8 end-8 z-30 hidden h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-contrast shadow-pop transition-all duration-150 hover:bg-primary-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:inline-flex"
       >
         <Plus className="h-6 w-6" aria-hidden="true" />
@@ -76,8 +76,8 @@ export function AppShell() {
       <BottomSheet
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        title={t('nav.menu')}
-        closeLabel={t('common.close')}
+        title={t('navigation:menu')}
+        closeLabel={t('common:close')}
       >
         <ul className="flex flex-col gap-1">
           {MOBILE_MENU.map((item) => (
@@ -96,7 +96,7 @@ export function AppShell() {
               void signOut()
             }}
           >
-            {t('settings.signOut')}
+            {t('navigation:signOut')}
           </Button>
         </div>
       </BottomSheet>
@@ -127,7 +127,7 @@ function MenuLink({
       }
     >
       <Icon className="h-5 w-5 shrink-0 text-ink-subtle" aria-hidden="true" />
-      {t(`nav.${item.labelKey}`)}
+      {t(`navigation:${item.labelKey}`)}
     </NavLink>
   )
 }

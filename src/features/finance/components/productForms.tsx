@@ -96,7 +96,7 @@ export function CardTermsFields({ draft, set, advanced }: FieldsProps) {
         <>
           <Select
             label={t('finance.wizard.minPaymentMode')}
-            placeholder={t('onboarding.region.selectPlaceholder')}
+            placeholder={t('common:selectPlaceholder')}
             options={opt(t, 'finance.wizard.minMode', MIN_PAYMENT_MODES)}
             value={draft.minPaymentMode}
             onChange={(e) => set('minPaymentMode', e.target.value)}
@@ -212,7 +212,7 @@ export function LoanTermsFields({ draft, set, advanced }: FieldsProps) {
       {draft.type === 'loan' && (
         <Select
           label={t('finance.wizard.loanKind')}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          placeholder={t('common:selectPlaceholder')}
           options={opt(t, 'finance.wizard.loanProduct', LOAN_PRODUCT_KINDS)}
           value={draft.productKind}
           onChange={(e) => set('productKind', e.target.value)}
@@ -270,7 +270,7 @@ export function LoanTermsFields({ draft, set, advanced }: FieldsProps) {
         <>
           <Select
             label={t('finance.wizard.interestRateType')}
-            placeholder={t('onboarding.region.selectPlaceholder')}
+            placeholder={t('common:selectPlaceholder')}
             options={opt(t, 'finance.wizard.rateType', INTEREST_RATE_TYPES)}
             value={draft.interestRateType}
             onChange={(e) => set('interestRateType', e.target.value)}

@@ -13,7 +13,7 @@ interface PasswordInputProps
 /** Password field with a show/hide toggle. Integrates with react-hook-form. */
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ label, error, className, id, ...props }, ref) => {
-    const { t } = useTranslation()
+    const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
     const autoId = useId()
     const inputId = id ?? autoId
     const errorId = `${inputId}-error`
@@ -44,7 +44,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-label={visible ? t('auth:hidePassword') : t('auth:showPassword')}
             aria-pressed={visible}
             className="absolute end-1 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-subtle hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >

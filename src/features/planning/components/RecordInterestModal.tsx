@@ -73,7 +73,7 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
       onClose()
     } catch {
       submitting.current = false
-      setError('settings.saveError')
+      setError('common:saveError')
     }
   }
 
@@ -82,16 +82,16 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
       open={open}
       onClose={onClose}
       title={t('planning.interest.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={record.isPending}>{t('common.cancel')}</Button>
-          <Button onClick={() => void submit()} loading={record.isPending}>{t('common.save')}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={record.isPending}>{t('common:cancel')}</Button>
+          <Button onClick={() => void submit()} loading={record.isPending}>{t('common:save')}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        {(error || record.isError) && <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>}
+        {(error || record.isError) && <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>}
         <div className="flex gap-2">
           <button type="button" onClick={() => setMode('simple')} aria-pressed={mode === 'simple'} className={tabClass(mode === 'simple')}>{t('planning.interest.simple')}</button>
           <button type="button" onClick={() => setMode('advanced')} aria-pressed={mode === 'advanced'} className={tabClass(mode === 'advanced')}>{t('planning.interest.advanced')}</button>

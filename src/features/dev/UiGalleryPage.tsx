@@ -70,25 +70,25 @@ export function UiGalleryPage() {
       </Section>
 
       <Section title="Button">
-        <Button>{t('common.save')}</Button>
-        <Button variant="secondary">{t('common.cancel')}</Button>
-        <Button variant="ghost">{t('common.edit')}</Button>
-        <Button variant="positive">{t('common.confirm')}</Button>
-        <Button variant="danger">{t('common.delete')}</Button>
-        <Button loading>{t('common.loading')}</Button>
-        <Button disabled>{t('common.save')}</Button>
-        <Button leadingIcon={<Plus className="h-4 w-4" />}>{t('nav.add')}</Button>
+        <Button>{t('common:save')}</Button>
+        <Button variant="secondary">{t('common:cancel')}</Button>
+        <Button variant="ghost">{t('common:edit')}</Button>
+        <Button variant="positive">{t('common:confirm')}</Button>
+        <Button variant="danger">{t('common:delete')}</Button>
+        <Button loading>{t('common:loading')}</Button>
+        <Button disabled>{t('common:save')}</Button>
+        <Button leadingIcon={<Plus className="h-4 w-4" />}>{t('navigation:add')}</Button>
       </Section>
 
       <Section title="IconButton">
-        <IconButton label={t('common.edit')} icon={<Settings2 className="h-5 w-5" />} />
+        <IconButton label={t('common:edit')} icon={<Settings2 className="h-5 w-5" />} />
         <IconButton
-          label={t('common.delete')}
+          label={t('common:delete')}
           variant="surface"
           icon={<Trash2 className="h-5 w-5" />}
         />
         <IconButton
-          label={t('nav.add')}
+          label={t('navigation:add')}
           variant="primary"
           icon={<Plus className="h-5 w-5" />}
         />
@@ -140,7 +140,7 @@ export function UiGalleryPage() {
         <Badge tone="primary">{t('dev.optionOne')}</Badge>
         <Badge tone="positive">{t('dev.optionTwo')}</Badge>
         <Badge tone="warning">{t('dev.optionThree')}</Badge>
-        <Badge tone="danger">{t('common.delete')}</Badge>
+        <Badge tone="danger">{t('common:delete')}</Badge>
       </Section>
 
       <Section title="Alert">
@@ -168,19 +168,19 @@ export function UiGalleryPage() {
         <Dropdown
           trigger={(props) => (
             <Button variant="secondary" {...props}>
-              {t('common.open')}
+              {t('common:open')}
             </Button>
           )}
           items={[
             {
               key: 'edit',
-              label: t('common.edit'),
+              label: t('common:edit'),
               icon: <Settings2 className="h-4 w-4" />,
               onSelect: () => fireToast('info'),
             },
             {
               key: 'delete',
-              label: t('common.delete'),
+              label: t('common:delete'),
               tone: 'danger',
               icon: <Trash2 className="h-4 w-4" />,
               onSelect: () => fireToast('danger'),
@@ -254,13 +254,13 @@ export function UiGalleryPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={t('dev.modalTitle')}
-        closeLabel={t('common.close')}
+        closeLabel={t('common:close')}
         footer={
           <>
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              {t('common.cancel')}
+              {t('common:cancel')}
             </Button>
-            <Button onClick={() => setModalOpen(false)}>{t('common.save')}</Button>
+            <Button onClick={() => setModalOpen(false)}>{t('common:save')}</Button>
           </>
         }
       >
@@ -271,7 +271,7 @@ export function UiGalleryPage() {
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title={t('dev.modalTitle')}
-        closeLabel={t('common.close')}
+        closeLabel={t('common:close')}
       >
         {t('dev.modalBody')}
       </BottomSheet>

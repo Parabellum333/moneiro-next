@@ -30,7 +30,7 @@ import {
 const TOTAL_STEPS = 3
 
 export function OnboardingPage() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
   const navigate = useNavigate()
   const updateProfile = useUpdateProfile()
   const uiLocale = i18n.language
@@ -67,7 +67,7 @@ export function OnboardingPage() {
   const goProfileNext = () => {
     const result = profileStepSchema.safeParse({ displayName })
     if (!result.success) {
-      setDisplayNameError(result.error.issues[0]?.message ?? 'auth.errors.generic')
+      setDisplayNameError(result.error.issues[0]?.message ?? 'auth:errors.generic')
       return
     }
     setDisplayNameError(null)
@@ -110,7 +110,7 @@ export function OnboardingPage() {
       },
       {
         onSuccess: () => navigate('/app/today', { replace: true }),
-        onError: () => setSubmitError('onboarding.saveError'),
+        onError: () => setSubmitError('onboarding:saveError'),
       },
     )
   }
@@ -125,7 +125,7 @@ export function OnboardingPage() {
         <main className="w-full max-w-xl">
           <div className="mb-4 flex flex-col gap-2">
             <span className="text-sm font-medium text-primary">
-              {t('onboarding.stepIndicator', { current: step, total: TOTAL_STEPS })}
+              {t('onboarding:stepIndicator', { current: step, total: TOTAL_STEPS })}
             </span>
             <div className="flex gap-1.5" aria-hidden="true">
               {Array.from({ length: TOTAL_STEPS }, (_, i) => (
@@ -199,21 +199,21 @@ export function OnboardingPage() {
                   onClick={() => setStep((s) => s - 1)}
                   disabled={updateProfile.isPending}
                 >
-                  {t('common.back')}
+                  {t('common:back')}
                 </Button>
               ) : (
                 <span className="hidden sm:block" />
               )}
 
               {step === 1 && (
-                <Button onClick={goProfileNext}>{t('common.next')}</Button>
+                <Button onClick={goProfileNext}>{t('common:next')}</Button>
               )}
               {step === 2 && (
-                <Button onClick={goRegionNext}>{t('common.next')}</Button>
+                <Button onClick={goRegionNext}>{t('common:next')}</Button>
               )}
               {step === 3 && (
                 <Button onClick={finish} loading={updateProfile.isPending}>
-                  {t('onboarding.finish')}
+                  {t('onboarding:finish')}
                 </Button>
               )}
             </div>
@@ -233,16 +233,16 @@ function StepProfile({
   onChange: (v: string) => void
   error?: string
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
   return (
     <div className="flex flex-col gap-4">
       <StepHeader
-        title={t('onboarding.profile.title')}
-        subtitle={t('onboarding.profile.subtitle')}
+        title={t('onboarding:profile.title')}
+        subtitle={t('onboarding:profile.subtitle')}
       />
       <Input
-        label={t('onboarding.profile.displayName')}
-        hint={t('onboarding.profile.displayNameHint')}
+        label={t('onboarding:profile.displayName')}
+        hint={t('onboarding:profile.displayNameHint')}
         value={displayName}
         maxLength={80}
         autoFocus
@@ -274,50 +274,50 @@ function StepRegion(props: {
   onCurrency: (v: string) => void
   onTimezone: (v: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
   const err = (key: string) =>
     props.errors[key] ? tk(t, props.errors[key]!) : undefined
 
   return (
     <div className="flex flex-col gap-4">
       <StepHeader
-        title={t('onboarding.region.title')}
-        subtitle={t('onboarding.region.subtitle')}
+        title={t('onboarding:region.title')}
+        subtitle={t('onboarding:region.subtitle')}
       />
       <Select
-        label={t('onboarding.region.country')}
-        placeholder={t('onboarding.region.selectPlaceholder')}
+        label={t('onboarding:region.country')}
+        placeholder={t('common:selectPlaceholder')}
         options={props.countries}
         value={props.values.countryCode}
         onChange={(e) => props.onCountry(e.target.value)}
         error={err('countryCode')}
       />
       <Select
-        label={t('onboarding.region.fiscalResidence')}
-        placeholder={t('onboarding.region.selectPlaceholder')}
+        label={t('onboarding:region.fiscalResidence')}
+        placeholder={t('common:selectPlaceholder')}
         options={props.countries}
         value={props.values.fiscal}
         onChange={(e) => props.onFiscal(e.target.value)}
         error={err('fiscalResidenceCountryCode')}
       />
       <Select
-        label={t('onboarding.region.language')}
-        placeholder={t('onboarding.region.selectPlaceholder')}
+        label={t('onboarding:region.language')}
+        placeholder={t('common:selectPlaceholder')}
         options={props.locales}
         value={props.values.locale}
         onChange={(e) => props.onLocale(e.target.value)}
         error={err('locale')}
       />
       <Select
-        label={t('onboarding.region.currency')}
-        placeholder={t('onboarding.region.selectPlaceholder')}
+        label={t('onboarding:region.currency')}
+        placeholder={t('common:selectPlaceholder')}
         options={props.currencies}
         value={props.values.currency}
         onChange={(e) => props.onCurrency(e.target.value)}
         error={err('baseCurrency')}
       />
       <Select
-        label={t('onboarding.region.timezone')}
+        label={t('onboarding:region.timezone')}
         options={props.zones}
         value={props.values.timezone}
         onChange={(e) => props.onTimezone(e.target.value)}
@@ -345,34 +345,34 @@ function StepPreferences({
   }
   submitError?: string
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding'])
   const rows: { label: string; value: string }[] = [
-    { label: t('onboarding.profile.displayName'), value: summary.displayName || '—' },
-    { label: t('onboarding.region.country'), value: summary.country },
-    { label: t('onboarding.region.fiscalResidence'), value: summary.fiscal },
-    { label: t('onboarding.region.language'), value: summary.locale || '—' },
-    { label: t('onboarding.region.currency'), value: summary.currency },
-    { label: t('onboarding.region.timezone'), value: summary.timezone || '—' },
+    { label: t('onboarding:profile.displayName'), value: summary.displayName || '—' },
+    { label: t('onboarding:region.country'), value: summary.country },
+    { label: t('onboarding:region.fiscalResidence'), value: summary.fiscal },
+    { label: t('onboarding:region.language'), value: summary.locale || '—' },
+    { label: t('onboarding:region.currency'), value: summary.currency },
+    { label: t('onboarding:region.timezone'), value: summary.timezone || '—' },
   ]
 
   return (
     <div className="flex flex-col gap-4">
       <StepHeader
-        title={t('onboarding.preferences.title')}
-        subtitle={t('onboarding.preferences.subtitle')}
+        title={t('onboarding:preferences.title')}
+        subtitle={t('onboarding:preferences.subtitle')}
       />
       <Switch
-        label={t('onboarding.preferences.simpleMode')}
+        label={t('onboarding:preferences.simpleMode')}
         checked={simpleMode}
         onChange={(e) => onSimpleMode(e.target.checked)}
       />
       <p className="text-sm text-ink-subtle">
-        {t('onboarding.preferences.simpleModeHint')}
+        {t('onboarding:preferences.simpleModeHint')}
       </p>
 
       <div className="rounded-lg border border-border">
         <h3 className="border-b border-border px-4 py-3 text-sm font-semibold text-ink">
-          {t('onboarding.preferences.summaryTitle')}
+          {t('onboarding:preferences.summaryTitle')}
         </h3>
         <dl className="divide-y divide-border">
           {rows.map((row) => (

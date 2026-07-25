@@ -55,7 +55,7 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
       onClose()
     } catch (e) {
       submitting.current = false
-      setError(isDuplicate(e) ? 'planning.contract.rateChange.errDuplicate' : 'settings.saveError')
+      setError(isDuplicate(e) ? 'planning.contract.rateChange.errDuplicate' : 'common:saveError')
     }
   }
 
@@ -64,10 +64,10 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
       open={open}
       onClose={onClose}
       title={t('planning.contract.rateChange.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={add.isPending}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={add.isPending}>{t('common:cancel')}</Button>
           <Button onClick={() => void submit()} loading={add.isPending}>{t('planning.contract.rateChange.add')}</Button>
         </>
       }

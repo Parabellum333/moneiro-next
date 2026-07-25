@@ -12,7 +12,7 @@ import type { SignUpValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function SignUpPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
   const {
@@ -41,13 +41,13 @@ export function SignUpPage() {
 
   return (
     <AuthLayout
-      title={t('auth.signUp.title')}
-      subtitle={t('auth.signUp.subtitle')}
+      title={t('auth:signUp.title')}
+      subtitle={t('auth:signUp.subtitle')}
       footer={
         <span>
-          {t('auth.signUp.haveAccount')}{' '}
+          {t('auth:signUp.haveAccount')}{' '}
           <Link to="/auth/sign-in" className="font-medium text-primary hover:underline">
-            {t('auth.signUp.signInLink')}
+            {t('auth:signUp.signInLink')}
           </Link>
         </span>
       }
@@ -55,7 +55,7 @@ export function SignUpPage() {
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
         <Input
-          label={t('auth.fields.email')}
+          label={t('auth:fields.email')}
           type="email"
           autoComplete="email"
           autoFocus
@@ -63,13 +63,13 @@ export function SignUpPage() {
           {...register('email')}
         />
         <PasswordInput
-          label={t('auth.fields.password')}
+          label={t('auth:fields.password')}
           autoComplete="new-password"
           error={errors.password ? tk(t, errors.password.message ?? '') : undefined}
           {...register('password')}
         />
         <PasswordInput
-          label={t('auth.fields.confirmPassword')}
+          label={t('auth:fields.confirmPassword')}
           autoComplete="new-password"
           error={
             errors.confirmPassword
@@ -79,7 +79,7 @@ export function SignUpPage() {
           {...register('confirmPassword')}
         />
         <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
-          {t('auth.signUp.submit')}
+          {t('auth:signUp.submit')}
         </Button>
       </form>
     </AuthLayout>

@@ -84,10 +84,10 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
       open={open}
       onClose={onClose}
       title={t('reconciliation.create.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
           <Button
             onClick={submit}
             loading={create.isPending}

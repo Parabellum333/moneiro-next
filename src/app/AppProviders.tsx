@@ -11,7 +11,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
-        <ToastProvider dismissLabel={t('common.dismiss')}>
+        <ToastProvider dismissLabel={t('common:dismiss')}>
           {children}
         </ToastProvider>
       </LocaleProvider>

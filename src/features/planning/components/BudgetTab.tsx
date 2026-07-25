@@ -142,11 +142,11 @@ export function BudgetTab() {
         </>
       )}
 
-      <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning.budget.allocations')} closeLabel={t('common.close')}
-        footer={<><Button variant="secondary" onClick={() => setAllocOpen(false)}>{t('common.cancel')}</Button><Button onClick={saveAllocation} loading={upsertAllocation.isPending}>{t('common.save')}</Button></>}>
+      <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning.budget.allocations')} closeLabel={t('common:close')}
+        footer={<><Button variant="secondary" onClick={() => setAllocOpen(false)}>{t('common:cancel')}</Button><Button onClick={saveAllocation} loading={upsertAllocation.isPending}>{t('common:save')}</Button></>}>
         <div className="flex flex-col gap-4">
           {allocError && <Alert tone="danger">{tk(t, allocError)}</Alert>}
-          <Select label={t('planning.common.category')} placeholder={t('onboarding.region.selectPlaceholder')}
+          <Select label={t('planning.common.category')} placeholder={t('common:selectPlaceholder')}
             options={expenseCategories.map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) }))}
             value={allocCategory} onChange={(e) => setAllocCategory(e.target.value)} />
           <Input label={t('planning.budget.allocationAmount')} inputMode="decimal" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} />

@@ -11,7 +11,7 @@ export function FullScreenLoader() {
       aria-live="polite"
     >
       <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-      <span className="sr-only">{t('common.loading')}</span>
+      <span className="sr-only">{t('common:loading')}</span>
     </div>
   )
 }

@@ -39,9 +39,9 @@ function renderModal(recordFn: (i: RecordReceiptInput) => Promise<RecordReceiptR
 }
 
 async function walkToConfirm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: i18n.t('common.next') })) // receipt → accounting
+  await user.click(screen.getByRole('button', { name: i18n.t('common:next') })) // receipt → accounting
   await user.selectOptions(screen.getByTestId('receipt-account'), 'acc-mdl')
-  await user.click(screen.getByRole('button', { name: i18n.t('common.next') })) // accounting → confirm
+  await user.click(screen.getByRole('button', { name: i18n.t('common:next') })) // accounting → confirm
 }
 
 beforeAll(async () => { await i18n.changeLanguage('en') })
@@ -121,9 +121,9 @@ describe('ReceiptReviewModal', () => {
         <ReceiptReviewModal open onClose={vi.fn()} draft={eurDraft} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[usd]} categories={[category]} baseCurrency="MDL" profileCurrency="EUR" onSaved={vi.fn()} makeRequestId={() => 'req-1'} fxProvider={fx} recordFn={recordFn} />
       </ToastProvider>,
     )
-    await user.click(screen.getByRole('button', { name: i18n.t('common.next') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common:next') }))
     await user.selectOptions(screen.getByTestId('receipt-account'), 'acc-usd')
-    await user.click(screen.getByRole('button', { name: i18n.t('common.next') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common:next') }))
     // Both selectors resolve their reference rate; save then becomes enabled.
     await waitFor(() => expect(screen.getByTestId('receipt-save')).toBeEnabled())
     await user.click(screen.getByTestId('receipt-save'))

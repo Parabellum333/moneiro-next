@@ -68,7 +68,7 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
       onClose()
     } catch {
       submitting.current = false
-      setError('settings.saveError')
+      setError('common:saveError')
     }
   }
 
@@ -77,11 +77,11 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
       open={open}
       onClose={onClose}
       title={t('planning.contrib.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={create.isPending}>{t('common.cancel')}</Button>
-          <Button onClick={() => void submit()} loading={create.isPending}>{t('common.save')}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={create.isPending}>{t('common:cancel')}</Button>
+          <Button onClick={() => void submit()} loading={create.isPending}>{t('common:save')}</Button>
         </>
       }
     >
@@ -105,7 +105,7 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
             </div>
             <Select
               label={t('planning.contrib.includeSts')}
-              options={[{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }]}
+              options={[{ value: 'true', label: t('common:yes') }, { value: 'false', label: t('common:no') }]}
               value={includeInSts}
               onChange={(e) => setIncludeInSts(e.target.value)}
             />

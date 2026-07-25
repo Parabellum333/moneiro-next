@@ -96,7 +96,7 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
       open={open}
       onClose={onClose}
       title={t('reconciliation.split.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" data-testid="alloc-cancel" onClick={onClose}>{t('reconciliation.split.cancel')}</Button>

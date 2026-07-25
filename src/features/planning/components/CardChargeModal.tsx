@@ -53,11 +53,11 @@ export function CardChargeModal({ open, onClose, account }: Props) {
       open={open}
       onClose={onClose}
       title={t('planning.debtPay.chargeTitle')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={charge.isPending}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={charge.isPending}>
             {t('planning.debtPay.recordCharge')}
@@ -67,7 +67,7 @@ export function CardChargeModal({ open, onClose, account }: Props) {
     >
       <div className="flex flex-col gap-4">
         {(error || charge.isError) && (
-          <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>
+          <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
         <Alert tone="info">{t('planning.debtPay.chargeNote')}</Alert>
         <Select

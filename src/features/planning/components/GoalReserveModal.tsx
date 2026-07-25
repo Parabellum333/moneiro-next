@@ -63,7 +63,7 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
           ? 'planning.goal.err.reserveTooMuch'
           : msg.includes('exceeds the reserved')
             ? 'planning.goal.err.releaseTooMuch'
-            : 'settings.saveError',
+            : 'common:saveError',
       )
     }
   }
@@ -75,10 +75,10 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
       open={open}
       onClose={onClose}
       title={mode === 'reserve' ? t('planning.goal.reserveTitle') : t('planning.goal.releaseTitle')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={pending}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>{t('common:cancel')}</Button>
           <Button onClick={() => void submit()} loading={pending}>
             {mode === 'reserve' ? t('planning.goal.reserveNow') : t('planning.goal.release')}
           </Button>

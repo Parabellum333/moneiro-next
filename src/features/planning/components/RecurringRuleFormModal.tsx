@@ -130,11 +130,11 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
       open={open}
       onClose={onClose}
       title={rule ? t('planning.recurring.editRule') : t('planning.recurring.newRule')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>{t('common.save')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
+          <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>{t('common:save')}</Button>
         </>
       }
     >
@@ -142,7 +142,7 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
         <Alert tone="info">{kind === 'transfer' ? t('finance.transfer.needTwo') : t('finance.txn.needAccount')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {(createRule.isError || updateRule.isError) && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+          {(createRule.isError || updateRule.isError) && <Alert tone="danger">{t('common:saveError')}</Alert>}
 
           <div role="tablist" aria-label={t('planning.recurring.kind')} className="inline-flex gap-1 rounded-lg bg-surface-muted p-1">
             {(['expense', 'income', 'transfer'] as const).map((k) => (

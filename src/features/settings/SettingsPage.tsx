@@ -33,7 +33,7 @@ export function SettingsPage() {
 }
 
 function SettingsForm({ profile }: { profile: ProfileRow }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'onboarding', 'settings'])
   const { user, signOut } = useAuth()
   const updateProfile = useUpdateProfile()
   const { toast } = useToast()
@@ -58,7 +58,7 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
 
   const onLanguageChange = (tag: string) => {
     uiLanguage.setLanguage(tag)
-    toast({ message: t('settings.saved'), tone: 'positive' })
+    toast({ message: t('settings:saved'), tone: 'positive' })
   }
 
   // The country may SUGGEST currency/fiscal residence (never the language, which
@@ -74,7 +74,7 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
   const save = () => {
     const parsed = displayNameSchema.safeParse(displayName)
     if (!parsed.success) {
-      setNameError(parsed.error.issues[0]?.message ?? 'auth.errors.generic')
+      setNameError(parsed.error.issues[0]?.message ?? 'auth:errors.generic')
       return
     }
     setNameError(null)
@@ -88,8 +88,8 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         simple_mode: simpleMode,
       },
       {
-        onSuccess: () => toast({ message: t('settings.saved'), tone: 'positive' }),
-        onError: () => toast({ message: t('settings.saveError'), tone: 'danger' }),
+        onSuccess: () => toast({ message: t('settings:saved'), tone: 'positive' }),
+        onError: () => toast({ message: t('common:saveError'), tone: 'danger' }),
       },
     )
   }
@@ -97,14 +97,14 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight text-ink">
-        {t('settings.title')}
+        {t('settings:title')}
       </h1>
 
       {/* Account — email is shown as account info, never as a display name. */}
       <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings.account')} />
+        <CardHeader title={t('settings:account')} />
         <div className="flex flex-col gap-1">
-          <span className="text-sm text-ink-muted">{t('settings.email')}</span>
+          <span className="text-sm text-ink-muted">{t('settings:email')}</span>
           <span className="text-base font-medium text-ink">{user?.email}</span>
         </div>
         <div>
@@ -113,17 +113,17 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
             leadingIcon={<LogOut className="h-5 w-5" aria-hidden="true" />}
             onClick={() => void signOut()}
           >
-            {t('settings.signOut')}
+            {t('navigation:signOut')}
           </Button>
         </div>
       </Card>
 
       {/* Profile */}
       <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings.profile')} />
+        <CardHeader title={t('settings:profile')} />
         <Input
-          label={t('onboarding.profile.displayName')}
-          hint={t('onboarding.profile.displayNameHint')}
+          label={t('onboarding:profile.displayName')}
+          hint={t('onboarding:profile.displayNameHint')}
           value={displayName}
           maxLength={80}
           onChange={(e) => setDisplayName(e.target.value)}
@@ -133,17 +133,17 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
 
       {/* Region */}
       <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings.region')} />
+        <CardHeader title={t('settings:region')} />
         <Select
-          label={t('onboarding.region.country')}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          label={t('onboarding:region.country')}
+          placeholder={t('common:selectPlaceholder')}
           options={countries}
           value={countryCode}
           onChange={(e) => onCountryChange(e.target.value)}
         />
         <Select
-          label={t('onboarding.region.fiscalResidence')}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          label={t('onboarding:region.fiscalResidence')}
+          placeholder={t('common:selectPlaceholder')}
           options={countries}
           value={fiscal}
           onChange={(e) => {
@@ -152,15 +152,15 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
           }}
         />
         <Select
-          label={t('onboarding.region.language')}
+          label={t('onboarding:region.language')}
           options={uiLanguage.options}
           value={uiLanguage.current}
           onChange={(e) => onLanguageChange(e.target.value)}
           data-testid="settings-language"
         />
         <Select
-          label={t('onboarding.region.currency')}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          label={t('onboarding:region.currency')}
+          placeholder={t('common:selectPlaceholder')}
           options={currencies}
           value={currency}
           onChange={(e) => {
@@ -169,7 +169,7 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
           }}
         />
         <Select
-          label={t('onboarding.region.timezone')}
+          label={t('onboarding:region.timezone')}
           options={zones}
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
@@ -178,20 +178,20 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
 
       {/* Preferences */}
       <Card className="flex flex-col gap-4">
-        <CardHeader title={t('onboarding.preferences.title')} />
+        <CardHeader title={t('onboarding:preferences.title')} />
         <Switch
-          label={t('onboarding.preferences.simpleMode')}
+          label={t('onboarding:preferences.simpleMode')}
           checked={simpleMode}
           onChange={(e) => setSimpleMode(e.target.checked)}
         />
         <p className="text-sm text-ink-subtle">
-          {t('onboarding.preferences.simpleModeHint')}
+          {t('onboarding:preferences.simpleModeHint')}
         </p>
       </Card>
 
       <div className="flex justify-end">
         <Button size="lg" onClick={save} loading={updateProfile.isPending}>
-          {t('common.save')}
+          {t('common:save')}
         </Button>
       </div>
     </div>

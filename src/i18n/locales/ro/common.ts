@@ -1,0 +1,25 @@
+// Etapa 5A.1b — physical i18n namespace 'common'. Generated from the legacy
+// monolith (values unchanged). EN is the canonical key contract.
+export default {
+  saveError: 'Nu am putut salva. Încearcă din nou.',
+  selectPlaceholder: 'Selectează…',
+  save: 'Salvează',
+  cancel: 'Anulează',
+  close: 'Închide',
+  yes: 'Da',
+  no: 'Nu',
+  back: 'Înapoi',
+  next: 'Continuă',
+  confirm: 'Confirmă',
+  delete: 'Șterge',
+  edit: 'Modifică',
+  remove: 'Elimină',
+  loading: 'Se încarcă…',
+  retry: 'Reîncearcă',
+  errorTitle: 'Ceva nu a mers bine',
+  search: 'Caută',
+  open: 'Deschide',
+  dismiss: 'Ignoră',
+  required: 'Obligatoriu',
+  optional: 'Opțional',
+} as const

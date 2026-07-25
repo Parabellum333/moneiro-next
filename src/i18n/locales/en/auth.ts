@@ -1,0 +1,67 @@
+// Etapa 5A.1b — physical i18n namespace 'auth'. Generated from the legacy
+// monolith (values unchanged). EN is the canonical key contract.
+export default {
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  fields: {
+    email: 'Email',
+    password: 'Password',
+    confirmPassword: 'Confirm password',
+    newPassword: 'New password',
+  },
+  signIn: {
+    title: 'Sign in',
+    subtitle: 'Sign in to your Moneiro account.',
+    submit: 'Sign in',
+    forgotLink: 'Forgot your password?',
+    noAccount: 'No account yet?',
+    signUpLink: 'Create an account',
+  },
+  signUp: {
+    title: 'Create an account',
+    subtitle: 'Start organizing your money with Moneiro.',
+    submit: 'Create account',
+    haveAccount: 'Already have an account?',
+    signInLink: 'Sign in',
+  },
+  verify: {
+    title: 'Verify your email',
+    body: 'If the address is valid, we sent a confirmation link. Open it to activate your account.',
+    resend: 'Resend email',
+    resent: 'If the address is valid, we resent the email.',
+    backToSignIn: 'Back to sign in',
+  },
+  forgot: {
+    title: 'Recover password',
+    subtitle: 'We will send you a link to reset your password.',
+    submit: 'Send the link',
+    sentTitle: 'Check your email',
+    sentBody: 'If the address is linked to an account, we sent a reset link.',
+  },
+  reset: {
+    title: 'Reset password',
+    subtitle: 'Choose a new password for your account.',
+    submit: 'Save password',
+    requestNew: 'Request a new link',
+    expiredTitle: 'Invalid or expired link',
+    expiredBody: 'This reset link is no longer valid. Request a new one.',
+  },
+  validation: {
+    emailRequired: 'Enter your email address.',
+    emailInvalid: 'This email address is not valid.',
+    passwordRequired: 'Enter your password.',
+    passwordMin: 'Password must be at least 8 characters.',
+    passwordMax: 'Password can be at most 72 characters.',
+    confirmRequired: 'Confirm your password.',
+    passwordMismatch: 'Passwords do not match.',
+  },
+  errors: {
+    generic: 'Something went wrong. Please try again.',
+    invalidCredentials: 'Incorrect email or password.',
+    emailNotConfirmed: 'Confirm your email before signing in.',
+    weakPassword: 'This password is too weak.',
+    samePassword: 'Choose a password different from the current one.',
+    rateLimited: 'Too many attempts. Please try again later.',
+    linkExpired: 'This link is no longer valid. Request a new one.',
+  },
+} as const

@@ -33,7 +33,7 @@ describe('auth validation', () => {
     expect(mismatch.success).toBe(false)
     if (!mismatch.success) {
       expect(mismatch.error.issues[0]?.message).toBe(
-        'auth.validation.passwordMismatch',
+        'auth:validation.passwordMismatch',
       )
     }
 

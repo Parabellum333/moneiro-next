@@ -160,7 +160,7 @@ export function RecurringTab() {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
-                          <IconButton label={t('common.edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
+                          <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
                           {r.status === 'active' && <IconButton label={t('planning.recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
                           {r.status === 'suspended' && <IconButton label={t('planning.recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'active' })} />}
                           {r.status !== 'archived' && <IconButton label={t('finance.account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
@@ -178,15 +178,15 @@ export function RecurringTab() {
       <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />
 
       {/* Mark paid with a real payment date */}
-      <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning.recurring.markPaid')} closeLabel={t('common.close')}
-        footer={<><Button variant="secondary" onClick={() => setPayOccurrence(null)}>{t('common.cancel')}</Button>
+      <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning.recurring.markPaid')} closeLabel={t('common:close')}
+        footer={<><Button variant="secondary" onClick={() => setPayOccurrence(null)}>{t('common:cancel')}</Button>
           <Button loading={markPaid.isPending} onClick={() => { if (payOccurrence) markPaid.mutate({ occurrenceId: payOccurrence, paidDate: payDate || null }, { onSuccess: () => setPayOccurrence(null) }) }}>{t('planning.recurring.confirmPay')}</Button></>}>
         <Input label={t('planning.recurring.paidDate')} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
       </Modal>
 
       {/* Skip confirmation */}
-      <Modal open={skipOccurrence !== null} onClose={() => setSkipOccurrence(null)} title={t('planning.recurring.skipConfirmTitle')} closeLabel={t('common.close')}
-        footer={<><Button variant="secondary" onClick={() => setSkipOccurrence(null)}>{t('common.cancel')}</Button>
+      <Modal open={skipOccurrence !== null} onClose={() => setSkipOccurrence(null)} title={t('planning.recurring.skipConfirmTitle')} closeLabel={t('common:close')}
+        footer={<><Button variant="secondary" onClick={() => setSkipOccurrence(null)}>{t('common:cancel')}</Button>
           <Button variant="danger" loading={markSkipped.isPending} onClick={() => { if (skipOccurrence) markSkipped.mutate(skipOccurrence, { onSuccess: () => setSkipOccurrence(null) }) }}>{t('planning.recurring.skip')}</Button></>}>
         <p className="text-base text-ink-muted">{t('planning.recurring.skipConfirmBody')}</p>
       </Modal>

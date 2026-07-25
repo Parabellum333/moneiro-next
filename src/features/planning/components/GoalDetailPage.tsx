@@ -73,8 +73,8 @@ export function GoalDetailPage() {
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <Alert tone="danger" title={t('common.errorTitle')}>
-          <Button variant="secondary" onClick={() => goals.refetch()}>{t('common.retry')}</Button>
+        <Alert tone="danger" title={t('common:errorTitle')}>
+          <Button variant="secondary" onClick={() => goals.refetch()}>{t('common:retry')}</Button>
         </Alert>
       </div>
     )
@@ -247,7 +247,7 @@ export function GoalDetailPage() {
               <Button variant="secondary" onClick={() => setContribOpen(true)}>{t('planning.contrib.title')}</Button>
             </>
           )}
-          <Button variant="secondary" onClick={() => setEditOpen(true)}>{t('common.edit')}</Button>
+          <Button variant="secondary" onClick={() => setEditOpen(true)}>{t('common:edit')}</Button>
           {goal.status === 'active' ? (
             <Button variant="ghost" onClick={() => updateStatus('paused')}>{t('planning.goal.pause')}</Button>
           ) : goal.status === 'paused' ? (
@@ -274,14 +274,14 @@ export function GoalDetailPage() {
         />
       )}
       {confirmComplete && (
-        <Modal open onClose={() => setConfirmComplete(false)} title={t('planning.goal.confirmCompleteTitle')} closeLabel={t('common.close')}
-          footer={<><Button variant="secondary" onClick={() => setConfirmComplete(false)}>{t('common.cancel')}</Button><Button onClick={() => { updateStatus('completed'); setConfirmComplete(false) }}>{t('planning.goal.markComplete')}</Button></>}>
+        <Modal open onClose={() => setConfirmComplete(false)} title={t('planning.goal.confirmCompleteTitle')} closeLabel={t('common:close')}
+          footer={<><Button variant="secondary" onClick={() => setConfirmComplete(false)}>{t('common:cancel')}</Button><Button onClick={() => { updateStatus('completed'); setConfirmComplete(false) }}>{t('planning.goal.markComplete')}</Button></>}>
           <Alert tone="warning">{t('planning.goal.confirmCompleteBody')}</Alert>
         </Modal>
       )}
       {archiveEventId && (
-        <Modal open onClose={() => setArchiveEventId(null)} title={t('planning.goal.archive')} closeLabel={t('common.close')}
-          footer={<><Button variant="secondary" onClick={() => setArchiveEventId(null)}>{t('common.cancel')}</Button><Button variant="danger" loading={archiveEvent.isPending} onClick={() => archiveEvent.mutate(archiveEventId, { onSuccess: () => setArchiveEventId(null) })}>{t('planning.goal.archive')}</Button></>}>
+        <Modal open onClose={() => setArchiveEventId(null)} title={t('planning.goal.archive')} closeLabel={t('common:close')}
+          footer={<><Button variant="secondary" onClick={() => setArchiveEventId(null)}>{t('common:cancel')}</Button><Button variant="danger" loading={archiveEvent.isPending} onClick={() => archiveEvent.mutate(archiveEventId, { onSuccess: () => setArchiveEventId(null) })}>{t('planning.goal.archive')}</Button></>}>
           <Alert tone="warning">{t('planning.goal.confirmArchiveEvent')}</Alert>
         </Modal>
       )}

@@ -62,7 +62,7 @@ describe('HouseholdGate', () => {
     state.household.isPending = true
     renderGate()
     expect(screen.queryByText('APP CONTENT')).not.toBeInTheDocument()
-    expect(screen.getByText('common.loading')).toBeInTheDocument()
+    expect(screen.getByText('common:loading')).toBeInTheDocument()
   })
 
   it('shows a real, retryable error (no permanent skeleton, no SQL details) on failure', () => {

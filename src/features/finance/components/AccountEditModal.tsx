@@ -110,21 +110,21 @@ export function AccountEditModal({ open, onClose, account, debt, savings }: Prop
       open={open}
       onClose={onClose}
       title={t('finance.account.editTitle')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutating}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={() => void save()} loading={mutating}>
-            {t('common.save')}
+            {t('common:save')}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {(error || mutationError) && (
-          <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>
+          <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
         <Input
           label={t('finance.account.name')}

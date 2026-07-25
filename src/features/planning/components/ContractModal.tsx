@@ -186,7 +186,7 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
       open={open}
       onClose={onClose}
       title={t('planning.contract.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
@@ -201,7 +201,7 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
             {step < STEPS.length - 1 ? (
               <Button onClick={() => setStep((s) => s + 1)}>{t('finance.wizard.next')}</Button>
             ) : (
-              <Button onClick={() => void submit()} loading={save.isPending}>{t('common.save')}</Button>
+              <Button onClick={() => void submit()} loading={save.isPending}>{t('common:save')}</Button>
             )}
           </div>
         </div>
@@ -209,7 +209,7 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
     >
       <div className="flex flex-col gap-4">
         {(error || save.isError) && (
-          <Alert tone="danger">{error ? tk(t, error) : t('settings.saveError')}</Alert>
+          <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
 
         {STEPS[step] === 'basics' && (

@@ -128,7 +128,7 @@ export function SafeToSpendCard() {
         </div>
       )}
 
-      <Modal open={breakdownOpen} onClose={() => setBreakdownOpen(false)} title={t('planning.safeToSpend.breakdownTitle')} closeLabel={t('common.close')}>
+      <Modal open={breakdownOpen} onClose={() => setBreakdownOpen(false)} title={t('planning.safeToSpend.breakdownTitle')} closeLabel={t('common:close')}>
         <dl className="flex flex-col divide-y divide-border">
           {(
             [

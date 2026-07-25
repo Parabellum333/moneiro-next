@@ -144,14 +144,14 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       open={open}
       onClose={onClose}
       title={t('finance.transfer.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
+            {t('common:cancel')}
           </Button>
           <Button onClick={onSubmit} loading={isSubmitting} disabled={disabled}>
-            {t('common.save')}
+            {t('common:save')}
           </Button>
         </>
       }
@@ -161,7 +161,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {createTransfer.isError && (
-            <Alert tone="danger">{t('settings.saveError')}</Alert>
+            <Alert tone="danger">{t('common:saveError')}</Alert>
           )}
           <Select
             label={t('finance.transfer.from')}

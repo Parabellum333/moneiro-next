@@ -74,7 +74,7 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
       setEditing(false)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      setError(msg.includes('reconciled') ? t('receipts.detail.reconciledLocked') : t('settings.saveError'))
+      setError(msg.includes('reconciled') ? t('receipts.detail.reconciledLocked') : t('common:saveError'))
     }
   }
 
@@ -85,12 +85,12 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
 
   const footer = editing ? (
     <>
-      <Button variant="secondary" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>
-      <Button onClick={saveEdit} loading={update.isPending} data-testid="receipt-edit-save">{t('common.save')}</Button>
+      <Button variant="secondary" onClick={() => setEditing(false)}>{t('common:cancel')}</Button>
+      <Button onClick={saveEdit} loading={update.isPending} data-testid="receipt-edit-save">{t('common:save')}</Button>
     </>
   ) : (
     <>
-      <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
+      <Button variant="secondary" onClick={onClose}>{t('common:close')}</Button>
       {r && !r.is_archived && <Button variant="secondary" onClick={() => setEditing(true)} data-testid="receipt-edit">{t('receipts.detail.edit')}</Button>}
       {r && !r.is_archived && <Button variant="danger" onClick={() => archive.mutate(receiptId)} loading={archive.isPending} data-testid="receipt-archive">{t('receipts.detail.archive')}</Button>}
       {r && r.is_archived && <Button onClick={() => restore.mutate(receiptId)} loading={restore.isPending} data-testid="receipt-restore">{t('receipts.detail.restore')}</Button>}
@@ -98,14 +98,14 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
   )
 
   return (
-    <Modal open onClose={onClose} title={t('receipts.detail.title')} closeLabel={t('common.close')} footer={footer}>
+    <Modal open onClose={onClose} title={t('receipts.detail.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         <Alert tone="info">{t('receipts.detail.photoNotKept')}</Alert>
-        {(archive.isError || restore.isError) && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+        {(archive.isError || restore.isError) && <Alert tone="danger">{t('common:saveError')}</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
 
         {!r ? (
-          <p className="text-sm text-ink-muted">{t('common.loading')}</p>
+          <p className="text-sm text-ink-muted">{t('common:loading')}</p>
         ) : editing && form ? (
           <div className="flex flex-col gap-3" data-testid="receipt-edit-form">
             <Input label={t('receipts.review.merchant')} value={form.merchant} onChange={(e) => setForm({ ...form, merchant: e.target.value })} />

@@ -61,7 +61,7 @@ export function HouseholdGate({ children }: { children: ReactNode }) {
     return (
       <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
         <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-        <span className="sr-only">{t('common.loading')}</span>
+        <span className="sr-only">{t('common:loading')}</span>
       </div>
     )
   }

@@ -22,7 +22,7 @@ function BarLink({ item }: { item: NavItem }) {
     >
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="text-xs font-medium leading-none">
-        {t(`nav.${item.shortLabelKey ?? item.labelKey}`)}
+        {t(`navigation:${item.shortLabelKey ?? item.labelKey}`)}
       </span>
     </NavLink>
   )
@@ -39,7 +39,7 @@ export function MobileNavigation({ onAdd }: { onAdd?: () => void }) {
 
   return (
     <nav
-      aria-label={t('nav.primary')}
+      aria-label={t('navigation:primary')}
       style={{ ['--mobile-nav-h' as string]: '4rem' }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
@@ -52,7 +52,7 @@ export function MobileNavigation({ onAdd }: { onAdd?: () => void }) {
           <button
             type="button"
             onClick={onAdd}
-            aria-label={t('nav.add')}
+            aria-label={t('navigation:add')}
             className="-mt-6 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-contrast shadow-pop transition-all duration-150 hover:bg-primary-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <Plus className="h-6 w-6" aria-hidden="true" />

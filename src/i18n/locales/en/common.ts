@@ -1,0 +1,25 @@
+// Etapa 5A.1b — physical i18n namespace 'common'. Generated from the legacy
+// monolith (values unchanged). EN is the canonical key contract.
+export default {
+  saveError: 'We could not save. Please try again.',
+  selectPlaceholder: 'Select…',
+  save: 'Save',
+  cancel: 'Cancel',
+  close: 'Close',
+  yes: 'Yes',
+  no: 'No',
+  back: 'Back',
+  next: 'Continue',
+  confirm: 'Confirm',
+  delete: 'Delete',
+  edit: 'Edit',
+  remove: 'Remove',
+  loading: 'Loading…',
+  retry: 'Retry',
+  errorTitle: 'Something went wrong',
+  search: 'Search',
+  open: 'Open',
+  dismiss: 'Dismiss',
+  required: 'Required',
+  optional: 'Optional',
+} as const

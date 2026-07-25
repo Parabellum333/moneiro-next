@@ -36,10 +36,10 @@ export function IgnoreLineModal({ open, onClose, lineId }: Props) {
       open={open}
       onClose={onClose}
       title={t('reconciliation.ignore.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
           <Button variant="danger" onClick={submit} loading={ignore.isPending}>{t('reconciliation.ignore.confirm')}</Button>
         </>
       }

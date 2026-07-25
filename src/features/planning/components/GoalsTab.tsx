@@ -187,7 +187,7 @@ export function GoalsTab() {
                       {!isVirtual && (
                         <Button variant="secondary" onClick={() => setContribFor(goal)}>{t('planning.contrib.title')}</Button>
                       )}
-                      <Button variant="secondary" onClick={() => setWizardFor(goal)}>{t('common.edit')}</Button>
+                      <Button variant="secondary" onClick={() => setWizardFor(goal)}>{t('common:edit')}</Button>
                       {goal.status === 'active' ? (
                         <Button variant="ghost" onClick={() => updateStatus(goal, 'paused')}>{t('planning.goal.pause')}</Button>
                       ) : (
@@ -235,10 +235,10 @@ export function GoalsTab() {
           open
           onClose={() => setConfirmComplete(null)}
           title={t('planning.goal.confirmCompleteTitle')}
-          closeLabel={t('common.close')}
+          closeLabel={t('common:close')}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setConfirmComplete(null)}>{t('common.cancel')}</Button>
+              <Button variant="secondary" onClick={() => setConfirmComplete(null)}>{t('common:cancel')}</Button>
               <Button onClick={() => { updateStatus(confirmComplete, 'completed'); setConfirmComplete(null) }}>{t('planning.goal.markComplete')}</Button>
             </>
           }

@@ -1,7 +1,13 @@
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, type ComponentType, type ReactElement } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
+
+// Etapa 5A.1b — auth + onboarding routes lack AppShell's Suspense boundary, so
+// wrap them: a lazy i18n namespace (auth/onboarding) suspends until it loads,
+// showing the loader instead of a flash of raw keys.
+const nsGate = (el: ReactElement): ReactElement => <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
 import {
   OnboardingGuard,
   ProtectedRoute,
@@ -67,19 +73,19 @@ const routes: RouteObject[] = [
   {
     element: <PublicOnlyRoute />,
     children: [
-      { path: '/auth/sign-in', element: <SignInPage /> },
-      { path: '/auth/sign-up', element: <SignUpPage /> },
-      { path: '/auth/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/auth/sign-in', element: nsGate(<SignInPage />) },
+      { path: '/auth/sign-up', element: nsGate(<SignUpPage />) },
+      { path: '/auth/forgot-password', element: nsGate(<ForgotPasswordPage />) },
     ],
   },
   // Reachable regardless of auth state (email + recovery links).
-  { path: '/auth/verify-email', element: <VerifyEmailPage /> },
-  { path: '/auth/reset-password', element: <ResetPasswordPage /> },
+  { path: '/auth/verify-email', element: nsGate(<VerifyEmailPage />) },
+  { path: '/auth/reset-password', element: nsGate(<ResetPasswordPage />) },
 
   // Onboarding — authenticated users who have not finished it.
   {
     element: <OnboardingGuard />,
-    children: [{ path: '/onboarding', element: <OnboardingPage /> }],
+    children: [{ path: '/onboarding', element: nsGate(<OnboardingPage />) }],
   },
 
   // Protected application — authenticated and onboarded.

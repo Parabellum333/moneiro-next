@@ -30,7 +30,7 @@ export function ReceiptsListPage() {
         </Button>
       </div>
 
-      {receipts.isError && <Alert tone="danger">{t('common.errorTitle')}</Alert>}
+      {receipts.isError && <Alert tone="danger">{t('common:errorTitle')}</Alert>}
 
       {rows.length === 0 && !receipts.isLoading ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center">

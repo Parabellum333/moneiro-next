@@ -187,7 +187,7 @@ export function SavingsTab() {
       )}
 
       {historyFor && (
-        <Modal open onClose={() => setHistoryFor(null)} title={t('planning.savings.interestHistory')} closeLabel={t('common.close')}>
+        <Modal open onClose={() => setHistoryFor(null)} title={t('planning.savings.interestHistory')} closeLabel={t('common:close')}>
           <ul className="flex flex-col gap-2">
             {(eventsByAccount.get(historyFor.id) ?? []).filter((e) => !e.is_archived).map((e) => (
               <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
@@ -216,10 +216,10 @@ export function SavingsTab() {
           open
           onClose={() => setArchiveId(null)}
           title={t('planning.savings.archiveInterest')}
-          closeLabel={t('common.close')}
+          closeLabel={t('common:close')}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setArchiveId(null)}>{t('common.cancel')}</Button>
+              <Button variant="secondary" onClick={() => setArchiveId(null)}>{t('common:cancel')}</Button>
               <Button variant="danger" loading={archive.isPending} onClick={() => archive.mutate(archiveId, { onSuccess: () => setArchiveId(null) })}>{t('planning.savings.archiveInterest')}</Button>
             </>
           }

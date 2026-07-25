@@ -11,7 +11,7 @@ import type { ForgotPasswordValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function ForgotPasswordPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
   const [sent, setSent] = useState(false)
   const {
     register,
@@ -31,22 +31,22 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title={t('auth.forgot.title')}
-      subtitle={sent ? undefined : t('auth.forgot.subtitle')}
+      title={t('auth:forgot.title')}
+      subtitle={sent ? undefined : t('auth:forgot.subtitle')}
       footer={
         <Link to="/auth/sign-in" className="font-medium text-primary hover:underline">
-          {t('auth.verify.backToSignIn')}
+          {t('auth:verify.backToSignIn')}
         </Link>
       }
     >
       {sent ? (
-        <Alert tone="info" title={t('auth.forgot.sentTitle')}>
-          {t('auth.forgot.sentBody')}
+        <Alert tone="info" title={t('auth:forgot.sentTitle')}>
+          {t('auth:forgot.sentBody')}
         </Alert>
       ) : (
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <Input
-            label={t('auth.fields.email')}
+            label={t('auth:fields.email')}
             type="email"
             autoComplete="email"
             autoFocus
@@ -54,7 +54,7 @@ export function ForgotPasswordPage() {
             {...register('email')}
           />
           <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
-            {t('auth.forgot.submit')}
+            {t('auth:forgot.submit')}
           </Button>
         </form>
       )}

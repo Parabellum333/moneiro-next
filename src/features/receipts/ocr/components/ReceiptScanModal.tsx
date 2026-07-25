@@ -108,7 +108,7 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.ocr.title')} closeLabel={t('common.close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts.ocr.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         {previewUrl && (
           <img src={previewUrl} alt={t('receipts.a11y.preview')} className="mx-auto max-h-40 w-auto rounded-lg" />

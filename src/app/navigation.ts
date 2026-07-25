@@ -9,10 +9,10 @@ import {
   LifeBuoy,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Dictionary } from '@/i18n/locales/ro'
+import type navigationEn from '@/i18n/locales/en/navigation'
 
-/** A key under the `nav` dictionary namespace. */
-type NavLabelKey = keyof Dictionary['nav']
+/** A key under the `navigation` i18n namespace. */
+type NavLabelKey = keyof typeof navigationEn
 
 export interface NavItem {
   id: string

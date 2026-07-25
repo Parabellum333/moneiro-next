@@ -243,7 +243,7 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
                         setRenaming(null)
                       }}
                     >
-                      {t('common.save')}
+                      {t('common:save')}
                     </Button>
                   </div>
                 ) : (

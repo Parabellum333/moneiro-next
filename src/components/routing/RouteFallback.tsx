@@ -10,7 +10,7 @@ export function RouteFallback() {
   return (
     <div role="status" aria-live="polite" className="flex min-h-[40vh] items-center justify-center">
       <Loader2 className="h-6 w-6 animate-spin text-ink-subtle" aria-hidden="true" />
-      <span className="sr-only">{t('common.loading')}</span>
+      <span className="sr-only">{t('common:loading')}</span>
     </div>
   )
 }

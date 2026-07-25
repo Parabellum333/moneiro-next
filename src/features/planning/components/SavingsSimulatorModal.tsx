@@ -80,8 +80,8 @@ export function SavingsSimulatorModal({ open, onClose, account, detail, onUseCon
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('planning.savings.toolsTitle')} closeLabel={t('common.close')}
-      footer={<Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>}>
+    <Modal open={open} onClose={onClose} title={t('planning.savings.toolsTitle')} closeLabel={t('common:close')}
+      footer={<Button variant="secondary" onClick={onClose}>{t('common:close')}</Button>}>
       <div className="flex flex-col gap-4">
         <div className="flex gap-2">
           <button type="button" onClick={() => setTool('simulate')} aria-pressed={tool === 'simulate'} className={tabClass(tool === 'simulate')}>{t('planning.savings.simulator')}</button>

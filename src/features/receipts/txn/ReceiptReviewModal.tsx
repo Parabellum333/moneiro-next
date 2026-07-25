@@ -171,16 +171,16 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
     <>
       {back ? (
         <Button variant="secondary" onClick={back} leadingIcon={<ArrowLeft className="h-5 w-5" aria-hidden="true" />}>
-          {t('common.back')}
+          {t('common:back')}
         </Button>
       ) : (
-        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
       )}
       {step === 'receipt' && (
-        <Button onClick={() => setStep('accounting')} disabled={!canGoAccounting} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common.next')}</Button>
+        <Button onClick={() => setStep('accounting')} disabled={!canGoAccounting} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
       )}
       {step === 'accounting' && (
-        <Button onClick={() => setStep('confirm')} disabled={!canConfirm} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common.next')}</Button>
+        <Button onClick={() => setStep('confirm')} disabled={!canConfirm} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
       )}
       {step === 'confirm' && (
         <Button onClick={() => save()} loading={submitting} disabled={!canSave} leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-save">{t('receipts.review.save')}</Button>
@@ -189,7 +189,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.review.title')} closeLabel={t('common.close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts.review.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         <Alert tone="info">{t('receipts.review.privacyNote')}</Alert>
 
@@ -241,7 +241,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
                     <div className="min-w-0 flex-1">
                       <Input label={t('receipts.review.itemDescription')} value={it.description} onChange={(e) => updateItem(i, { description: e.target.value })} />
                     </div>
-                    <Button variant="ghost" onClick={() => removeItem(i)} aria-label={t('common.remove')} leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} />
+                    <Button variant="ghost" onClick={() => removeItem(i)} aria-label={t('common:remove')} leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />} />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <Input label={t('receipts.review.itemQty')} inputMode="decimal" value={it.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })} />
@@ -300,7 +300,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
             </dl>
 
             {dupWarning && <PossibleDuplicateWarning householdId={householdId} fingerprint={receiptFingerprint(form.merchant || null, form.date, form.currency, form.total)} onConfirm={() => { setConfirmedDup(true); setDupWarning(false); void save(true) }} />}
-            {error && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+            {error && <Alert tone="danger">{t('common:saveError')}</Alert>}
           </div>
         )}
       </div>

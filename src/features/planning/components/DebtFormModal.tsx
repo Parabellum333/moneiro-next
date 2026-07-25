@@ -54,17 +54,17 @@ export function DebtFormModal({ open, onClose, accountId, debt }: Props) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={debt ? t('planning.debt.edit') : t('planning.debt.configure')} closeLabel={t('common.close')}
-      footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button onClick={save} loading={upsert.isPending}>{t('common.save')}</Button></>}>
+    <Modal open={open} onClose={onClose} title={debt ? t('planning.debt.edit') : t('planning.debt.configure')} closeLabel={t('common:close')}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button><Button onClick={save} loading={upsert.isPending}>{t('common:save')}</Button></>}>
       <div className="flex flex-col gap-4">
-        {(error || upsert.isError) && <Alert tone="danger">{t('settings.saveError')}</Alert>}
+        {(error || upsert.isError) && <Alert tone="danger">{t('common:saveError')}</Alert>}
         <Input label={t('planning.debt.creditor')} value={creditor} onChange={(e) => setCreditor(e.target.value)} />
         <Input label={t('planning.debt.apr')} inputMode="decimal" value={apr} onChange={(e) => setApr(e.target.value)} />
         <Input label={t('planning.debt.minPayment')} inputMode="decimal" value={minPayment} onChange={(e) => setMinPayment(e.target.value)} />
         <Input label={t('planning.debt.dueDay')} inputMode="numeric" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
         <Input label={t('planning.debt.statementDay')} inputMode="numeric" value={statementDay} onChange={(e) => setStatementDay(e.target.value)} />
         <Select label={t('planning.debt.strategy')} value={strategy} onChange={(e) => setStrategy(e.target.value)}
-          placeholder={t('onboarding.region.selectPlaceholder')}
+          placeholder={t('common:selectPlaceholder')}
           options={[
             { value: 'minimum', label: t('planning.debt.strategyMinimum') },
             { value: 'snowball', label: t('planning.debt.strategySnowball') },

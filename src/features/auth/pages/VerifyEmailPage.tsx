@@ -13,7 +13,7 @@ interface VerifyState {
 }
 
 export function VerifyEmailPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
   const { status } = useAuth()
   const location = useLocation()
   const email = (location.state as VerifyState | null)?.email
@@ -28,16 +28,16 @@ export function VerifyEmailPage() {
     setSending(true)
     setNotice(null)
     const { errorKey } = await authService.resendVerification(email)
-    setNotice(errorKey ?? 'auth.verify.resent')
+    setNotice(errorKey ?? 'auth:verify.resent')
     setSending(false)
   }
 
   return (
     <AuthLayout
-      title={t('auth.verify.title')}
+      title={t('auth:verify.title')}
       footer={
         <Link to="/auth/sign-in" className="font-medium text-primary hover:underline">
-          {t('auth.verify.backToSignIn')}
+          {t('auth:verify.backToSignIn')}
         </Link>
       }
     >
@@ -45,11 +45,11 @@ export function VerifyEmailPage() {
         <span className="inline-flex h-12 w-12 items-center justify-center self-center rounded-lg bg-primary-soft text-primary">
           <MailCheck className="h-6 w-6" aria-hidden="true" />
         </span>
-        <p className="text-center text-base text-ink-muted">{t('auth.verify.body')}</p>
+        <p className="text-center text-base text-ink-muted">{t('auth:verify.body')}</p>
         {notice && <Alert tone="info">{tk(t, notice)}</Alert>}
         {email && (
           <Button variant="secondary" fullWidth onClick={resend} loading={sending}>
-            {t('auth.verify.resend')}
+            {t('auth:verify.resend')}
           </Button>
         )}
       </div>

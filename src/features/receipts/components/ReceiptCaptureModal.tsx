@@ -144,7 +144,7 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
   ) : undefined
 
   return (
-    <Modal open={open} onClose={onClose} title={t('receipts.title')} closeLabel={t('common.close')} footer={footer}>
+    <Modal open={open} onClose={onClose} title={t('receipts.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         <p className="inline-flex items-center gap-2 rounded-md bg-primary-soft px-3 py-2 text-sm text-primary">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />

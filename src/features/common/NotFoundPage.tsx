@@ -10,11 +10,11 @@ export function NotFoundPage() {
     <div className="mx-auto flex min-h-screen max-w-md items-center px-4">
       <EmptyState
         icon={Compass}
-        title={t('errors.notFoundTitle')}
-        description={t('errors.notFoundBody')}
+        title={t('errors:notFoundTitle')}
+        description={t('errors:notFoundBody')}
         actions={
           <Button onClick={() => navigate('/app/today')}>
-            {t('errors.goHome')}
+            {t('errors:goHome')}
           </Button>
         }
       />

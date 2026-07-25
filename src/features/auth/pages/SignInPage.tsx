@@ -12,7 +12,7 @@ import type { SignInValues } from '../validation'
 import { tk } from '@/i18n/tk'
 
 export function SignInPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'auth'])
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
@@ -32,13 +32,13 @@ export function SignInPage() {
 
   return (
     <AuthLayout
-      title={t('auth.signIn.title')}
-      subtitle={t('auth.signIn.subtitle')}
+      title={t('auth:signIn.title')}
+      subtitle={t('auth:signIn.subtitle')}
       footer={
         <span>
-          {t('auth.signIn.noAccount')}{' '}
+          {t('auth:signIn.noAccount')}{' '}
           <Link to="/auth/sign-up" className="font-medium text-primary hover:underline">
-            {t('auth.signIn.signUpLink')}
+            {t('auth:signIn.signUpLink')}
           </Link>
         </span>
       }
@@ -50,7 +50,7 @@ export function SignInPage() {
       >
         {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
         <Input
-          label={t('auth.fields.email')}
+          label={t('auth:fields.email')}
           type="email"
           autoComplete="email"
           autoFocus
@@ -58,7 +58,7 @@ export function SignInPage() {
           {...register('email')}
         />
         <PasswordInput
-          label={t('auth.fields.password')}
+          label={t('auth:fields.password')}
           autoComplete="current-password"
           error={errors.password ? tk(t, errors.password.message ?? '') : undefined}
           {...register('password')}
@@ -68,11 +68,11 @@ export function SignInPage() {
             to="/auth/forgot-password"
             className="text-sm font-medium text-primary hover:underline"
           >
-            {t('auth.signIn.forgotLink')}
+            {t('auth:signIn.forgotLink')}
           </Link>
         </div>
         <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
-          {t('auth.signIn.submit')}
+          {t('auth:signIn.submit')}
         </Button>
       </form>
     </AuthLayout>

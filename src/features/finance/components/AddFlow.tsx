@@ -71,7 +71,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 
   return (
     <>
-      <BottomSheet open={open} onClose={close} title={t('finance.add.title')} closeLabel={t('common.close')}>
+      <BottomSheet open={open} onClose={close} title={t('finance.add.title')} closeLabel={t('common:close')}>
         {step === 'menu' && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">

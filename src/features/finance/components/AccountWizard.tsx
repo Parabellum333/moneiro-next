@@ -159,7 +159,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
       open={open}
       onClose={close}
       title={t('finance.wizard.title')}
-      closeLabel={t('common.close')}
+      closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
@@ -177,7 +177,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
               </Button>
             ) : (
               <Button onClick={() => void save()} loading={mutating}>
-                {t('common.save')}
+                {t('common:save')}
               </Button>
             )}
           </div>
@@ -187,7 +187,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
       <div className="flex flex-col gap-4">
         {(error || mutationError) && (
           <Alert tone="danger">
-            {error ? tk(t, error) : t('settings.saveError')}
+            {error ? tk(t, error) : t('common:saveError')}
           </Alert>
         )}
 
