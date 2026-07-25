@@ -31,7 +31,7 @@ interface Props {
 }
 
 export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, receiptTotal, accountDecimals, residency, provider, language, onChange }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [mode, setMode] = useState<Mode>('reference')
   const [bankAmount, setBankAmount] = useState('')
@@ -81,20 +81,20 @@ export function ReceiptChargeField({ receiptCurrency, accountCurrency, date, rec
 
       {mode === 'reference' ? (
         <>
-          {state.status === 'loading' && <p className="text-sm text-ink-muted">{t('fx.loading')}</p>}
+          {state.status === 'loading' && <p className="text-sm text-ink-muted">{t('money:fx.loading')}</p>}
           {state.status === 'ready' && (
             <div className="rounded-md bg-surface-muted p-2 text-sm">
               <p className="tabular-nums text-ink" data-testid="receipt-charge-amount">
                 {formatMoney(state.conversion.converted, accountCurrency, language)}
               </p>
               <p className="tabular-nums text-xs text-ink-subtle">
-                1 {receiptCurrency} = {state.conversion.rate} {accountCurrency} · {t(`fx.sources.${state.conversion.origin}` as 'fx.sources.ECB')}
+                1 {receiptCurrency} = {state.conversion.rate} {accountCurrency} · {t(`money:fx.sources.${state.conversion.origin}` as 'money:fx.sources.ECB')}
               </p>
               <p className="mt-1 text-xs text-ink-subtle">{t('receipts.review.charge.estimate')}</p>
             </div>
           )}
-          {state.status === 'missing' && <Alert tone="warning">{t('fx.missing')}</Alert>}
-          {state.status === 'offline' && <Alert tone="danger">{t('fx.offline')}</Alert>}
+          {state.status === 'missing' && <Alert tone="warning">{t('money:fx.missing')}</Alert>}
+          {state.status === 'offline' && <Alert tone="danger">{t('money:fx.offline')}</Alert>}
         </>
       ) : mode === 'bank' ? (
         <Input

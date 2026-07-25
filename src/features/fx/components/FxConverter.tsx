@@ -26,7 +26,7 @@ interface Props {
 }
 
 export function FxConverter({ provider, residency, today }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [amount, setAmount] = useState('100')
   const [from, setFrom] = useState('EUR')
@@ -45,17 +45,17 @@ export function FxConverter({ provider, residency, today }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label={t('fx.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="fx-amount" />
-        <Input label={t('fx.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="fx-date" />
-        <Select label={t('fx.from')} value={from} onChange={(e) => setFrom(e.target.value)} options={options} data-testid="fx-from" />
+        <Input label={t('money:fx.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="fx-amount" />
+        <Input label={t('money:fx.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="fx-date" />
+        <Select label={t('money:fx.from')} value={from} onChange={(e) => setFrom(e.target.value)} options={options} data-testid="fx-from" />
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
-            <Select label={t('fx.to')} value={to} onChange={(e) => setTo(e.target.value)} options={options} data-testid="fx-to" />
+            <Select label={t('money:fx.to')} value={to} onChange={(e) => setTo(e.target.value)} options={options} data-testid="fx-to" />
           </div>
           <Button
             variant="secondary"
             onClick={swap}
-            aria-label={t('fx.swap')}
+            aria-label={t('money:fx.swap')}
             leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />}
             data-testid="fx-swap"
           />
@@ -63,16 +63,16 @@ export function FxConverter({ provider, residency, today }: Props) {
       </div>
 
       <Button onClick={run} loading={state.status === 'loading'} data-testid="fx-convert">
-        {t('fx.convert')}
+        {t('money:fx.convert')}
       </Button>
 
-      {state.status === 'missing' && <Alert tone="warning">{t('fx.missing')}</Alert>}
-      {state.status === 'invalid' && <Alert tone="danger">{t('fx.invalid')}</Alert>}
+      {state.status === 'missing' && <Alert tone="warning">{t('money:fx.missing')}</Alert>}
+      {state.status === 'invalid' && <Alert tone="danger">{t('money:fx.invalid')}</Alert>}
       {state.status === 'offline' && (
         <div className="flex flex-col gap-2">
-          <Alert tone="danger">{t('fx.offline')}</Alert>
+          <Alert tone="danger">{t('money:fx.offline')}</Alert>
           <Button variant="secondary" onClick={run} leadingIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}>
-            {t('fx.retry')}
+            {t('money:fx.retry')}
           </Button>
         </div>
       )}
@@ -80,29 +80,29 @@ export function FxConverter({ provider, residency, today }: Props) {
       {conv && (
         <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm text-ink-muted">{t('fx.result')}</span>
+            <span className="text-sm text-ink-muted">{t('money:fx.result')}</span>
             <span className="text-xl font-semibold tabular-nums text-ink" data-testid="fx-result">
               {formatMoney(conv.converted, conv.quote, i18n.language)}
             </span>
           </div>
           <dl className="grid grid-cols-2 gap-2 text-sm">
-            <dt className="text-ink-muted">{t('fx.rate')}</dt>
+            <dt className="text-ink-muted">{t('money:fx.rate')}</dt>
             <dd className="text-right tabular-nums text-ink" data-testid="fx-rate">1 {conv.base} = {conv.rate} {conv.quote}</dd>
-            <dt className="text-ink-muted">{t('fx.inverseRate')}</dt>
+            <dt className="text-ink-muted">{t('money:fx.inverseRate')}</dt>
             <dd className="text-right tabular-nums text-ink">1 {conv.quote} = {conv.inverseRate} {conv.base}</dd>
-            <dt className="text-ink-muted">{t('fx.source')}</dt>
-            <dd className="text-right text-ink" data-testid="fx-source">{t(`fx.sources.${conv.origin}` as 'fx.sources.ECB')}</dd>
-            <dt className="text-ink-muted">{t('fx.effectiveDate')}</dt>
+            <dt className="text-ink-muted">{t('money:fx.source')}</dt>
+            <dd className="text-right text-ink" data-testid="fx-source">{t(`money:fx.sources.${conv.origin}` as 'money:fx.sources.ECB')}</dd>
+            <dt className="text-ink-muted">{t('money:fx.effectiveDate')}</dt>
             <dd className="text-right tabular-nums text-ink" data-testid="fx-effective">{conv.effectiveDate}</dd>
           </dl>
 
           {conv.warnings.includes('stale_rate') && (
-            <Alert tone="warning">{t('fx.warnings.stale_rate', { days: conv.staleDays })}</Alert>
+            <Alert tone="warning">{t('money:fx.warnings.stale_rate', { days: conv.staleDays })}</Alert>
           )}
           {conv.warnings.includes('previous_rate_used') && (
-            <Alert tone="warning">{t('fx.warnings.previous_rate_used')}</Alert>
+            <Alert tone="warning">{t('money:fx.warnings.previous_rate_used')}</Alert>
           )}
-          {conv.isReference && <p className="text-xs text-ink-subtle">{t('fx.referenceDisclaimer')}</p>}
+          {conv.isReference && <p className="text-xs text-ink-subtle">{t('money:fx.referenceDisclaimer')}</p>}
         </div>
       )}
     </div>

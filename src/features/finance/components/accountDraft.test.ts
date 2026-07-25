@@ -117,16 +117,16 @@ describe('plain account mapping', () => {
 
 describe('validateDraft', () => {
   it('requires a type and a name', () => {
-    expect(validateDraft(draft({ type: '', name: 'X' }))).toBe('finance.wizard.err.typeRequired')
+    expect(validateDraft(draft({ type: '', name: 'X' }))).toBe('money:wizard.err.typeRequired')
     expect(validateDraft(draft({ type: 'cash', name: '  ' }))).toBe(
-      'finance.validation.nameRequired',
+      'money:validation.nameRequired',
     )
   })
 
   it('requires a maturity date for a term deposit', () => {
     expect(
       validateDraft(draft({ type: 'savings', savingsKind: 'term_deposit', maturityDate: '' })),
-    ).toBe('finance.wizard.err.maturityRequired')
+    ).toBe('money:wizard.err.maturityRequired')
   })
 
   it('accepts a well-formed draft', () => {

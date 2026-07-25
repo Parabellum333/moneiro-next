@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function FxRateSelector({ base, quote, date, residency, provider, onChange }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [mode, setMode] = useState<FxRateMode>('reference')
   const [manualRate, setManualRate] = useState('')
@@ -63,39 +63,39 @@ export function FxRateSelector({ base, quote, date, residency, provider, onChang
   }, [mode, state, manualRate])
 
   const modeOptions = [
-    { value: 'reference', label: t('fx.selector.reference') },
-    { value: 'bank', label: t('fx.selector.bankActual') },
-    { value: 'manual', label: t('fx.selector.manual') },
+    { value: 'reference', label: t('money:fx.selector.reference') },
+    { value: 'bank', label: t('money:fx.selector.bankActual') },
+    { value: 'manual', label: t('money:fx.selector.manual') },
   ]
 
   return (
     <div className="flex flex-col gap-2">
       <Select
-        label={t('fx.selector.title')}
+        label={t('money:fx.selector.title')}
         value={mode}
         onChange={(e) => setMode(e.target.value as FxRateMode)}
         options={modeOptions}
-        hint={t('fx.selector.hint')}
+        hint={t('money:fx.selector.hint')}
         data-testid="fx-rate-mode"
       />
 
       {mode === 'reference' ? (
         <>
-          {state.status === 'loading' && <p className="text-sm text-ink-muted">{t('fx.loading')}</p>}
+          {state.status === 'loading' && <p className="text-sm text-ink-muted">{t('money:fx.loading')}</p>}
           {state.status === 'ready' && (
             <div className="rounded-md bg-surface-muted p-2 text-sm">
               <p className="tabular-nums text-ink" data-testid="fx-selector-rate">
-                1 {base} = {state.conversion.rate} {quote} · {t(`fx.sources.${state.conversion.origin}` as 'fx.sources.ECB')}
+                1 {base} = {state.conversion.rate} {quote} · {t(`money:fx.sources.${state.conversion.origin}` as 'money:fx.sources.ECB')}
               </p>
-              <p className="mt-1 text-xs text-ink-subtle">{t('fx.referenceDisclaimer')}</p>
+              <p className="mt-1 text-xs text-ink-subtle">{t('money:fx.referenceDisclaimer')}</p>
             </div>
           )}
-          {state.status === 'missing' && <Alert tone="warning">{t('fx.missing')}</Alert>}
-          {state.status === 'offline' && <Alert tone="danger">{t('fx.offline')}</Alert>}
+          {state.status === 'missing' && <Alert tone="warning">{t('money:fx.missing')}</Alert>}
+          {state.status === 'offline' && <Alert tone="danger">{t('money:fx.offline')}</Alert>}
         </>
       ) : (
         <Input
-          label={t('fx.selector.enterRate', { base, quote })}
+          label={t('money:fx.selector.enterRate', { base, quote })}
           inputMode="decimal"
           value={manualRate}
           onChange={(e) => setManualRate(e.target.value)}

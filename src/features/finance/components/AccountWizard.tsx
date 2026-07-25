@@ -66,7 +66,7 @@ interface Props {
 }
 
 export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const currencies = useMemo(() => currencyOptions(i18n.language), [i18n.language])
 
   const createPlain = useCreateAccount()
@@ -109,7 +109,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
     if (step === 0) return draft.type !== ''
     if (step === 1) {
       if (draft.name.trim() === '') {
-        setError('finance.validation.nameRequired')
+        setError('money:validation.nameRequired')
         return false
       }
     }
@@ -151,29 +151,29 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
   }
 
   const balanceLabel = isLiability
-    ? t('finance.wizard.amountOwed')
-    : t('finance.account.initialBalance')
+    ? t('money:wizard.amountOwed')
+    : t('money:account.initialBalance')
 
   return (
     <Modal
       open={open}
       onClose={close}
-      title={t('finance.wizard.title')}
+      title={t('money:wizard.title')}
       closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
-            {t('finance.wizard.stepOf', { current: step + 1, total: STEPS.length })}
+            {t('money:wizard.stepOf', { current: step + 1, total: STEPS.length })}
           </span>
           <div className="flex gap-2">
             {step > 0 && (
               <Button variant="secondary" onClick={back} disabled={mutating}>
-                {t('finance.wizard.back')}
+                {t('money:wizard.back')}
               </Button>
             )}
             {step < STEPS.length - 1 ? (
               <Button onClick={next} disabled={step === 0 && draft.type === ''}>
-                {t('finance.wizard.next')}
+                {t('money:wizard.next')}
               </Button>
             ) : (
               <Button onClick={() => void save()} loading={mutating}>
@@ -195,7 +195,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
         {STEPS[step] === 'type' && (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-1 text-sm font-medium text-ink">
-              {t('finance.wizard.chooseType')}
+              {t('money:wizard.chooseType')}
             </legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {ACCOUNT_TYPES.map((tp) => {
@@ -217,17 +217,17 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
                     )}
                   >
                     <Icon className="h-6 w-6" aria-hidden="true" />
-                    <span className="text-center">{t(`finance.accountType.${tp}`)}</span>
+                    <span className="text-center">{t(`money:accountType.${tp}`)}</span>
                   </button>
                 )
               })}
             </div>
             {draft.type === 'other' && (
               <Select
-                label={t('finance.wizard.otherKind')}
+                label={t('money:wizard.otherKind')}
                 options={[
-                  { value: 'asset', label: t('finance.wizard.otherAsset') },
-                  { value: 'liability', label: t('finance.wizard.otherLiability') },
+                  { value: 'asset', label: t('money:wizard.otherAsset') },
+                  { value: 'liability', label: t('money:wizard.otherLiability') },
                 ]}
                 value={draft.otherKind}
                 onChange={(e) => set('otherKind', e.target.value as 'asset' | 'liability')}
@@ -240,18 +240,18 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
         {STEPS[step] === 'situation' && (
           <div className="flex flex-col gap-4">
             <Input
-              label={t('finance.account.name')}
+              label={t('money:account.name')}
               autoFocus
               value={draft.name}
               onChange={(e) => set('name', e.target.value)}
             />
             <Input
-              label={t('finance.account.institution')}
+              label={t('money:account.institution')}
               value={draft.institution}
               onChange={(e) => set('institution', e.target.value)}
             />
             <Select
-              label={t('finance.account.currency')}
+              label={t('money:account.currency')}
               options={currencies}
               value={draft.currency}
               onChange={(e) => set('currency', e.target.value)}
@@ -265,24 +265,24 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
               />
               <p className="text-xs text-ink-subtle">
                 {isLiability
-                  ? t('finance.wizard.amountOwedHint')
-                  : t('finance.wizard.balanceHint')}
+                  ? t('money:wizard.amountOwedHint')
+                  : t('money:wizard.balanceHint')}
               </p>
             </div>
             <Switch
-              label={t('finance.account.includeInNetWorth')}
+              label={t('money:account.includeInNetWorth')}
               checked={draft.includeInNetWorth}
               onChange={(e) => set('includeInNetWorth', e.target.checked)}
             />
             {spendableEligible(draft) && (
               <div className="flex flex-col gap-1">
                 <Switch
-                  label={t('finance.account.availableForSpending')}
+                  label={t('money:account.availableForSpending')}
                   checked={draft.availableForSpending}
                   onChange={(e) => set('availableForSpending', e.target.checked)}
                 />
                 <p className="text-xs text-ink-subtle">
-                  {t('finance.account.availableForSpendingHint')}
+                  {t('money:account.availableForSpendingHint')}
                 </p>
               </div>
             )}
@@ -321,7 +321,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
             {(draft.type === 'cash' ||
               draft.type === 'ewallet' ||
               (draft.type === 'other' && !isLiability)) && (
-              <p className="text-sm text-ink-subtle">{t('finance.wizard.noExtraTerms')}</p>
+              <p className="text-sm text-ink-subtle">{t('money:wizard.noExtraTerms')}</p>
             )}
           </div>
         )}
@@ -329,17 +329,17 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
         {/* Step 4 — review */}
         {STEPS[step] === 'review' && (
           <div className="flex flex-col gap-4">
-            <h3 className="text-sm font-semibold text-ink">{t('finance.wizard.reviewTitle')}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t('money:wizard.reviewTitle')}</h3>
             <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
-              <ReviewRow label={t('finance.account.name')} value={draft.name} />
+              <ReviewRow label={t('money:account.name')} value={draft.name} />
               <ReviewRow
-                label={t('finance.account.type')}
-                value={draft.type ? tk(t, `finance.accountType.${draft.type}`) : ''}
+                label={t('money:account.type')}
+                value={draft.type ? tk(t, `money:accountType.${draft.type}`) : ''}
               />
-              <ReviewRow label={t('finance.account.currency')} value={draft.currency} />
+              <ReviewRow label={t('money:account.currency')} value={draft.currency} />
               <ReviewRow label={balanceLabel} value={`${draft.currentBalance} ${draft.currency}`} />
               {draft.institution && (
-                <ReviewRow label={t('finance.account.institution')} value={draft.institution} />
+                <ReviewRow label={t('money:account.institution')} value={draft.institution} />
               )}
             </dl>
             {category === 'debt' && draft.type === 'card' && (
@@ -369,12 +369,12 @@ function TermsHeader({
   advanced: boolean
   onToggle: () => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const hasAdvanced = category === 'debt' || category === 'savings'
   return (
     <div className="flex items-center justify-between gap-3">
       <h3 className="text-sm font-semibold text-ink">
-        {t('finance.wizard.termsTitle', { type: t(`finance.accountType.${type}`) })}
+        {t('money:wizard.termsTitle', { type: t(`money:accountType.${type}`) })}
       </h3>
       {hasAdvanced && (
         <button
@@ -382,7 +382,7 @@ function TermsHeader({
           onClick={onToggle}
           className="min-h-touch text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          {advanced ? t('finance.wizard.lessDetails') : t('finance.wizard.moreDetails')}
+          {advanced ? t('money:wizard.lessDetails') : t('money:wizard.moreDetails')}
         </button>
       )}
     </div>

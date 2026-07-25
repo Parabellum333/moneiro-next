@@ -29,7 +29,7 @@ const CONTRIB_FREQS: ContributionFrequency[] = ['weekly', 'biweekly', 'monthly']
  *  separately) + early-withdrawal estimate. Estimate only: never records a
  *  transaction and never changes safe-to-spend. */
 export function SavingsSimulatorModal({ open, onClose, account, detail, onUseContribution }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const [tool, setTool] = useState<Tool>('simulate')
   const decimals = currencyDecimals(account.currency)
   const money = (v: string) => formatMoney(v, account.currency, i18n.language)
@@ -80,59 +80,59 @@ export function SavingsSimulatorModal({ open, onClose, account, detail, onUseCon
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={t('planning.savings.toolsTitle')} closeLabel={t('common:close')}
+    <Modal open={open} onClose={onClose} title={t('savings:savings.toolsTitle')} closeLabel={t('common:close')}
       footer={<Button variant="secondary" onClick={onClose}>{t('common:close')}</Button>}>
       <div className="flex flex-col gap-4">
         <div className="flex gap-2">
-          <button type="button" onClick={() => setTool('simulate')} aria-pressed={tool === 'simulate'} className={tabClass(tool === 'simulate')}>{t('planning.savings.simulator')}</button>
-          <button type="button" onClick={() => setTool('early')} aria-pressed={tool === 'early'} className={tabClass(tool === 'early')}>{t('planning.savings.earlyWithdrawal')}</button>
+          <button type="button" onClick={() => setTool('simulate')} aria-pressed={tool === 'simulate'} className={tabClass(tool === 'simulate')}>{t('savings:savings.simulator')}</button>
+          <button type="button" onClick={() => setTool('early')} aria-pressed={tool === 'early'} className={tabClass(tool === 'early')}>{t('savings:savings.earlyWithdrawal')}</button>
         </div>
 
         {tool === 'simulate' ? (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('planning.savings.initial')} inputMode="decimal" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
-              <Input label={t('planning.debt.apr')} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+              <Input label={t('savings:savings.initial')} inputMode="decimal" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+              <Input label={t('debts:debt.apr')} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Select label={t('planning.savings.rateKind')} options={[{ value: 'APY', label: 'APY' }, { value: 'APR', label: 'APR' }]} value={rateKind} onChange={(e) => setRateKind(e.target.value as RateKind)} />
-              <Select label={t('planning.savings.compounding')} options={COMPOUNDINGS.map((c) => ({ value: c, label: tk(t, `planning.savings.compounding_${c}`) }))} value={compounding} onChange={(e) => setCompounding(e.target.value as Compounding)} />
+              <Select label={t('savings:savings.rateKind')} options={[{ value: 'APY', label: 'APY' }, { value: 'APR', label: 'APR' }]} value={rateKind} onChange={(e) => setRateKind(e.target.value as RateKind)} />
+              <Select label={t('savings:savings.compounding')} options={COMPOUNDINGS.map((c) => ({ value: c, label: tk(t, `savings:savings.compounding_${c}`) }))} value={compounding} onChange={(e) => setCompounding(e.target.value as Compounding)} />
             </div>
-            <p className="text-xs text-ink-subtle">{t('planning.savings.freqExplain')}</p>
+            <p className="text-xs text-ink-subtle">{t('savings:savings.freqExplain')}</p>
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('planning.savings.contribution')} inputMode="decimal" value={contribution} onChange={(e) => setContribution(e.target.value)} />
-              <Select label={t('planning.savings.contribFrequency')} options={CONTRIB_FREQS.map((f) => ({ value: f, label: tk(t, `planning.frequency.${f}`) }))} value={contribFreq} onChange={(e) => setContribFreq(e.target.value as ContributionFrequency)} />
+              <Input label={t('savings:savings.contribution')} inputMode="decimal" value={contribution} onChange={(e) => setContribution(e.target.value)} />
+              <Select label={t('savings:savings.contribFrequency')} options={CONTRIB_FREQS.map((f) => ({ value: f, label: tk(t, `common:frequency.${f}`) }))} value={contribFreq} onChange={(e) => setContribFreq(e.target.value as ContributionFrequency)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Select label={t('planning.savings.timing')} options={[{ value: 'end', label: t('planning.savings.timingEnd') }, { value: 'begin', label: t('planning.savings.timingBegin') }]} value={timing} onChange={(e) => setTiming(e.target.value as 'begin' | 'end')} />
-              <Input label={t('planning.savings.horizonMonths')} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
+              <Select label={t('savings:savings.timing')} options={[{ value: 'end', label: t('savings:savings.timingEnd') }, { value: 'begin', label: t('savings:savings.timingBegin') }]} value={timing} onChange={(e) => setTiming(e.target.value as 'begin' | 'end')} />
+              <Input label={t('savings:savings.horizonMonths')} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
             </div>
-            <Input label={t('planning.savings.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input label={t('savings:savings.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
 
             {projection && (
               <div className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3 text-sm">
-                <Row label={t('planning.savings.finalValue')} value={money(projection.withInterest.futureValue)} strong />
-                <Row label={t('planning.savings.totalContributions')} value={money(projection.withInterest.totalContributions)} />
-                <Row label={t('planning.savings.estimatedInterest')} value={money(projection.withInterest.totalInterest)} />
-                <Row label={t('planning.savings.withoutInterest')} value={money(projection.withoutInterest.futureValue)} />
+                <Row label={t('savings:savings.finalValue')} value={money(projection.withInterest.futureValue)} strong />
+                <Row label={t('savings:savings.totalContributions')} value={money(projection.withInterest.totalContributions)} />
+                <Row label={t('savings:savings.estimatedInterest')} value={money(projection.withInterest.totalInterest)} />
+                <Row label={t('savings:savings.withoutInterest')} value={money(projection.withoutInterest.futureValue)} />
               </div>
             )}
             {onUseContribution && contribution.trim() !== '' && (
-              <Button variant="secondary" onClick={() => onUseContribution(normalizeAmountInput(contribution))}>{t('planning.savings.useContribution')}</Button>
+              <Button variant="secondary" onClick={() => onUseContribution(normalizeAmountInput(contribution))}>{t('savings:savings.useContribution')}</Button>
             )}
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <Input label={t('planning.savings.withdrawAmount')} inputMode="decimal" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
+            <Input label={t('savings:savings.withdrawAmount')} inputMode="decimal" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
             <div className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3 text-sm">
-              <Row label={t('planning.savings.penalty')} value={money(withdrawal.penalty)} />
-              <Row label={t('planning.savings.estimatedNet')} value={money(withdrawal.estimatedValue)} strong />
+              <Row label={t('savings:savings.penalty')} value={money(withdrawal.penalty)} />
+              <Row label={t('savings:savings.estimatedNet')} value={money(withdrawal.estimatedValue)} strong />
             </div>
           </div>
         )}
 
-        <p className="text-xs text-ink-subtle">{t('planning.contract.assumptionEstimate')}</p>
-        <p className="text-xs text-ink-subtle">{t('finance.calc.assumptionNotAdvice')}</p>
+        <p className="text-xs text-ink-subtle">{t('debts:contract.assumptionEstimate')}</p>
+        <p className="text-xs text-ink-subtle">{t('money:calc.assumptionNotAdvice')}</p>
       </div>
     </Modal>
   )

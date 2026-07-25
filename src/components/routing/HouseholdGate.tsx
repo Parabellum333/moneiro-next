@@ -45,12 +45,12 @@ export function HouseholdGate({ children }: { children: ReactNode }) {
     }
     return (
       <div className="mx-auto flex w-full max-w-md flex-col gap-4 py-8">
-        <Alert tone="danger" title={t('household.errorTitle')}>
-          {t('household.errorBody')}
+        <Alert tone="danger" title={t('common:household.errorTitle')}>
+          {t('common:household.errorBody')}
         </Alert>
         <div>
           <Button onClick={() => void onRetry()} loading={retrying}>
-            {t('household.retry')}
+            {t('common:household.retry')}
           </Button>
         </div>
       </div>

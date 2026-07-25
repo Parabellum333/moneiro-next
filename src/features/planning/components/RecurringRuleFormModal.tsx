@@ -14,7 +14,7 @@ import { useCreateRule, useUpdateRule } from '../usePlanning'
 
 const schema = z.object({
   amount: positiveAmountSchema,
-  accountId: z.string().min(1, 'finance.validation.accountRequired'),
+  accountId: z.string().min(1, 'money:validation.accountRequired'),
   categoryId: z.string(),
   toAccountId: z.string(),
   toAmount: z.string(),
@@ -39,7 +39,7 @@ interface Props {
 }
 
 export function RecurringRuleFormModal({ open, onClose, accounts, categories, rule }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const createRule = useCreateRule()
   const updateRule = useUpdateRule()
   const [kind, setKind] = useState<RecurringKind>(rule?.kind ?? 'expense')
@@ -70,7 +70,7 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
   const accountOptions = accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
   const categoryOptions = useMemo(
     () => [
-      { value: '', label: t('finance.txn.noCategory') },
+      { value: '', label: t('money:txn.noCategory') },
       ...categories
         .filter((c) => c.kind === kind && !c.is_archived)
         .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
@@ -93,14 +93,14 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
     const to = kind === 'transfer' ? accounts.find((a) => a.id === parsed.toAccountId) : undefined
     if (kind === 'transfer') {
       if (!to || to.id === from.id) {
-        setError('toAccountId', { message: 'finance.validation.sameAccount' })
+        setError('toAccountId', { message: 'money:validation.sameAccount' })
         return
       }
     }
     const same = to && from.currency === to.currency
     const toAmount = kind === 'transfer' ? (same ? parsed.amount : normalizeAmountInput(parsed.toAmount)) : null
     if (kind === 'transfer' && !same && !isPositiveAmount(toAmount ?? '')) {
-      setError('toAmount', { message: 'finance.validation.amountInvalid' })
+      setError('toAmount', { message: 'money:validation.amountInvalid' })
       return
     }
 
@@ -129,7 +129,7 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
     <Modal
       open={open}
       onClose={onClose}
-      title={rule ? t('planning.recurring.editRule') : t('planning.recurring.newRule')}
+      title={rule ? t('planning:recurring.editRule') : t('planning:recurring.newRule')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -139,12 +139,12 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
       }
     >
       {disabled ? (
-        <Alert tone="info">{kind === 'transfer' ? t('finance.transfer.needTwo') : t('finance.txn.needAccount')}</Alert>
+        <Alert tone="info">{kind === 'transfer' ? t('money:transfer.needTwo') : t('money:txn.needAccount')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {(createRule.isError || updateRule.isError) && <Alert tone="danger">{t('common:saveError')}</Alert>}
 
-          <div role="tablist" aria-label={t('planning.recurring.kind')} className="inline-flex gap-1 rounded-lg bg-surface-muted p-1">
+          <div role="tablist" aria-label={t('planning:recurring.kind')} className="inline-flex gap-1 rounded-lg bg-surface-muted p-1">
             {(['expense', 'income', 'transfer'] as const).map((k) => (
               <button
                 key={k}
@@ -154,35 +154,35 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
                 onClick={() => setKind(k)}
                 className={'min-h-touch flex-1 rounded-md px-3 text-sm font-medium transition-colors ' + (kind === k ? 'bg-surface text-ink shadow-card' : 'text-ink-muted hover:text-ink')}
               >
-                {tk(t, `planning.recurring.kind${k[0]!.toUpperCase()}${k.slice(1)}`)}
+                {tk(t, `planning:recurring.kind${k[0]!.toUpperCase()}${k.slice(1)}`)}
               </button>
             ))}
           </div>
 
-          <Input label={t('planning.common.amount')} inputMode="decimal" autoFocus
+          <Input label={t('common:amount')} inputMode="decimal" autoFocus
             error={errors.amount ? tk(t, errors.amount.message ?? '') : undefined} {...register('amount')} />
-          <Select label={kind === 'transfer' ? t('planning.recurring.fromAccount') : t('planning.common.account')}
+          <Select label={kind === 'transfer' ? t('planning:recurring.fromAccount') : t('common:account')}
             options={accountOptions} error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined} {...register('accountId')} />
 
           {kind === 'transfer' ? (
             <>
-              <Select label={t('planning.recurring.toAccount')} options={accountOptions}
+              <Select label={t('planning:recurring.toAccount')} options={accountOptions}
                 error={errors.toAccountId ? tk(t, errors.toAccountId.message ?? '') : undefined} {...register('toAccountId')} />
               {crossCurrency && (
-                <Input label={t('planning.recurring.toAmount')} inputMode="decimal"
+                <Input label={t('planning:recurring.toAmount')} inputMode="decimal"
                   error={errors.toAmount ? tk(t, errors.toAmount.message ?? '') : undefined} {...register('toAmount')} />
               )}
             </>
           ) : (
-            <Select label={t('planning.common.category')} options={categoryOptions} {...register('categoryId')} />
+            <Select label={t('common:category')} options={categoryOptions} {...register('categoryId')} />
           )}
 
-          <Select label={t('planning.common.frequency')}
-            options={FREQUENCIES.map((f) => ({ value: f, label: t(`planning.frequency.${f}`) }))} {...register('frequency')} />
-          <Input label={t('planning.common.startDate')} type="date" {...register('startDate')} />
-          <Input label={t('planning.common.endDate')} type="date" {...register('endDate')} />
-          {kind !== 'transfer' && <Input label={t('planning.common.merchant')} {...register('merchant')} />}
-          <Input label={t('planning.common.description')} {...register('description')} />
+          <Select label={t('common:frequency.label')}
+            options={FREQUENCIES.map((f) => ({ value: f, label: t(`common:frequency.${f}`) }))} {...register('frequency')} />
+          <Input label={t('common:startDate')} type="date" {...register('startDate')} />
+          <Input label={t('common:endDate')} type="date" {...register('endDate')} />
+          {kind !== 'transfer' && <Input label={t('common:merchant')} {...register('merchant')} />}
+          <Input label={t('common:description')} {...register('description')} />
         </form>
       )}
     </Modal>

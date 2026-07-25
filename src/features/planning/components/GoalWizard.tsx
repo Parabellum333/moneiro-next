@@ -34,7 +34,7 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 }
 
 export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const accounts = useAccounts()
   const base = useProfileBase()
   const save = useSaveGoal()
@@ -101,11 +101,11 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
 
   const submit = async () => {
     setError(null)
-    if (d.title.trim() === '') return setError('planning.goal.err.titleRequired')
+    if (d.title.trim() === '') return setError('savings:goal.err.titleRequired')
     if (toMinorUnits(normalizeAmountInput(d.targetAmount || '0')) <= 0n)
-      return setError('planning.goal.err.targetRequired')
+      return setError('savings:goal.err.targetRequired')
     if (d.fundingMode === 'dedicated_account' && !d.linkedAccountId)
-      return setError('planning.goal.err.accountRequired')
+      return setError('savings:goal.err.accountRequired')
     try {
       const goalId = await save.mutateAsync({
         goalId: goal?.id ?? null,
@@ -155,21 +155,21 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
     <Modal
       open={open}
       onClose={onClose}
-      title={goal ? t('planning.goal.editTitle') : t('planning.goal.createTitle')}
+      title={goal ? t('savings:goal.editTitle') : t('savings:goal.createTitle')}
       closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
-            {t('finance.wizard.stepOf', { current: step + 1, total: STEPS.length })}
+            {t('money:wizard.stepOf', { current: step + 1, total: STEPS.length })}
           </span>
           <div className="flex gap-2">
             {step > 0 && (
               <Button variant="secondary" onClick={() => setStep((s) => s - 1)} disabled={pending}>
-                {t('finance.wizard.back')}
+                {t('money:wizard.back')}
               </Button>
             )}
             {step < STEPS.length - 1 ? (
-              <Button onClick={() => setStep((s) => s + 1)}>{t('finance.wizard.next')}</Button>
+              <Button onClick={() => setStep((s) => s + 1)}>{t('money:wizard.next')}</Button>
             ) : (
               <Button onClick={() => void submit()} loading={pending}>{t('common:save')}</Button>
             )}
@@ -184,47 +184,47 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
 
         {STEPS[step] === 'goal' && (
           <div className="flex flex-col gap-4">
-            <Select label={t('planning.goal.type')} options={opt(t, 'planning.goal.types', GOAL_TYPES)} value={d.goalType} onChange={(e) => set('goalType', e.target.value)} />
-            <Input label={t('planning.goal.name')} value={d.title} onChange={(e) => set('title', e.target.value)} />
+            <Select label={t('savings:goal.type')} options={opt(t, 'savings:goal.types', GOAL_TYPES)} value={d.goalType} onChange={(e) => set('goalType', e.target.value)} />
+            <Input label={t('savings:goal.name')} value={d.title} onChange={(e) => set('title', e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('planning.goal.target')} inputMode="decimal" value={d.targetAmount} onChange={(e) => set('targetAmount', e.target.value)} />
-              <Input label={t('finance.account.currency')} value={d.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} maxLength={3} />
+              <Input label={t('savings:goal.target')} inputMode="decimal" value={d.targetAmount} onChange={(e) => set('targetAmount', e.target.value)} />
+              <Input label={t('money:account.currency')} value={d.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} maxLength={3} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('planning.goal.targetDate')} type="date" value={d.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
-              <Select label={t('planning.goal.priority')} options={opt(t, 'planning.goal.priorities', GOAL_PRIORITIES)} value={d.priority} onChange={(e) => set('priority', e.target.value)} />
+              <Input label={t('savings:goal.targetDate')} type="date" value={d.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
+              <Select label={t('savings:goal.priority')} options={opt(t, 'savings:goal.priorities', GOAL_PRIORITIES)} value={d.priority} onChange={(e) => set('priority', e.target.value)} />
             </div>
             {d.goalType === 'emergency_fund' && (
-              <Input label={t('planning.goal.emergencyMonths')} inputMode="numeric" value={d.emergencyMonths} onChange={(e) => set('emergencyMonths', e.target.value)} />
+              <Input label={t('savings:goal.emergencyMonths')} inputMode="numeric" value={d.emergencyMonths} onChange={(e) => set('emergencyMonths', e.target.value)} />
             )}
           </div>
         )}
 
         {STEPS[step] === 'funding' && (
           <div className="flex flex-col gap-4">
-            <Select label={t('planning.goal.fundingMode')} options={opt(t, 'planning.goal.funding', FUNDING_MODES)} value={d.fundingMode} onChange={(e) => set('fundingMode', e.target.value)} />
+            <Select label={t('savings:goal.fundingMode')} options={opt(t, 'savings:goal.funding', FUNDING_MODES)} value={d.fundingMode} onChange={(e) => set('fundingMode', e.target.value)} />
             <Alert tone="info">
               {d.fundingMode === 'dedicated_account'
-                ? t('planning.goal.dedicatedExplain')
-                : t('planning.goal.virtualExplain')}
+                ? t('savings:goal.dedicatedExplain')
+                : t('savings:goal.virtualExplain')}
             </Alert>
             {eligible.length === 0 ? (
-              <Alert tone="warning" title={t('planning.goal.noEligibleTitle')}>
-                <p className="mb-2">{t('planning.goal.noEligibleBody', { currency: d.currency })}</p>
+              <Alert tone="warning" title={t('savings:goal.noEligibleTitle')}>
+                <p className="mb-2">{t('savings:goal.noEligibleBody', { currency: d.currency })}</p>
                 <Button variant="secondary" leadingIcon={<Wallet className="h-4 w-4" aria-hidden="true" />} onClick={onClose}>
-                  {t('planning.goal.addAccountCta')}
+                  {t('savings:goal.addAccountCta')}
                 </Button>
               </Alert>
             ) : (
               <>
                 <Select
-                  label={d.fundingMode === 'dedicated_account' ? t('planning.goal.dedicatedAccount') : t('planning.goal.reserveFromAccount')}
-                  options={[{ value: '', label: t('planning.goal.chooseAccount') }, ...eligible.map((a) => ({ value: a.id, label: `${a.name} · ${money(a.balance)}` }))]}
+                  label={d.fundingMode === 'dedicated_account' ? t('savings:goal.dedicatedAccount') : t('savings:goal.reserveFromAccount')}
+                  options={[{ value: '', label: t('savings:goal.chooseAccount') }, ...eligible.map((a) => ({ value: a.id, label: `${a.name} · ${money(a.balance)}` }))]}
                   value={d.linkedAccountId}
                   onChange={(e) => set('linkedAccountId', e.target.value)}
                 />
                 {d.fundingMode === 'virtual_reserve' && (
-                  <Input label={t('planning.goal.initialReserve')} inputMode="decimal" hint={t('planning.goal.initialReserveHint')} value={d.initialReserve} onChange={(e) => set('initialReserve', e.target.value)} />
+                  <Input label={t('savings:goal.initialReserve')} inputMode="decimal" hint={t('savings:goal.initialReserveHint')} value={d.initialReserve} onChange={(e) => set('initialReserve', e.target.value)} />
                 )}
               </>
             )}
@@ -233,23 +233,23 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
 
         {STEPS[step] === 'review' && (
           <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-ink">{t('finance.wizard.reviewTitle')}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t('money:wizard.reviewTitle')}</h3>
             {review ? (
               <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
-                <Row label={t('planning.goal.progress')} value={money(review.progress.current)} />
-                <Row label={t('planning.goal.remaining')} value={money(review.progress.remaining)} />
+                <Row label={t('savings:goal.progress')} value={money(review.progress.current)} />
+                <Row label={t('savings:goal.remaining')} value={money(review.progress.remaining)} />
                 {review.progress.percent !== null && (
-                  <Row label={t('planning.goal.percent')} value={`${review.progress.percent}%`} />
+                  <Row label={t('savings:goal.percent')} value={`${review.progress.percent}%`} />
                 )}
                 {review.required && review.targetPeriods && (
-                  <Row label={t('planning.goal.recommendedContribution')} value={`${money(review.required)} · ${t('planning.goal.perMonth')}`} />
+                  <Row label={t('savings:goal.recommendedContribution')} value={`${money(review.required)} · ${t('savings:goal.perMonth')}`} />
                 )}
               </dl>
             ) : (
-              <Alert tone="warning">{t('planning.goal.needTargetForReview')}</Alert>
+              <Alert tone="warning">{t('savings:goal.needTargetForReview')}</Alert>
             )}
-            <p className="text-xs text-ink-subtle">{t('planning.contract.assumptionEstimate')}</p>
-            <p className="text-xs text-ink-subtle">{t('finance.calc.assumptionNotAdvice')}</p>
+            <p className="text-xs text-ink-subtle">{t('debts:contract.assumptionEstimate')}</p>
+            <p className="text-xs text-ink-subtle">{t('money:calc.assumptionNotAdvice')}</p>
           </div>
         )}
       </div>

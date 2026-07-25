@@ -48,7 +48,7 @@ interface Props {
 const uuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.round(Math.random() * 1e9)}`)
 
 export function ReceiptReviewModal({ open, onClose, draft, imageSha256, householdId, accounts, categories, baseCurrency, profileCurrency, onSaved, fxProvider, makeRequestId, recordFn }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const record = useRecordReceiptExpense()
   const doRecord = recordFn ?? record.mutateAsync
 
@@ -98,7 +98,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
 
   const accountOptions = accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
   const categoryOptions = [
-    { value: '', label: t('finance.txn.noCategory') },
+    { value: '', label: t('money:txn.noCategory') },
     ...categories.filter((c) => c.kind === 'expense' && !c.is_archived).map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
   ]
 
@@ -205,7 +205,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
                 ))}
               </div>
             )}
-            <Input label={t('receipts.review.total')} inputMode="decimal" value={form.total} onChange={(e) => set('total', e.target.value)} data-testid="receipt-total" error={form.total && !totalValid ? tk(t, 'finance.validation.amountInvalid') : undefined} />
+            <Input label={t('receipts.review.total')} inputMode="decimal" value={form.total} onChange={(e) => set('total', e.target.value)} data-testid="receipt-total" error={form.total && !totalValid ? tk(t, 'money:validation.amountInvalid') : undefined} />
             {initial.context.totalAlternatives.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {initial.context.totalAlternatives.map((alt) => (
@@ -225,9 +225,9 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
 
         {step === 'accounting' && (
           <div className="flex flex-col gap-3" data-testid="receipt-step-accounting">
-            <Select label={t('receipts.review.account')} options={accountOptions} value={form.accountId} onChange={(e) => set('accountId', e.target.value)} data-testid="receipt-account" hint={accounts.length === 0 ? t('finance.txn.needAccount') : undefined} />
+            <Select label={t('receipts.review.account')} options={accountOptions} value={form.accountId} onChange={(e) => set('accountId', e.target.value)} data-testid="receipt-account" hint={accounts.length === 0 ? t('money:txn.needAccount') : undefined} />
             <Select label={t('receipts.review.category')} options={categoryOptions} value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} data-testid="receipt-category" />
-            <Select label={t('finance.txn.status')} value={form.status} onChange={(e) => set('status', e.target.value as 'pending' | 'cleared')} options={[{ value: 'cleared', label: t('finance.txn.cleared') }, { value: 'pending', label: t('finance.txn.pending') }]} />
+            <Select label={t('money:txn.status')} value={form.status} onChange={(e) => set('status', e.target.value as 'pending' | 'cleared')} options={[{ value: 'cleared', label: t('money:txn.cleared') }, { value: 'pending', label: t('money:txn.pending') }]} />
             <Input label={t('receipts.review.note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
 
             <div className="flex items-center justify-between">
@@ -290,7 +290,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
               {effectiveCharge && effectiveCharge.origin !== 'IDENTITY' && (
                 <>
                   <dt className="text-ink-muted">{t('receipts.review.rate')}</dt>
-                  <dd className="text-right tabular-nums text-ink">1 {form.currency} = {effectiveCharge.rate} {accountCurrency} · {t(`fx.sources.${effectiveCharge.origin}` as 'fx.sources.ECB')}</dd>
+                  <dd className="text-right tabular-nums text-ink">1 {form.currency} = {effectiveCharge.rate} {accountCurrency} · {t(`money:fx.sources.${effectiveCharge.origin}` as 'money:fx.sources.ECB')}</dd>
                 </>
               )}
               <dt className="text-ink-muted">{t('receipts.review.account')}</dt>
@@ -309,7 +309,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
 }
 
 function PossibleDuplicateWarning({ householdId, fingerprint, onConfirm }: { householdId?: string; fingerprint: string; onConfirm: () => void }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const [count, setCount] = useState<number | null>(null)
   useEffect(() => {
     let alive = true

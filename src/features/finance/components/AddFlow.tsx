@@ -38,7 +38,7 @@ type Step = 'menu' | 'pickGoal' | 'pickSavings'
  * actions. Mounted once in the app shell.
  */
 export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const { toast } = useToast()
   const profile = useProfile()
   const household = useHousehold()
@@ -71,14 +71,14 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 
   return (
     <>
-      <BottomSheet open={open} onClose={close} title={t('finance.add.title')} closeLabel={t('common:close')}>
+      <BottomSheet open={open} onClose={close} title={t('money:add.title')} closeLabel={t('common:close')}>
         {step === 'menu' && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('finance.add.groupMoney')}</span>
-              <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('finance.add.transaction')}</Button>
-              <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('finance.add.transfer')}</Button>
-              <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('finance.add.account')}</Button>
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('money:add.groupMoney')}</span>
+              <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('money:add.transaction')}</Button>
+              <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('money:add.transfer')}</Button>
+              <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.account')}</Button>
               {receiptScanEnabled && (
                 <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('receipts.addAction')}</Button>
               )}
@@ -86,10 +86,10 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 
             {canWrite && (
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('finance.add.groupPlans')}</span>
-                <Button size="lg" variant="secondary" fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('finance.add.goal')}</Button>
-                <Button size="lg" variant="secondary" fullWidth leadingIcon={<PiggyBank className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickGoal')}>{t('finance.add.reserve')}</Button>
-                <Button size="lg" variant="secondary" fullWidth leadingIcon={<TrendingUp className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickSavings')}>{t('finance.add.interest')}</Button>
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('money:add.groupPlans')}</span>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('money:add.goal')}</Button>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<PiggyBank className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickGoal')}>{t('money:add.reserve')}</Button>
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<TrendingUp className="h-5 w-5" aria-hidden="true" />} onClick={() => setStep('pickSavings')}>{t('money:add.interest')}</Button>
               </div>
             )}
           </div>
@@ -97,11 +97,11 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 
         {step === 'pickGoal' && (
           <div className="flex flex-col gap-2">
-            <BackButton onClick={() => setStep('menu')} label={t('finance.wizard.back')} />
+            <BackButton onClick={() => setStep('menu')} label={t('money:wizard.back')} />
             {virtualGoals.length === 0 ? (
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-ink-muted">{t('finance.add.noVirtualGoal')}</p>
-                <Button fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('finance.add.createGoalCta')}</Button>
+                <p className="text-sm text-ink-muted">{t('money:add.noVirtualGoal')}</p>
+                <Button fullWidth leadingIcon={<Target className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('goal')}>{t('money:add.createGoalCta')}</Button>
               </div>
             ) : (
               virtualGoals.map((g) => (
@@ -113,11 +113,11 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 
         {step === 'pickSavings' && (
           <div className="flex flex-col gap-2">
-            <BackButton onClick={() => setStep('menu')} label={t('finance.wizard.back')} />
+            <BackButton onClick={() => setStep('menu')} label={t('money:wizard.back')} />
             {savingsAccounts.length === 0 ? (
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-ink-muted">{t('finance.add.noSavings')}</p>
-                <Button fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('finance.add.addSavingsCta')}</Button>
+                <p className="text-sm text-ink-muted">{t('money:add.noSavings')}</p>
+                <Button fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.addSavingsCta')}</Button>
               </div>
             ) : (
               savingsAccounts.map((a) => (
@@ -131,7 +131,9 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
       <TransactionFormModal open={modal === 'transaction'} onClose={() => setModal('none')} accounts={accounts} categories={categories} />
       <TransferFormModal open={modal === 'transfer'} onClose={() => setModal('none')} accounts={accounts} />
       <AccountWizard open={modal === 'account'} onClose={() => setModal('none')} defaultCurrency={defaultCurrency} />
-      <GoalWizard open={modal === 'goal'} onClose={() => setModal('none')} />
+      {/* Mounted only when chosen — the goal wizard pulls the savings/debts
+          namespaces, so AddFlow itself never force-loads them at shell startup. */}
+      {modal === 'goal' && <GoalWizard open onClose={() => setModal('none')} />}
       {reserveGoal && (
         <GoalReserveModal open={modal === 'reserve'} onClose={() => setModal('none')} goal={reserveGoal} mode="reserve" accountOptions={reserveOptions} />
       )}

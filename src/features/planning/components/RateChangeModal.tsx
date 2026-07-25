@@ -51,7 +51,7 @@ export function RateChangeModal({
   existingEffectiveFroms,
   onSubmit,
 }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [apr, setApr] = useState('')
   const [source, setSource] = useState<RatePeriodSource>('lender_notice')
@@ -78,19 +78,19 @@ export function RateChangeModal({
     if (submitting.current) return
     const rate = normalizeAmountInput(apr)
     if (!RATE_RE.test(rate)) {
-      setError('planning.contract.rateChange.errAprInvalid')
+      setError('debts:contract.rateChange.errAprInvalid')
       return
     }
     if (effectiveFrom.trim() === '') {
-      setError('planning.contract.rateChange.errDateRequired')
+      setError('debts:contract.rateChange.errDateRequired')
       return
     }
     if (contractStartDate && effectiveFrom < contractStartDate) {
-      setError('planning.contract.rateChange.errDateBeforeStart')
+      setError('debts:contract.rateChange.errDateBeforeStart')
       return
     }
     if (existingEffectiveFroms.includes(effectiveFrom)) {
-      setError('planning.contract.rateChange.errDuplicate')
+      setError('debts:contract.rateChange.errDuplicate')
       return
     }
     setError(null)
@@ -102,20 +102,20 @@ export function RateChangeModal({
     } catch (e) {
       submitting.current = false
       setBusy(false)
-      setError(isDuplicateError(e) ? 'planning.contract.rateChange.errDuplicate' : 'common:saveError')
+      setError(isDuplicateError(e) ? 'debts:contract.rateChange.errDuplicate' : 'common:saveError')
     }
   }
 
   const sourceOptions = RATE_PERIOD_SOURCES.map((s) => ({
     value: s,
-    label: tk(t, `planning.contract.source_${s}`),
+    label: tk(t, `debts:contract.source_${s}`),
   }))
 
   return (
     <Modal
       open={open}
       onClose={close}
-      title={t('planning.contract.rateChange.title')}
+      title={t('debts:contract.rateChange.title')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -123,35 +123,35 @@ export function RateChangeModal({
             {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={busy}>
-            {t('planning.contract.rateChange.add')}
+            {t('debts:contract.rateChange.add')}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{tk(t, error)}</Alert>}
-        <Alert tone="info">{t('planning.contract.rateChange.explanation')}</Alert>
+        <Alert tone="info">{t('debts:contract.rateChange.explanation')}</Alert>
         <Input
-          label={t('planning.contract.rateChange.effectiveFrom')}
+          label={t('debts:contract.rateChange.effectiveFrom')}
           type="date"
           value={effectiveFrom}
           onChange={(e) => setEffectiveFrom(e.target.value)}
         />
         <Input
-          label={t('planning.contract.rateChange.newApr')}
+          label={t('debts:contract.rateChange.newApr')}
           inputMode="decimal"
-          hint={t('finance.wizard.aprHint')}
+          hint={t('money:wizard.aprHint')}
           value={apr}
           onChange={(e) => setApr(e.target.value)}
         />
         <Select
-          label={t('planning.contract.rateChange.source')}
+          label={t('debts:contract.rateChange.source')}
           options={sourceOptions}
           value={source}
           onChange={(e) => setSource(e.target.value as RatePeriodSource)}
         />
         <Input
-          label={t('planning.contract.rateChange.note')}
+          label={t('debts:contract.rateChange.note')}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />

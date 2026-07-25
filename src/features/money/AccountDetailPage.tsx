@@ -23,7 +23,7 @@ function owedMagnitude(balance: string): string {
 
 export function AccountDetailPage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
@@ -55,7 +55,7 @@ export function AccountDetailPage() {
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <Alert tone="warning">{t('finance.detail.notFound')}</Alert>
+        <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
     )
   }
@@ -72,7 +72,7 @@ export function AccountDetailPage() {
         <div className="flex min-w-0 flex-col">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{account.name}</h1>
           <p className="text-sm text-ink-muted">
-            {t(`finance.accountType.${account.type}`)}
+            {t(`money:accountType.${account.type}`)}
             {account.institution ? ` · ${account.institution}` : ''}
           </p>
         </div>
@@ -92,7 +92,7 @@ export function AccountDetailPage() {
                 archive.mutate(account.id, { onSuccess: () => navigate('/app/money') })
               }
             >
-              {t('finance.account.archive')}
+              {t('money:account.archive')}
             </Button>
           )}
         </div>
@@ -100,22 +100,22 @@ export function AccountDetailPage() {
 
       <Card elevation="plain" className="flex flex-col gap-1 p-4">
         <span className="text-sm text-ink-muted">
-          {isLiability ? t('planning.debt.owed') : t('finance.detail.currentBalance')}
+          {isLiability ? t('debts:debt.owed') : t('money:detail.currentBalance')}
         </span>
         <span className="text-3xl font-semibold text-ink">{money(displayBalance)}</span>
         <div className="mt-2 flex flex-wrap gap-2">
           {account.include_in_net_worth && (
-            <Badge tone="neutral">{t('finance.account.includeInNetWorth')}</Badge>
+            <Badge tone="neutral">{t('money:account.includeInNetWorth')}</Badge>
           )}
           {account.available_for_spending && (
-            <Badge tone="positive">{t('finance.account.availableForSpending')}</Badge>
+            <Badge tone="positive">{t('money:account.availableForSpending')}</Badge>
           )}
           {account.overdraft_limit && (
             <Badge tone="neutral">
-              {t('finance.detail.overdraft')}: {money(account.overdraft_limit)}
+              {t('money:detail.overdraft')}: {money(account.overdraft_limit)}
             </Badge>
           )}
-          {account.is_archived && <Badge tone="warning">{t('finance.account.archived')}</Badge>}
+          {account.is_archived && <Badge tone="warning">{t('money:account.archived')}</Badge>}
         </div>
       </Card>
 
@@ -143,22 +143,22 @@ export function AccountDetailPage() {
 
       {/* Adaptive terms + estimates */}
       {draft && (account.type === 'card') && (
-        <TermsSection title={t('finance.detail.cardTerms')}>
+        <TermsSection title={t('money:detail.cardTerms')}>
           <CardCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
         </TermsSection>
       )}
       {draft && (account.type === 'loan' || (account.type === 'other' && isLiability)) && (
-        <TermsSection title={t('finance.detail.loanTerms')}>
+        <TermsSection title={t('money:detail.loanTerms')}>
           <LoanCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
         </TermsSection>
       )}
       {draft && account.type === 'savings' && (
-        <TermsSection title={t('finance.detail.savingsTerms')}>
+        <TermsSection title={t('money:detail.savingsTerms')}>
           <SavingsCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
         </TermsSection>
       )}
       {account.type === 'investment' && (
-        <Alert tone="info">{t('finance.wizard.investmentNote')}</Alert>
+        <Alert tone="info">{t('money:wizard.investmentNote')}</Alert>
       )}
 
       <AccountEditModal
@@ -182,14 +182,14 @@ function TermsSection({ title, children }: { title: string; children: React.Reac
 }
 
 function BackLink() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <Link
       to="/app/money"
       className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      {t('finance.detail.back')}
+      {t('money:detail.back')}
     </Link>
   )
 }

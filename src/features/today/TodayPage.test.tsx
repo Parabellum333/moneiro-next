@@ -46,17 +46,17 @@ describe('TodayPage', () => {
   it('shows the onboarding title and step indicator', () => {
     renderWithProviders(<TodayPage />)
     expect(
-      screen.getByRole('heading', { name: i18n.t('today.onboardingTitle') }),
+      screen.getByRole('heading', { name: i18n.t('money:today.onboardingTitle') }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(i18n.t('today.stepIndicator', { current: 1, total: 3 })),
+      screen.getByText(i18n.t('money:today.stepIndicator', { current: 1, total: 3 })),
     ).toBeInTheDocument()
   })
 
   it('offers only the add-account CTA (no manual transaction, no receipt scan)', () => {
     renderWithProviders(<TodayPage />)
     expect(
-      screen.getByRole('button', { name: i18n.t('today.ctaAddAccount') }),
+      screen.getByRole('button', { name: i18n.t('money:today.ctaAddAccount') }),
     ).toBeInTheDocument()
     expect(
       screen.queryByText(/introdu o tranzacție|enter a transaction/i),
@@ -67,14 +67,14 @@ describe('TodayPage', () => {
   it('shows the neutral greeting when no display name is set', () => {
     holder.data = profile(null)
     renderWithProviders(<TodayPage />)
-    expect(screen.getByText(i18n.t('today.greetingNeutral'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('money:today.greetingNeutral'))).toBeInTheDocument()
   })
 
   it('greets by name only when a display name exists', () => {
     holder.data = profile('Ana')
     renderWithProviders(<TodayPage />)
     expect(
-      screen.getByText(i18n.t('today.greetingNamed', { name: 'Ana' })),
+      screen.getByText(i18n.t('money:today.greetingNamed', { name: 'Ana' })),
     ).toBeInTheDocument()
   })
 

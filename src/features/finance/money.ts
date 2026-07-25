@@ -25,7 +25,7 @@ export function normalizeAmountInput(value: string): string {
 export const positiveAmountSchema = z
   .string()
   .transform(normalizeAmountInput)
-  .refine(isPositiveAmount, 'finance.validation.amountInvalid')
+  .refine(isPositiveAmount, 'money:validation.amountInvalid')
 
 const SCALE = 4n
 const SCALE_FACTOR = 10n ** SCALE

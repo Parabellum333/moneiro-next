@@ -26,7 +26,7 @@ describe('RecordInterestModal', () => {
 
   it('records a simple net amount as gross with no tax or fee', async () => {
     setup()
-    fireEvent.change(screen.getByLabelText('planning.interest.net'), { target: { value: '85' } })
+    fireEvent.change(screen.getByLabelText('savings:interest.net'), { target: { value: '85' } })
     await userEvent.click(screen.getByRole('button', { name: 'common:save' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     expect(mutateAsync).toHaveBeenCalledWith({
@@ -41,10 +41,10 @@ describe('RecordInterestModal', () => {
 
   it('computes the live net in advanced mode (gross − tax − fee)', async () => {
     setup()
-    await userEvent.click(screen.getByRole('button', { name: 'planning.interest.advanced' }))
-    fireEvent.change(screen.getByLabelText('planning.interest.gross'), { target: { value: '100' } })
-    fireEvent.change(screen.getByLabelText('planning.interest.withholding'), { target: { value: '10' } })
-    fireEvent.change(screen.getByLabelText('planning.interest.fee'), { target: { value: '5' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:interest.advanced' }))
+    fireEvent.change(screen.getByLabelText('savings:interest.gross'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('savings:interest.withholding'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('savings:interest.fee'), { target: { value: '5' } })
     expect(screen.getByTestId('live-net').textContent).toContain('85')
     await userEvent.click(screen.getByRole('button', { name: 'common:save' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
@@ -55,11 +55,11 @@ describe('RecordInterestModal', () => {
 
   it('rejects a negative net (tax + fee exceed the gross)', async () => {
     setup()
-    await userEvent.click(screen.getByRole('button', { name: 'planning.interest.advanced' }))
-    fireEvent.change(screen.getByLabelText('planning.interest.gross'), { target: { value: '10' } })
-    fireEvent.change(screen.getByLabelText('planning.interest.withholding'), { target: { value: '20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:interest.advanced' }))
+    fireEvent.change(screen.getByLabelText('savings:interest.gross'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('savings:interest.withholding'), { target: { value: '20' } })
     await userEvent.click(screen.getByRole('button', { name: 'common:save' }))
-    expect(screen.getByText('planning.interest.err.netNegative')).toBeInTheDocument()
+    expect(screen.getByText('savings:interest.err.netNegative')).toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 })

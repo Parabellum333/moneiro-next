@@ -38,7 +38,7 @@ describe('estimateInstallment', () => {
 
   it('states its assumptions and never claims to be advice', () => {
     const r = estimateInstallment({ principal: '1000', apr: '5', termMonths: 24 })
-    expect(r.assumptions).toContain('finance.calc.assumptionNotAdvice')
+    expect(r.assumptions).toContain('money:calc.assumptionNotAdvice')
   })
 })
 

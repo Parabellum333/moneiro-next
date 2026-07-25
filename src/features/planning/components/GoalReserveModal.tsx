@@ -30,7 +30,7 @@ interface Props {
  * money — a reservation is a claim on money that stays in the account.
  */
 export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
   const reserve = useReserveFunds()
   const release = useReleaseFunds()
   const [accountId, setAccountId] = useState(accountOptions[0]?.value ?? '')
@@ -44,10 +44,10 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
     if (submitting.current) return
     setError(null)
     const amt = normalizeAmountInput(amount)
-    if (!accountId) return setError('planning.goal.err.accountRequired')
-    if (toMinorUnits(amt || '0') <= 0n) return setError('planning.goal.err.amountRequired')
+    if (!accountId) return setError('savings:goal.err.accountRequired')
+    if (toMinorUnits(amt || '0') <= 0n) return setError('savings:goal.err.amountRequired')
     if (mode === 'release' && chosen?.reserved && toMinorUnits(amt) > toMinorUnits(chosen.reserved)) {
-      return setError('planning.goal.err.releaseTooMuch')
+      return setError('savings:goal.err.releaseTooMuch')
     }
     submitting.current = true
     try {
@@ -60,9 +60,9 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
       const msg = String((e as { message?: string })?.message ?? '')
       setError(
         msg.includes('exceeds the available balance')
-          ? 'planning.goal.err.reserveTooMuch'
+          ? 'savings:goal.err.reserveTooMuch'
           : msg.includes('exceeds the reserved')
-            ? 'planning.goal.err.releaseTooMuch'
+            ? 'savings:goal.err.releaseTooMuch'
             : 'common:saveError',
       )
     }
@@ -74,31 +74,31 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
     <Modal
       open={open}
       onClose={onClose}
-      title={mode === 'reserve' ? t('planning.goal.reserveTitle') : t('planning.goal.releaseTitle')}
+      title={mode === 'reserve' ? t('savings:goal.reserveTitle') : t('savings:goal.releaseTitle')}
       closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={pending}>{t('common:cancel')}</Button>
           <Button onClick={() => void submit()} loading={pending}>
-            {mode === 'reserve' ? t('planning.goal.reserveNow') : t('planning.goal.release')}
+            {mode === 'reserve' ? t('savings:goal.reserveNow') : t('savings:goal.release')}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{tk(t, error)}</Alert>}
-        <Alert tone="info">{t('planning.goal.reserveExplain')}</Alert>
+        <Alert tone="info">{t('savings:goal.reserveExplain')}</Alert>
         {accountOptions.length === 0 ? (
-          <Alert tone="warning">{t('planning.goal.noReservableAccount')}</Alert>
+          <Alert tone="warning">{t('savings:goal.noReservableAccount')}</Alert>
         ) : (
           <>
             <Select
-              label={t('planning.goal.account')}
+              label={t('savings:goal.account')}
               options={accountOptions.map((o) => ({ value: o.value, label: o.label }))}
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
             />
-            <Input label={t('planning.goal.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input label={t('savings:goal.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </>
         )}
       </div>

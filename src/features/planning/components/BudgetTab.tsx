@@ -30,7 +30,7 @@ function currentMonth(): string {
 }
 
 export function BudgetTab() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const periods = useBudgetPeriods()
   const categories = useCategories()
   const base = useProfileBase()
@@ -65,8 +65,8 @@ export function BudgetTab() {
 
   const saveAllocation = () => {
     const amt = normalizeAmountInput(allocAmount)
-    if (!allocCategory) { setAllocError('finance.validation.categoryRequired'); return }
-    if (!(amt === '0' || isPositiveAmount(amt))) { setAllocError('finance.validation.amountInvalid'); return }
+    if (!allocCategory) { setAllocError('money:validation.categoryRequired'); return }
+    if (!(amt === '0' || isPositiveAmount(amt))) { setAllocError('money:validation.amountInvalid'); return }
     if (!activePeriod) return
     setAllocError(null)
     upsertAllocation.mutate(
@@ -79,14 +79,14 @@ export function BudgetTab() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full max-w-[12rem]">
-          <Input label={t('planning.budget.month')} type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          <Input label={t('planning:budget.month')} type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
         {activePeriod && (
           <div className="flex gap-2">
             <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => { setAllocCategory(''); setAllocAmount(''); setAllocError(null); setAllocOpen(true) }}>
-              {t('planning.budget.addCategory')}
+              {t('planning:budget.addCategory')}
             </Button>
-            <IconButton label={t('planning.budget.archivePeriod')} variant="surface" icon={<Archive className="h-5 w-5" />} onClick={() => archivePeriod.mutate(activePeriod.id)} />
+            <IconButton label={t('planning:budget.archivePeriod')} variant="surface" icon={<Archive className="h-5 w-5" />} onClick={() => archivePeriod.mutate(activePeriod.id)} />
           </div>
         )}
       </div>
@@ -94,14 +94,14 @@ export function BudgetTab() {
       {periods.isLoading || (activePeriod && progress.isLoading) ? (
         <Skeleton className="h-40 w-full" />
       ) : !activePeriod ? (
-        <EmptyState icon={PiggyBank} title={t('planning.budget.noPeriod')} description={t('planning.budget.noPeriodBody')}
-          actions={<Button loading={createPeriod.isPending} onClick={() => base && createPeriod.mutate({ month: monthFirst, baseCurrency: base })}>{t('planning.budget.createPeriod')}</Button>} />
+        <EmptyState icon={PiggyBank} title={t('planning:budget.noPeriod')} description={t('planning:budget.noPeriodBody')}
+          actions={<Button loading={createPeriod.isPending} onClick={() => base && createPeriod.mutate({ month: monthFirst, baseCurrency: base })}>{t('planning:budget.createPeriod')}</Button>} />
       ) : (
         <>
-          {unconverted > 0 && <Alert tone="warning">{t('planning.budget.unconvertedWarning', { count: unconverted })}</Alert>}
+          {unconverted > 0 && <Alert tone="warning">{t('planning:budget.unconvertedWarning', { count: unconverted })}</Alert>}
 
           {rows.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t('planning.budget.noPeriodBody')}</p>
+            <p className="text-sm text-ink-muted">{t('planning:budget.noPeriodBody')}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {rows.map((r) => {
@@ -123,9 +123,9 @@ export function BudgetTab() {
                         <div className={'h-full rounded-full ' + (over ? 'bg-danger' : 'bg-positive')} style={{ width: `${pct}%` }} />
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                        <span className="text-ink-muted">{t('planning.budget.spentPending')}: {money(r.spent_pending)}</span>
+                        <span className="text-ink-muted">{t('planning:budget.spentPending')}: {money(r.spent_pending)}</span>
                         <span className={over ? 'font-medium text-danger' : 'text-ink-muted'}>
-                          {over ? t('planning.budget.overBudget') : `${t('planning.budget.remaining')}: ${money(r.remaining)}`}
+                          {over ? t('planning:budget.overBudget') : `${t('planning:budget.remaining')}: ${money(r.remaining)}`}
                         </span>
                       </div>
                     </Card>
@@ -136,20 +136,20 @@ export function BudgetTab() {
           )}
 
           <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <span className="text-sm text-ink-muted">{t('planning.budget.totalAllocated')}: <span className="font-semibold text-ink">{money(totals.planned)}</span></span>
-            <span className="text-sm text-ink-muted">{t('planning.budget.totalRemaining')}: <span className={'font-semibold ' + (totals.remaining.startsWith('-') ? 'text-danger' : 'text-ink')}>{money(totals.remaining)}</span></span>
+            <span className="text-sm text-ink-muted">{t('planning:budget.totalAllocated')}: <span className="font-semibold text-ink">{money(totals.planned)}</span></span>
+            <span className="text-sm text-ink-muted">{t('planning:budget.totalRemaining')}: <span className={'font-semibold ' + (totals.remaining.startsWith('-') ? 'text-danger' : 'text-ink')}>{money(totals.remaining)}</span></span>
           </Card>
         </>
       )}
 
-      <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning.budget.allocations')} closeLabel={t('common:close')}
+      <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning:budget.allocations')} closeLabel={t('common:close')}
         footer={<><Button variant="secondary" onClick={() => setAllocOpen(false)}>{t('common:cancel')}</Button><Button onClick={saveAllocation} loading={upsertAllocation.isPending}>{t('common:save')}</Button></>}>
         <div className="flex flex-col gap-4">
           {allocError && <Alert tone="danger">{tk(t, allocError)}</Alert>}
-          <Select label={t('planning.common.category')} placeholder={t('common:selectPlaceholder')}
+          <Select label={t('common:category')} placeholder={t('common:selectPlaceholder')}
             options={expenseCategories.map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) }))}
             value={allocCategory} onChange={(e) => setAllocCategory(e.target.value)} />
-          <Input label={t('planning.budget.allocationAmount')} inputMode="decimal" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} />
+          <Input label={t('planning:budget.allocationAmount')} inputMode="decimal" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} />
         </div>
       </Modal>
     </div>

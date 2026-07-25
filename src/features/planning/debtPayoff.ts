@@ -56,7 +56,7 @@ function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
 }
 
 export function estimatePayoff(input: PayoffInput): PayoffResult {
-  const assumptions = ['planning.debt.assumptionFixedPayment', 'planning.debt.assumptionNotAdvice']
+  const assumptions = ['debts:debt.assumptionFixedPayment', 'debts:debt.assumptionNotAdvice']
 
   let balance = toMinorUnits(input.owed)
   const payment = toMinorUnits(input.monthlyPayment)

@@ -160,28 +160,28 @@ export function totalTermMonths(draft: AccountDraft): number | null {
 
 /** Lightweight, translat­able validation. DB constraints are the backstop. */
 export function validateDraft(draft: AccountDraft): string | null {
-  if (draft.type === '') return 'finance.wizard.err.typeRequired'
-  if (draft.name.trim() === '') return 'finance.validation.nameRequired'
-  if (!/^[A-Z]{3}$/.test(draft.currency)) return 'finance.validation.amountInvalid'
+  if (draft.type === '') return 'money:wizard.err.typeRequired'
+  if (draft.name.trim() === '') return 'money:validation.nameRequired'
+  if (!/^[A-Z]{3}$/.test(draft.currency)) return 'money:validation.amountInvalid'
   const bal = normalizeAmountInput(draft.currentBalance)
-  if (!AMOUNT_RE.test(bal)) return 'finance.validation.amountInvalid'
+  if (!AMOUNT_RE.test(bal)) return 'money:validation.amountInvalid'
 
   const cat = categoryOf(draft.type, draft.otherKind)
   if (cat === 'debt') {
     if (draft.apr.trim() !== '' && !RATE_RE.test(draft.apr.trim().replace(',', '.')))
-      return 'finance.validation.amountInvalid'
+      return 'money:validation.amountInvalid'
     if (draft.creditLimit.trim() !== '' && !AMOUNT_RE.test(normalizeAmountInput(draft.creditLimit)))
-      return 'finance.validation.amountInvalid'
+      return 'money:validation.amountInvalid'
   }
   if (cat === 'savings') {
     if (draft.apy.trim() !== '' && !RATE_RE.test(draft.apy.trim().replace(',', '.')))
-      return 'finance.validation.amountInvalid'
+      return 'money:validation.amountInvalid'
     if (draft.savingsKind === 'term_deposit' && draft.maturityDate.trim() === '')
-      return 'finance.wizard.err.maturityRequired'
+      return 'money:wizard.err.maturityRequired'
   }
   if (draft.type === 'checking' && draft.overdraftLimit.trim() !== '' &&
       !AMOUNT_RE.test(normalizeAmountInput(draft.overdraftLimit)))
-    return 'finance.validation.amountInvalid'
+    return 'money:validation.amountInvalid'
   return null
 }
 

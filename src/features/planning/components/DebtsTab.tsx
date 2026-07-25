@@ -23,7 +23,7 @@ function owedFromBalance(balance: string): string {
 }
 
 export function DebtsTab() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
@@ -69,10 +69,10 @@ export function DebtsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="text-lg font-semibold text-ink">{t('planning.debt.title')}</h2>
+      <h2 className="text-lg font-semibold text-ink">{t('debts:debt.title')}</h2>
 
       {liabilityAccounts.length === 0 ? (
-        <EmptyState icon={CreditCard} title={t('planning.debt.empty')} description={t('planning.debt.emptyBody')} />
+        <EmptyState icon={CreditCard} title={t('debts:debt.empty')} description={t('debts:debt.emptyBody')} />
       ) : (
         <ul className="flex flex-col gap-3">
           {sorted.map((account) => {
@@ -89,33 +89,33 @@ export function DebtsTab() {
                     <div className="flex min-w-0 flex-col">
                       <span className="truncate text-base font-medium text-ink">{account.name}</span>
                       <span className="text-sm text-ink-muted">
-                        {t('planning.debt.owed')}: <span className="font-semibold text-ink">{money(owed, account.currency)}</span>
-                        {debt ? ` · ${t('planning.debt.apr')} ${debt.apr}` : ''}
+                        {t('debts:debt.owed')}: <span className="font-semibold text-ink">{money(owed, account.currency)}</span>
+                        {debt ? ` · ${t('debts:debt.apr')} ${debt.apr}` : ''}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/plans/debt/${account.id}`)}>
-                        {t('planning.contract.detailsButton')}
+                        {t('debts:contract.detailsButton')}
                       </Button>
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => setConfigFor(account.id)}>
-                        {debt ? t('planning.debt.edit') : t('planning.debt.configure')}
+                        {debt ? t('debts:debt.edit') : t('debts:debt.configure')}
                       </Button>
                       {isCard ? (
                         <>
                           <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'card' })}>
-                            {t('planning.debt.pay')}
+                            {t('debts:debt.pay')}
                           </Button>
                           <Button variant="secondary" leadingIcon={<Receipt className="h-5 w-5" aria-hidden="true" />} onClick={() => setChargeFor(account)}>
-                            {t('planning.debtPay.recordChargeShort')}
+                            {t('debts:debtPay.recordChargeShort')}
                           </Button>
                         </>
                       ) : (
                         <>
                           <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'scheduled' })}>
-                            {t('planning.debtPay.payScheduled')}
+                            {t('debts:debtPay.payScheduled')}
                           </Button>
                           <Button variant="secondary" leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => setPayFor({ account, intent: 'extra' })}>
-                            {t('planning.debtPay.payExtra')}
+                            {t('debts:debtPay.payExtra')}
                           </Button>
                         </>
                       )}
@@ -123,21 +123,21 @@ export function DebtsTab() {
                   </div>
 
                   {debt && debt.strategy && (
-                    <Badge tone="neutral">{tk(t, `planning.debt.strategy${debt.strategy[0]!.toUpperCase()}${debt.strategy.slice(1)}`)}</Badge>
+                    <Badge tone="neutral">{tk(t, `debts:debt.strategy${debt.strategy[0]!.toUpperCase()}${debt.strategy.slice(1)}`)}</Badge>
                   )}
 
-                  {debt && !debt.min_payment && <p className="text-sm text-ink-subtle">{t('planning.debt.needMinPayment')}</p>}
+                  {debt && !debt.min_payment && <p className="text-sm text-ink-subtle">{t('debts:debt.needMinPayment')}</p>}
 
                   {payoff && (
                     <div className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3">
-                      <span className="text-sm font-semibold text-ink">{t('planning.debt.payoffTitle')}</span>
-                      {payoff.reason === 'already_paid_off' && <p className="text-sm text-ink-muted">{t('planning.debt.alreadyPaid')}</p>}
-                      {payoff.reason === 'invalid_payment' && <p className="text-sm text-ink-muted">{t('planning.debt.invalidPayment')}</p>}
-                      {payoff.reason === 'payment_below_interest' && <Alert tone="warning">{t('planning.debt.neverPaysOff')}</Alert>}
+                      <span className="text-sm font-semibold text-ink">{t('debts:debt.payoffTitle')}</span>
+                      {payoff.reason === 'already_paid_off' && <p className="text-sm text-ink-muted">{t('debts:debt.alreadyPaid')}</p>}
+                      {payoff.reason === 'invalid_payment' && <p className="text-sm text-ink-muted">{t('debts:debt.invalidPayment')}</p>}
+                      {payoff.reason === 'payment_below_interest' && <Alert tone="warning">{t('debts:debt.neverPaysOff')}</Alert>}
                       {payoff.reason === 'ok' && (
                         <>
-                          <p className="text-sm text-ink">{t('planning.debt.months')}: <span className="font-semibold">{payoff.months}</span></p>
-                          <p className="text-sm text-ink">{t('planning.debt.totalInterest')}: <span className="font-semibold">{money(payoff.totalInterest, account.currency)}</span></p>
+                          <p className="text-sm text-ink">{t('debts:debt.months')}: <span className="font-semibold">{payoff.months}</span></p>
+                          <p className="text-sm text-ink">{t('debts:debt.totalInterest')}: <span className="font-semibold">{money(payoff.totalInterest, account.currency)}</span></p>
                         </>
                       )}
                       {payoff.assumptions.map((a) => (
@@ -147,7 +147,7 @@ export function DebtsTab() {
                   )}
 
                   <div className="flex flex-col gap-2">
-                    <span className="text-sm font-semibold text-ink">{t('planning.debtPay.historyTitle')}</span>
+                    <span className="text-sm font-semibold text-ink">{t('debts:debtPay.historyTitle')}</span>
                     <DebtPaymentHistory
                       payments={paymentsByAccount.get(account.id) ?? []}
                       currency={account.currency}

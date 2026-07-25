@@ -39,7 +39,7 @@ describe('estimatePayoff', () => {
     expect(Number(r.totalInterest)).toBeGreaterThan(0)
     // Result is an exact decimal string (4 places), never a float artifact.
     expect(r.totalInterest).toMatch(/^\d+\.\d{4}$/)
-    expect(r.assumptions).toContain('planning.debt.assumptionNotAdvice')
+    expect(r.assumptions).toContain('debts:debt.assumptionNotAdvice')
   })
 })
 

@@ -39,8 +39,8 @@ export function daysBetween(fromISO: string, toISO: string): number {
 /** Estimates accrued interest. The result is clearly an estimate, not advice. */
 export function estimateInterest(input: InterestEstimateInput): InterestEstimate {
   const assumptions = [
-    'planning.debtPay.assumptionEstimate',
-    'finance.calc.assumptionNotAdvice',
+    'debts:debtPay.assumptionEstimate',
+    'money:calc.assumptionNotAdvice',
   ]
   const principal4 = toMinorUnits(input.principal)
   const days = Math.max(0, Math.trunc(input.days))

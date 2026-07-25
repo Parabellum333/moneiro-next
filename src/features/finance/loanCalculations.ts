@@ -36,8 +36,8 @@ export interface InstallmentResult {
 /** Estimates the level monthly payment (annuity) for a fixed-term loan. */
 export function estimateInstallment(input: InstallmentInput): InstallmentResult {
   const assumptions = [
-    'finance.calc.assumptionFixedRate',
-    'finance.calc.assumptionNotAdvice',
+    'money:calc.assumptionFixedRate',
+    'money:calc.assumptionNotAdvice',
   ]
   const principal4 = toMinorUnits(input.principal)
   const n = Math.min(Math.trunc(input.termMonths), MAX_TERM_MONTHS)

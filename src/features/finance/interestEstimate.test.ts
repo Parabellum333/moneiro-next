@@ -30,8 +30,8 @@ describe('estimateInterest', () => {
 
   it('always states it is an estimate and not advice', () => {
     const r = estimateInterest({ principal: '5000', apr: '9', days: 31, basis: 'actual_365' })
-    expect(r.assumptions).toContain('planning.debtPay.assumptionEstimate')
-    expect(r.assumptions).toContain('finance.calc.assumptionNotAdvice')
+    expect(r.assumptions).toContain('debts:debtPay.assumptionEstimate')
+    expect(r.assumptions).toContain('money:calc.assumptionNotAdvice')
   })
 })
 

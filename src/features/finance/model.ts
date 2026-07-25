@@ -165,6 +165,6 @@ export function categoryLabel(
   category: Pick<CategoryView, 'key' | 'name'>,
   translate: (key: string) => string,
 ): string {
-  if (category.key) return translate(`categories.${category.key}`)
+  if (category.key) return translate(`money:categories.${category.key}`)
   return category.name ?? ''
 }

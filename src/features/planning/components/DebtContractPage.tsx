@@ -22,7 +22,7 @@ import { ContractModal } from './ContractModal'
 
 export function DebtContractPage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const accounts = useAccounts()
   const debts = useDebts()
   const ratePeriods = useRatePeriods()
@@ -56,7 +56,7 @@ export function DebtContractPage() {
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <Alert tone="warning">{t('finance.detail.notFound')}</Alert>
+        <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
     )
   }
@@ -88,28 +88,28 @@ export function DebtContractPage() {
         <div className="flex min-w-0 flex-col">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{account.name}</h1>
           <p className="text-sm text-ink-muted">
-            {t(`finance.accountType.${account.type}`)}
+            {t(`money:accountType.${account.type}`)}
             {account.institution ? ` · ${account.institution}` : ''}
           </p>
         </div>
         <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => setEditOpen(true)}>
-          {debt?.contract_status === 'complete' ? t('planning.contract.editContract') : t('planning.contract.addContract')}
+          {debt?.contract_status === 'complete' ? t('debts:contract.editContract') : t('debts:contract.addContract')}
         </Button>
       </header>
 
       {/* Balance + key terms (real data). */}
       <Card elevation="plain" className="flex flex-col gap-2 p-4">
-        <span className="text-sm text-ink-muted">{t('planning.debt.owed')}</span>
+        <span className="text-sm text-ink-muted">{t('debts:debt.owed')}</span>
         <span className="text-3xl font-semibold text-ink">{money(owed)}</span>
         <div className="mt-1 flex flex-wrap gap-2">
-          {debt && <Badge tone="neutral">{t('planning.debt.apr')} {debt.apr}</Badge>}
-          {debt?.interest_rate_type && <Badge tone="neutral">{tk(t, `planning.contract.rate.${debt.interest_rate_type}`)}</Badge>}
-          {debt?.next_payment_date && <Badge tone="warning">{t('planning.contract.nextDue')}: {debt.next_payment_date}</Badge>}
+          {debt && <Badge tone="neutral">{t('debts:debt.apr')} {debt.apr}</Badge>}
+          {debt?.interest_rate_type && <Badge tone="neutral">{tk(t, `debts:contract.rate.${debt.interest_rate_type}`)}</Badge>}
+          {debt?.next_payment_date && <Badge tone="warning">{t('debts:contract.nextDue')}: {debt.next_payment_date}</Badge>}
         </div>
         {progressPct !== null && (
           <div className="mt-2">
             <div className="mb-1 flex justify-between text-xs text-ink-muted">
-              <span>{t('planning.contract.progress')}</span>
+              <span>{t('debts:contract.progress')}</span>
               <span>{Math.max(0, Math.min(progressPct, 100))}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-border">
@@ -117,27 +117,27 @@ export function DebtContractPage() {
             </div>
           </div>
         )}
-        {isVariable && <Alert tone="info" className="mt-2">{t('planning.contract.variableWarning')}</Alert>}
+        {isVariable && <Alert tone="info" className="mt-2">{t('debts:contract.variableWarning')}</Alert>}
       </Card>
 
       {/* Actually paid — only from debt_payments. */}
-      <Section title={t('planning.contract.actuallyPaid')}>
+      <Section title={t('debts:contract.actuallyPaid')}>
         <Card elevation="plain" className="flex flex-col gap-1 p-4 text-sm">
-          <RowKV label={t('planning.debtPay.principal')} value={money(paid.principal)} />
-          <RowKV label={t('planning.debtPay.interest')} value={money(paid.interest)} />
-          <RowKV label={t('planning.debtPay.fee')} value={money(paid.fee)} />
-          <RowKV label={t('planning.debtPay.total')} value={money(paid.total)} strong />
+          <RowKV label={t('debts:debtPay.principal')} value={money(paid.principal)} />
+          <RowKV label={t('debts:debtPay.interest')} value={money(paid.interest)} />
+          <RowKV label={t('debts:debtPay.fee')} value={money(paid.fee)} />
+          <RowKV label={t('debts:debtPay.total')} value={money(paid.total)} strong />
         </Card>
         <DebtPaymentHistory payments={accountPayments} currency={account.currency} />
       </Section>
 
       {isCard ? (
-        <Section title={t('planning.contract.estimated')}>
+        <Section title={t('debts:contract.estimated')}>
           <CardSimulatorPanel account={account} debt={debt} />
         </Section>
       ) : (
         <>
-          <Section title={t('planning.contract.planned')}>
+          <Section title={t('debts:contract.planned')}>
             {contractual?.ok ? (
               <AmortizationSchedule rows={contractual.result.rows} currency={account.currency} />
             ) : (
@@ -145,11 +145,11 @@ export function DebtContractPage() {
             )}
           </Section>
 
-          <Section title={t('planning.contract.estimated')}>
+          <Section title={t('debts:contract.estimated')}>
             {current?.ok && current.result.rows.length > 0 ? (
               <AmortizationSchedule rows={current.result.rows} currency={account.currency} />
             ) : current?.ok ? (
-              <p className="text-sm text-ink-subtle">{t('planning.debt.alreadyPaid')}</p>
+              <p className="text-sm text-ink-subtle">{t('debts:debt.alreadyPaid')}</p>
             ) : (
               <MissingData missing={current?.missing ?? ['contract']} />
             )}
@@ -200,23 +200,23 @@ function RowKV({ label, value, strong }: { label: string; value: string; strong?
   )
 }
 function MissingData({ missing }: { missing: string[] }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
-    <Alert tone="info" title={t('planning.contract.missingTitle')}>
+    <Alert tone="info" title={t('debts:contract.missingTitle')}>
       <ul className="list-disc ps-4">
         {missing.map((m) => (
-          <li key={m}>{tk(t, `planning.contract.field_${m}`)}</li>
+          <li key={m}>{tk(t, `debts:contract.field_${m}`)}</li>
         ))}
       </ul>
     </Alert>
   )
 }
 function BackLink() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <Link to="/app/plans?tab=debts" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      {t('planning.contract.backToDebts')}
+      {t('debts:contract.backToDebts')}
     </Link>
   )
 }

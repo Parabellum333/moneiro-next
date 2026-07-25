@@ -17,7 +17,7 @@ interface Props {
  *  the card (increases the debt). The value is entered by the user — never
  *  invented. */
 export function CardChargeModal({ open, onClose, account }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const charge = useRecordCardCharge()
   const [requestId] = useState(() => crypto.randomUUID())
   const [kind, setKind] = useState<ChargeKind>('interest')
@@ -29,7 +29,7 @@ export function CardChargeModal({ open, onClose, account }: Props) {
   const submit = async () => {
     const amt = normalizeAmountInput(amount)
     if (!/^\d{1,15}(\.\d{1,4})?$/.test(amt) || !/[1-9]/.test(amt)) {
-      setError('finance.validation.amountInvalid')
+      setError('money:validation.amountInvalid')
       return
     }
     setError(null)
@@ -52,7 +52,7 @@ export function CardChargeModal({ open, onClose, account }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title={t('planning.debtPay.chargeTitle')}
+      title={t('debts:debtPay.chargeTitle')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -60,7 +60,7 @@ export function CardChargeModal({ open, onClose, account }: Props) {
             {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={charge.isPending}>
-            {t('planning.debtPay.recordCharge')}
+            {t('debts:debtPay.recordCharge')}
           </Button>
         </>
       }
@@ -69,30 +69,30 @@ export function CardChargeModal({ open, onClose, account }: Props) {
         {(error || charge.isError) && (
           <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
-        <Alert tone="info">{t('planning.debtPay.chargeNote')}</Alert>
+        <Alert tone="info">{t('debts:debtPay.chargeNote')}</Alert>
         <Select
-          label={t('planning.debtPay.chargeKind')}
+          label={t('debts:debtPay.chargeKind')}
           options={[
-            { value: 'interest', label: t('planning.debtPay.kindInterest') },
-            { value: 'fee', label: t('planning.debtPay.kindFee') },
+            { value: 'interest', label: t('debts:debtPay.kindInterest') },
+            { value: 'fee', label: t('debts:debtPay.kindFee') },
           ]}
           value={kind}
           onChange={(e) => setKind(e.target.value as ChargeKind)}
         />
         <Input
-          label={t('planning.debtPay.amount')}
+          label={t('debts:debtPay.amount')}
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
         <Input
-          label={t('planning.common.dueDate')}
+          label={t('common:dueDate')}
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
         <Input
-          label={t('planning.common.description')}
+          label={t('common:description')}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />

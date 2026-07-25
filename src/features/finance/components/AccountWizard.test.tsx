@@ -28,42 +28,42 @@ function renderWizard() {
 describe('AccountWizard adaptivity', () => {
   it('shows the eight account types on the first step', () => {
     renderWizard()
-    expect(screen.getByText('finance.wizard.chooseType')).toBeInTheDocument()
+    expect(screen.getByText('money:wizard.chooseType')).toBeInTheDocument()
     for (const tp of ['cash', 'checking', 'savings', 'card', 'loan', 'investment', 'ewallet', 'other']) {
-      expect(screen.getByRole('button', { name: `finance.accountType.${tp}` })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `money:accountType.${tp}` })).toBeInTheDocument()
     }
   })
 
   it('labels the balance as "amount owed" for a debt type (positive input, negative internally)', async () => {
     renderWizard()
-    await userEvent.click(screen.getByRole('button', { name: 'finance.accountType.card' }))
-    await userEvent.click(screen.getByRole('button', { name: 'finance.wizard.next' }))
-    expect(screen.getByText('finance.wizard.amountOwed')).toBeInTheDocument()
-    expect(screen.queryByText('finance.account.initialBalance')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:accountType.card' }))
+    await userEvent.click(screen.getByRole('button', { name: 'money:wizard.next' }))
+    expect(screen.getByText('money:wizard.amountOwed')).toBeInTheDocument()
+    expect(screen.queryByText('money:account.initialBalance')).not.toBeInTheDocument()
   })
 
   it('labels the balance normally for an asset type', async () => {
     renderWizard()
-    await userEvent.click(screen.getByRole('button', { name: 'finance.accountType.cash' }))
-    await userEvent.click(screen.getByRole('button', { name: 'finance.wizard.next' }))
-    expect(screen.getByText('finance.account.initialBalance')).toBeInTheDocument()
-    expect(screen.queryByText('finance.wizard.amountOwed')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:accountType.cash' }))
+    await userEvent.click(screen.getByRole('button', { name: 'money:wizard.next' }))
+    expect(screen.getByText('money:account.initialBalance')).toBeInTheDocument()
+    expect(screen.queryByText('money:wizard.amountOwed')).not.toBeInTheDocument()
   })
 
   it('asks asset-or-debt only for the "other" type', async () => {
     renderWizard()
-    expect(screen.queryByText('finance.wizard.otherKind')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'finance.accountType.other' }))
-    expect(screen.getByText('finance.wizard.otherKind')).toBeInTheDocument()
+    expect(screen.queryByText('money:wizard.otherKind')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:accountType.other' }))
+    expect(screen.getByText('money:wizard.otherKind')).toBeInTheDocument()
   })
 
   it('reveals savings term fields on the terms step', async () => {
     renderWizard()
-    await userEvent.click(screen.getByRole('button', { name: 'finance.accountType.savings' }))
-    await userEvent.click(screen.getByRole('button', { name: 'finance.wizard.next' }))
-    await userEvent.type(screen.getByLabelText('finance.account.name'), 'Emergency')
-    await userEvent.click(screen.getByRole('button', { name: 'finance.wizard.next' }))
-    expect(screen.getByText('finance.wizard.savingsKind')).toBeInTheDocument()
-    expect(screen.getByText('finance.wizard.apy')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:accountType.savings' }))
+    await userEvent.click(screen.getByRole('button', { name: 'money:wizard.next' }))
+    await userEvent.type(screen.getByLabelText('money:account.name'), 'Emergency')
+    await userEvent.click(screen.getByRole('button', { name: 'money:wizard.next' }))
+    expect(screen.getByText('money:wizard.savingsKind')).toBeInTheDocument()
+    expect(screen.getByText('money:wizard.apy')).toBeInTheDocument()
   })
 })

@@ -9,7 +9,7 @@ import { FxConverter } from '../components/FxConverter'
  * function provider (authenticated) to fetch an auditable reference rate.
  */
 export function FxConverterPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -20,8 +20,8 @@ export function FxConverterPage() {
         {t('reconciliation.actions.back')}
       </Link>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('fx.title')}</h1>
-        <p className="text-sm text-ink-muted">{t('fx.subtitle')}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('money:fx.title')}</h1>
+        <p className="text-sm text-ink-muted">{t('money:fx.subtitle')}</p>
       </header>
       <Card elevation="plain" className="p-4">
         <FxConverter />

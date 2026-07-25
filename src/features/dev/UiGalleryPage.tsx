@@ -41,7 +41,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * in the production route table (see src/app/routes.tsx).
  */
 export function UiGalleryPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const { toast } = useToast()
   const [modalOpen, setModalOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -244,9 +244,9 @@ export function UiGalleryPage() {
       <Section title="EmptyState">
         <EmptyState
           icon={Info}
-          title={t('today.accountStepTitle')}
-          description={t('today.accountStepBody')}
-          actions={<Button>{t('today.ctaAddAccount')}</Button>}
+          title={t('money:today.accountStepTitle')}
+          description={t('money:today.accountStepBody')}
+          actions={<Button>{t('money:today.ctaAddAccount')}</Button>}
         />
       </Section>
 

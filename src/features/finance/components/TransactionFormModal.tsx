@@ -14,7 +14,7 @@ import { useCreateIncomeExpense } from '../useFinance'
 
 const schema = z.object({
   amount: positiveAmountSchema,
-  accountId: z.string().min(1, 'finance.validation.accountRequired'),
+  accountId: z.string().min(1, 'money:validation.accountRequired'),
   categoryId: z.string(),
   merchant: z.string().trim().max(120),
   description: z.string().trim().max(500),
@@ -34,7 +34,7 @@ interface Props {
 }
 
 export function TransactionFormModal({ open, onClose, accounts, categories }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const createTxn = useCreateIncomeExpense()
   const profile = useProfile()
   const baseCurrency = profile.data?.base_currency ?? null
@@ -61,7 +61,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
 
   const categoryOptions = useMemo(
     () => [
-      { value: '', label: t('finance.txn.noCategory') },
+      { value: '', label: t('money:txn.noCategory') },
       ...categories
         .filter((c) => c.kind === kind && !c.is_archived)
         .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
@@ -124,7 +124,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
     <Modal
       open={open}
       onClose={onClose}
-      title={kind === 'income' ? t('finance.txn.income') : t('finance.txn.expense')}
+      title={kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -138,14 +138,14 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
       }
     >
       {disabled ? (
-        <Alert tone="info">{t('finance.txn.needAccount')}</Alert>
+        <Alert tone="info">{t('money:txn.needAccount')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {createTxn.isError && <Alert tone="danger">{t('common:saveError')}</Alert>}
 
           <div
             role="tablist"
-            aria-label={t('finance.txn.status')}
+            aria-label={t('money:txn.status')}
             className="inline-flex gap-1 rounded-lg bg-surface-muted p-1"
           >
             {(['expense', 'income'] as const).map((k) => (
@@ -162,33 +162,33 @@ export function TransactionFormModal({ open, onClose, accounts, categories }: Pr
                     : 'text-ink-muted hover:text-ink')
                 }
               >
-                {t(`finance.txn.${k}`)}
+                {t(`money:txn.${k}`)}
               </button>
             ))}
           </div>
 
           <Input
-            label={t('finance.txn.amount')}
+            label={t('money:txn.amount')}
             inputMode="decimal"
             autoFocus
             error={errors.amount ? tk(t, errors.amount.message ?? '') : undefined}
             {...register('amount')}
           />
           <Select
-            label={t('finance.txn.account')}
+            label={t('money:txn.account')}
             options={accountOptions}
             error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined}
             {...register('accountId')}
           />
           <Select
-            label={t('finance.txn.category')}
+            label={t('money:txn.category')}
             options={categoryOptions}
             {...register('categoryId')}
           />
-          <Input label={t('finance.txn.merchant')} {...register('merchant')} />
-          <Input label={t('finance.txn.description')} {...register('description')} />
+          <Input label={t('money:txn.merchant')} {...register('merchant')} />
+          <Input label={t('money:txn.description')} {...register('description')} />
           <Input
-            label={t('finance.txn.date')}
+            label={t('money:txn.date')}
             type="date"
             {...register('occurredAt')}
           />

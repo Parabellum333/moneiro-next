@@ -20,7 +20,7 @@ type Mode = 'simple' | 'advanced'
  * Retry-safe (the service mints a client_request_id); double submit is blocked.
  */
 export function RecordInterestModal({ open, onClose, account }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const record = useRecordSavingsInterest()
   const [mode, setMode] = useState<Mode>('simple')
   const [net, setNet] = useState('')
@@ -48,7 +48,7 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
     let g: string, w: string, f: string
     if (mode === 'simple') {
       const n = normalizeAmountInput(net || '0')
-      if (toMinorUnits(n) <= 0n) return setError('planning.interest.err.amount')
+      if (toMinorUnits(n) <= 0n) return setError('savings:interest.err.amount')
       g = n
       w = '0'
       f = '0'
@@ -56,9 +56,9 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
       g = normalizeAmountInput(gross || '0')
       w = normalizeAmountInput(withholding || '0')
       f = normalizeAmountInput(fee || '0')
-      if (toMinorUnits(g) <= 0n) return setError('planning.interest.err.grossPositive')
+      if (toMinorUnits(g) <= 0n) return setError('savings:interest.err.grossPositive')
       if (toMinorUnits(g) - toMinorUnits(w) - toMinorUnits(f) < 0n)
-        return setError('planning.interest.err.netNegative')
+        return setError('savings:interest.err.netNegative')
     }
     submitting.current = true
     try {
@@ -81,7 +81,7 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title={t('planning.interest.title')}
+      title={t('savings:interest.title')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -93,25 +93,25 @@ export function RecordInterestModal({ open, onClose, account }: Props) {
       <div className="flex flex-col gap-4">
         {(error || record.isError) && <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>}
         <div className="flex gap-2">
-          <button type="button" onClick={() => setMode('simple')} aria-pressed={mode === 'simple'} className={tabClass(mode === 'simple')}>{t('planning.interest.simple')}</button>
-          <button type="button" onClick={() => setMode('advanced')} aria-pressed={mode === 'advanced'} className={tabClass(mode === 'advanced')}>{t('planning.interest.advanced')}</button>
+          <button type="button" onClick={() => setMode('simple')} aria-pressed={mode === 'simple'} className={tabClass(mode === 'simple')}>{t('savings:interest.simple')}</button>
+          <button type="button" onClick={() => setMode('advanced')} aria-pressed={mode === 'advanced'} className={tabClass(mode === 'advanced')}>{t('savings:interest.advanced')}</button>
         </div>
 
         {mode === 'simple' ? (
-          <Input label={t('planning.interest.net')} inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} />
+          <Input label={t('savings:interest.net')} inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} />
         ) : (
           <>
-            <Input label={t('planning.interest.gross')} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} />
-            <Input label={t('planning.interest.withholding')} inputMode="decimal" value={withholding} onChange={(e) => setWithholding(e.target.value)} />
-            <Input label={t('planning.interest.fee')} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+            <Input label={t('savings:interest.gross')} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} />
+            <Input label={t('savings:interest.withholding')} inputMode="decimal" value={withholding} onChange={(e) => setWithholding(e.target.value)} />
+            <Input label={t('savings:interest.fee')} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
             <div className="flex items-baseline justify-between gap-4 rounded-lg bg-surface-muted p-3 text-sm">
-              <span className="text-ink-muted">{t('planning.interest.netFormula')}</span>
+              <span className="text-ink-muted">{t('savings:interest.netFormula')}</span>
               <span className="font-semibold text-ink" data-testid="live-net">{money(liveNet)}</span>
             </div>
           </>
         )}
-        <Input label={t('planning.common.dueDate')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <Input label={t('planning.contract.rateChange.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Input label={t('common:dueDate')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Input label={t('debts:contract.rateChange.note')} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>
   )

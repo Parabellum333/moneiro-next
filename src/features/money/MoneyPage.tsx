@@ -16,7 +16,7 @@ function displayBalance(balance: string, isLiability: boolean): string {
 }
 
 export function MoneyPage() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const profile = useProfile()
   const accountsQuery = useAccounts()
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -31,14 +31,14 @@ export function MoneyPage() {
     <div className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          {t('finance.account.title')}
+          {t('money:account.title')}
         </h1>
         {hasAny && (
           <Button
             leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
             onClick={() => setWizardOpen(true)}
           >
-            {t('finance.add.account')}
+            {t('money:add.account')}
           </Button>
         )}
       </header>
@@ -48,7 +48,7 @@ export function MoneyPage() {
         className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-        {t('fx.open')}
+        {t('money:fx.open')}
       </Link>
 
       {accountsQuery.isLoading || accountsQuery.isPending ? (
@@ -59,15 +59,15 @@ export function MoneyPage() {
       ) : !hasAny ? (
         <EmptyState
           icon={Wallet}
-          title={t('finance.account.emptyTitle')}
-          description={t('finance.account.emptyBody')}
+          title={t('money:account.emptyTitle')}
+          description={t('money:account.emptyBody')}
           actions={
             <Button
               size="lg"
               leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
               onClick={() => setWizardOpen(true)}
             >
-              {t('finance.account.addFirst')}
+              {t('money:account.addFirst')}
             </Button>
           }
         />
@@ -89,9 +89,9 @@ export function MoneyPage() {
                         {account.name}
                       </span>
                       <span className="truncate text-sm text-ink-muted">
-                        {t(`finance.accountType.${account.type}`)}
+                        {t(`money:accountType.${account.type}`)}
                         {account.institution ? ` · ${account.institution}` : ''}
-                        {account.is_archived ? ` · ${t('finance.account.archived')}` : ''}
+                        {account.is_archived ? ` · ${t('money:account.archived')}` : ''}
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -119,7 +119,7 @@ export function MoneyPage() {
               onClick={() => setShowArchived((v) => !v)}
               className="min-h-touch self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              {t('finance.account.showArchived')}
+              {t('money:account.showArchived')}
             </button>
           )}
         </>

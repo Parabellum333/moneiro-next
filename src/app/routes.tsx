@@ -242,6 +242,32 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
       </Suspense>
     ),
   })
+
+  // Money / Plans page shells — exercise the lazy `money` / `planning` namespaces
+  // in a real browser without auth (Etapa 5A.1c e2e).
+  const MoneyPageHarness = lazy(() =>
+    import('@/features/dev/MoneyPageHarness').then((m) => ({ default: m.MoneyPageHarness })),
+  )
+  routes.push({
+    path: '/dev/money',
+    element: (
+      <Suspense fallback={<FullScreenLoader />}>
+        <MoneyPageHarness />
+      </Suspense>
+    ),
+  })
+
+  const PlansPageHarness = lazy(() =>
+    import('@/features/dev/PlansPageHarness').then((m) => ({ default: m.PlansPageHarness })),
+  )
+  routes.push({
+    path: '/dev/plans',
+    element: (
+      <Suspense fallback={<FullScreenLoader />}>
+        <PlansPageHarness />
+      </Suspense>
+    ),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

@@ -14,19 +14,19 @@ import type { Exclusion } from '../safeToSpend'
 function exclusionLabel(ex: Exclusion, t: TFunction): string {
   const key =
     ex.reason === 'foreign_account'
-      ? 'planning.safeToSpend.excludedAccount'
+      ? 'planning:safeToSpend.excludedAccount'
       : ex.reason === 'foreign_debt'
-        ? 'planning.safeToSpend.excludedDebt'
+        ? 'planning:safeToSpend.excludedDebt'
         : ex.reason === 'foreign_reserve'
-          ? 'planning.safeToSpend.excludedReserve'
+          ? 'planning:safeToSpend.excludedReserve'
           : ex.reason === 'foreign_contribution'
-            ? 'planning.safeToSpend.excludedContribution'
-            : 'planning.safeToSpend.excludedBill'
+            ? 'planning:safeToSpend.excludedContribution'
+            : 'planning:safeToSpend.excludedBill'
   return `${tk(t, key).replace('{{currency}}', ex.currency)} (${ex.count})`
 }
 
 export function SafeToSpendCard() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'planning'])
   const navigate = useNavigate()
   const s = useSafeToSpend()
   const categories = useCategories()
@@ -51,44 +51,44 @@ export function SafeToSpendCard() {
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-ink-muted">{t('planning.safeToSpend.title')}</span>
+        <span className="text-sm font-medium text-ink-muted">{t('planning:safeToSpend.title')}</span>
         <span className="text-3xl font-semibold tracking-tight text-ink">{money(r.safeToSpend)}</span>
         <span className="text-sm text-ink-subtle">
           {r.usedThirtyDayFallback
-            ? t('planning.safeToSpend.thirtyDayFallback')
-            : `${t('planning.safeToSpend.period')} · ${tk(t, 'planning.safeToSpend.until').replace('{{date}}', r.horizonEnd)}`}
+            ? t('planning:safeToSpend.thirtyDayFallback')
+            : `${t('planning:safeToSpend.period')} · ${tk(t, 'planning:safeToSpend.until').replace('{{date}}', r.horizonEnd)}`}
         </span>
       </div>
 
       {hasDeficit && (
-        <Alert tone="warning" title={t('planning.safeToSpend.deficit')}>{money(r.deficit)}</Alert>
+        <Alert tone="warning" title={t('planning:safeToSpend.deficit')}>{money(r.deficit)}</Alert>
       )}
       {s.overdueCount > 0 && (
-        <Alert tone="danger">{tk(t, 'planning.safeToSpend.overdueWarning').replace('{{count}}', String(s.overdueCount))}</Alert>
+        <Alert tone="danger">{tk(t, 'planning:safeToSpend.overdueWarning').replace('{{count}}', String(s.overdueCount))}</Alert>
       )}
       {s.hasVariableRateDue && (
-        <Alert tone="info">{t('planning.safeToSpend.variableRateNote')}</Alert>
+        <Alert tone="info">{t('planning:safeToSpend.variableRateNote')}</Alert>
       )}
       {r.reservationsUncovered !== '0.0000' && (
-        <Alert tone="warning" title={t('planning.safeToSpend.reservationsUncovered')}>
+        <Alert tone="warning" title={t('planning:safeToSpend.reservationsUncovered')}>
           {money(r.reservationsUncovered)}
         </Alert>
       )}
       {r.exclusions.length > 0 && (
-        <Alert tone="info" title={t('planning.safeToSpend.excludedTitle')}>
+        <Alert tone="info" title={t('planning:safeToSpend.excludedTitle')}>
           <ul className="list-disc ps-4">{r.exclusions.map((ex, i) => <li key={i}>{exclusionLabel(ex, t)}</li>)}</ul>
         </Alert>
       )}
 
       <div className="flex flex-col gap-1 text-sm">
         <span className="text-ink-muted">
-          {t('planning.safeToSpend.nextIncome')}: {s.nextIncomeDueDate ?? t('planning.safeToSpend.noIncome')}
+          {t('planning:safeToSpend.nextIncome')}: {s.nextIncomeDueDate ?? t('planning:safeToSpend.noIncome')}
         </span>
       </div>
 
       {s.upcomingBills.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-ink">{t('planning.safeToSpend.upcomingTitle')}</span>
+          <span className="text-sm font-semibold text-ink">{t('planning:safeToSpend.upcomingTitle')}</span>
           <ul className="flex flex-col gap-1">
             {s.upcomingBills.slice(0, 3).map((b) => (
               <li key={b.occurrenceId} className="flex items-center justify-between gap-3 text-sm">
@@ -102,7 +102,7 @@ export function SafeToSpendCard() {
 
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={() => setBreakdownOpen(true)}>
-          {t('planning.safeToSpend.seeCalculation')}
+          {t('planning:safeToSpend.seeCalculation')}
         </Button>
       </div>
 
@@ -111,24 +111,24 @@ export function SafeToSpendCard() {
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {noSpendable && (
             <button type="button" className="flex min-h-touch items-center gap-2 text-start text-sm font-medium text-primary hover:underline" onClick={() => navigate('/app/money')}>
-              <Wallet className="h-4 w-4" aria-hidden="true" />{t('planning.safeToSpend.ctaSelectAccounts')}
+              <Wallet className="h-4 w-4" aria-hidden="true" />{t('planning:safeToSpend.ctaSelectAccounts')}
             </button>
           )}
           {s.nextIncomeDueDate === null && (
             <button type="button" className="flex min-h-touch items-center gap-2 text-start text-sm font-medium text-primary hover:underline" onClick={() => navigate('/app/plans?tab=recurring')}>
-              <TrendingUp className="h-4 w-4" aria-hidden="true" />{t('planning.safeToSpend.ctaAddIncome')}
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />{t('planning:safeToSpend.ctaAddIncome')}
             </button>
           )}
           <button type="button" className="flex min-h-touch items-center gap-2 text-start text-sm font-medium text-primary hover:underline" onClick={() => navigate('/app/plans?tab=budget')}>
-            <PiggyBank className="h-4 w-4" aria-hidden="true" />{t('planning.safeToSpend.ctaCreateBudget')}
+            <PiggyBank className="h-4 w-4" aria-hidden="true" />{t('planning:safeToSpend.ctaCreateBudget')}
           </button>
           <button type="button" className="flex min-h-touch items-center gap-2 text-start text-sm font-medium text-primary hover:underline" onClick={() => navigate('/app/plans?tab=recurring')}>
-            <CalendarClock className="h-4 w-4" aria-hidden="true" />{t('planning.safeToSpend.ctaAddBills')}
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />{t('planning:safeToSpend.ctaAddBills')}
           </button>
         </div>
       )}
 
-      <Modal open={breakdownOpen} onClose={() => setBreakdownOpen(false)} title={t('planning.safeToSpend.breakdownTitle')} closeLabel={t('common:close')}>
+      <Modal open={breakdownOpen} onClose={() => setBreakdownOpen(false)} title={t('planning:safeToSpend.breakdownTitle')} closeLabel={t('common:close')}>
         <dl className="flex flex-col divide-y divide-border">
           {(
             [
@@ -141,24 +141,24 @@ export function SafeToSpendCard() {
             ] as const
           ).map((row) => (
             <div key={row.key} className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-sm text-ink-muted">{tk(t, `planning.safeToSpend.${row.key}`)}</dt>
+              <dt className="text-sm text-ink-muted">{tk(t, `planning:safeToSpend.${row.key}`)}</dt>
               <dd className="text-sm font-medium text-ink">{row.display}</dd>
             </div>
           ))}
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-base font-semibold text-ink">{t('planning.safeToSpend.result')}</dt>
+            <dt className="text-base font-semibold text-ink">{t('planning:safeToSpend.result')}</dt>
             <dd className="text-base font-semibold text-ink">{money(r.safeToSpend)}</dd>
           </div>
           {hasDeficit && (
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-sm text-danger">{t('planning.safeToSpend.deficit')}</dt>
+              <dt className="text-sm text-danger">{t('planning:safeToSpend.deficit')}</dt>
               <dd className="text-sm font-medium text-danger">{money(r.deficit)}</dd>
             </div>
           )}
         </dl>
         {r.exclusions.length > 0 && (
           <div className="mt-4">
-            <p className="mb-1 text-sm font-semibold text-ink">{t('planning.safeToSpend.excludedTitle')}</p>
+            <p className="mb-1 text-sm font-semibold text-ink">{t('planning:safeToSpend.excludedTitle')}</p>
             <ul className="list-disc ps-5 text-sm text-ink-muted">
               {r.exclusions.map((ex, i) => <li key={i}>{exclusionLabel(ex, t)}</li>)}
             </ul>

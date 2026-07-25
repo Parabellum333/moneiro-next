@@ -8,7 +8,7 @@ function currentMonthFirst(): string {
 }
 
 export function OverviewTab() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'planning'])
   const rules = useRecurringRules()
   const periods = useBudgetPeriods()
   const debts = useDebts()
@@ -18,9 +18,9 @@ export function OverviewTab() {
   const activeDebts = (debts.data ?? []).filter((d) => !d.is_archived).length
 
   const stats: { label: string; value: string }[] = [
-    { label: t('planning.overview.recurring'), value: String(activeRules) },
-    { label: t('planning.overview.budget'), value: budgetActive ? t('planning.overview.budgetActive') : t('planning.overview.budgetNone') },
-    { label: t('planning.overview.debts'), value: String(activeDebts) },
+    { label: t('planning:overview.recurring'), value: String(activeRules) },
+    { label: t('planning:overview.budget'), value: budgetActive ? t('planning:overview.budgetActive') : t('planning:overview.budgetNone') },
+    { label: t('planning:overview.debts'), value: String(activeDebts) },
   ]
 
   return (

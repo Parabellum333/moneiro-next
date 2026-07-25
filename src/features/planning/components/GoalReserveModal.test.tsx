@@ -24,32 +24,32 @@ describe('GoalReserveModal', () => {
 
   it('reserves with the correct payload', async () => {
     render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="reserve" accountOptions={[{ value: 'a1', label: 'A1' }]} />)
-    fireEvent.change(screen.getByLabelText('planning.goal.amount'), { target: { value: '300' } })
-    await userEvent.click(screen.getByRole('button', { name: 'planning.goal.reserveNow' }))
+    fireEvent.change(screen.getByLabelText('savings:goal.amount'), { target: { value: '300' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:goal.reserveNow' }))
     await waitFor(() => expect(reserveMock).toHaveBeenCalledTimes(1))
     expect(reserveMock).toHaveBeenCalledWith({ goalId: 'g1', accountId: 'a1', amount: '300', occurredAt: '2026-07-10', note: null })
   })
 
   it('requires a positive amount', async () => {
     render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="reserve" accountOptions={[{ value: 'a1', label: 'A1' }]} />)
-    await userEvent.click(screen.getByRole('button', { name: 'planning.goal.reserveNow' }))
-    expect(screen.getByText('planning.goal.err.amountRequired')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'savings:goal.reserveNow' }))
+    expect(screen.getByText('savings:goal.err.amountRequired')).toBeInTheDocument()
     expect(reserveMock).not.toHaveBeenCalled()
   })
 
   it('rejects releasing more than is reserved (client pre-check)', async () => {
     render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="release" accountOptions={[{ value: 'a1', label: 'A1', reserved: '200' }]} />)
-    fireEvent.change(screen.getByLabelText('planning.goal.amount'), { target: { value: '300' } })
-    await userEvent.click(screen.getByRole('button', { name: 'planning.goal.release' }))
-    expect(screen.getByText('planning.goal.err.releaseTooMuch')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('savings:goal.amount'), { target: { value: '300' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:goal.release' }))
+    expect(screen.getByText('savings:goal.err.releaseTooMuch')).toBeInTheDocument()
     expect(releaseMock).not.toHaveBeenCalled()
   })
 
   it('maps an over-reserve DB error to a clear message', async () => {
     reserveMock.mockRejectedValueOnce({ message: 'the reservation exceeds the available balance on this account' })
     render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="reserve" accountOptions={[{ value: 'a1', label: 'A1' }]} />)
-    fireEvent.change(screen.getByLabelText('planning.goal.amount'), { target: { value: '999' } })
-    await userEvent.click(screen.getByRole('button', { name: 'planning.goal.reserveNow' }))
-    expect(await screen.findByText('planning.goal.err.reserveTooMuch')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('savings:goal.amount'), { target: { value: '999' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:goal.reserveNow' }))
+    expect(await screen.findByText('savings:goal.err.reserveTooMuch')).toBeInTheDocument()
   })
 })

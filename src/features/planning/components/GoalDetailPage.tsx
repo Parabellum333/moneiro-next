@@ -36,7 +36,7 @@ const CONTRIB_PER_YEAR: Record<string, number> = { weekly: 52, biweekly: 26, mon
 
 export function GoalDetailPage() {
   const { goalId } = useParams()
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
   const reserveEvents = useReserveEvents()
@@ -80,7 +80,7 @@ export function GoalDetailPage() {
     )
   }
   if (!goal) {
-    return <div className="flex flex-col gap-4"><BackLink /><Alert tone="warning">{t('planning.goal.notFound')}</Alert></div>
+    return <div className="flex flex-col gap-4"><BackLink /><Alert tone="warning">{t('savings:goal.notFound')}</Alert></div>
   }
 
   const progress = computeGoalProgress({
@@ -145,15 +145,15 @@ export function GoalDetailPage() {
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{goal.title}</h1>
           <div className="flex flex-wrap gap-2">
-            <Badge tone="neutral">{tk(t, `planning.goal.types.${goal.goal_type}`)}</Badge>
-            <Badge tone={STATUS_TONE[goal.status]}>{tk(t, `planning.goal.statuses.${goal.status}`)}</Badge>
-            <Badge tone="neutral">{tk(t, `planning.goal.priorities.${goal.priority}`)}</Badge>
-            <Badge tone="neutral">{tk(t, `planning.goal.funding.${goal.funding_mode}`)}</Badge>
+            <Badge tone="neutral">{tk(t, `savings:goal.types.${goal.goal_type}`)}</Badge>
+            <Badge tone={STATUS_TONE[goal.status]}>{tk(t, `savings:goal.statuses.${goal.status}`)}</Badge>
+            <Badge tone="neutral">{tk(t, `savings:goal.priorities.${goal.priority}`)}</Badge>
+            <Badge tone="neutral">{tk(t, `savings:goal.funding.${goal.funding_mode}`)}</Badge>
           </div>
         </div>
       </header>
 
-      {goal.status === 'archived' && <Alert tone="info">{t('planning.goal.archivedNote')}</Alert>}
+      {goal.status === 'archived' && <Alert tone="info">{t('savings:goal.archivedNote')}</Alert>}
 
       <Card elevation="plain" className="flex flex-col gap-3 p-4">
         {progress.percent !== null && (
@@ -168,62 +168,62 @@ export function GoalDetailPage() {
           </div>
         )}
         <dl className="flex flex-col gap-1 text-sm">
-          <Row label={t('planning.goal.remaining')} value={money(progress.remaining)} />
-          {goal.target_date && <Row label={t('planning.goal.targetDate')} value={goal.target_date} />}
-          {linked && <Row label={t('planning.goal.account')} value={linked.name} />}
-          {proj.requiredPerPeriod && targetPeriods && <Row label={t('planning.goal.recommendedContribution')} value={money(proj.requiredPerPeriod)} />}
+          <Row label={t('savings:goal.remaining')} value={money(progress.remaining)} />
+          {goal.target_date && <Row label={t('savings:goal.targetDate')} value={goal.target_date} />}
+          {linked && <Row label={t('savings:goal.account')} value={linked.name} />}
+          {proj.requiredPerPeriod && targetPeriods && <Row label={t('savings:goal.recommendedContribution')} value={money(proj.requiredPerPeriod)} />}
         </dl>
       </Card>
 
       {/* Projection with and without interest. */}
-      <Section title={t('planning.goal.projectionTitle')}>
+      <Section title={t('savings:goal.projectionTitle')}>
         <Card elevation="plain" className="flex flex-col gap-2 p-4 text-sm">
-          <Row label={t('planning.goal.withoutInterest')} value={proj.periodsToReachNoInterest !== null ? t('planning.goal.periods', { count: proj.periodsToReachNoInterest }) : '—'} />
+          <Row label={t('savings:goal.withoutInterest')} value={proj.periodsToReachNoInterest !== null ? t('savings:goal.periods', { count: proj.periodsToReachNoInterest }) : '—'} />
           {detail ? (
-            <Row label={t('planning.goal.withInterest')} value={proj.periodsToReach !== null ? t('planning.goal.periods', { count: proj.periodsToReach }) : '—'} />
+            <Row label={t('savings:goal.withInterest')} value={proj.periodsToReach !== null ? t('savings:goal.periods', { count: proj.periodsToReach }) : '—'} />
           ) : (
-            <p className="text-xs text-ink-subtle">{t('planning.goal.noRateForInterest')}</p>
+            <p className="text-xs text-ink-subtle">{t('savings:goal.noRateForInterest')}</p>
           )}
-          {detail?.rate_type === 'variable' && <p className="text-xs text-ink-subtle">{t('planning.contract.rateChange.lastRateAssumption')}</p>}
-          <p className="text-xs text-ink-subtle">{t('planning.contract.assumptionEstimate')}</p>
-          <p className="text-xs text-ink-subtle">{t('finance.calc.assumptionNotAdvice')}</p>
+          {detail?.rate_type === 'variable' && <p className="text-xs text-ink-subtle">{t('debts:contract.rateChange.lastRateAssumption')}</p>}
+          <p className="text-xs text-ink-subtle">{t('debts:contract.assumptionEstimate')}</p>
+          <p className="text-xs text-ink-subtle">{t('money:calc.assumptionNotAdvice')}</p>
         </Card>
       </Section>
 
       {goal.goal_type === 'emergency_fund' && (
-        <Section title={t('planning.emergency.title')}>
+        <Section title={t('savings:emergency.title')}>
           <EmergencyFundPanel goal={goal} current={progress.current} canWrite={canWrite} />
         </Section>
       )}
 
       {plan && (
-        <Section title={t('planning.contrib.title')}>
+        <Section title={t('savings:contrib.title')}>
           <Card elevation="plain" className="flex items-center justify-between gap-3 p-4 text-sm">
-            <span className="text-ink">{money(plan.amount)} · {tk(t, `planning.frequency.${plan.frequency}`)}</span>
-            {plan.include_in_safe_to_spend && <Badge tone="neutral">{t('planning.contrib.included')}</Badge>}
+            <span className="text-ink">{money(plan.amount)} · {tk(t, `common:frequency.${plan.frequency}`)}</span>
+            {plan.include_in_safe_to_spend && <Badge tone="neutral">{t('savings:contrib.included')}</Badge>}
           </Card>
         </Section>
       )}
 
       {/* Reservation history (virtual goals). */}
       {isVirtual && (
-        <Section title={t('planning.goal.reserveHistory')}>
+        <Section title={t('savings:goal.reserveHistory')}>
           {events.length === 0 ? (
-            <p className="text-sm text-ink-subtle">{t('planning.goal.noReserveEvents')}</p>
+            <p className="text-sm text-ink-subtle">{t('savings:goal.noReserveEvents')}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {events.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-ink">{e.occurred_at} · {tk(t, `planning.goal.event_${e.event_type}`)}</span>
+                    <span className="text-ink">{e.occurred_at} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
                     {e.note && <span className="truncate text-xs text-ink-muted">{e.note}</span>}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={e.is_archived ? 'text-ink-subtle line-through' : 'font-medium text-ink'}>{money(e.amount, e.currency)}</span>
                     {e.is_archived ? (
-                      <Badge tone="neutral">{t('planning.goal.archivedEvent')}</Badge>
+                      <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
                     ) : canWrite ? (
-                      <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('planning.goal.archive')}</button>
+                      <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('savings:goal.archive')}</button>
                     ) : null}
                   </div>
                 </li>
@@ -238,25 +238,25 @@ export function GoalDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {isVirtual ? (
             <>
-              <Button onClick={() => setReserveModal('reserve')}>{t('planning.goal.reserveNow')}</Button>
-              <Button variant="secondary" disabled={releaseOptions.length === 0} onClick={() => setReserveModal('release')}>{t('planning.goal.release')}</Button>
+              <Button onClick={() => setReserveModal('reserve')}>{t('savings:goal.reserveNow')}</Button>
+              <Button variant="secondary" disabled={releaseOptions.length === 0} onClick={() => setReserveModal('release')}>{t('savings:goal.release')}</Button>
             </>
           ) : (
             <>
-              <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setTransferOpen(true)}>{t('planning.goal.addMoney')}</Button>
-              <Button variant="secondary" onClick={() => setContribOpen(true)}>{t('planning.contrib.title')}</Button>
+              <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setTransferOpen(true)}>{t('savings:goal.addMoney')}</Button>
+              <Button variant="secondary" onClick={() => setContribOpen(true)}>{t('savings:contrib.title')}</Button>
             </>
           )}
           <Button variant="secondary" onClick={() => setEditOpen(true)}>{t('common:edit')}</Button>
           {goal.status === 'active' ? (
-            <Button variant="ghost" onClick={() => updateStatus('paused')}>{t('planning.goal.pause')}</Button>
+            <Button variant="ghost" onClick={() => updateStatus('paused')}>{t('savings:goal.pause')}</Button>
           ) : goal.status === 'paused' ? (
-            <Button variant="ghost" onClick={() => updateStatus('active')}>{t('planning.goal.reactivate')}</Button>
+            <Button variant="ghost" onClick={() => updateStatus('active')}>{t('savings:goal.reactivate')}</Button>
           ) : null}
           {goal.status !== 'completed' && (
-            <Button variant="ghost" onClick={() => (progress.reached ? updateStatus('completed') : setConfirmComplete(true))}>{t('planning.goal.markComplete')}</Button>
+            <Button variant="ghost" onClick={() => (progress.reached ? updateStatus('completed') : setConfirmComplete(true))}>{t('savings:goal.markComplete')}</Button>
           )}
-          <Button variant="ghost" onClick={() => updateStatus('archived')}>{t('planning.goal.archive')}</Button>
+          <Button variant="ghost" onClick={() => updateStatus('archived')}>{t('savings:goal.archive')}</Button>
         </div>
       )}
 
@@ -274,15 +274,15 @@ export function GoalDetailPage() {
         />
       )}
       {confirmComplete && (
-        <Modal open onClose={() => setConfirmComplete(false)} title={t('planning.goal.confirmCompleteTitle')} closeLabel={t('common:close')}
-          footer={<><Button variant="secondary" onClick={() => setConfirmComplete(false)}>{t('common:cancel')}</Button><Button onClick={() => { updateStatus('completed'); setConfirmComplete(false) }}>{t('planning.goal.markComplete')}</Button></>}>
-          <Alert tone="warning">{t('planning.goal.confirmCompleteBody')}</Alert>
+        <Modal open onClose={() => setConfirmComplete(false)} title={t('savings:goal.confirmCompleteTitle')} closeLabel={t('common:close')}
+          footer={<><Button variant="secondary" onClick={() => setConfirmComplete(false)}>{t('common:cancel')}</Button><Button onClick={() => { updateStatus('completed'); setConfirmComplete(false) }}>{t('savings:goal.markComplete')}</Button></>}>
+          <Alert tone="warning">{t('savings:goal.confirmCompleteBody')}</Alert>
         </Modal>
       )}
       {archiveEventId && (
-        <Modal open onClose={() => setArchiveEventId(null)} title={t('planning.goal.archive')} closeLabel={t('common:close')}
-          footer={<><Button variant="secondary" onClick={() => setArchiveEventId(null)}>{t('common:cancel')}</Button><Button variant="danger" loading={archiveEvent.isPending} onClick={() => archiveEvent.mutate(archiveEventId, { onSuccess: () => setArchiveEventId(null) })}>{t('planning.goal.archive')}</Button></>}>
-          <Alert tone="warning">{t('planning.goal.confirmArchiveEvent')}</Alert>
+        <Modal open onClose={() => setArchiveEventId(null)} title={t('savings:goal.archive')} closeLabel={t('common:close')}
+          footer={<><Button variant="secondary" onClick={() => setArchiveEventId(null)}>{t('common:cancel')}</Button><Button variant="danger" loading={archiveEvent.isPending} onClick={() => archiveEvent.mutate(archiveEventId, { onSuccess: () => setArchiveEventId(null) })}>{t('savings:goal.archive')}</Button></>}>
+          <Alert tone="warning">{t('savings:goal.confirmArchiveEvent')}</Alert>
         </Modal>
       )}
     </div>
@@ -296,11 +296,11 @@ function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">{label}</dt><dd className="font-medium text-ink">{value}</dd></div>
 }
 function BackLink() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   return (
     <Link to="/app/plans?tab=goals" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      {t('planning.goal.backToGoals')}
+      {t('savings:goal.backToGoals')}
     </Link>
   )
 }

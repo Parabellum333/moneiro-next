@@ -12,8 +12,8 @@ import { useCreateTransfer } from '../useFinance'
 
 const schema = z
   .object({
-    fromAccountId: z.string().min(1, 'finance.validation.accountRequired'),
-    toAccountId: z.string().min(1, 'finance.validation.accountRequired'),
+    fromAccountId: z.string().min(1, 'money:validation.accountRequired'),
+    toAccountId: z.string().min(1, 'money:validation.accountRequired'),
     fromAmount: positiveAmountSchema,
     toAmount: z.string(),
     occurredAt: z.string().min(1),
@@ -21,7 +21,7 @@ const schema = z
   })
   .refine((v) => v.fromAccountId !== v.toAccountId, {
     path: ['toAccountId'],
-    message: 'finance.validation.sameAccount',
+    message: 'money:validation.sameAccount',
   })
 type FormValues = z.input<typeof schema>
 
@@ -51,7 +51,7 @@ interface Props {
 }
 
 export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const createTransfer = useCreateTransfer()
 
   const preTo = initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''
@@ -100,7 +100,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     const same = from.currency === to.currency
     const toAmount = same ? parsed.fromAmount : normalizeAmountInput(parsed.toAmount)
     if (!same && !isPositiveAmount(toAmount)) {
-      setError('toAmount', { message: 'finance.validation.amountInvalid' })
+      setError('toAmount', { message: 'money:validation.amountInvalid' })
       return
     }
 
@@ -143,7 +143,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     <Modal
       open={open}
       onClose={onClose}
-      title={t('finance.transfer.title')}
+      title={t('money:transfer.title')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -157,14 +157,14 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       }
     >
       {disabled ? (
-        <Alert tone="info">{t('finance.transfer.needTwo')}</Alert>
+        <Alert tone="info">{t('money:transfer.needTwo')}</Alert>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {createTransfer.isError && (
             <Alert tone="danger">{t('common:saveError')}</Alert>
           )}
           <Select
-            label={t('finance.transfer.from')}
+            label={t('money:transfer.from')}
             options={accountOptions}
             error={
               errors.fromAccountId ? tk(t, errors.fromAccountId.message ?? '') : undefined
@@ -172,7 +172,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
             {...register('fromAccountId')}
           />
           <Select
-            label={t('finance.transfer.to')}
+            label={t('money:transfer.to')}
             options={accountOptions}
             error={
               errors.toAccountId ? tk(t, errors.toAccountId.message ?? '') : undefined
@@ -180,7 +180,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
             {...register('toAccountId')}
           />
           <Input
-            label={crossCurrency ? t('finance.transfer.fromAmount') : t('finance.transfer.amount')}
+            label={crossCurrency ? t('money:transfer.fromAmount') : t('money:transfer.amount')}
             inputMode="decimal"
             autoFocus
             error={errors.fromAmount ? tk(t, errors.fromAmount.message ?? '') : undefined}
@@ -188,7 +188,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
           />
           {crossCurrency && (
             <Input
-              label={t('finance.transfer.toAmount')}
+              label={t('money:transfer.toAmount')}
               inputMode="decimal"
               error={errors.toAmount ? tk(t, errors.toAmount.message ?? '') : undefined}
               {...register('toAmount')}
@@ -203,12 +203,12 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
             />
           )}
           <Input
-            label={t('finance.txn.date')}
+            label={t('money:txn.date')}
             type="date"
             {...register('occurredAt')}
           />
           <Input
-            label={t('finance.txn.description')}
+            label={t('money:txn.description')}
             {...register('description')}
           />
         </form>

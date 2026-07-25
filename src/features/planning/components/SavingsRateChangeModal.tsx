@@ -25,7 +25,7 @@ function isDuplicate(e: unknown): boolean {
 /** Records a savings variable-rate change. Only future estimates are recomputed;
  *  recorded interest is never changed. Shown only for a variable-rate product. */
 export function SavingsRateChangeModal({ open, onClose, householdId, savingsDetailId, startDate, existingEffectiveFroms }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const add = useAddSavingsRatePeriod()
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [rate, setRate] = useState('')
@@ -38,10 +38,10 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
     if (submitting.current) return
     setError(null)
     const r = normalizeAmountInput(rate)
-    if (!RATE_RE.test(r)) return setError('planning.contract.rateChange.errAprInvalid')
-    if (effectiveFrom.trim() === '') return setError('planning.contract.rateChange.errDateRequired')
-    if (startDate && effectiveFrom < startDate) return setError('planning.contract.rateChange.errDateBeforeStart')
-    if (existingEffectiveFroms.includes(effectiveFrom)) return setError('planning.contract.rateChange.errDuplicate')
+    if (!RATE_RE.test(r)) return setError('debts:contract.rateChange.errAprInvalid')
+    if (effectiveFrom.trim() === '') return setError('debts:contract.rateChange.errDateRequired')
+    if (startDate && effectiveFrom < startDate) return setError('debts:contract.rateChange.errDateBeforeStart')
+    if (existingEffectiveFroms.includes(effectiveFrom)) return setError('debts:contract.rateChange.errDuplicate')
     submitting.current = true
     try {
       await add.mutateAsync({
@@ -55,7 +55,7 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
       onClose()
     } catch (e) {
       submitting.current = false
-      setError(isDuplicate(e) ? 'planning.contract.rateChange.errDuplicate' : 'common:saveError')
+      setError(isDuplicate(e) ? 'debts:contract.rateChange.errDuplicate' : 'common:saveError')
     }
   }
 
@@ -63,27 +63,27 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
     <Modal
       open={open}
       onClose={onClose}
-      title={t('planning.contract.rateChange.title')}
+      title={t('debts:contract.rateChange.title')}
       closeLabel={t('common:close')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={add.isPending}>{t('common:cancel')}</Button>
-          <Button onClick={() => void submit()} loading={add.isPending}>{t('planning.contract.rateChange.add')}</Button>
+          <Button onClick={() => void submit()} loading={add.isPending}>{t('debts:contract.rateChange.add')}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{tk(t, error)}</Alert>}
-        <Alert tone="info">{t('planning.contract.rateChange.explanation')}</Alert>
-        <Input label={t('planning.contract.rateChange.effectiveFrom')} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
-        <Input label={t('planning.contract.rateChange.newApr')} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+        <Alert tone="info">{t('debts:contract.rateChange.explanation')}</Alert>
+        <Input label={t('debts:contract.rateChange.effectiveFrom')} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+        <Input label={t('debts:contract.rateChange.newApr')} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
         <Select
-          label={t('planning.contract.rateChange.source')}
-          options={SOURCES.map((s) => ({ value: s, label: tk(t, `planning.savings.source_${s}`) }))}
+          label={t('debts:contract.rateChange.source')}
+          options={SOURCES.map((s) => ({ value: s, label: tk(t, `savings:savings.source_${s}`) }))}
           value={source}
           onChange={(e) => setSource(e.target.value)}
         />
-        <Input label={t('planning.contract.rateChange.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Input label={t('debts:contract.rateChange.note')} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
     </Modal>
   )

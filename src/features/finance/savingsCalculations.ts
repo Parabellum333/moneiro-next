@@ -73,11 +73,11 @@ export interface SavingsForecastResult {
 /** Projects a savings balance forward with periodic interest and contributions. */
 export function forecastSavings(input: SavingsForecastInput): SavingsForecastResult {
   const assumptions = [
-    'finance.calc.assumptionForecast',
-    'finance.calc.assumptionNotAdvice',
+    'money:calc.assumptionForecast',
+    'money:calc.assumptionNotAdvice',
   ]
   if (input.compounding === 'daily') {
-    assumptions.push('finance.calc.assumptionDailyApprox')
+    assumptions.push('money:calc.assumptionDailyApprox')
   }
 
   const months = Math.min(Math.max(Math.trunc(input.months), 0), MAX_MONTHS)

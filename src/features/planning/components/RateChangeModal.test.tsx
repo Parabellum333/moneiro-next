@@ -25,26 +25,26 @@ function setup(over: Partial<React.ComponentProps<typeof RateChangeModal>> = {})
   return { onSubmit, onClose }
 }
 
-const dateField = () => screen.getByLabelText('planning.contract.rateChange.effectiveFrom')
-const aprField = () => screen.getByLabelText('planning.contract.rateChange.newApr')
+const dateField = () => screen.getByLabelText('debts:contract.rateChange.effectiveFrom')
+const aprField = () => screen.getByLabelText('debts:contract.rateChange.newApr')
 const addButton = () =>
-  screen.getByRole('button', { name: 'planning.contract.rateChange.add' })
+  screen.getByRole('button', { name: 'debts:contract.rateChange.add' })
 
 describe('RateChangeModal', () => {
   it('renders the effective date, APR, source and note fields', () => {
     setup()
     expect(dateField()).toBeInTheDocument()
     expect(aprField()).toBeInTheDocument()
-    expect(screen.getByLabelText('planning.contract.rateChange.source')).toBeInTheDocument()
-    expect(screen.getByLabelText('planning.contract.rateChange.note')).toBeInTheDocument()
+    expect(screen.getByLabelText('debts:contract.rateChange.source')).toBeInTheDocument()
+    expect(screen.getByLabelText('debts:contract.rateChange.note')).toBeInTheDocument()
     // The "future estimates only" explanation is always visible.
-    expect(screen.getByText('planning.contract.rateChange.explanation')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.explanation')).toBeInTheDocument()
   })
 
   it('rejects an invalid/empty APR without submitting', async () => {
     const { onSubmit } = setup()
     await userEvent.click(addButton())
-    expect(screen.getByText('planning.contract.rateChange.errAprInvalid')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.errAprInvalid')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -52,7 +52,7 @@ describe('RateChangeModal', () => {
     const { onSubmit } = setup()
     fireEvent.change(aprField(), { target: { value: '10' } })
     await userEvent.click(addButton())
-    expect(screen.getByText('planning.contract.rateChange.errDateRequired')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.errDateRequired')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -61,7 +61,7 @@ describe('RateChangeModal', () => {
     fireEvent.change(aprField(), { target: { value: '10' } })
     fireEvent.change(dateField(), { target: { value: '2026-01-01' } })
     await userEvent.click(addButton())
-    expect(screen.getByText('planning.contract.rateChange.errDateBeforeStart')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.errDateBeforeStart')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -70,7 +70,7 @@ describe('RateChangeModal', () => {
     fireEvent.change(aprField(), { target: { value: '10' } })
     fireEvent.change(dateField(), { target: { value: '2026-03-01' } }) // already exists
     await userEvent.click(addButton())
-    expect(screen.getByText('planning.contract.rateChange.errDuplicate')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.errDuplicate')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -78,10 +78,10 @@ describe('RateChangeModal', () => {
     const { onSubmit, onClose } = setup()
     fireEvent.change(aprField(), { target: { value: '11,5' } }) // comma decimal
     fireEvent.change(dateField(), { target: { value: '2026-06-01' } })
-    fireEvent.change(screen.getByLabelText('planning.contract.rateChange.source'), {
+    fireEvent.change(screen.getByLabelText('debts:contract.rateChange.source'), {
       target: { value: 'manual' },
     })
-    fireEvent.change(screen.getByLabelText('planning.contract.rateChange.note'), {
+    fireEvent.change(screen.getByLabelText('debts:contract.rateChange.note'), {
       target: { value: 'lender letter' },
     })
     await userEvent.click(addButton())
@@ -110,7 +110,7 @@ describe('RateChangeModal', () => {
     fireEvent.change(aprField(), { target: { value: '10' } })
     fireEvent.change(dateField(), { target: { value: '2026-06-01' } })
     await userEvent.click(addButton())
-    expect(await screen.findByText('planning.contract.rateChange.errDuplicate')).toBeInTheDocument()
+    expect(await screen.findByText('debts:contract.rateChange.errDuplicate')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })
 

@@ -16,7 +16,7 @@ const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 }
 /** Today summary — the primary goal and a deposit near maturity. Renders nothing
  *  until there is real data (no invented values, no clutter). */
 export function GoalsTodayCard() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
@@ -65,13 +65,13 @@ export function GoalsTodayCard() {
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-ink">{t('today.goalsTitle')}</h2>
+        <h2 className="text-base font-semibold text-ink">{t('money:today.goalsTitle')}</h2>
         <button
           type="button"
           onClick={() => navigate('/app/plans?tab=goals')}
           className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          {t('today.viewGoals')}
+          {t('money:today.viewGoals')}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -108,7 +108,7 @@ export function GoalsTodayCard() {
         >
           <div className="flex items-center gap-2">
             <PiggyBank className="h-5 w-5 text-ink-muted" aria-hidden="true" />
-            <span className="text-sm text-ink">{t('today.depositMaturing', { name: depositAccount.name })}</span>
+            <span className="text-sm text-ink">{t('money:today.depositMaturing', { name: depositAccount.name })}</span>
           </div>
           <span className="shrink-0 text-sm font-medium text-ink-muted">{nearDeposit.maturity_date}</span>
         </button>

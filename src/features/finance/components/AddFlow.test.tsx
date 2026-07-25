@@ -43,37 +43,37 @@ describe('AddFlow (global add menu)', () => {
 
   it('shows the Money and Plans groups for a writable member', () => {
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
-    expect(screen.getByRole('button', { name: 'finance.add.transaction' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'finance.add.goal' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'finance.add.reserve' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'finance.add.interest' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.transaction' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.goal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.reserve' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.interest' })).toBeInTheDocument()
   })
 
   it('hides the plans (write) actions from a viewer', () => {
     mockRole = 'viewer'
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
-    expect(screen.queryByRole('button', { name: 'finance.add.goal' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'finance.add.reserve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'money:add.goal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'money:add.reserve' })).not.toBeInTheDocument()
   })
 
   it('offers a create-goal CTA when there is no virtual goal to reserve for', async () => {
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'finance.add.reserve' }))
-    expect(screen.getByText('finance.add.noVirtualGoal')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'finance.add.createGoalCta' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:add.reserve' }))
+    expect(screen.getByText('money:add.noVirtualGoal')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.createGoalCta' })).toBeInTheDocument()
   })
 
   it('lists eligible virtual goals to reserve for', async () => {
     mockGoals = [virtualGoal]
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'finance.add.reserve' }))
+    await userEvent.click(screen.getByRole('button', { name: 'money:add.reserve' }))
     expect(screen.getByRole('button', { name: 'Trip' })).toBeInTheDocument()
   })
 
   it('offers an add-savings CTA when there is no savings account', async () => {
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'finance.add.interest' }))
-    expect(screen.getByText('finance.add.noSavings')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'finance.add.addSavingsCta' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'money:add.interest' }))
+    expect(screen.getByText('money:add.noSavings')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'money:add.addSavingsCta' })).toBeInTheDocument()
   })
 })

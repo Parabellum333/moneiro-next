@@ -26,7 +26,7 @@ const WINDOW_MONTHS = 3
  * manual value when history is insufficient. Guidance, not financial advice.
  */
 export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
   const categories = useCategories()
   const transactions = useTransactions()
   const setEssential = useSetCategoryEssential()
@@ -61,36 +61,36 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
   return (
     <Card elevation="plain" className="flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold text-ink">{t('planning.emergency.title')}</h4>
-        <Badge tone="neutral">{t('planning.emergency.monthsCover', { count: goal.emergency_months ?? 6 })}</Badge>
+        <h4 className="text-sm font-semibold text-ink">{t('savings:emergency.title')}</h4>
+        <Badge tone="neutral">{t('savings:emergency.monthsCover', { count: goal.emergency_months ?? 6 })}</Badge>
       </div>
 
       {result.insufficientHistory && (
-        <Alert tone="warning">{t('planning.emergency.insufficient')}</Alert>
+        <Alert tone="warning">{t('savings:emergency.insufficient')}</Alert>
       )}
       {result.usedManual && (
-        <p className="text-xs text-ink-subtle">{t('planning.emergency.usingManual')}</p>
+        <p className="text-xs text-ink-subtle">{t('savings:emergency.usingManual')}</p>
       )}
       {result.unconvertedCount > 0 && (
-        <Alert tone="info">{t('planning.emergency.unconverted', { count: result.unconvertedCount })}</Alert>
+        <Alert tone="info">{t('savings:emergency.unconverted', { count: result.unconvertedCount })}</Alert>
       )}
 
       <dl className="flex flex-col gap-1 text-sm">
-        <Row label={t('planning.emergency.monthly')} value={money(result.monthlyEssential)} />
-        <Row label={t('planning.emergency.target')} value={money(result.target)} strong />
-        <Row label={t('planning.emergency.current')} value={money(result.current)} />
-        <Row label={t('planning.emergency.deficit')} value={money(result.deficit)} />
-        <Row label={t('planning.emergency.monthsCovered')} value={result.monthsCovered} />
+        <Row label={t('savings:emergency.monthly')} value={money(result.monthlyEssential)} />
+        <Row label={t('savings:emergency.target')} value={money(result.target)} strong />
+        <Row label={t('savings:emergency.current')} value={money(result.current)} />
+        <Row label={t('savings:emergency.deficit')} value={money(result.deficit)} />
+        <Row label={t('savings:emergency.monthsCovered')} value={result.monthsCovered} />
         {result.pendingExcluded !== '0.0000' && (
-          <Row label={t('planning.emergency.pending')} value={money(result.pendingExcluded)} />
+          <Row label={t('savings:emergency.pending')} value={money(result.pendingExcluded)} />
         )}
       </dl>
 
       {canWrite && (
         <Input
-          label={t('planning.emergency.manualLabel')}
+          label={t('savings:emergency.manualLabel')}
           inputMode="decimal"
-          hint={t('planning.emergency.manualHint')}
+          hint={t('savings:emergency.manualHint')}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
         />
@@ -103,7 +103,7 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
             onClick={() => setManageOpen((v) => !v)}
             className="min-h-touch self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            {manageOpen ? t('planning.emergency.hideCategories') : t('planning.emergency.manageCategories')}
+            {manageOpen ? t('savings:emergency.hideCategories') : t('savings:emergency.manageCategories')}
           </button>
           {manageOpen && (
             <ul className="flex flex-col gap-1">
@@ -120,7 +120,7 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
                         ? 'min-h-touch rounded-md border border-primary bg-primary-soft px-3 text-xs font-medium text-primary'
                         : 'min-h-touch rounded-md border border-border px-3 text-xs font-medium text-ink-muted'}
                     >
-                      {c.is_essential ? t('planning.emergency.essential') : t('planning.emergency.markEssential')}
+                      {c.is_essential ? t('savings:emergency.essential') : t('savings:emergency.markEssential')}
                     </button>
                   </li>
                 ))}
@@ -129,7 +129,7 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
         </div>
       )}
 
-      <p className="text-xs text-ink-subtle">{t('planning.emergency.notAdvice')}</p>
+      <p className="text-xs text-ink-subtle">{t('savings:emergency.notAdvice')}</p>
     </Card>
   )
 }

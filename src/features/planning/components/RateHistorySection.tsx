@@ -22,7 +22,7 @@ interface Props {
  * The household is resolved by the mutation hook, so it is not passed here.
  */
 export function RateHistorySection({ debt, periods, canWrite }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
   const [open, setOpen] = useState(false)
   const addRate = useAddRatePeriod()
 
@@ -48,14 +48,14 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">{t('planning.contract.rateHistory')}</h2>
+        <h2 className="text-lg font-semibold text-ink">{t('debts:contract.rateHistory')}</h2>
         {showAdd && (
           <Button
             variant="secondary"
             leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setOpen(true)}
           >
-            {t('planning.contract.addRateChange')}
+            {t('debts:contract.addRateChange')}
           </Button>
         )}
       </div>
@@ -70,16 +70,16 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
               <span className="text-ink">
                 {p.effective_from} · {p.annual_rate}%
               </span>
-              <Badge tone="neutral">{tk(t, `planning.contract.source_${p.source}`)}</Badge>
+              <Badge tone="neutral">{tk(t, `debts:contract.source_${p.source}`)}</Badge>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-subtle">{t('planning.contract.noRateHistory')}</p>
+        <p className="text-sm text-ink-subtle">{t('debts:contract.noRateHistory')}</p>
       )}
 
       {isVariable && sorted.length > 0 && (
-        <p className="text-xs text-ink-subtle">{t('planning.contract.rateChange.lastRateAssumption')}</p>
+        <p className="text-xs text-ink-subtle">{t('debts:contract.rateChange.lastRateAssumption')}</p>
       )}
 
       {showAdd && (

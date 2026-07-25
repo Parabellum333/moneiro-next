@@ -61,7 +61,7 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 }
 
 export function ContractModal({ open, onClose, account, debt }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const save = useSaveDebtContract()
   const [step, setStep] = useState(0)
   const [advanced, setAdvanced] = useState(false)
@@ -137,11 +137,11 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
 
   const submit = async () => {
     if (installments <= 0) {
-      setError('planning.contract.err.termRequired')
+      setError('debts:contract.err.termRequired')
       return
     }
     if (d.originalPrincipal.trim() === '') {
-      setError('planning.contract.err.principalRequired')
+      setError('debts:contract.err.principalRequired')
       return
     }
     setError(null)
@@ -185,21 +185,21 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title={t('planning.contract.title')}
+      title={t('debts:contract.title')}
       closeLabel={t('common:close')}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="text-sm text-ink-subtle">
-            {t('finance.wizard.stepOf', { current: step + 1, total: STEPS.length })}
+            {t('money:wizard.stepOf', { current: step + 1, total: STEPS.length })}
           </span>
           <div className="flex gap-2">
             {step > 0 && (
               <Button variant="secondary" onClick={() => setStep((s) => s - 1)} disabled={save.isPending}>
-                {t('finance.wizard.back')}
+                {t('money:wizard.back')}
               </Button>
             )}
             {step < STEPS.length - 1 ? (
-              <Button onClick={() => setStep((s) => s + 1)}>{t('finance.wizard.next')}</Button>
+              <Button onClick={() => setStep((s) => s + 1)}>{t('money:wizard.next')}</Button>
             ) : (
               <Button onClick={() => void submit()} loading={save.isPending}>{t('common:save')}</Button>
             )}
@@ -214,24 +214,24 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
 
         {STEPS[step] === 'basics' && (
           <div className="flex flex-col gap-4">
-            <Input label={t('planning.debt.creditor')} value={d.creditor} onChange={(e) => set('creditor', e.target.value)} />
+            <Input label={t('debts:debt.creditor')} value={d.creditor} onChange={(e) => set('creditor', e.target.value)} />
             <Select
-              label={t('finance.wizard.interestRateType')}
-              options={opt(t, 'planning.contract.rate', INTEREST_RATE_TYPES)}
+              label={t('money:wizard.interestRateType')}
+              options={opt(t, 'debts:contract.rate', INTEREST_RATE_TYPES)}
               value={d.rateType}
               onChange={(e) => set('rateType', e.target.value)}
             />
             {d.rateType !== 'zero_interest' && (
               <Input
-                label={t('planning.debt.apr')}
+                label={t('debts:debt.apr')}
                 inputMode="decimal"
-                hint={t('finance.wizard.aprHint')}
+                hint={t('money:wizard.aprHint')}
                 value={d.currentApr}
                 onChange={(e) => set('currentApr', e.target.value)}
               />
             )}
             <Input
-              label={t('finance.wizard.initialPrincipal')}
+              label={t('money:wizard.initialPrincipal')}
               inputMode="decimal"
               value={d.originalPrincipal}
               onChange={(e) => set('originalPrincipal', e.target.value)}
@@ -242,19 +242,19 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
         {STEPS[step] === 'contract' && (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-ink">{t('planning.contract.terms')}</span>
+              <span className="text-sm font-medium text-ink">{t('debts:contract.terms')}</span>
               <button
                 type="button"
                 onClick={() => setAdvanced((v) => !v)}
                 className="min-h-touch text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                {advanced ? t('finance.wizard.lessDetails') : t('finance.wizard.moreDetails')}
+                {advanced ? t('money:wizard.lessDetails') : t('money:wizard.moreDetails')}
               </button>
             </div>
 
             <Select
-              label={t('finance.wizard.paymentFrequency')}
-              options={opt(t, 'planning.frequency', PAYMENT_FREQUENCIES)}
+              label={t('money:wizard.paymentFrequency')}
+              options={opt(t, 'common:frequency', PAYMENT_FREQUENCIES)}
               value={d.paymentFrequency}
               onChange={(e) => set('paymentFrequency', e.target.value)}
             />
@@ -263,42 +263,42 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">
                 <button type="button" onClick={() => set('termMode', 'years')} aria-pressed={d.termMode === 'years'} className={termTabClass(d.termMode === 'years')}>
-                  {t('planning.contract.termYearsMonths')}
+                  {t('debts:contract.termYearsMonths')}
                 </button>
                 <button type="button" onClick={() => set('termMode', 'installments')} aria-pressed={d.termMode === 'installments'} className={termTabClass(d.termMode === 'installments')}>
-                  {t('planning.contract.termInstallments')}
+                  {t('debts:contract.termInstallments')}
                 </button>
               </div>
               {d.termMode === 'years' ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label={t('finance.wizard.termYears')} inputMode="numeric" value={d.termYears} onChange={(e) => set('termYears', e.target.value)} />
-                  <Input label={t('finance.wizard.termMonths')} inputMode="numeric" value={d.termMonths} onChange={(e) => set('termMonths', e.target.value)} />
+                  <Input label={t('money:wizard.termYears')} inputMode="numeric" value={d.termYears} onChange={(e) => set('termYears', e.target.value)} />
+                  <Input label={t('money:wizard.termMonths')} inputMode="numeric" value={d.termMonths} onChange={(e) => set('termMonths', e.target.value)} />
                 </div>
               ) : (
-                <Input label={t('planning.contract.installments')} inputMode="numeric" value={d.termInstallments} onChange={(e) => set('termInstallments', e.target.value)} />
+                <Input label={t('debts:contract.installments')} inputMode="numeric" value={d.termInstallments} onChange={(e) => set('termInstallments', e.target.value)} />
               )}
-              <p className="text-xs text-ink-subtle">{t('planning.contract.derivedInstallments', { count: installments })}</p>
+              <p className="text-xs text-ink-subtle">{t('debts:contract.derivedInstallments', { count: installments })}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Input label={t('finance.wizard.openDate')} type="date" value={d.contractStartDate} onChange={(e) => set('contractStartDate', e.target.value)} />
-              <Input label={t('planning.contract.firstPayment')} type="date" value={d.firstPaymentDate} onChange={(e) => set('firstPaymentDate', e.target.value)} />
+              <Input label={t('money:wizard.openDate')} type="date" value={d.contractStartDate} onChange={(e) => set('contractStartDate', e.target.value)} />
+              <Input label={t('debts:contract.firstPayment')} type="date" value={d.firstPaymentDate} onChange={(e) => set('firstPaymentDate', e.target.value)} />
             </div>
 
             {advanced && (
               <>
-                <Select label={t('planning.contract.amortization')} options={opt(t, 'planning.contract.method', AMORTIZATION_METHODS)} value={d.amortizationMethod} onChange={(e) => set('amortizationMethod', e.target.value)} />
-                <Select label={t('planning.contract.calcMethod')} options={opt(t, 'planning.contract.calc', INTEREST_CALC_METHODS)} value={d.interestCalcMethod} onChange={(e) => set('interestCalcMethod', e.target.value)} />
-                <Select label={t('planning.contract.dayCount')} options={[{ value: 'actual_365', label: 'actual/365' }, { value: 'actual_360', label: 'actual/360' }]} value={d.dayCountBasis} onChange={(e) => set('dayCountBasis', e.target.value)} />
-                <Input label={t('finance.wizard.maturityDate')} type="date" value={d.scheduledMaturityDate} onChange={(e) => set('scheduledMaturityDate', e.target.value)} />
-                <Input label={t('planning.contract.periodicFee')} inputMode="decimal" value={d.periodicFee} onChange={(e) => set('periodicFee', e.target.value)} />
+                <Select label={t('debts:contract.amortization')} options={opt(t, 'debts:contract.method', AMORTIZATION_METHODS)} value={d.amortizationMethod} onChange={(e) => set('amortizationMethod', e.target.value)} />
+                <Select label={t('debts:contract.calcMethod')} options={opt(t, 'debts:contract.calc', INTEREST_CALC_METHODS)} value={d.interestCalcMethod} onChange={(e) => set('interestCalcMethod', e.target.value)} />
+                <Select label={t('debts:contract.dayCount')} options={[{ value: 'actual_365', label: 'actual/365' }, { value: 'actual_360', label: 'actual/360' }]} value={d.dayCountBasis} onChange={(e) => set('dayCountBasis', e.target.value)} />
+                <Input label={t('money:wizard.maturityDate')} type="date" value={d.scheduledMaturityDate} onChange={(e) => set('scheduledMaturityDate', e.target.value)} />
+                <Input label={t('debts:contract.periodicFee')} inputMode="decimal" value={d.periodicFee} onChange={(e) => set('periodicFee', e.target.value)} />
                 {d.amortizationMethod === 'balloon' && (
-                  <Input label={t('planning.contract.balloon')} inputMode="decimal" value={d.balloonAmount} onChange={(e) => set('balloonAmount', e.target.value)} />
+                  <Input label={t('debts:contract.balloon')} inputMode="decimal" value={d.balloonAmount} onChange={(e) => set('balloonAmount', e.target.value)} />
                 )}
-                <Input label={t('planning.contract.interestOnly')} inputMode="numeric" value={d.interestOnlyInstallments} onChange={(e) => set('interestOnlyInstallments', e.target.value)} />
-                <Select label={t('planning.contract.penaltyType')} options={opt(t, 'planning.contract.penalty', PREPAYMENT_PENALTY_TYPES)} value={d.prepaymentPenaltyType} onChange={(e) => set('prepaymentPenaltyType', e.target.value)} />
+                <Input label={t('debts:contract.interestOnly')} inputMode="numeric" value={d.interestOnlyInstallments} onChange={(e) => set('interestOnlyInstallments', e.target.value)} />
+                <Select label={t('debts:contract.penaltyType')} options={opt(t, 'debts:contract.penalty', PREPAYMENT_PENALTY_TYPES)} value={d.prepaymentPenaltyType} onChange={(e) => set('prepaymentPenaltyType', e.target.value)} />
                 {d.prepaymentPenaltyType !== 'none' && (
-                  <Input label={t('planning.contract.penaltyValue')} inputMode="decimal" value={d.prepaymentPenaltyValue} onChange={(e) => set('prepaymentPenaltyValue', e.target.value)} />
+                  <Input label={t('debts:contract.penaltyValue')} inputMode="decimal" value={d.prepaymentPenaltyValue} onChange={(e) => set('prepaymentPenaltyValue', e.target.value)} />
                 )}
               </>
             )}
@@ -307,20 +307,20 @@ export function ContractModal({ open, onClose, account, debt }: Props) {
 
         {STEPS[step] === 'review' && (
           <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-ink">{t('finance.wizard.reviewTitle')}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t('money:wizard.reviewTitle')}</h3>
             {estimate ? (
               <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
-                <Row label={t('finance.wizard.estimatedPayment')} value={money(estimate.contractualPayment)} />
-                <Row label={t('finance.wizard.totalInterest')} value={money(estimate.totalInterest)} />
-                <Row label={t('finance.wizard.totalToPay')} value={money(estimate.totalRepaid)} />
-                <Row label={t('finance.wizard.payoffDate')} value={estimate.payoffDate ?? '—'} />
-                <Row label={t('planning.contract.installments')} value={String(installments)} />
+                <Row label={t('money:wizard.estimatedPayment')} value={money(estimate.contractualPayment)} />
+                <Row label={t('money:wizard.totalInterest')} value={money(estimate.totalInterest)} />
+                <Row label={t('money:wizard.totalToPay')} value={money(estimate.totalRepaid)} />
+                <Row label={t('money:wizard.payoffDate')} value={estimate.payoffDate ?? '—'} />
+                <Row label={t('debts:contract.installments')} value={String(installments)} />
               </dl>
             ) : (
-              <Alert tone="warning">{t('planning.contract.needMoreForEstimate')}</Alert>
+              <Alert tone="warning">{t('debts:contract.needMoreForEstimate')}</Alert>
             )}
-            <p className="text-xs text-ink-subtle">{t('planning.contract.assumptionEstimate')}</p>
-            <p className="text-xs text-ink-subtle">{t('finance.calc.assumptionNotAdvice')}</p>
+            <p className="text-xs text-ink-subtle">{t('debts:contract.assumptionEstimate')}</p>
+            <p className="text-xs text-ink-subtle">{t('money:calc.assumptionNotAdvice')}</p>
           </div>
         )}
       </div>

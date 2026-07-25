@@ -16,7 +16,7 @@ import type { ReceiptItemDraft } from './receiptModel'
  * kept — only this confirmed data.
  */
 export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; onClose: () => void }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const receipt = useReceipt(receiptId)
   const items = useReceiptItems(receiptId)
   const audit = useReceiptAudit(receiptId)
@@ -79,7 +79,7 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
   }
 
   const categoryOptions = [
-    { value: '', label: t('finance.txn.noCategory') },
+    { value: '', label: t('money:txn.noCategory') },
     ...(categories.data ?? []).filter((c) => c.kind === 'expense' && !c.is_archived).map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
   ]
 
@@ -111,7 +111,7 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
             <Input label={t('receipts.review.merchant')} value={form.merchant} onChange={(e) => setForm({ ...form, merchant: e.target.value })} />
             <Input label={t('receipts.review.date')} type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             <Select label={t('receipts.review.category')} options={categoryOptions} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} />
-            <Select label={t('finance.txn.status')} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'pending' | 'cleared' })} options={[{ value: 'cleared', label: t('finance.txn.cleared') }, { value: 'pending', label: t('finance.txn.pending') }]} />
+            <Select label={t('money:txn.status')} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'pending' | 'cleared' })} options={[{ value: 'cleared', label: t('money:txn.cleared') }, { value: 'pending', label: t('money:txn.pending') }]} />
             <Input label={t('receipts.review.note')} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
               <Input label={t('receipts.review.subtotal')} inputMode="decimal" value={form.subtotal} onChange={(e) => setForm({ ...form, subtotal: e.target.value })} />
@@ -137,7 +137,7 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
                   <dt className="text-ink-muted">{t('receipts.detail.rate')}</dt>
                   <dd className="text-right tabular-nums text-ink">1 {r.receipt_currency} = {r.receipt_exchange_rate} {r.account_currency}</dd>
                   <dt className="text-ink-muted">{t('receipts.detail.source')}</dt>
-                  <dd className="text-right text-ink">{t(`fx.sources.${r.receipt_exchange_rate_origin}` as 'fx.sources.ECB')}</dd>
+                  <dd className="text-right text-ink">{t(`money:fx.sources.${r.receipt_exchange_rate_origin}` as 'money:fx.sources.ECB')}</dd>
                 </>
               )}
             </dl>

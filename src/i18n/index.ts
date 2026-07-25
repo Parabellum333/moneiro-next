@@ -28,23 +28,14 @@ export const resources = {
 
 /** Namespaces preloaded at init; the rest arrive through the lazy backend. */
 export const CORE_NAMESPACES = ['translation', 'common', 'navigation', 'errors', 'accessibility'] as const
-export const LAZY_NAMESPACES = ['auth', 'onboarding', 'settings'] as const
+// Feature namespaces load on demand. The financial set (Etapa 5A.1c) is split by
+// domain: money (accounts/transactions/fx/today), planning (budget/recurring/
+// safe-to-spend), debts (loans/cards/contracts), savings (goals/deposits/emergency).
+export const LAZY_NAMESPACES = ['auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings'] as const
 
 // Vite splits each lazy namespace/locale into its own chunk; only the requested
-// one is fetched at runtime (Etapa 5A.1b). No extra i18n system, no new library.
-const lazyModules = import.meta.glob('./locales/*/{auth,onboarding,settings}.ts', { import: 'default' })
-const lazyBackend = {
-  type: 'backend' as const,
-  init() {},
-  read(lng: string, ns: string, callback: (err: unknown, data: unknown) => void) {
-    const loader = lazyModules[`./locales/${lng}/${ns}.ts`]
-    if (!loader) {
-      callback(new Error(`no lazy namespace ${lng}/${ns}`), null)
-      return
-    }
-    void loader().then((mod) => callback(null, mod)).catch((e) => callback(e, null))
-  },
-}
+// one is fetched at runtime (Etapa 5A.1b/5A.1c). No extra i18n system, no new library.
+import { lazyBackend } from './lazyBackend'
 
 void i18n
   .use(lazyBackend)

@@ -59,8 +59,8 @@ export function simulatePrepayment(
   opts: PrepaymentOptions,
 ): PrepaymentComparison {
   const assumptions = [
-    'planning.contract.assumptionEstimate',
-    'finance.calc.assumptionNotAdvice',
+    'debts:contract.assumptionEstimate',
+    'money:calc.assumptionNotAdvice',
   ]
   const decimals = base.currencyDecimals
   const baseResult = generateSchedule(base)

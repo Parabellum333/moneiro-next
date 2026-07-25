@@ -14,13 +14,13 @@ interface Props {
 /** Payment history for one debt account: principal / interest / fee / total,
  *  with a reversible archive. */
 export function DebtPaymentHistory({ payments, currency }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts'])
   const archive = useArchiveDebtPayment()
   const rows = payments.filter((p) => !p.is_archived)
   const money = (v: string, cur = currency) => formatMoney(v, cur, i18n.language)
 
   if (rows.length === 0) {
-    return <p className="text-sm text-ink-subtle">{t('planning.debtPay.noHistory')}</p>
+    return <p className="text-sm text-ink-subtle">{t('debts:debtPay.noHistory')}</p>
   }
 
   return (
@@ -34,20 +34,20 @@ export function DebtPaymentHistory({ payments, currency }: Props) {
             <span className="font-medium text-ink">
               {money(p.total_source_amount, p.source_currency)}
               <Badge tone="neutral" className="ms-2">
-                {tk(t, `planning.debtPay.kind_${p.payment_kind}`)}
+                {tk(t, `debts:debtPay.kind_${p.payment_kind}`)}
               </Badge>
             </span>
             <span className="text-ink-muted">
-              {t('planning.debtPay.principal')} {money(p.principal_source_amount, p.source_currency)}
+              {t('debts:debtPay.principal')} {money(p.principal_source_amount, p.source_currency)}
               {' · '}
-              {t('planning.debtPay.interest')} {money(p.interest_source_amount, p.source_currency)}
+              {t('debts:debtPay.interest')} {money(p.interest_source_amount, p.source_currency)}
               {' · '}
-              {t('planning.debtPay.fee')} {money(p.fee_source_amount, p.source_currency)}
+              {t('debts:debtPay.fee')} {money(p.fee_source_amount, p.source_currency)}
             </span>
             <span className="text-xs text-ink-subtle">{p.payment_date}</span>
           </div>
           <IconButton
-            label={t('planning.debtPay.reverse')}
+            label={t('debts:debtPay.reverse')}
             icon={<Undo2 className="h-5 w-5" />}
             onClick={() => archive.mutate(p.id)}
           />

@@ -69,10 +69,10 @@ describe('HouseholdGate', () => {
     state.household.isError = true
     renderGate()
     expect(screen.queryByText('APP CONTENT')).not.toBeInTheDocument()
-    expect(screen.getByText('household.errorTitle')).toBeInTheDocument()
-    expect(screen.getByText('household.errorBody')).toBeInTheDocument()
+    expect(screen.getByText('common:household.errorTitle')).toBeInTheDocument()
+    expect(screen.getByText('common:household.errorBody')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'household.retry' }),
+      screen.getByRole('button', { name: 'common:household.retry' }),
     ).toBeInTheDocument()
   })
 
@@ -82,7 +82,7 @@ describe('HouseholdGate', () => {
     const { invalidateSpy } = renderGate()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'household.retry' }),
+      screen.getByRole('button', { name: 'common:household.retry' }),
     )
 
     // Exactly one retry per click — no retry loop.
@@ -100,7 +100,7 @@ describe('HouseholdGate', () => {
     const { invalidateSpy } = renderGate()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'household.retry' }),
+      screen.getByRole('button', { name: 'common:household.retry' }),
     )
 
     expect(state.household.refetch).toHaveBeenCalledTimes(1)

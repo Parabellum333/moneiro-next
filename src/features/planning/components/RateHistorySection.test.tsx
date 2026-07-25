@@ -36,7 +36,7 @@ const periods: DebtRatePeriodView[] = [
 ]
 
 const addButton = () =>
-  screen.queryByRole('button', { name: 'planning.contract.addRateChange' })
+  screen.queryByRole('button', { name: 'debts:contract.addRateChange' })
 
 function renderSection(over: Partial<React.ComponentProps<typeof RateHistorySection>> = {}) {
   render(<RateHistorySection debt={debt()} periods={periods} canWrite {...over} />)
@@ -50,7 +50,7 @@ describe('RateHistorySection', () => {
     expect(addButton()).toBeInTheDocument()
     // The "future estimates only" assumption is shown.
     expect(
-      screen.getByText('planning.contract.rateChange.lastRateAssumption'),
+      screen.getByText('debts:contract.rateChange.lastRateAssumption'),
     ).toBeInTheDocument()
   })
 
@@ -66,7 +66,7 @@ describe('RateHistorySection', () => {
 
   it('still offers the action (and an empty-state) with no history yet', () => {
     renderSection({ periods: [] })
-    expect(screen.getByText('planning.contract.noRateHistory')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.noRateHistory')).toBeInTheDocument()
     expect(addButton()).toBeInTheDocument()
   })
 
@@ -74,16 +74,16 @@ describe('RateHistorySection', () => {
     renderSection()
     await userEvent.click(addButton()!)
     // The modal (its title) is now visible.
-    expect(screen.getByText('planning.contract.rateChange.title')).toBeInTheDocument()
+    expect(screen.getByText('debts:contract.rateChange.title')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('planning.contract.rateChange.newApr'), {
+    fireEvent.change(screen.getByLabelText('debts:contract.rateChange.newApr'), {
       target: { value: '10.25' },
     })
-    fireEvent.change(screen.getByLabelText('planning.contract.rateChange.effectiveFrom'), {
+    fireEvent.change(screen.getByLabelText('debts:contract.rateChange.effectiveFrom'), {
       target: { value: '2026-07-01' },
     })
     await userEvent.click(
-      screen.getByRole('button', { name: 'planning.contract.rateChange.add' }),
+      screen.getByRole('button', { name: 'debts:contract.rateChange.add' }),
     )
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))

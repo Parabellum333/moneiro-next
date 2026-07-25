@@ -37,8 +37,8 @@ function monthlyFraction(apr: string): bigint {
 
 export function simulateCardPayoff(input: CardPayoffInput): CardPayoffResult {
   const assumptions = [
-    'planning.contract.assumptionEstimate',
-    'finance.calc.assumptionNotAdvice',
+    'debts:contract.assumptionEstimate',
+    'money:calc.assumptionNotAdvice',
   ]
   const round = (v4: bigint) => toMinorUnits(roundToDecimals(fromMinorUnits(v4), input.currencyDecimals))
   let balance = toMinorUnits(input.owed)

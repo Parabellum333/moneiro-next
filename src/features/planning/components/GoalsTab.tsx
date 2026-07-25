@@ -29,7 +29,7 @@ const STATUS_TONE: Record<GoalStatus, BadgeTone> = {
 }
 
 export function GoalsTab() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
   const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
@@ -97,16 +97,16 @@ export function GoalsTab() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">{t('planning.goal.title')}</h2>
+        <h2 className="text-lg font-semibold text-ink">{t('savings:goal.title')}</h2>
         {canWrite && (
           <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => setWizardFor('new')}>
-            {t('planning.goal.add')}
+            {t('savings:goal.add')}
           </Button>
         )}
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState icon={Target} title={t('planning.goal.empty')} description={t('planning.goal.emptyBody')} />
+        <EmptyState icon={Target} title={t('savings:goal.empty')} description={t('savings:goal.emptyBody')} />
       ) : (
         <ul className="flex flex-col gap-3">
           {visible.map((goal) => {
@@ -138,18 +138,18 @@ export function GoalsTab() {
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="truncate text-base font-medium text-ink">{goal.title}</span>
                       <div className="flex flex-wrap gap-2">
-                        <Badge tone="neutral">{tk(t, `planning.goal.types.${goal.goal_type}`)}</Badge>
-                        <Badge tone={STATUS_TONE[goal.status]}>{tk(t, `planning.goal.statuses.${goal.status}`)}</Badge>
-                        <Badge tone="neutral">{tk(t, `planning.goal.priorities.${goal.priority}`)}</Badge>
+                        <Badge tone="neutral">{tk(t, `savings:goal.types.${goal.goal_type}`)}</Badge>
+                        <Badge tone={STATUS_TONE[goal.status]}>{tk(t, `savings:goal.statuses.${goal.status}`)}</Badge>
+                        <Badge tone="neutral">{tk(t, `savings:goal.priorities.${goal.priority}`)}</Badge>
                         {isVirtual ? (
-                          <Badge tone="neutral">{t('planning.goal.funding.virtual_reserve')}</Badge>
+                          <Badge tone="neutral">{t('savings:goal.funding.virtual_reserve')}</Badge>
                         ) : (
-                          <Badge tone="neutral">{linked?.name ?? t('planning.goal.funding.dedicated_account')}</Badge>
+                          <Badge tone="neutral">{linked?.name ?? t('savings:goal.funding.dedicated_account')}</Badge>
                         )}
                       </div>
                     </div>
                     <Button variant="secondary" onClick={() => navigate(`/app/plans/goals/${goal.id}`)}>
-                      {t('planning.goal.details')}
+                      {t('savings:goal.details')}
                     </Button>
                   </div>
 
@@ -166,9 +166,9 @@ export function GoalsTab() {
                   )}
 
                   <dl className="flex flex-col gap-1 text-sm">
-                    <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.goal.remaining')}</dt><dd className="font-medium text-ink">{money(progress.remaining, goal.currency)}</dd></div>
+                    <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:goal.remaining')}</dt><dd className="font-medium text-ink">{money(progress.remaining, goal.currency)}</dd></div>
                     {goal.target_date && (
-                      <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.goal.targetDate')}</dt><dd className="font-medium text-ink">{goal.target_date}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:goal.targetDate')}</dt><dd className="font-medium text-ink">{goal.target_date}</dd></div>
                     )}
                   </dl>
 
@@ -180,26 +180,26 @@ export function GoalsTab() {
                     <div className="flex flex-wrap items-center gap-2">
                       {isVirtual && (
                         <>
-                          <Button onClick={() => setReserveModal({ goal, mode: 'reserve' })}>{t('planning.goal.reserveNow')}</Button>
-                          <Button variant="secondary" disabled={releaseOptions.length === 0} onClick={() => setReserveModal({ goal, mode: 'release' })}>{t('planning.goal.release')}</Button>
+                          <Button onClick={() => setReserveModal({ goal, mode: 'reserve' })}>{t('savings:goal.reserveNow')}</Button>
+                          <Button variant="secondary" disabled={releaseOptions.length === 0} onClick={() => setReserveModal({ goal, mode: 'release' })}>{t('savings:goal.release')}</Button>
                         </>
                       )}
                       {!isVirtual && (
-                        <Button variant="secondary" onClick={() => setContribFor(goal)}>{t('planning.contrib.title')}</Button>
+                        <Button variant="secondary" onClick={() => setContribFor(goal)}>{t('savings:contrib.title')}</Button>
                       )}
                       <Button variant="secondary" onClick={() => setWizardFor(goal)}>{t('common:edit')}</Button>
                       {goal.status === 'active' ? (
-                        <Button variant="ghost" onClick={() => updateStatus(goal, 'paused')}>{t('planning.goal.pause')}</Button>
+                        <Button variant="ghost" onClick={() => updateStatus(goal, 'paused')}>{t('savings:goal.pause')}</Button>
                       ) : (
-                        <Button variant="ghost" onClick={() => updateStatus(goal, 'active')}>{t('planning.goal.reactivate')}</Button>
+                        <Button variant="ghost" onClick={() => updateStatus(goal, 'active')}>{t('savings:goal.reactivate')}</Button>
                       )}
                       <Button
                         variant="ghost"
                         onClick={() => (progress.reached ? updateStatus(goal, 'completed') : setConfirmComplete(goal))}
                       >
-                        {t('planning.goal.markComplete')}
+                        {t('savings:goal.markComplete')}
                       </Button>
-                      <Button variant="ghost" onClick={() => updateStatus(goal, 'archived')}>{t('planning.goal.archive')}</Button>
+                      <Button variant="ghost" onClick={() => updateStatus(goal, 'archived')}>{t('savings:goal.archive')}</Button>
                     </div>
                   )}
                   {reserveModal?.goal.id === goal.id && (
@@ -234,16 +234,16 @@ export function GoalsTab() {
         <Modal
           open
           onClose={() => setConfirmComplete(null)}
-          title={t('planning.goal.confirmCompleteTitle')}
+          title={t('savings:goal.confirmCompleteTitle')}
           closeLabel={t('common:close')}
           footer={
             <>
               <Button variant="secondary" onClick={() => setConfirmComplete(null)}>{t('common:cancel')}</Button>
-              <Button onClick={() => { updateStatus(confirmComplete, 'completed'); setConfirmComplete(null) }}>{t('planning.goal.markComplete')}</Button>
+              <Button onClick={() => { updateStatus(confirmComplete, 'completed'); setConfirmComplete(null) }}>{t('savings:goal.markComplete')}</Button>
             </>
           }
         >
-          <Alert tone="warning">{t('planning.goal.confirmCompleteBody')}</Alert>
+          <Alert tone="warning">{t('savings:goal.confirmCompleteBody')}</Alert>
         </Modal>
       )}
     </div>

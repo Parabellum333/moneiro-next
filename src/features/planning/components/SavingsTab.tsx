@@ -22,7 +22,7 @@ import { SavingsRateChangeModal } from './SavingsRateChangeModal'
 import { SavingsSimulatorModal } from './SavingsSimulatorModal'
 
 export function SavingsTab() {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const savings = useSavings()
@@ -63,16 +63,16 @@ export function SavingsTab() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">{t('planning.savings.title')}</h2>
+        <h2 className="text-lg font-semibold text-ink">{t('savings:savings.title')}</h2>
         {canWrite && (
           <Button variant="secondary" leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate('/app/money')}>
-            {t('planning.savings.addAccount')}
+            {t('savings:savings.addAccount')}
           </Button>
         )}
       </div>
 
       {savingsAccounts.length === 0 ? (
-        <EmptyState icon={PiggyBank} title={t('planning.savings.empty')} description={t('planning.savings.emptyBody')} />
+        <EmptyState icon={PiggyBank} title={t('savings:savings.empty')} description={t('savings:savings.emptyBody')} />
       ) : (
         <ul className="flex flex-col gap-3">
           {savingsAccounts.map((account) => {
@@ -102,11 +102,11 @@ export function SavingsTab() {
                       <span className="text-sm text-ink-muted">{money(account.balance, account.currency)}</span>
                       <div className="mt-1 flex flex-wrap gap-2">
                         {detail && <Badge tone="neutral">{detail.apy}% {detail.rate_kind}</Badge>}
-                        {detail && <Badge tone="neutral">{tk(t, `planning.contract.rate.${detail.rate_type}`)}</Badge>}
-                        {detail && <Badge tone="neutral">{t(`planning.savings.${detail.interest_method}`)}</Badge>}
-                        {detail?.maturity_date && <Badge tone="warning">{t('planning.savings.maturity')}: {detail.maturity_date}</Badge>}
-                        {detail?.auto_renewal && <Badge tone="neutral">{t('planning.savings.autoRenew')}</Badge>}
-                        {detail?.contract_status === 'incomplete' && <Badge tone="warning">{t('planning.savings.incomplete')}</Badge>}
+                        {detail && <Badge tone="neutral">{tk(t, `debts:contract.rate.${detail.rate_type}`)}</Badge>}
+                        {detail && <Badge tone="neutral">{t(`savings:savings.${detail.interest_method}`)}</Badge>}
+                        {detail?.maturity_date && <Badge tone="warning">{t('savings:savings.maturity')}: {detail.maturity_date}</Badge>}
+                        {detail?.auto_renewal && <Badge tone="neutral">{t('savings:savings.autoRenew')}</Badge>}
+                        {detail?.contract_status === 'incomplete' && <Badge tone="warning">{t('savings:savings.incomplete')}</Badge>}
                       </div>
                     </div>
                   </div>
@@ -114,36 +114,36 @@ export function SavingsTab() {
                   <dl className="flex flex-col gap-1 text-sm">
                     {maturity && (
                       <>
-                        <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.maturityValue')}</dt><dd className="font-medium text-ink">{money(maturity.maturityValueNet, account.currency)}</dd></div>
-                        <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.estimatedInterest')}</dt><dd className="font-medium text-ink">{money(maturity.netInterest, account.currency)}</dd></div>
+                        <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:savings.maturityValue')}</dt><dd className="font-medium text-ink">{money(maturity.maturityValueNet, account.currency)}</dd></div>
+                        <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:savings.estimatedInterest')}</dt><dd className="font-medium text-ink">{money(maturity.netInterest, account.currency)}</dd></div>
                       </>
                     )}
-                    <div className="flex justify-between"><dt className="text-ink-muted">{t('planning.savings.realInterest')}</dt><dd className="font-semibold text-positive">{money(realInterest, account.currency)}</dd></div>
+                    <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:savings.realInterest')}</dt><dd className="font-semibold text-positive">{money(realInterest, account.currency)}</dd></div>
                   </dl>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {canWrite && (
                       <Button leadingIcon={<TrendingUp className="h-5 w-5" aria-hidden="true" />} onClick={() => setInterestFor(account)}>
-                        {t('planning.savings.recordInterest')}
+                        {t('savings:savings.recordInterest')}
                       </Button>
                     )}
                     {events.length > 0 && (
-                      <Button variant="secondary" onClick={() => setHistoryFor(account)}>{t('planning.savings.interestHistory')}</Button>
+                      <Button variant="secondary" onClick={() => setHistoryFor(account)}>{t('savings:savings.interestHistory')}</Button>
                     )}
                     <Button variant="secondary" leadingIcon={<Calculator className="h-5 w-5" aria-hidden="true" />} onClick={() => setToolsFor({ account, detail })}>
-                      {t('planning.savings.tools')}
+                      {t('savings:savings.tools')}
                     </Button>
                     {canWrite && isVariable && detail && (
-                      <Button variant="secondary" onClick={() => setRateFor({ account, detail })}>{t('planning.contract.addRateChange')}</Button>
+                      <Button variant="secondary" onClick={() => setRateFor({ account, detail })}>{t('debts:contract.addRateChange')}</Button>
                     )}
                     {canWrite && (
                       <Button variant="secondary" leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => setTransferFor({ toAccountId: account.id })}>
-                        {t('planning.savings.transfer')}
+                        {t('savings:savings.transfer')}
                       </Button>
                     )}
                     {canWrite && (
                       <Button variant="ghost" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => navigate(`/app/money/${account.id}`)}>
-                        {t('planning.savings.configure')}
+                        {t('savings:savings.configure')}
                       </Button>
                     )}
                   </div>
@@ -187,7 +187,7 @@ export function SavingsTab() {
       )}
 
       {historyFor && (
-        <Modal open onClose={() => setHistoryFor(null)} title={t('planning.savings.interestHistory')} closeLabel={t('common:close')}>
+        <Modal open onClose={() => setHistoryFor(null)} title={t('savings:savings.interestHistory')} closeLabel={t('common:close')}>
           <ul className="flex flex-col gap-2">
             {(eventsByAccount.get(historyFor.id) ?? []).filter((e) => !e.is_archived).map((e) => (
               <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
@@ -196,13 +196,13 @@ export function SavingsTab() {
                   <span className="font-semibold text-positive">{money(e.net_amount, e.currency)}</span>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
-                  <span>{t('planning.interest.gross')}: {money(e.gross_amount, e.currency)}</span>
-                  <span>{t('planning.interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
-                  <span>{t('planning.interest.fee')}: {money(e.fee_amount, e.currency)}</span>
+                  <span>{t('savings:interest.gross')}: {money(e.gross_amount, e.currency)}</span>
+                  <span>{t('savings:interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
+                  <span>{t('savings:interest.fee')}: {money(e.fee_amount, e.currency)}</span>
                 </div>
                 {canWrite && (
                   <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
-                    {t('planning.savings.archiveInterest')}
+                    {t('savings:savings.archiveInterest')}
                   </button>
                 )}
               </li>
@@ -215,16 +215,16 @@ export function SavingsTab() {
         <Modal
           open
           onClose={() => setArchiveId(null)}
-          title={t('planning.savings.archiveInterest')}
+          title={t('savings:savings.archiveInterest')}
           closeLabel={t('common:close')}
           footer={
             <>
               <Button variant="secondary" onClick={() => setArchiveId(null)}>{t('common:cancel')}</Button>
-              <Button variant="danger" loading={archive.isPending} onClick={() => archive.mutate(archiveId, { onSuccess: () => setArchiveId(null) })}>{t('planning.savings.archiveInterest')}</Button>
+              <Button variant="danger" loading={archive.isPending} onClick={() => archive.mutate(archiveId, { onSuccess: () => setArchiveId(null) })}>{t('savings:savings.archiveInterest')}</Button>
             </>
           }
         >
-          <Alert tone="warning">{t('planning.savings.archiveInterestConfirm')}</Alert>
+          <Alert tone="warning">{t('savings:savings.archiveInterestConfirm')}</Alert>
         </Modal>
       )}
     </div>

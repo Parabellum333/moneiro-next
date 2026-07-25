@@ -44,7 +44,7 @@ interface Props {
  *  RPCs for debt/savings). Currency, type and balance stay fixed so no
  *  transaction history is rewritten. */
 export function AccountEditModal({ open, onClose, account, debt, savings }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const [draft, setDraft] = useState<AccountDraft>(() =>
     draftFromAccount(account, debt, savings),
   )
@@ -109,7 +109,7 @@ export function AccountEditModal({ open, onClose, account, debt, savings }: Prop
     <Modal
       open={open}
       onClose={onClose}
-      title={t('finance.account.editTitle')}
+      title={t('money:account.editTitle')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -127,23 +127,23 @@ export function AccountEditModal({ open, onClose, account, debt, savings }: Prop
           <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
         <Input
-          label={t('finance.account.name')}
+          label={t('money:account.name')}
           value={draft.name}
           onChange={(e) => set('name', e.target.value)}
         />
         <Input
-          label={t('finance.account.institution')}
+          label={t('money:account.institution')}
           value={draft.institution}
           onChange={(e) => set('institution', e.target.value)}
         />
         <Switch
-          label={t('finance.account.includeInNetWorth')}
+          label={t('money:account.includeInNetWorth')}
           checked={draft.includeInNetWorth}
           onChange={(e) => set('includeInNetWorth', e.target.checked)}
         />
         {spendableEligible(draft) && (
           <Switch
-            label={t('finance.account.availableForSpending')}
+            label={t('money:account.availableForSpending')}
             checked={draft.availableForSpending}
             onChange={(e) => set('availableForSpending', e.target.checked)}
           />

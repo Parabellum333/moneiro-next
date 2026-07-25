@@ -44,7 +44,7 @@ function isCard(account: AccountView): boolean {
 }
 
 export function DebtPaymentModal({ open, onClose, account, debt, accounts, intent, prefillTotal }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const record = useRecordDebtPayment()
   const cardMode = isCard(account) || intent === 'card'
 
@@ -111,19 +111,19 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
 
   const submit = async () => {
     if (!source) {
-      setError('finance.validation.accountRequired')
+      setError('money:validation.accountRequired')
       return
     }
     if (!principalPositive) {
-      setError('planning.debtPay.err.principalRequired')
+      setError('debts:debtPay.err.principalRequired')
       return
     }
     if (remainingOpen) {
-      setError('planning.debtPay.err.doesNotBalance')
+      setError('debts:debtPay.err.doesNotBalance')
       return
     }
     if (crossCurrency && (rate.trim() === '' || principalDebt.trim() === '')) {
-      setError('planning.debtPay.err.rateRequired')
+      setError('debts:debtPay.err.rateRequired')
       return
     }
     setError(null)
@@ -151,10 +151,10 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
   }
 
   const title = cardMode
-    ? t('planning.debtPay.payCardTitle')
+    ? t('debts:debtPay.payCardTitle')
     : intent === 'scheduled'
-      ? t('planning.debtPay.payScheduledTitle')
-      : t('planning.debtPay.payExtraTitle')
+      ? t('debts:debtPay.payScheduledTitle')
+      : t('debts:debtPay.payExtraTitle')
 
   return (
     <Modal
@@ -168,7 +168,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
             {t('common:cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={record.isPending} disabled={!source}>
-            {t('planning.debtPay.confirm')}
+            {t('debts:debtPay.confirm')}
           </Button>
         </>
       }
@@ -178,16 +178,16 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
           <Alert tone="danger">{error ? tk(t, error) : t('common:saveError')}</Alert>
         )}
         {sources.length === 0 && (
-          <Alert tone="warning">{t('planning.debtPay.noSource')}</Alert>
+          <Alert tone="warning">{t('debts:debtPay.noSource')}</Alert>
         )}
 
         <div className="flex items-baseline justify-between rounded-lg bg-surface-muted p-3 text-sm">
-          <span className="text-ink-muted">{t('planning.debtPay.debtBefore')}</span>
+          <span className="text-ink-muted">{t('debts:debtPay.debtBefore')}</span>
           <span className="font-semibold text-ink">{money(outstanding)}</span>
         </div>
 
         <Select
-          label={t('planning.debtPay.source')}
+          label={t('debts:debtPay.source')}
           options={sources.map((a) => ({
             value: a.id,
             label: `${a.name} · ${money(a.balance, a.currency)}`,
@@ -199,41 +199,41 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
 
         {cardMode ? (
           <Input
-            label={t('planning.debtPay.total')}
+            label={t('debts:debtPay.total')}
             inputMode="decimal"
-            hint={t('planning.debtPay.cardPrincipalHint')}
+            hint={t('debts:debtPay.cardPrincipalHint')}
             value={total}
             onChange={(e) => setTotal(e.target.value)}
           />
         ) : (
           <>
             <Input
-              label={t('planning.debtPay.total')}
+              label={t('debts:debtPay.total')}
               inputMode="decimal"
               value={total}
               onChange={(e) => setTotal(e.target.value)}
             />
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-ink">{t('planning.debtPay.split')}</span>
+              <span className="text-sm font-medium text-ink">{t('debts:debtPay.split')}</span>
               <button
                 type="button"
                 onClick={() => setAdvanced((v) => !v)}
                 className="min-h-touch text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                {advanced ? t('finance.wizard.lessDetails') : t('finance.wizard.moreDetails')}
+                {advanced ? t('money:wizard.lessDetails') : t('money:wizard.moreDetails')}
               </button>
             </div>
 
             {advanced ? (
               <Input
-                label={t('planning.debtPay.principal')}
+                label={t('debts:debtPay.principal')}
                 inputMode="decimal"
                 value={principal}
                 onChange={(e) => setPrincipal(e.target.value)}
               />
             ) : (
               <div className="flex items-baseline justify-between px-1 text-sm">
-                <span className="text-ink-muted">{t('planning.debtPay.principal')}</span>
+                <span className="text-ink-muted">{t('debts:debtPay.principal')}</span>
                 <span className="font-medium text-ink">{money(effectivePrincipal || '0')}</span>
               </div>
             )}
@@ -241,7 +241,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
             <div className="flex flex-col gap-1">
               <div className="flex items-end gap-2">
                 <Input
-                  label={t('planning.debtPay.interest')}
+                  label={t('debts:debtPay.interest')}
                   inputMode="decimal"
                   value={interest}
                   onChange={(e) => setInterest(e.target.value)}
@@ -252,14 +252,14 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
                   leadingIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
                   onClick={suggestInterest}
                 >
-                  {t('planning.debtPay.suggest')}
+                  {t('debts:debtPay.suggest')}
                 </Button>
               </div>
-              <p className="text-xs text-ink-subtle">{t('planning.debtPay.interestEstimateNote')}</p>
+              <p className="text-xs text-ink-subtle">{t('debts:debtPay.interestEstimateNote')}</p>
             </div>
 
             <Input
-              label={t('planning.debtPay.fee')}
+              label={t('debts:debtPay.fee')}
               inputMode="decimal"
               value={fee}
               onChange={(e) => setFee(e.target.value)}
@@ -267,14 +267,14 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
 
             <div className="rounded-lg bg-surface-muted p-3 text-sm">
               <div className="flex items-baseline justify-between">
-                <span className="text-ink-muted">{t('planning.debtPay.formula')}</span>
+                <span className="text-ink-muted">{t('debts:debtPay.formula')}</span>
                 <span className="text-ink">
                   {money(effectivePrincipal || '0')} + {money(interest || '0')} + {money(fee || '0')}
                 </span>
               </div>
               {remainingOpen && (
                 <p className="mt-1 text-danger">
-                  {t('planning.debtPay.remaining')}: {money(remaining)}
+                  {t('debts:debtPay.remaining')}: {money(remaining)}
                 </p>
               )}
             </div>
@@ -284,19 +284,19 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
         {crossCurrency && (
           <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
             <p className="text-sm text-ink-muted">
-              {t('planning.debtPay.crossCurrency', {
+              {t('debts:debtPay.crossCurrency', {
                 from: source?.currency,
                 to: account.currency,
               })}
             </p>
             <Input
-              label={t('planning.debtPay.exchangeRate')}
+              label={t('debts:debtPay.exchangeRate')}
               inputMode="decimal"
               value={rate}
               onChange={(e) => setRate(e.target.value)}
             />
             <Input
-              label={t('planning.debtPay.principalInDebtCurrency', { currency: account.currency })}
+              label={t('debts:debtPay.principalInDebtCurrency', { currency: account.currency })}
               inputMode="decimal"
               value={principalDebt}
               onChange={(e) => setPrincipalDebt(e.target.value)}
@@ -305,7 +305,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
         )}
 
         <Input
-          label={t('planning.common.dueDate')}
+          label={t('common:dueDate')}
           type="date"
           value={paymentDate}
           onChange={(e) => setPaymentDate(e.target.value)}
@@ -313,7 +313,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
 
         {!cardMode && debt?.next_payment_date && (
           <Switch
-            label={t('planning.debtPay.fulfillsScheduled')}
+            label={t('debts:debtPay.fulfillsScheduled')}
             checked={fulfills}
             onChange={(e) => setFulfills(e.target.checked)}
           />
@@ -321,20 +321,20 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
 
         {advanced && (
           <Input
-            label={t('planning.common.description')}
+            label={t('common:description')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
         )}
 
         <div className="flex items-baseline justify-between rounded-lg bg-surface-muted p-3 text-sm">
-          <span className="text-ink-muted">{t('planning.debtPay.debtAfter')}</span>
+          <span className="text-ink-muted">{t('debts:debtPay.debtAfter')}</span>
           <span className="font-semibold text-ink">{money(afterDebt)}</span>
         </div>
 
         {insufficientFunds && (
           <Alert tone="warning">
-            {t('planning.debtPay.insufficientFunds', {
+            {t('debts:debtPay.insufficientFunds', {
               balance: srcMoney(source?.balance ?? '0'),
             })}
           </Alert>

@@ -22,7 +22,7 @@ const FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
  * flow. Optionally counted in safe-to-spend as a future obligation.
  */
 export function ContributionPlanModal({ open, onClose, goal }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'savings'])
   const accounts = useAccounts()
   const create = useCreateRule()
   const [sourceId, setSourceId] = useState('')
@@ -43,9 +43,9 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
     if (submitting.current) return
     setError(null)
     const amt = normalizeAmountInput(amount)
-    if (!sourceId) return setError('planning.goal.err.accountRequired')
-    if (toMinorUnits(amt || '0') <= 0n) return setError('planning.goal.err.amountRequired')
-    if (!goal.linked_account_id) return setError('planning.contrib.err.notDedicated')
+    if (!sourceId) return setError('savings:goal.err.accountRequired')
+    if (toMinorUnits(amt || '0') <= 0n) return setError('savings:goal.err.amountRequired')
+    if (!goal.linked_account_id) return setError('savings:contrib.err.notDedicated')
     submitting.current = true
     try {
       await create.mutateAsync({
@@ -76,7 +76,7 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title={t('planning.contrib.title')}
+      title={t('savings:contrib.title')}
       closeLabel={t('common:close')}
       footer={
         <>
@@ -87,24 +87,24 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
     >
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{tk(t, error)}</Alert>}
-        <Alert tone="info">{t('planning.contrib.explain')}</Alert>
+        <Alert tone="info">{t('savings:contrib.explain')}</Alert>
         {sources.length === 0 ? (
-          <Alert tone="warning">{t('planning.contrib.noSource')}</Alert>
+          <Alert tone="warning">{t('savings:contrib.noSource')}</Alert>
         ) : (
           <>
             <Select
-              label={t('planning.contrib.source')}
-              options={[{ value: '', label: t('planning.goal.chooseAccount') }, ...sources.map((a) => ({ value: a.id, label: a.name }))]}
+              label={t('savings:contrib.source')}
+              options={[{ value: '', label: t('savings:goal.chooseAccount') }, ...sources.map((a) => ({ value: a.id, label: a.name }))]}
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}
             />
-            <Input label={t('planning.goal.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input label={t('savings:goal.amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
-              <Select label={t('planning.contrib.frequency')} options={FREQUENCIES.map((f) => ({ value: f, label: tk(t, `planning.frequency.${f}`) }))} value={frequency} onChange={(e) => setFrequency(e.target.value)} />
-              <Input label={t('planning.contrib.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              <Select label={t('savings:contrib.frequency')} options={FREQUENCIES.map((f) => ({ value: f, label: tk(t, `common:frequency.${f}`) }))} value={frequency} onChange={(e) => setFrequency(e.target.value)} />
+              <Input label={t('savings:contrib.startDate')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </div>
             <Select
-              label={t('planning.contrib.includeSts')}
+              label={t('savings:contrib.includeSts')}
               options={[{ value: 'true', label: t('common:yes') }, { value: 'false', label: t('common:no') }]}
               value={includeInSts}
               onChange={(e) => setIncludeInSts(e.target.value)}

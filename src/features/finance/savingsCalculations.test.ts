@@ -72,7 +72,7 @@ describe('forecastSavings', () => {
       contribution: null,
       contributionFrequency: null,
     })
-    expect(r.assumptions).toContain('finance.calc.assumptionDailyApprox')
+    expect(r.assumptions).toContain('money:calc.assumptionDailyApprox')
   })
 })
 

@@ -15,6 +15,14 @@ import errorsEn from './locales/en/errors'
 import errorsRo from './locales/ro/errors'
 import accessibilityEn from './locales/en/accessibility'
 import accessibilityRo from './locales/ro/accessibility'
+import moneyEn from './locales/en/money'
+import moneyRo from './locales/ro/money'
+import planningEn from './locales/en/planning'
+import planningRo from './locales/ro/planning'
+import debtsEn from './locales/en/debts'
+import debtsRo from './locales/ro/debts'
+import savingsEn from './locales/en/savings'
+import savingsRo from './locales/ro/savings'
 
 /** Recursively collects dotted key paths from a nested dictionary object. */
 function keyPaths(obj: unknown, prefix = ''): string[] {
@@ -36,9 +44,14 @@ const NAMESPACES: Record<string, [unknown, unknown]> = {
   settings: [settingsEn, settingsRo],
   errors: [errorsEn, errorsRo],
   accessibility: [accessibilityEn, accessibilityRo],
+  // Financial namespaces (Etapa 5A.1c) — split from the legacy monolith by domain.
+  money: [moneyEn, moneyRo],
+  planning: [planningEn, planningRo],
+  debts: [debtsEn, debtsRo],
+  savings: [savingsEn, savingsRo],
 }
 
-describe('i18n namespaces (Etapa 5A.1b) — parity per namespace', () => {
+describe('i18n namespaces (5A.1b core + 5A.1c financial) — parity per namespace', () => {
   for (const [ns, [nsEn, nsRo]] of Object.entries(NAMESPACES)) {
     it(`${ns}: EN and RO have exactly the same keys, all non-empty`, () => {
       const enKeys = keyPaths(nsEn).sort()
@@ -50,20 +63,28 @@ describe('i18n namespaces (Etapa 5A.1b) — parity per namespace', () => {
     })
   }
 
-  it('EN and RO differ (real translations, not copies) for a sample key', () => {
+  it('EN and RO differ (real translations, not copies) for sample keys', () => {
     expect(authEn.signIn.title).not.toBe(authRo.signIn.title)
     expect(commonEn.save).not.toBe(commonRo.save)
+    expect(moneyEn.today.title).not.toBe(moneyRo.today.title)
+    expect(debtsEn.debt.title).not.toBe(debtsRo.debt.title)
+    expect(savingsEn.goal.title).not.toBe(savingsRo.goal.title)
   })
 })
 
 describe('legacy `translation` namespace — controlled allowlist', () => {
-  // Roots that MAY still live in the legacy monolith (deferred to 5A.1c/d).
+  // Roots that MAY still live in the legacy monolith (deferred to 5A.1d).
   const ALLOWED_LEGACY_ROOTS = new Set([
-    'app', 'language', 'config', 'household', 'today', 'placeholders', 'help',
-    'finance', 'plans', 'planning', 'categories', 'reconciliation', 'receipts', 'fx', 'dev',
+    'app', 'language', 'config', 'placeholders', 'help', 'reconciliation', 'receipts', 'dev',
   ])
-  // Roots migrated in 5A.1b — MUST NOT reappear in the legacy dictionary.
-  const MIGRATED_ROOTS = ['common', 'nav', 'auth', 'onboarding', 'settings', 'errors', 'a11y']
+  // Roots migrated to physical namespaces (5A.1b core + 5A.1c financial) —
+  // MUST NOT reappear in the legacy dictionary.
+  const MIGRATED_ROOTS = [
+    // 5A.1b
+    'common', 'nav', 'auth', 'onboarding', 'settings', 'errors', 'a11y', 'accessibility', 'navigation',
+    // 5A.1c
+    'household', 'today', 'categories', 'finance', 'fx', 'plans', 'planning',
+  ]
 
   it('legacy still mirrors EN/RO for the deferred modules', () => {
     expect(keyPaths(en).sort()).toEqual(keyPaths(ro).sort())
@@ -80,5 +101,7 @@ describe('legacy `translation` namespace — controlled allowlist', () => {
     for (const root of Object.keys(ro)) {
       expect(ALLOWED_LEGACY_ROOTS.has(root), `unapproved legacy root '${root}'`).toBe(true)
     }
+    // and the allowlist is exactly the 8 remaining roots
+    expect(Object.keys(ro).sort()).toEqual([...ALLOWED_LEGACY_ROOTS].sort())
   })
 })

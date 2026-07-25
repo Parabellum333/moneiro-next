@@ -24,15 +24,15 @@ import { useCategories } from '@/features/finance/useFinance'
 const ONBOARDING_TOTAL = 3
 
 export function TodayPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
   const profile = useProfile()
   const accountsQuery = useAccounts()
 
   const displayName = profile.data?.display_name?.trim()
   const greeting = displayName
-    ? t('today.greetingNamed', { name: displayName })
-    : t('today.greetingNeutral')
+    ? t('money:today.greetingNamed', { name: displayName })
+    : t('money:today.greetingNeutral')
 
   const activeAccounts = (accountsQuery.data ?? []).filter((a) => !a.is_archived)
 
@@ -62,7 +62,7 @@ function Overview({
   accounts: AccountView[]
   onNavigate: (path: string) => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const transactionsQuery = useTransactions()
   const categoriesQuery = useCategories()
 
@@ -83,7 +83,7 @@ function Overview({
       <header className="flex flex-col gap-1">
         <span className="text-sm font-medium text-ink-muted">{greeting}</span>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          {t('today.balancesTitle')}
+          {t('money:today.balancesTitle')}
         </h1>
       </header>
 
@@ -102,20 +102,20 @@ function Overview({
             </div>
           ))}
         </div>
-        <p className="text-sm text-ink-subtle">{t('today.balancesNote')}</p>
+        <p className="text-sm text-ink-subtle">{t('money:today.balancesNote')}</p>
         <Button
           variant="secondary"
           trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
           onClick={() => onNavigate('/app/money')}
         >
-          {t('today.viewAccounts')}
+          {t('money:today.viewAccounts')}
         </Button>
       </Card>
 
       {recent.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight text-ink">
-            {t('today.recentTitle')}
+            {t('money:today.recentTitle')}
           </h2>
           <Card elevation="plain" padded={false}>
             <ul className="divide-y divide-border">
@@ -160,9 +160,9 @@ function categoryText(category: CategoryView | undefined, t: TFunction): string 
 }
 
 function labelForType(type: string, t: TFunction): string {
-  if (type === 'income') return t('finance.txn.income')
-  if (type === 'expense') return t('finance.txn.expense')
-  if (type === 'transfer') return t('finance.transfer.title')
+  if (type === 'income') return tk(t, 'money:txn.income')
+  if (type === 'expense') return tk(t, 'money:txn.expense')
+  if (type === 'transfer') return tk(t, 'money:transfer.title')
   return ''
 }
 
@@ -180,19 +180,19 @@ function amountClass(type: string): string {
 
 /** Unchanged honest onboarding for a brand-new user (no data yet). */
 function Onboarding({ greeting }: { greeting: string }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'common', 'navigation', 'errors', 'accessibility', 'money'])
   const navigate = useNavigate()
 
   const steps = [
-    { key: 'account', label: t('today.stepAccount') },
-    { key: 'transactions', label: t('today.stepTransactions') },
-    { key: 'safe', label: t('today.stepSafeToSpend') },
+    { key: 'account', label: t('money:today.stepAccount') },
+    { key: 'transactions', label: t('money:today.stepTransactions') },
+    { key: 'safe', label: t('money:today.stepSafeToSpend') },
   ]
   const benefits: { key: string; icon: LucideIcon; label: string }[] = [
-    { key: 'balance', icon: Landmark, label: t('today.benefitBalance') },
-    { key: 'available', icon: CalendarClock, label: t('today.benefitAvailable') },
-    { key: 'bills', icon: ReceiptText, label: t('today.benefitBills') },
-    { key: 'goals', icon: Target, label: t('today.benefitGoals') },
+    { key: 'balance', icon: Landmark, label: t('money:today.benefitBalance') },
+    { key: 'available', icon: CalendarClock, label: t('money:today.benefitAvailable') },
+    { key: 'bills', icon: ReceiptText, label: t('money:today.benefitBills') },
+    { key: 'goals', icon: Target, label: t('money:today.benefitGoals') },
   ]
 
   return (
@@ -200,23 +200,23 @@ function Onboarding({ greeting }: { greeting: string }) {
       <header className="flex flex-col gap-2">
         <span className="text-sm font-medium text-ink-muted">{greeting}</span>
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-          {t('today.onboardingTitle')}
+          {t('money:today.onboardingTitle')}
         </h1>
         <p className="text-base text-ink-muted sm:text-lg">
-          {t('today.onboardingSubtitle')}
+          {t('money:today.onboardingSubtitle')}
         </p>
       </header>
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <Card className="flex flex-col gap-5 p-6 sm:p-8">
           <span className="inline-flex w-fit items-center rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-primary">
-            {t('today.stepIndicator', { current: 1, total: ONBOARDING_TOTAL })}
+            {t('money:today.stepIndicator', { current: 1, total: ONBOARDING_TOTAL })}
           </span>
           <div className="flex flex-col gap-2">
             <h2 className="text-xl font-semibold tracking-tight text-ink">
-              {t('today.accountStepTitle')}
+              {t('money:today.accountStepTitle')}
             </h2>
-            <p className="text-base text-ink-muted">{t('today.accountStepBody')}</p>
+            <p className="text-base text-ink-muted">{t('money:today.accountStepBody')}</p>
           </div>
           <div className="flex flex-col gap-3">
             <Button
@@ -225,13 +225,13 @@ function Onboarding({ greeting }: { greeting: string }) {
               leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />}
               onClick={() => navigate('/app/money')}
             >
-              {t('today.ctaAddAccount')}
+              {t('money:today.ctaAddAccount')}
             </Button>
           </div>
         </Card>
 
         <Card className="flex flex-col gap-5 p-6 sm:p-8">
-          <h2 className="text-base font-semibold text-ink">{t('today.stepsTitle')}</h2>
+          <h2 className="text-base font-semibold text-ink">{t('money:today.stepsTitle')}</h2>
           <ol className="flex flex-col gap-5">
             {steps.map((step, index) => (
               <li key={step.key} className="flex items-start gap-4">
@@ -247,7 +247,7 @@ function Onboarding({ greeting }: { greeting: string }) {
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold tracking-tight text-ink">
-          {t('today.benefitsTitle')}
+          {t('money:today.benefitsTitle')}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {benefits.map(({ key, icon: Icon, label }) => (
