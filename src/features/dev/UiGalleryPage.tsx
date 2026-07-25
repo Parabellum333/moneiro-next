@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import devEn from '@/i18n/locales/en/dev'
 import devRo from '@/i18n/locales/ro/dev'
+import { PSEUDO_LANGUAGES, pseudoBundle, pseudoEnabled } from '@/i18n/pseudo'
 import { Info, Plus, Settings2, Trash2 } from 'lucide-react'
 import {
   Alert,
@@ -33,6 +34,11 @@ import type { ToastTone } from '@/components/ui'
 // backend glob, so it never reaches the production bundle. Register it directly.
 i18n.addResourceBundle('en', 'dev', devEn, true, true)
 i18n.addResourceBundle('ro', 'dev', devRo, true, true)
+// …including its pseudo-locale variants, so the gallery is covered by the 5A.2
+// expansion/RTL probes like every other namespace.
+if (pseudoEnabled) {
+  for (const tag of PSEUDO_LANGUAGES) i18n.addResourceBundle(tag, 'dev', pseudoBundle(devEn, tag), true, true)
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

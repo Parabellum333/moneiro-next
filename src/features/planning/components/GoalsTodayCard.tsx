@@ -72,7 +72,7 @@ export function GoalsTodayCard() {
           className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {t('money:today.viewGoals')}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4 rtl-flip" aria-hidden="true" />
         </button>
       </div>
 

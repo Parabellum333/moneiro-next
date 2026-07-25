@@ -1,3 +1,4 @@
+import { isolateValue } from './bidi'
 import { resolveLocale } from './localeRegistry'
 
 /**
@@ -38,26 +39,26 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
 }
 
 export function formatNumber(value: number, locale: string, options?: Intl.NumberFormatOptions): string {
-  return numberFormat(locale, options).format(value)
+  return isolateValue(numberFormat(locale, options).format(value), locale)
 }
 
 /** Formats a currency amount. The currency comes from the value's currency (an
  *  ISO-4217 code), never from the language; it drives the 0/2/3-decimal rules. */
 export function formatCurrency(value: number, locale: string, currency: string, options?: Intl.NumberFormatOptions): string {
-  return numberFormat(locale, { style: 'currency', currency, ...options }).format(value)
+  return isolateValue(numberFormat(locale, { style: 'currency', currency, ...options }).format(value), locale)
 }
 
 export function formatPercent(value: number, locale: string, fractionDigits = 0): string {
-  return numberFormat(locale, { style: 'percent', minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(value)
+  return isolateValue(numberFormat(locale, { style: 'percent', minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(value), locale)
 }
 
 export function formatDate(value: Date | number, locale: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }): string {
-  return dateFormat(locale, options).format(value)
+  return isolateValue(dateFormat(locale, options).format(value), locale)
 }
 
 /** Date + time. The timezone comes from the profile (falls back to the runtime). */
 export function formatDateTime(value: Date | number, locale: string, timeZone?: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }): string {
-  return dateFormat(locale, timeZone ? { ...options, timeZone } : options).format(value)
+  return isolateValue(dateFormat(locale, timeZone ? { ...options, timeZone } : options).format(value), locale)
 }
 
 /** Relative time (e.g. "in 3 days", "acum 2 ore"). `unit` is an Intl unit. */

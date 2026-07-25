@@ -215,7 +215,7 @@ function BackLink() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   return (
     <Link to="/app/plans?tab=debts" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
       {t('debts:contract.backToDebts')}
     </Link>
   )

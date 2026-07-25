@@ -236,11 +236,11 @@ export function ReceiptCaptureModal({ open, onClose, onUse }: Props) {
             {isReady && (
               <dl className="grid grid-cols-2 gap-2 rounded-md bg-surface-muted p-3 text-sm">
                 <dt className="text-ink-muted">{t('receipts:result.dimensions')}</dt>
-                <dd className="text-right tabular-nums text-ink">{state.result.width} × {state.result.height}</dd>
+                <dd className="text-end tabular-nums text-ink">{state.result.width} × {state.result.height}</dd>
                 <dt className="text-ink-muted">{t('receipts:result.fileSize')}</dt>
-                <dd className="text-right tabular-nums text-ink">{formatBytes(state.result.byteSize)}</dd>
+                <dd className="text-end tabular-nums text-ink">{formatBytes(state.result.byteSize)}</dd>
                 <dt className="text-ink-muted">{t('receipts:result.format')}</dt>
-                <dd className="text-right uppercase text-ink">{state.result.mimeType.replace('image/', '')}</dd>
+                <dd className="text-end uppercase text-ink">{state.result.mimeType.replace('image/', '')}</dd>
               </dl>
             )}
 

@@ -106,7 +106,7 @@ export function StatementLineItem({ line, account, accounts, categories, candida
             <div key={m.id} className="flex items-center justify-between gap-2">
               <span className="truncate text-ink">
                 {t('reconciliation:detail.matchedTo')}: {txLabel(m.transaction_id)}
-                {confirmedMatches.length > 1 && <span className="ml-1 text-xs text-ink-muted">({formatMoney(String(m.allocated_amount), line.currency, i18n.language)})</span>}
+                {confirmedMatches.length > 1 && <span className="ms-1 text-xs text-ink-muted">({formatMoney(String(m.allocated_amount), line.currency, i18n.language)})</span>}
               </span>
               {!locked && line.status !== 'created' && (
                 <Button variant="ghost" leadingIcon={<Undo2 className="h-4 w-4" aria-hidden="true" />} onClick={() => unconfirm.mutate(m.id)}>

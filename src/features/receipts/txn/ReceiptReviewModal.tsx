@@ -172,17 +172,17 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
   const footer = (
     <>
       {back ? (
-        <Button variant="secondary" onClick={back} leadingIcon={<ArrowLeft className="h-5 w-5" aria-hidden="true" />}>
+        <Button variant="secondary" onClick={back} leadingIcon={<ArrowLeft className="h-5 w-5 rtl-flip" aria-hidden="true" />}>
           {t('common:back')}
         </Button>
       ) : (
         <Button variant="secondary" onClick={onClose}>{t('common:cancel')}</Button>
       )}
       {step === 'receipt' && (
-        <Button onClick={() => setStep('accounting')} disabled={!canGoAccounting} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
+        <Button onClick={() => setStep('accounting')} disabled={!canGoAccounting} leadingIcon={<ArrowRight className="h-5 w-5 rtl-flip" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
       )}
       {step === 'accounting' && (
-        <Button onClick={() => setStep('confirm')} disabled={!canConfirm} leadingIcon={<ArrowRight className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
+        <Button onClick={() => setStep('confirm')} disabled={!canConfirm} leadingIcon={<ArrowRight className="h-5 w-5 rtl-flip" aria-hidden="true" />} data-testid="receipt-next">{t('common:next')}</Button>
       )}
       {step === 'confirm' && (
         <Button onClick={() => save()} loading={submitting} disabled={!canSave} leadingIcon={<Check className="h-5 w-5" aria-hidden="true" />} data-testid="receipt-save">{t('receipts:review.save')}</Button>
@@ -284,21 +284,21 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
 
             <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm">
               <dt className="text-ink-muted">{t('receipts:review.merchant')}</dt>
-              <dd className="text-right text-ink">{form.merchant || '—'}</dd>
+              <dd className="text-end text-ink">{form.merchant || '—'}</dd>
               <dt className="text-ink-muted">{t('receipts:review.receiptTotal')}</dt>
-              <dd className="text-right tabular-nums text-ink" data-testid="confirm-receipt-total">{formatMoney(normalizeAmountInput(form.total), form.currency, i18n.language)}</dd>
+              <dd className="text-end tabular-nums text-ink" data-testid="confirm-receipt-total">{formatMoney(normalizeAmountInput(form.total), form.currency, i18n.language)}</dd>
               <dt className="text-ink-muted">{t('receipts:review.charged')}</dt>
-              <dd className="text-right tabular-nums text-ink" data-testid="confirm-charge">{effectiveCharge ? formatMoney(effectiveCharge.chargeAmount, accountCurrency || form.currency, i18n.language) : '—'}</dd>
+              <dd className="text-end tabular-nums text-ink" data-testid="confirm-charge">{effectiveCharge ? formatMoney(effectiveCharge.chargeAmount, accountCurrency || form.currency, i18n.language) : '—'}</dd>
               {effectiveCharge && effectiveCharge.origin !== 'IDENTITY' && (
                 <>
                   <dt className="text-ink-muted">{t('receipts:review.rate')}</dt>
-                  <dd className="text-right tabular-nums text-ink">1 {form.currency} = {effectiveCharge.rate} {accountCurrency} · {t(`money:fx.sources.${effectiveCharge.origin}` as 'money:fx.sources.ECB')}</dd>
+                  <dd className="text-end tabular-nums text-ink">1 {form.currency} = {effectiveCharge.rate} {accountCurrency} · {t(`money:fx.sources.${effectiveCharge.origin}` as 'money:fx.sources.ECB')}</dd>
                 </>
               )}
               <dt className="text-ink-muted">{t('receipts:review.account')}</dt>
-              <dd className="text-right text-ink">{account?.name ?? '—'}</dd>
+              <dd className="text-end text-ink">{account?.name ?? '—'}</dd>
               <dt className="text-ink-muted">{t('receipts:review.category')}</dt>
-              <dd className="text-right text-ink">{categoryOptions.find((o) => o.value === form.categoryId)?.label ?? '—'}</dd>
+              <dd className="text-end text-ink">{categoryOptions.find((o) => o.value === form.categoryId)?.label ?? '—'}</dd>
             </dl>
 
             {dupWarning && <PossibleDuplicateWarning householdId={householdId} fingerprint={receiptFingerprint(form.merchant || null, form.date, form.currency, form.total)} onConfirm={() => { setConfirmedDup(true); setDupWarning(false); void save(true) }} />}

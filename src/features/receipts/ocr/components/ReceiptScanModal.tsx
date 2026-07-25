@@ -85,7 +85,7 @@ export function ReceiptScanModal({ open, onClose, onDraft, defaultLanguage, prof
   const readyResult = ocr.state.status === 'ready' ? ocr.state.result : null
   const footer = (
     <>
-      <Button variant="secondary" onClick={backToPhoto} leadingIcon={<ArrowLeft className="h-5 w-5" aria-hidden="true" />}>
+      <Button variant="secondary" onClick={backToPhoto} leadingIcon={<ArrowLeft className="h-5 w-5 rtl-flip" aria-hidden="true" />}>
         {t('receipts:ocr.backToPhoto')}
       </Button>
       {status === 'running' ? (

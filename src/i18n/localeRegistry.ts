@@ -1,4 +1,5 @@
 import { OCR_LANGUAGES } from '@/features/receipts/ocr/languages'
+import { PSEUDO_LTR, PSEUDO_RTL } from './pseudo'
 
 /**
  * Etapa 5A — the single, canonical locale registry for Moneiro. It GENERALIZES
@@ -77,6 +78,12 @@ const ENTRIES: readonly Omit<LocaleEntry, 'ocr'>[] = [
   { tag: 'zh-TW', nativeName: '繁體中文', englishName: 'Chinese (Traditional)', dir: 'ltr', fallback: 'zh-CN', script: 'cjk', intlLocale: 'zh-TW', regions: ['TW'], currencies: ['TWD'], firstDay: 0, enabled: false },
   { tag: 'ar', nativeName: 'العربية', englishName: 'Arabic', dir: 'rtl', fallback: 'en', script: 'arabic', intlLocale: 'ar', regions: ['SA', 'AE'], currencies: ['SAR', 'AED'], firstDay: 6, enabled: false },
   { tag: 'he', nativeName: 'עברית', englishName: 'Hebrew', dir: 'rtl', fallback: 'en', script: 'hebrew', intlLocale: 'he-IL', regions: ['IL'], currencies: ['ILS'], firstDay: 0, enabled: false },
+  // Etapa 5A.2 — dev/test-only pseudo-locales (private-use qaa–qtz subtags).
+  // Generated from EN at runtime; `enabled: false` keeps them out of the real
+  // selector for good, and their Intl locale stays en-US so amounts, dates and
+  // separators remain deterministic while direction/expansion are exercised.
+  { tag: PSEUDO_LTR, nativeName: 'Pseudo (extended)', englishName: 'Pseudo (extended, LTR)', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'en-US', regions: [], currencies: [], firstDay: 1, enabled: false },
+  { tag: PSEUDO_RTL, nativeName: 'Pseudo (RTL)', englishName: 'Pseudo (right-to-left)', dir: 'rtl', fallback: 'en', script: 'latin', intlLocale: 'en-US', regions: [], currencies: [], firstDay: 6, enabled: false },
 ]
 
 export const LOCALES: readonly LocaleEntry[] = ENTRIES.map((e) => ({ ...e, ocr: ocrCodeFor(e.tag) }))

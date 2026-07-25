@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOCALES, directionForTag, enabledLocales, intlLocaleFor, resolveLocale } from './localeRegistry'
+import { PSEUDO_LANGUAGES } from './pseudo'
 import { OCR_LANGUAGES } from '@/features/receipts/ocr/languages'
 
 describe('locale registry (Etapa 5A foundation)', () => {
@@ -9,7 +10,16 @@ describe('locale registry (Etapa 5A foundation)', () => {
     // Region variants use correct tags; no non-canonical base duplicates.
     expect(tags).toEqual(expect.arrayContaining(['pt-PT', 'pt-BR', 'es-ES', 'es-419', 'zh-CN', 'zh-TW', 'nb', 'ar', 'he', 'ja', 'hi', 'id']))
     expect(tags).not.toContain('no') // 'nb' is the supported Norwegian, not 'no'
-    for (const tag of tags) expect(tag).toMatch(/^[a-z]{2}(-[A-Za-z0-9]+)?$/)
+    for (const tag of tags) {
+      // A real language is a 2-letter ISO-639-1 tag with an optional region;
+      // the only 3-letter tags allowed are the dev-only pseudo-locales, which
+      // must sit in the BCP-47 private-use range qaa–qtz (Etapa 5A.2).
+      if (PSEUDO_LANGUAGES.includes(tag as (typeof PSEUDO_LANGUAGES)[number])) {
+        expect(tag, `${tag} must be a private-use subtag`).toMatch(/^q[a-t][a-z]$/)
+      } else {
+        expect(tag).toMatch(/^[a-z]{2}(-[A-Za-z0-9]+)?$/)
+      }
+    }
   })
 
   it('enables ONLY ro and en in 5A (others registered but hidden)', () => {

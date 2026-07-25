@@ -87,13 +87,13 @@ export function FxConverter({ provider, residency, today }: Props) {
           </div>
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <dt className="text-ink-muted">{t('money:fx.rate')}</dt>
-            <dd className="text-right tabular-nums text-ink" data-testid="fx-rate">1 {conv.base} = {conv.rate} {conv.quote}</dd>
+            <dd className="text-end tabular-nums text-ink" data-testid="fx-rate">1 {conv.base} = {conv.rate} {conv.quote}</dd>
             <dt className="text-ink-muted">{t('money:fx.inverseRate')}</dt>
-            <dd className="text-right tabular-nums text-ink">1 {conv.quote} = {conv.inverseRate} {conv.base}</dd>
+            <dd className="text-end tabular-nums text-ink">1 {conv.quote} = {conv.inverseRate} {conv.base}</dd>
             <dt className="text-ink-muted">{t('money:fx.source')}</dt>
-            <dd className="text-right text-ink" data-testid="fx-source">{t(`money:fx.sources.${conv.origin}` as 'money:fx.sources.ECB')}</dd>
+            <dd className="text-end text-ink" data-testid="fx-source">{t(`money:fx.sources.${conv.origin}` as 'money:fx.sources.ECB')}</dd>
             <dt className="text-ink-muted">{t('money:fx.effectiveDate')}</dt>
-            <dd className="text-right tabular-nums text-ink" data-testid="fx-effective">{conv.effectiveDate}</dd>
+            <dd className="text-end tabular-nums text-ink" data-testid="fx-effective">{conv.effectiveDate}</dd>
           </dl>
 
           {conv.warnings.includes('stale_rate') && (

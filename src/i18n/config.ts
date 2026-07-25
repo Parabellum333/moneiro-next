@@ -13,8 +13,9 @@ export const FALLBACK_LANGUAGE: Language = 'en'
 
 export type Direction = 'ltr' | 'rtl'
 
-/** Languages that render right-to-left. Central list for future RTL locales. */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set(['ar', 'he', 'fa', 'ur'])
+/** Languages that render right-to-left. Central list for future RTL locales.
+ *  `qpr` is the dev/test-only pseudo-RTL probe (Etapa 5A.2). */
+const RTL_LANGUAGES: ReadonlySet<string> = new Set(['ar', 'he', 'fa', 'ur', 'qpr'])
 
 /** BCP-47 locale used for Intl number / date / currency formatting. */
 const LOCALE_BY_LANGUAGE: Record<Language, string> = {

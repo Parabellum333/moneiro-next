@@ -2,6 +2,7 @@ import { createInstance } from 'i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { lazyBackend } from './lazyBackend'
 import { resources, CORE_NAMESPACES, LAZY_NAMESPACES } from './index'
+import { PSEUDO_LANGUAGES, PSEUDO_RTL } from './pseudo'
 
 /**
  * Etapa 5A.1d — the legacy `translation` namespace is fully gone. This builds its
@@ -99,6 +100,48 @@ describe('namespace loading', () => {
     await i18n.loadNamespaces('reconciliation')
     expect(i18n.t('common:save')).toBe('Salvează')
     expect(i18n.t('reconciliation:title')).not.toContain('reconciliation:')
+    await i18n.changeLanguage('en')
+  })
+})
+
+describe('pseudo-locales keep the same lazy loading (5A.2)', () => {
+  it('does not preload a feature namespace for a pseudo-locale', () => {
+    for (const tag of PSEUDO_LANGUAGES) {
+      for (const ns of ['money', 'reconciliation', 'receipts']) {
+        expect(i18n.hasResourceBundle(tag, ns), `${tag}/${ns} must stay lazy`).toBe(false)
+      }
+    }
+  })
+
+  it('loads a pseudo namespace on demand, transformed from the EN chunk', async () => {
+    for (const tag of PSEUDO_LANGUAGES) {
+      await i18n.changeLanguage(tag)
+      await i18n.loadNamespaces('money')
+      expect(i18n.hasResourceBundle(tag, 'money')).toBe(true)
+
+      const en = i18n.getFixedT('en', null) as unknown as (k: string) => string
+      const value = i18n.t('money:txn.amount')
+      expect(value).not.toContain('money:') // fully resolved
+      expect(value).not.toBe(en('money:txn.amount')) // really pseudo, not the EN source
+      // …and it is the EN source, transformed (same marker the engine emits).
+      expect(value).toMatch(/[⟦⟪]/)
+    }
+    await i18n.changeLanguage('en')
+  })
+
+  it('keeps interpolation and pluralization working through the pseudo bundle', async () => {
+    await i18n.changeLanguage(PSEUDO_RTL)
+    await i18n.loadNamespaces(['money', 'reconciliation'])
+
+    const greeting = i18n.t('money:today.greetingNamed', { name: 'Ana' })
+    expect(greeting).toContain('Ana')
+    expect(greeting).not.toContain('{{name}}')
+
+    for (const count of [0, 1, 2, 20, 21, 101]) {
+      const out = i18n.t('reconciliation:sync.found', { count })
+      expect(out).toContain(String(count))
+      expect(out).not.toContain('{{count}}')
+    }
     await i18n.changeLanguage('en')
   })
 })

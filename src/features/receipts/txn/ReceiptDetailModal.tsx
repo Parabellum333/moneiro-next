@@ -125,19 +125,19 @@ export function ReceiptDetailModal({ receiptId, onClose }: { receiptId: string; 
             {r.is_archived && <Alert tone="warning">{t('receipts:detail.archivedBadge')}</Alert>}
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt className="text-ink-muted">{t('receipts:detail.merchant')}</dt>
-              <dd className="text-right text-ink">{r.merchant || '—'}</dd>
+              <dd className="text-end text-ink">{r.merchant || '—'}</dd>
               <dt className="text-ink-muted">{t('receipts:detail.date')}</dt>
-              <dd className="text-right tabular-nums text-ink">{r.receipt_date}</dd>
+              <dd className="text-end tabular-nums text-ink">{r.receipt_date}</dd>
               <dt className="text-ink-muted">{t('receipts:detail.receiptTotal')}</dt>
-              <dd className="text-right tabular-nums text-ink" data-testid="detail-total">{money(r.receipt_total, r.receipt_currency)}</dd>
+              <dd className="text-end tabular-nums text-ink" data-testid="detail-total">{money(r.receipt_total, r.receipt_currency)}</dd>
               <dt className="text-ink-muted">{t('receipts:detail.charged')}</dt>
-              <dd className="text-right tabular-nums text-ink" data-testid="detail-charged">{money(r.account_charge_amount, r.account_currency)}</dd>
+              <dd className="text-end tabular-nums text-ink" data-testid="detail-charged">{money(r.account_charge_amount, r.account_currency)}</dd>
               {r.receipt_exchange_rate_origin && r.receipt_exchange_rate_origin !== 'IDENTITY' && (
                 <>
                   <dt className="text-ink-muted">{t('receipts:detail.rate')}</dt>
-                  <dd className="text-right tabular-nums text-ink">1 {r.receipt_currency} = {r.receipt_exchange_rate} {r.account_currency}</dd>
+                  <dd className="text-end tabular-nums text-ink">1 {r.receipt_currency} = {r.receipt_exchange_rate} {r.account_currency}</dd>
                   <dt className="text-ink-muted">{t('receipts:detail.source')}</dt>
-                  <dd className="text-right text-ink">{t(`money:fx.sources.${r.receipt_exchange_rate_origin}` as 'money:fx.sources.ECB')}</dd>
+                  <dd className="text-end text-ink">{t(`money:fx.sources.${r.receipt_exchange_rate_origin}` as 'money:fx.sources.ECB')}</dd>
                 </>
               )}
             </dl>

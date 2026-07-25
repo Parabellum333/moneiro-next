@@ -181,7 +181,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <button type="button" onClick={onClick} className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
       {label}
     </button>
   )

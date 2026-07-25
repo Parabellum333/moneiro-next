@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { isolateValue } from '@/i18n/bidi'
+import { intlLocaleFor } from '@/i18n/localeRegistry'
 
 /**
  * Money is handled as decimal strings, never floats. All arithmetic happens in
@@ -98,6 +100,10 @@ export function roundToDecimals(value: string, decimals: number): string {
  * Formats a decimal money string for display in the given currency/locale.
  * Parsing to a number here is display-only; it never feeds back into storage
  * or calculations.
+ *
+ * Etapa 5A.2: in a right-to-left UI the result is wrapped in a bidi isolate so
+ * the minus sign, currency symbol and separators keep their left-to-right
+ * order. In an LTR language the string is unchanged.
  */
 export function formatMoney(
   value: string | null | undefined,
@@ -105,13 +111,16 @@ export function formatMoney(
   language: string,
 ): string {
   const num = value == null || value === '' ? 0 : Number(value)
-  const locale = language === 'ro' ? 'ro-RO' : language === 'en' ? 'en-US' : language
+  const locale = language === 'ro' ? 'ro-RO' : language === 'en' ? 'en-US' : intlLocaleFor(language)
   try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-    }).format(num)
+    return isolateValue(
+      new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+      }).format(num),
+      language,
+    )
   } catch {
-    return `${value ?? '0'} ${currency}`
+    return isolateValue(`${value ?? '0'} ${currency}`, language)
   }
 }

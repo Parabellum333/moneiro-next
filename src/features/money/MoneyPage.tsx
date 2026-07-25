@@ -103,7 +103,7 @@ export function MoneyPage() {
                         )}
                       </span>
                       <ChevronRight
-                        className="h-5 w-5 text-ink-subtle"
+                        className="h-5 w-5 text-ink-subtle rtl-flip"
                         aria-hidden="true"
                       />
                     </div>

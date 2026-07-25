@@ -154,7 +154,7 @@ export function StatementImportPage() {
         to="/app/money/statements"
         className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
         {t('reconciliation:detail.back')}
       </Link>
 
@@ -345,7 +345,7 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
   return (
     <div className="flex items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-2">
       <dt className="text-ink-muted">{label}</dt>
-      <dd className={'text-right ' + (strong ? 'font-semibold text-ink' : 'text-ink')}>{value}</dd>
+      <dd className={'text-end ' + (strong ? 'font-semibold text-ink' : 'text-ink')}>{value}</dd>
     </div>
   )
 }
@@ -394,11 +394,11 @@ function PreviewTable({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[32rem] text-sm">
         <thead>
-          <tr className="border-b border-border text-left text-ink-muted">
+          <tr className="border-b border-border text-start text-ink-muted">
             <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDate')}</th>
             <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDescription')}</th>
             <th className="py-2 pe-3 font-medium">{t('reconciliation:preview.colDirection')}</th>
-            <th className="py-2 text-right font-medium">{t('reconciliation:preview.colAmount')}</th>
+            <th className="py-2 text-end font-medium">{t('reconciliation:preview.colAmount')}</th>
           </tr>
         </thead>
         <tbody>
@@ -410,7 +410,7 @@ function PreviewTable({
                 <td className="py-2 pe-3 tabular-nums text-ink">{r.bookingDate}</td>
                 <td className="py-2 pe-3 text-ink">{r.description}</td>
                 <td className="py-2 pe-3"><Badge tone={sign.direction === 'in' ? 'positive' : 'neutral'}>{label}</Badge></td>
-                <td className={'py-2 text-right tabular-nums ' + (r.amount.startsWith('-') ? 'text-ink' : 'text-positive')}>{money(r.amount)}</td>
+                <td className={'py-2 text-end tabular-nums ' + (r.amount.startsWith('-') ? 'text-ink' : 'text-positive')}>{money(r.amount)}</td>
               </tr>
             )
           })}

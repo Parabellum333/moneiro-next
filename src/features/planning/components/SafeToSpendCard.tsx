@@ -101,7 +101,7 @@ export function SafeToSpendCard() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={() => setBreakdownOpen(true)}>
+        <Button variant="secondary" trailingIcon={<ArrowRight className="h-4 w-4 rtl-flip" aria-hidden="true" />} onClick={() => setBreakdownOpen(true)}>
           {t('planning:safeToSpend.seeCalculation')}
         </Button>
       </div>

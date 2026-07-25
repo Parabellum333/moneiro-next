@@ -128,6 +128,8 @@ export function CropOverlay({ rect, onChange, label, cornerLabel }: Props) {
             className="absolute h-11 w-11 touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             style={{ ...style, cursor, transform: 'translate(-50%, -50%)', margin: '0' }}
           >
+            {/* Centring idiom (`left-1/2 -translate-x-1/2`), not a direction —
+                the crop handle sits on a pixel position, not on a text edge. */}
             <span className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-primary" />
           </button>
         ))}

@@ -46,6 +46,22 @@
     white-space: nowrap;
     border: 0;
   }
+
+  /* Etapa 5A.2 — mirrors icons that mean "back" or "forward" in the reading
+     direction (arrows, chevrons into a detail view). Applied deliberately, never
+     to universal icons like a wallet, a trash can or the two-way transfer arrow,
+     which must look the same in every direction. */
+  [dir='rtl'] .rtl-flip {
+    transform: scaleX(-1);
+  }
+
+  /* Numbers, amounts, currency codes, IBANs and other technical values keep a
+     left-to-right reading order even inside an RTL paragraph. `isolate` stops
+     them from re-ordering the surrounding text. */
+  .ltr-value {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
 }
 
 /* Respect reduced-motion preferences. */

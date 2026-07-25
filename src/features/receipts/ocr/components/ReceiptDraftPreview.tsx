@@ -35,7 +35,7 @@ export function ReceiptDraftPreview({ result }: Props) {
         <span className="text-sm text-ink-muted">{label}</span>
         {field ? (
           <div className="flex items-center gap-2">
-            <span className="text-right font-medium text-ink">{value}</span>
+            <span className="text-end font-medium text-ink">{value}</span>
             <Badge tone={confidenceTone(field.confidence)}>{t('receipts:ocr.confidence', { percent: pct(field.confidence) })}</Badge>
           </div>
         ) : (

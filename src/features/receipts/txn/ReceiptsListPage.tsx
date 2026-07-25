@@ -44,13 +44,13 @@ export function ReceiptsListPage() {
               <button
                 type="button"
                 onClick={() => setSelected(r.id)}
-                className="min-h-touch flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="min-h-touch flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-start hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-medium text-ink">{r.merchant || t('receipts:detail.title')}</span>
                   <span className="text-xs text-ink-subtle tabular-nums">{r.receipt_date}{r.is_archived ? ` · ${t('receipts:list.archived')}` : ''}</span>
                 </span>
-                <span className="shrink-0 text-right tabular-nums">
+                <span className="shrink-0 text-end tabular-nums">
                   <span className="block text-ink">{formatMoney(r.receipt_total, r.receipt_currency, i18n.language)}</span>
                   {r.account_currency !== r.receipt_currency && (
                     <span className="block text-xs text-ink-subtle">{formatMoney(r.account_charge_amount, r.account_currency, i18n.language)}</span>

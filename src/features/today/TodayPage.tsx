@@ -105,7 +105,7 @@ function Overview({
         <p className="text-sm text-ink-subtle">{t('money:today.balancesNote')}</p>
         <Button
           variant="secondary"
-          trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+          trailingIcon={<ArrowRight className="h-4 w-4 rtl-flip" aria-hidden="true" />}
           onClick={() => onNavigate('/app/money')}
         >
           {t('money:today.viewAccounts')}

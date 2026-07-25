@@ -250,11 +250,11 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
                   <>
                     <button
                       type="button"
-                      className="min-h-touch flex-1 text-left text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      className="min-h-touch flex-1 text-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       onClick={() => applyProfile(p.id)}
                     >
                       {p.name}
-                      {p.institutionName ? <span className="ml-1 text-xs font-normal text-ink-subtle">· {p.institutionName}</span> : null}
+                      {p.institutionName ? <span className="ms-1 text-xs font-normal text-ink-subtle">· {p.institutionName}</span> : null}
                     </button>
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" onClick={() => applyProfile(p.id)}>{t('reconciliation:csv.profileUse')}</Button>

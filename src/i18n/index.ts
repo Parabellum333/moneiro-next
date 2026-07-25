@@ -17,6 +17,7 @@ import errEn from './locales/en/errors'
 import errRo from './locales/ro/errors'
 import a11yEn from './locales/en/accessibility'
 import a11yRo from './locales/ro/accessibility'
+import { PSEUDO_LANGUAGES, PSEUDO_LTR, PSEUDO_RTL, pseudoBundle, pseudoEnabled } from './pseudo'
 
 /** Preloaded (bundled) resources: only the small core namespaces. Every feature
  *  namespace (auth/onboarding/settings, the financial set, receipts, reconciliation,
@@ -25,6 +26,22 @@ export const resources = {
   en: { common: commonEn, navigation: navEn, errors: errEn, accessibility: a11yEn },
   ro: { common: commonRo, navigation: navRo, errors: errRo, accessibility: a11yRo },
 } as const
+
+/** Etapa 5A.2 — the pseudo-locales mirror the core namespaces, generated from EN.
+ *  Empty in a real production build, so they cannot be selected or loaded there. */
+const pseudoCoreResources: Record<string, typeof resources.en> = pseudoEnabled
+  ? {
+      [PSEUDO_LTR]: pseudoBundle(resources.en, PSEUDO_LTR),
+      [PSEUDO_RTL]: pseudoBundle(resources.en, PSEUDO_RTL),
+    }
+  : {}
+
+/** Language tags i18next will accept. The pseudo-locales are appended only in
+ *  development and in the Playwright build. */
+export const RUNTIME_LANGUAGES: readonly string[] = [
+  ...SUPPORTED_LANGUAGES,
+  ...(pseudoEnabled ? PSEUDO_LANGUAGES : []),
+]
 
 /** Namespaces preloaded at init; the rest arrive through the lazy backend.
  *  `common` is the default namespace — there is no `translation` anymore. */
@@ -48,14 +65,14 @@ void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources,
+    resources: { ...resources, ...pseudoCoreResources },
     ns: [...CORE_NAMESPACES],
     // The core namespaces are all "default" so `t('common:x')`, `t('navigation:x')`
     // etc. resolve (and type-check) anywhere without per-component declaration.
     // `common` is first, so a bare unprefixed key resolves against it.
     defaultNS: [...CORE_NAMESPACES],
     fallbackLng: FALLBACK_LANGUAGE,
-    supportedLngs: [...SUPPORTED_LANGUAGES],
+    supportedLngs: [...RUNTIME_LANGUAGES],
     load: 'languageOnly',
     nonExplicitSupportedLngs: true,
     // Some resources are bundled (above), the rest come from the lazy backend.

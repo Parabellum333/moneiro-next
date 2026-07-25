@@ -64,11 +64,11 @@ export function StatementsListPage() {
           <Card elevation="plain" className="hidden overflow-x-auto p-0 sm:block">
             <table className="w-full min-w-[40rem] text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-ink-muted">
+                <tr className="border-b border-border text-start text-ink-muted">
                   <th className="px-4 py-3 font-medium">{t('reconciliation:statements.colDate')}</th>
                   <th className="px-4 py-3 font-medium">{t('reconciliation:statements.colAccount')}</th>
                   <th className="px-4 py-3 font-medium">{t('reconciliation:statements.colFormat')}</th>
-                  <th className="px-4 py-3 text-right font-medium">{t('reconciliation:statements.colLines')}</th>
+                  <th className="px-4 py-3 text-end font-medium">{t('reconciliation:statements.colLines')}</th>
                   <th className="px-4 py-3 font-medium">{t('reconciliation:statements.colStatus')}</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -79,11 +79,11 @@ export function StatementsListPage() {
                     <td className="px-4 py-3 tabular-nums text-ink">{formatDate(new Date(imp.created_at), i18n.language)}</td>
                     <td className="px-4 py-3 text-ink">{accountName(imp.account_id)}</td>
                     <td className="px-4 py-3 uppercase text-ink-muted">{imp.format}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink">{lineCount.get(imp.id) ?? 0}</td>
+                    <td className="px-4 py-3 text-end tabular-nums text-ink">{lineCount.get(imp.id) ?? 0}</td>
                     <td className="px-4 py-3">
                       <Badge tone={STATUS_TONE[imp.status] ?? 'neutral'}>{t(`reconciliation:statements.status.${imp.status}` as 'reconciliation:statements.status.staging')}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <Link to={`/app/money/statements/${imp.id}`} className="min-h-touch text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                         {t('reconciliation:statements.open')}
                       </Link>

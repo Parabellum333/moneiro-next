@@ -104,11 +104,11 @@ export function CreateFromLineModal({ open, onClose, line, account, accounts, ca
         {/* Read-only line facts */}
         <dl className="grid grid-cols-2 gap-2 rounded-md bg-surface-muted p-3 text-sm">
           <dt className="text-ink-muted">{t('reconciliation:create.amount')}</dt>
-          <dd className="text-right tabular-nums text-ink">{money}</dd>
+          <dd className="text-end tabular-nums text-ink">{money}</dd>
           <dt className="text-ink-muted">{t('reconciliation:create.date')}</dt>
-          <dd className="text-right tabular-nums text-ink">{line.booking_date}</dd>
+          <dd className="text-end tabular-nums text-ink">{line.booking_date}</dd>
           <dt className="text-ink-muted">{t('reconciliation:create.account')}</dt>
-          <dd className="text-right text-ink">{account?.name ?? '—'}</dd>
+          <dd className="text-end text-ink">{account?.name ?? '—'}</dd>
         </dl>
 
         <Select
