@@ -45,12 +45,26 @@ export default defineConfig({
     // Clearly-fake config so the app boots to the auth screen. These are not
     // real credentials (the publishable key is public by design anyway) and no
     // network auth happens during these render-only checks.
+    //
+    // Every VITE_ key that `.env.local` may define (see src/lib/env.ts) is
+    // set explicitly here, even ones this suite doesn't otherwise care about
+    // (VITE_CAPTCHA_ENABLED, VITE_TURNSTILE_SITE_KEY). Vite's own `loadEnv`
+    // merges .env.local with process.env per-key — process.env wins, but
+    // only for keys it actually sets. Any key left unset here falls straight
+    // through to whatever `.env.local` has on the machine running the suite
+    // (Hotfix 5S.3b-H2: this is exactly how a developer's real
+    // VITE_CAPTCHA_ENABLED=true leaked into this "CAPTCHA off" build and
+    // broke every password-security.spec.ts assertion).
     command: 'npm run build && npm run preview -- --port 4173',
     env: {
       VITE_SUPABASE_URL: 'https://placeholder.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder_not_a_real_key',
       // Enables the /dev/modal-scroll e2e harness in this build only.
       VITE_E2E: 'true',
+      // This suite's specs (e.g. password-security.spec.ts) assume CAPTCHA is
+      // off — explicit, never inherited from a developer's `.env.local`.
+      VITE_CAPTCHA_ENABLED: 'false',
+      VITE_TURNSTILE_SITE_KEY: '',
     },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,

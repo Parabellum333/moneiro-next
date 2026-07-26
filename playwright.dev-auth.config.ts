@@ -37,6 +37,10 @@ export default defineConfig({
   webServer: {
     // The real dev server — no build step. `--strictPort` fails loudly rather
     // than silently reusing a different port a stray dev server left open.
+    //
+    // Every VITE_ key `.env.local` may define is set explicitly (see
+    // playwright.config.ts for why: Vite's `loadEnv` falls through to
+    // `.env.local` on disk for any key process.env doesn't set).
     command: 'npm run dev -- --port 5183 --strictPort',
     env: {
       VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? '',
@@ -44,6 +48,7 @@ export default defineConfig({
       // CAPTCHA stays off — this suite is about the post-login render crash,
       // not CAPTCHA (covered by the 5S.3a/5S.3b suites).
       VITE_CAPTCHA_ENABLED: '',
+      VITE_TURNSTILE_SITE_KEY: '',
       VITE_E2E: 'true',
     },
     url: 'http://localhost:5183',
