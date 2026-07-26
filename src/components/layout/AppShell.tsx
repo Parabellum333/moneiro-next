@@ -70,7 +70,9 @@ export function AppShell() {
       </button>
 
       {/* Central Add flow: transaction / transfer / account. */}
-      <AddFlow open={addOpen} onClose={() => setAddOpen(false)} />
+      <Suspense fallback={null}>
+        <AddFlow open={addOpen} onClose={() => setAddOpen(false)} />
+      </Suspense>
 
       {/* Header menu sheet — secondary destinations. */}
       <BottomSheet
