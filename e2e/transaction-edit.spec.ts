@@ -120,26 +120,43 @@ test('the row actions and the archive dialog are keyboard operable', async ({ pa
   await open(page, 'en')
 
   // The row actions are reachable by Tab alone and activate with Enter.
+  const archiveButton = page.getByTestId('txn-archive-txn-expense')
   await page.getByTestId('txn-edit-txn-expense').focus()
   await page.keyboard.press('Tab')
-  await expect(page.getByTestId('txn-archive-txn-expense')).toBeFocused()
+  await expect(archiveButton).toBeFocused()
   await page.keyboard.press('Enter')
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
 
-  // Both dialog decisions are reachable and operable from the keyboard.
-  const cancel = dialog.getByRole('button').first()
-  await cancel.focus()
-  await expect(cancel).toBeFocused()
+  // Micro-etapa 5B.2 — the shared Modal primitive moves focus into the dialog
+  // on open by itself (no manual .focus() needed) and fully contains Tab.
+  const startedInside = await page.evaluate(
+    () => !!document.activeElement?.closest('[role="dialog"]'),
+  )
+  expect(startedInside).toBe(true)
 
-  // Escape closes it without archiving — the row survives.
+  // Tab all the way around the dialog's own controls (Close, Cancel, Archive)
+  // and confirm it never once reaches the row behind it.
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press('Tab')
+    const inside = await page.evaluate(
+      () => !!document.activeElement?.closest('[role="dialog"]'),
+    )
+    expect(inside).toBe(true)
+  }
+
+  // Shift+Tab from wherever that landed must also stay inside.
+  await page.keyboard.press('Shift+Tab')
+  const stillInside = await page.evaluate(
+    () => !!document.activeElement?.closest('[role="dialog"]'),
+  )
+  expect(stillInside).toBe(true)
+
+  // Escape closes it without archiving — the row survives, and focus returns
+  // to the control that opened the dialog.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByTestId('txn-archive-txn-expense')).toBeVisible()
-
-  // NOTE: `Modal`/`useFocusTrap` neither moves focus into the dialog on open nor
-  // fully contains Tab inside it. That gap is shared by EVERY modal in the app
-  // (reproduced on the pre-existing /dev/modal-scroll harness), predates this
-  // micro-stage and is reported separately rather than asserted as correct here.
+  await expect(archiveButton).toBeVisible()
+  await expect(archiveButton).toBeFocused()
 })

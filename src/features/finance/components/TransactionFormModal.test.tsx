@@ -227,6 +227,14 @@ describe('TransactionFormModal — edit mode (F-01)', () => {
     expect(dateField()).toHaveValue('2026-05-04')
   })
 
+  it('moves focus to the autoFocus amount field on open — a real financial modal, not just the harness (5B.2)', () => {
+    renderModal(expense)
+    // The amount Input carries `autoFocus`, but it is NOT first in the DOM
+    // (the income/expense tablist renders before it) — the shared focus trap
+    // must respect the explicit autofocus target over "first in the DOM".
+    expect(amountField()).toHaveFocus()
+  })
+
   it('offers ONLY same-currency accounts, protecting the (account_id, currency) pair', () => {
     renderModal(expense)
 

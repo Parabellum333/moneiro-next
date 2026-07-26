@@ -67,14 +67,50 @@ test.describe('modal scrolling', () => {
     expect(overflow).toBe(false)
   })
 
-  test('traps Tab focus inside the dialog', async ({ page }) => {
+  test('moves focus into the dialog as soon as it opens (5B.2)', async ({ page }) => {
     await openModal(page)
-    for (let i = 0; i < 5; i += 1) {
+    // No manual .focus() call anywhere in this flow — the shared Modal
+    // primitive must have moved focus in by itself.
+    const insideOnOpen = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="dialog"]')),
+    )
+    expect(insideOnOpen).toBe(true)
+  })
+
+  test('traps Tab focus inside the dialog — full circle, both directions (5B.2)', async ({ page }) => {
+    await openModal(page)
+    const FOCUSABLE =
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const count = await page.evaluate(
+      (sel) => document.querySelector('[role="dialog"]')!.querySelectorAll(sel).length,
+      FOCUSABLE,
+    )
+    // The harness has 44 (close + 41 fields + cancel + save) — assert the
+    // count itself so this test fails loudly if the harness ever changes
+    // shape instead of silently testing fewer elements than it thinks.
+    expect(count).toBe(44)
+
+    // Tab exactly `count` times from the initial focus (element #1): lands
+    // back on element #1, having visited every one of the other 43 without
+    // ever once reaching outside the dialog.
+    for (let i = 0; i < count; i += 1) {
       await page.keyboard.press('Tab')
       const inside = await page.evaluate(() =>
         Boolean(document.activeElement?.closest('[role="dialog"]')),
       )
-      expect(inside).toBe(true)
+      expect(inside, `Tab #${i + 1} escaped the dialog`).toBe(true)
+    }
+    const testId = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+    // 44 forward tabs from the first control returns to the first control.
+    expect(testId).not.toBe('open-modal')
+
+    // Shift+Tab from wherever we are now must also never escape.
+    for (let i = 0; i < count; i += 1) {
+      await page.keyboard.press('Shift+Tab')
+      const inside = await page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[role="dialog"]')),
+      )
+      expect(inside, `Shift+Tab #${i + 1} escaped the dialog`).toBe(true)
     }
   })
 

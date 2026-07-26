@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Portal } from './Portal'
@@ -32,14 +32,19 @@ export function Modal({
   presentation = 'auto',
 }: ModalProps) {
   const isMobile = useIsMobile()
-  const panelRef = useRef<HTMLDivElement>(null)
+  // A state-backed callback ref, not a plain useRef: the panel mounts inside
+  // a Portal, whose own real DOM insertion is a separate commit from this
+  // one. useFocusTrap needs to re-run exactly when that happens, which only
+  // a value that actually changes (state) can trigger — a RefObject's
+  // identity never does.
+  const [panelNode, setPanelNode] = useState<HTMLDivElement | null>(null)
   const titleId = useId()
 
   const asSheet =
     presentation === 'sheet' || (presentation === 'auto' && isMobile)
 
   useScrollLock(open)
-  useFocusTrap(panelRef, open)
+  useFocusTrap(panelNode, open)
 
   useEffect(() => {
     if (!open) return
@@ -66,10 +71,13 @@ export function Modal({
           aria-hidden="true"
         />
         <div
-          ref={panelRef}
+          ref={setPanelNode}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          // A programmatic focus target of last resort (no focusable control
+          // inside), never a Tab stop of its own.
+          tabIndex={-1}
           className={cn(
             // A bounded flex column: header + footer stay put, only the body
             // scrolls. `dvh` tracks the visible viewport (mobile URL bar and
