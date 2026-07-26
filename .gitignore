@@ -27,11 +27,17 @@ dist-ssr
 coverage
 playwright-report
 playwright-report-captcha
+playwright-report-captcha-local
 blob-report
 test-results
 playwright/.cache
 playwright/.auth
 .vitest
+
+# Safety net: the 5S.3b local-CAPTCHA test wrapper backs up config.toml before
+# patching it and always restores it — this should never linger, but must
+# never be committed if a run is interrupted before cleanup.
+supabase/config.toml.5s3b-backup
 
 # Generated screenshots (reproducible via `npm run test:e2e`)
 screenshots

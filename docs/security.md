@@ -233,3 +233,68 @@ remote. No real site key or secret key is configured anywhere yet.**
 
 Security Gate 5S is **not** complete after this stage — 5S.3b (remote
 activation) and any remaining CAPTCHA/rate-limiting work follow separately.
+
+## Cloudflare Turnstile CAPTCHA — real local Supabase enforcement proven (5S.3b)
+
+**Status: the real chain (browser → real Cloudflare Turnstile widget → real
+local Supabase Auth) is proven end-to-end against the local stack only.
+`moneiro-dev` remote is untouched and still has CAPTCHA disabled — real
+remote activation with a real site key is 5S.3c, not this stage.**
+
+- **Run it**: `npm run test:e2e:captcha-local`. This is the exact command —
+  it requires Docker and the Supabase CLI; it fails loudly (non-zero exit,
+  no skip) if either is unavailable, rather than silently passing.
+- **What it does, mechanically**: `scripts/run-captcha-local-e2e.mjs` backs
+  up `supabase/config.toml`, temporarily enables `[auth.captcha]` with
+  `provider = "turnstile"` and `secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"`
+  (the literal secret is never written to any tracked file — only an
+  `env(...)` indirection is), restarts the local stack so GoTrue picks up the
+  change (`supabase db reset --local` does **not** reload `[auth]` config;
+  only a full `stop`/`start` does), runs the suite, then always restores
+  `config.toml` and restarts the stack back to its normal
+  (CAPTCHA-disabled) state — including on failure or interrupt (`SIGINT`/
+  `SIGTERM` handlers) — so every other local-Supabase-dependent suite
+  (`test:security:auth-boundary`, `supabase test db`) keeps working
+  afterward.
+- **Difference from the 5S.3a suite** (`npm run test:e2e:captcha`,
+  `e2e-captcha/captcha.spec.ts`): 5S.3a stubs `window.turnstile` and never
+  contacts Cloudflare or a real Supabase Auth instance — it verifies the
+  *frontend* gating logic (widget states, token wiring, reset-after-attempt)
+  cheaply and deterministically. 5S.3b (`e2e-captcha-local/captchaLocal.spec.ts`)
+  never intercepts the Cloudflare Turnstile script, the Cloudflare siteverify
+  endpoint, or any local Supabase Auth endpoint — it proves the *server* side:
+  that GoTrue itself, talking to the real Cloudflare siteverify API, actually
+  rejects requests without a valid token and accepts a token the real widget
+  produced. Both suites are necessary and neither replaces the other.
+- **Only the official Cloudflare dummy keys are used**: site key
+  `1x00000000000000000000AA` ("always passes", renders a real interactive
+  widget) and secret key `1x0000000000000000000000000000000AA` ("always
+  passes validation") — both are
+  [publicly documented by Cloudflare](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+  for exactly this purpose. **These keys provide no real bot/abuse
+  protection whatsoever** — they are guaranteed to succeed for any caller,
+  automated or not. Their only purpose here is proving the *plumbing* (token
+  reaches GoTrue, GoTrue calls Cloudflare, Cloudflare's answer is enforced)
+  is wired correctly; a real, secret site/secret key pair is what would make
+  that protection real, and none exists in this project yet.
+- **`moneiro-dev` remote is unaffected**: this stage never touches Supabase
+  remote Auth settings, remote users, or any `*.supabase.co` endpoint. The
+  test spec itself refuses to run (throws before any request) if
+  `VITE_SUPABASE_URL`/the Mailpit URL resolve to anything other than
+  `localhost`/`127.0.0.1`/`::1` — an automatic anti-remote guard, not just a
+  documentation promise. CAPTCHA remains disabled on `moneiro-dev` remote
+  after this stage, exactly as before it.
+- **What was proven, concretely, against the real local stack**: sign-up,
+  sign-in, and forgot-password all reject requests with no `captchaToken` or
+  a malformed one directly at the GoTrue REST layer (asserted via a raw
+  `request.post` pre-check, independent of the UI), and all three succeed
+  once the real browser-rendered widget supplies a token. Sign-in with a
+  valid token but the wrong password still shows the existing neutral error
+  (never mentions CAPTCHA). Forgot-password stays neutral for a
+  non-existent email. A dedicated regression test confirms
+  `ResetPasswordPage` (`updateUser()`) still completes a real recovery
+  session with **no** `captchaToken` at all, unchanged from 5S.3a — the
+  installed SDK still has no such parameter for that call, so none was
+  artificially added.
+- **Next step**: 5S.3c — creating a real Cloudflare Turnstile widget, and
+  activating real CAPTCHA enforcement on `moneiro-dev` remote. Not done here.

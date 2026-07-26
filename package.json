@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "test:security:auth-boundary": "vitest run --config vitest.security.config.ts",
     "test:e2e": "playwright test",
-    "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts"
+    "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
+    "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
