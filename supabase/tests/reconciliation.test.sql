@@ -2,7 +2,7 @@
 -- reopen, difference, adjustment, isolation, guards). Run with:
 --   supabase test db   (needs Docker). Everything is rolled back.
 begin;
-select plan(11);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a5','a5@example.test'),
@@ -78,6 +78,34 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000
 select ok(
   (select count(*) from public.reconciliation_audit_events where action='completed') >= 1,
   'a completion audit event exists');
+
+-- --- F-06: the composite FK covering index -----------------------------------
+-- reconciliation_items_txn_same_household (transaction_id, household_id) was
+-- flagged by the Database Advisor as an unindexed foreign key. These checks run
+-- as plain catalog lookups (no fixture dependency) — schema facts, not behavior.
+select is(
+  (select indexdef from pg_indexes
+     where schemaname = 'public' and tablename = 'reconciliation_items'
+       and indexname = 'reconciliation_items_txn_household_idx'),
+  'CREATE INDEX reconciliation_items_txn_household_idx ON public.reconciliation_items USING btree (transaction_id, household_id)',
+  'F-06: the composite index exists with transaction_id, household_id as its exact leading columns, in that order');
+
+select is(
+  (select pg_get_constraintdef(oid) from pg_constraint
+     where conname = 'reconciliation_items_txn_same_household'
+       and conrelid = 'public.reconciliation_items'::regclass),
+  'FOREIGN KEY (transaction_id, household_id) REFERENCES transactions(id, household_id)',
+  'F-06: the original composite FK constraint is unchanged');
+
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.reconciliation_items'::regclass),
+  'F-06: RLS remains enabled on reconciliation_items');
+
+select is(
+  (select string_agg(privilege_type, ',' order by privilege_type) from information_schema.role_table_grants
+     where table_schema = 'public' and table_name = 'reconciliation_items' and grantee = 'authenticated'),
+  'INSERT,SELECT,UPDATE',
+  'F-06: authenticated grants on reconciliation_items are unchanged (still no DELETE)');
 
 select * from finish();
 rollback;
