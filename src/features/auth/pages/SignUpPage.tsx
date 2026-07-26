@@ -7,6 +7,7 @@ import { Alert, Button, Input } from '@/components/ui'
 import { AuthLayout } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
 import { authService } from '../authService'
+import { guardNewPassword } from '../pwnedPasswords'
 import { signUpSchema } from '../validation'
 import type { SignUpValues } from '../validation'
 import { tk } from '@/i18n/tk'
@@ -26,6 +27,11 @@ export function SignUpPage() {
 
   const onSubmit = async (values: SignUpValues) => {
     setFormError(null)
+    const pwned = await guardNewPassword(values.password)
+    if (pwned.errorKey) {
+      setFormError(pwned.errorKey)
+      return
+    }
     const { errorKey } = await authService.signUp({
       email: values.email,
       password: values.password,

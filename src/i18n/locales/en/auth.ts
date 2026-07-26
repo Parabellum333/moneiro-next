@@ -63,5 +63,7 @@ export default {
     samePassword: 'Choose a password different from the current one.',
     rateLimited: 'Too many attempts. Please try again later.',
     linkExpired: 'This link is no longer valid. Request a new one.',
+    passwordPwned: 'This password has appeared in a data breach. Choose a different one.',
+    passwordCheckUnavailable: "We couldn't verify this password. Please try again.",
   },
 } as const

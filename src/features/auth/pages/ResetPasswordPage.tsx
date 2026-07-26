@@ -9,6 +9,7 @@ import { AuthLayout } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
 import { authService } from '../authService'
 import { useAuth } from '../AuthProvider'
+import { guardNewPassword } from '../pwnedPasswords'
 import { resetPasswordSchema } from '../validation'
 import type { ResetPasswordValues } from '../validation'
 import { tk } from '@/i18n/tk'
@@ -29,6 +30,11 @@ export function ResetPasswordPage() {
 
   const onSubmit = async (values: ResetPasswordValues) => {
     setFormError(null)
+    const pwned = await guardNewPassword(values.password)
+    if (pwned.errorKey) {
+      setFormError(pwned.errorKey)
+      return
+    }
     const { errorKey } = await authService.updatePassword(values.password)
     if (errorKey) {
       setFormError(errorKey)

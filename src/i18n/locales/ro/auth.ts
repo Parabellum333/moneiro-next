@@ -64,5 +64,7 @@ export default {
     samePassword: 'Alege o parolă diferită de cea actuală.',
     rateLimited: 'Prea multe încercări. Încearcă din nou mai târziu.',
     linkExpired: 'Linkul nu mai este valid. Cere unul nou.',
+    passwordPwned: 'Această parolă a apărut într-o breșă de date. Alege una diferită.',
+    passwordCheckUnavailable: 'Nu am putut verifica parola. Încearcă din nou.',
   },
 } as const
