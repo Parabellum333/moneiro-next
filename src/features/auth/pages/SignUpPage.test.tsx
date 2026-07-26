@@ -2,14 +2,36 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { forwardRef, useImperativeHandle } from 'react'
 
 const authServiceMock = vi.hoisted(() => ({
   signUp: vi.fn().mockResolvedValue({ errorKey: null }),
 }))
 const guardNewPasswordMock = vi.hoisted(() => vi.fn())
+const envHolder = vi.hoisted(() => ({ captchaEnabled: false }))
+const captchaHolder = vi.hoisted(() => ({ resetSpy: vi.fn() }))
 
 vi.mock('../authService', () => ({ authService: authServiceMock }))
 vi.mock('../pwnedPasswords', () => ({ guardNewPassword: guardNewPasswordMock }))
+vi.mock('@/lib/env', () => ({
+  get captchaEnabled() {
+    return envHolder.captchaEnabled
+  },
+  turnstileSiteKey: 'test-site-key',
+}))
+vi.mock('../components/TurnstileWidget', () => ({
+  TurnstileWidget: forwardRef(function MockTurnstileWidget(
+    props: { onToken: (token: string | null) => void },
+    ref,
+  ) {
+    useImperativeHandle(ref, () => ({ reset: captchaHolder.resetSpy }))
+    return (
+      <button type="button" onClick={() => props.onToken('mock-captcha-token')}>
+        solve-captcha
+      </button>
+    )
+  }),
+}))
 
 import { SignUpPage } from './SignUpPage'
 
@@ -28,6 +50,9 @@ async function fillAndSubmit(container: HTMLElement, password: string) {
 beforeEach(() => {
   authServiceMock.signUp.mockClear()
   guardNewPasswordMock.mockReset()
+  guardNewPasswordMock.mockResolvedValue({ errorKey: null })
+  captchaHolder.resetSpy.mockClear()
+  envHolder.captchaEnabled = false
 })
 
 describe('SignUpPage — HIBP gate', () => {
@@ -48,10 +73,12 @@ describe('SignUpPage — HIBP gate', () => {
     await fillAndSubmit(container, 'SafeUnbreachedPassword1')
 
     await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
-    expect(authServiceMock.signUp).toHaveBeenCalledWith({
-      email: 'newuser@example.test',
-      password: 'SafeUnbreachedPassword1',
-    })
+    // Second arg is the captcha token — undefined here since CAPTCHA is
+    // disabled by default (VITE_CAPTCHA_ENABLED unset in this test env).
+    expect(authServiceMock.signUp).toHaveBeenCalledWith(
+      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1' },
+      undefined,
+    )
   })
 
   it('an HIBP check failure blocks the submission: Auth is never called', async () => {
@@ -62,5 +89,42 @@ describe('SignUpPage — HIBP gate', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(authServiceMock.signUp).not.toHaveBeenCalled()
+  })
+})
+
+describe('SignUpPage — CAPTCHA gate', () => {
+  it('disabled: no widget rendered, behavior unchanged', async () => {
+    envHolder.captchaEnabled = false
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+    expect(screen.queryByText('solve-captcha')).not.toBeInTheDocument()
+
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
+  })
+
+  it('enabled, no token solved: Auth is never called (HIBP is not reached either)', async () => {
+    envHolder.captchaEnabled = true
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(authServiceMock.signUp).not.toHaveBeenCalled()
+    expect(guardNewPasswordMock).not.toHaveBeenCalled()
+  })
+
+  it('enabled, valid token: the exact token is transmitted, then the widget is reset', async () => {
+    envHolder.captchaEnabled = true
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+
+    await userEvent.click(screen.getByText('solve-captcha'))
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+
+    await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
+    expect(authServiceMock.signUp).toHaveBeenCalledWith(
+      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1' },
+      'mock-captcha-token',
+    )
+    expect(captchaHolder.resetSpy).toHaveBeenCalledTimes(1)
   })
 })

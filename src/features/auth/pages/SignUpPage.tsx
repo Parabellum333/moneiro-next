@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -6,16 +6,21 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input } from '@/components/ui'
 import { AuthLayout } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
+import { TurnstileWidget } from '../components/TurnstileWidget'
+import type { TurnstileWidgetHandle } from '../components/TurnstileWidget'
 import { authService } from '../authService'
 import { guardNewPassword } from '../pwnedPasswords'
 import { signUpSchema } from '../validation'
 import type { SignUpValues } from '../validation'
 import { tk } from '@/i18n/tk'
+import { captchaEnabled } from '@/lib/env'
 
 export function SignUpPage() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<TurnstileWidgetHandle>(null)
   const {
     register,
     handleSubmit,
@@ -27,15 +32,20 @@ export function SignUpPage() {
 
   const onSubmit = async (values: SignUpValues) => {
     setFormError(null)
+    if (captchaEnabled && !captchaToken) {
+      setFormError('auth:errors.captchaRequired')
+      return
+    }
     const pwned = await guardNewPassword(values.password)
     if (pwned.errorKey) {
       setFormError(pwned.errorKey)
       return
     }
-    const { errorKey } = await authService.signUp({
-      email: values.email,
-      password: values.password,
-    })
+    const { errorKey } = await authService.signUp(
+      { email: values.email, password: values.password },
+      captchaEnabled ? (captchaToken ?? undefined) : undefined,
+    )
+    if (captchaEnabled) captchaRef.current?.reset()
     if (errorKey) {
       setFormError(errorKey)
       return
@@ -84,6 +94,7 @@ export function SignUpPage() {
           }
           {...register('confirmPassword')}
         />
+        {captchaEnabled && <TurnstileWidget ref={captchaRef} onToken={setCaptchaToken} />}
         <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
           {t('auth:signUp.submit')}
         </Button>

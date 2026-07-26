@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   // supabase/functions is Deno (Deno.serve, npm: imports) — linted/typechecked by Deno, not this config.
-  { ignores: ['dist', 'playwright-report', 'test-results', 'coverage', 'supabase/functions'] },
+  { ignores: ['dist', 'playwright-report', 'playwright-report-captcha', 'test-results', 'coverage', 'supabase/functions'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -34,7 +34,9 @@ export default tseslint.config(
   {
     files: [
       'e2e/**/*.ts',
+      'e2e-captcha/**/*.ts',
       'playwright.config.ts',
+      'playwright.captcha.config.ts',
       'vite.config.ts',
       'security-tests/**/*.ts',
       'vitest.security.config.ts',

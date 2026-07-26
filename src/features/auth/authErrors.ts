@@ -18,6 +18,8 @@ export function authErrorKey(error: unknown): string {
       return 'auth:errors.emailNotConfirmed'
     case 'weak_password':
       return 'auth:errors.weakPassword'
+    case 'captcha_failed':
+      return 'auth:errors.captchaFailed'
     case 'same_password':
       return 'auth:errors.samePassword'
     case 'over_email_send_rate_limit':

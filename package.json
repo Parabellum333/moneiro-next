@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:security:auth-boundary": "vitest run --config vitest.security.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

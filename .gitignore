@@ -26,6 +26,7 @@ dist-ssr
 # Test / tooling artifacts
 coverage
 playwright-report
+playwright-report-captcha
 blob-report
 test-results
 playwright/.cache

@@ -30,3 +30,14 @@ export const isProduction = import.meta.env.PROD
  * unless deliberately set.
  */
 export const receiptScanEnabled = read('VITE_RECEIPT_SCAN_ENABLED') === 'true'
+
+/**
+ * Cloudflare Turnstile CAPTCHA (Security Gate 5S.3a — frontend preparation
+ * only). OFF unless explicitly 'true', so an unset/misconfigured value never
+ * changes existing Auth behavior. `turnstileSiteKey` is the PUBLIC site key
+ * only — never a secret — and is `null` when unset, which the CAPTCHA
+ * component treats as a fail-closed configuration error whenever the feature
+ * is enabled. See docs/security.md for the remote-activation plan (5S.3b).
+ */
+export const captchaEnabled = read('VITE_CAPTCHA_ENABLED') === 'true'
+export const turnstileSiteKey = read('VITE_TURNSTILE_SITE_KEY') || null

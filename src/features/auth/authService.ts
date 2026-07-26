@@ -30,30 +30,39 @@ async function run(op: () => Promise<{ error: unknown }>): Promise<AuthResult> {
 }
 
 export const authService = {
-  signUp({ email, password }: Credentials): Promise<AuthResult> {
+  signUp({ email, password }: Credentials, captchaToken?: string): Promise<AuthResult> {
     return run(() =>
       getSupabaseClient().auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: redirectTo('/auth/verify-email') },
+        options: { emailRedirectTo: redirectTo('/auth/verify-email'), captchaToken },
       }),
     )
   },
 
-  signIn({ email, password }: Credentials): Promise<AuthResult> {
+  signIn({ email, password }: Credentials, captchaToken?: string): Promise<AuthResult> {
     return run(() =>
-      getSupabaseClient().auth.signInWithPassword({ email, password }),
+      getSupabaseClient().auth.signInWithPassword({
+        email,
+        password,
+        options: { captchaToken },
+      }),
     )
   },
 
-  requestPasswordReset(email: string): Promise<AuthResult> {
+  requestPasswordReset(email: string, captchaToken?: string): Promise<AuthResult> {
     return run(() =>
       getSupabaseClient().auth.resetPasswordForEmail(email, {
         redirectTo: redirectTo('/auth/reset-password'),
+        captchaToken,
       }),
     )
   },
 
+  // `updateUser()` — used to finalize a password reset — has no `captchaToken`
+  // option in the installed @supabase/supabase-js API (confirmed against
+  // node_modules/@supabase/auth-js/dist/module/GoTrueClient.d.ts). CAPTCHA
+  // cannot be wired into this flow; see docs/security.md.
   updatePassword(password: string): Promise<AuthResult> {
     return run(() => getSupabaseClient().auth.updateUser({ password }))
   },

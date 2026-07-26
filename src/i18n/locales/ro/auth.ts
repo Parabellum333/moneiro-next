@@ -66,5 +66,10 @@ export default {
     linkExpired: 'Linkul nu mai este valid. Cere unul nou.',
     passwordPwned: 'Această parolă a apărut într-o breșă de date. Alege una diferită.',
     passwordCheckUnavailable: 'Nu am putut verifica parola. Încearcă din nou.',
+    captchaRequired: 'Te rugăm să completezi verificarea.',
+    captchaExpired: 'Verificarea a expirat. Te rugăm să o completezi din nou.',
+    captchaUnavailable: 'Nu am putut încărca verificarea. Încearcă din nou.',
+    captchaConfigError: 'Verificarea nu este disponibilă momentan. Încearcă mai târziu.',
+    captchaFailed: 'Verificarea a eșuat. Încearcă din nou.',
   },
 } as const

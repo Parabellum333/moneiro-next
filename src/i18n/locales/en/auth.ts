@@ -65,5 +65,10 @@ export default {
     linkExpired: 'This link is no longer valid. Request a new one.',
     passwordPwned: 'This password has appeared in a data breach. Choose a different one.',
     passwordCheckUnavailable: "We couldn't verify this password. Please try again.",
+    captchaRequired: 'Please complete the verification challenge.',
+    captchaExpired: 'The verification challenge expired. Please complete it again.',
+    captchaUnavailable: "We couldn't load the verification challenge. Please try again.",
+    captchaConfigError: "Verification isn't available right now. Please try again later.",
+    captchaFailed: 'Verification failed. Please try again.',
   },
 } as const

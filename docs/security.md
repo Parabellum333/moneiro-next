@@ -175,3 +175,61 @@ cannot reach.
 This document intentionally does not include any real token, secret, or
 connection string — see the suite's own inline comments for the exact
 mechanics.
+
+## Cloudflare Turnstile CAPTCHA — frontend prepared, NOT yet active (5S.3a)
+
+**Status: frontend-only preparation. CAPTCHA is not enabled on Supabase
+remote. No real site key or secret key is configured anywhere yet.**
+
+- **What exists now**: `src/features/auth/components/TurnstileWidget.tsx`
+  (direct Cloudflare script + explicit-render API, no wrapper library) is
+  wired into `SignInPage`, `SignUpPage`, and `ForgotPasswordPage` (the three
+  Auth flows the installed `@supabase/supabase-js` SDK confirms accept a
+  `captchaToken` option — verified against
+  `node_modules/@supabase/auth-js/dist/module/GoTrueClient.d.ts`, not assumed
+  from docs prose). `ResetPasswordPage` (`updateUser()`) has **no**
+  `captchaToken` parameter in the installed SDK at all, so CAPTCHA cannot be
+  wired into password-reset finalization — this is a real API constraint, not
+  an oversight.
+- **Feature-gated, off by default**: `VITE_CAPTCHA_ENABLED` must be exactly
+  `'true'` for any of this to activate; unset/anything else leaves every Auth
+  flow byte-for-byte identical to before this stage (verified by tests). When
+  enabled, a missing `VITE_TURNSTILE_SITE_KEY` fails closed — no form using
+  CAPTCHA can be submitted, ever, until a site key is configured.
+- **CAPTCHA is NOT active on Supabase remote.** Enabling `VITE_CAPTCHA_ENABLED`
+  in this app's own `.env.local` only makes the *frontend* render a widget and
+  attach a token to Auth calls — Supabase Auth itself still has to be told (in
+  its own dashboard/API settings) to require and verify that token. Until that
+  remote configuration happens (planned for **5S.3b**), Supabase simply
+  ignores the `captchaToken` field. **Do the reverse — enabling CAPTCHA on
+  Supabase remote before this frontend is deployed and configured with a real
+  site key — and every sign-in, sign-up, and password-reset request will be
+  rejected by Supabase, since no token would ever be attached.** Order matters:
+  frontend first (this stage), remote second (5S.3b), never the other way.
+- **Token handling**: the token lives only in the submitting page's React
+  state, for the duration of one submit attempt. It is never written to
+  `localStorage`, `sessionStorage`, a cookie, the URL, analytics, or any log —
+  enforced by dedicated tests (`TurnstileWidget.test.tsx`) that spy on
+  storage APIs and console output across a full solve → submit → reset
+  lifecycle. The widget is reset (a fresh token requested) after every Auth
+  attempt, since Turnstile tokens are single-use.
+- **Future CSP note**: when Content-Security-Policy is eventually configured
+  for this app (still DEFERRED — see the earlier "CSP, HSTS and clickjacking"
+  finding), it will need to allow, per
+  [Cloudflare's own Turnstile documentation](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/):
+  `https://challenges.cloudflare.com` in `script-src` and `frame-src` (the
+  widget itself renders inside an iframe from that origin), and
+  `https://challenges.cloudflare.com` in `connect-src` for the widget's own
+  verification calls. This is not configured yet, since no CSP exists yet at
+  all.
+
+**Not yet done, and explicitly out of scope for 5S.3a:**
+- No Cloudflare Turnstile widget has been created in any Cloudflare account.
+- No real site key or secret key exists anywhere in this project.
+- Supabase Auth's own "Bot and Abuse Protection" setting has not been touched.
+- Client-side CAPTCHA is a UX/abuse-reduction layer, not a substitute for
+  rate limiting or server-side abuse controls, neither of which this stage
+  adds.
+
+Security Gate 5S is **not** complete after this stage — 5S.3b (remote
+activation) and any remaining CAPTCHA/rate-limiting work follow separately.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -6,14 +6,19 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input } from '@/components/ui'
 import { AuthLayout } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
+import { TurnstileWidget } from '../components/TurnstileWidget'
+import type { TurnstileWidgetHandle } from '../components/TurnstileWidget'
 import { authService } from '../authService'
 import { signInSchema } from '../validation'
 import type { SignInValues } from '../validation'
 import { tk } from '@/i18n/tk'
+import { captchaEnabled } from '@/lib/env'
 
 export function SignInPage() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const [formError, setFormError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const captchaRef = useRef<TurnstileWidgetHandle>(null)
   const {
     register,
     handleSubmit,
@@ -25,7 +30,15 @@ export function SignInPage() {
 
   const onSubmit = async (values: SignInValues) => {
     setFormError(null)
-    const { errorKey } = await authService.signIn(values)
+    if (captchaEnabled && !captchaToken) {
+      setFormError('auth:errors.captchaRequired')
+      return
+    }
+    const { errorKey } = await authService.signIn(
+      values,
+      captchaEnabled ? (captchaToken ?? undefined) : undefined,
+    )
+    if (captchaEnabled) captchaRef.current?.reset()
     if (errorKey) setFormError(errorKey)
     // On success the auth listener flips status and the route guard redirects.
   }
@@ -71,6 +84,7 @@ export function SignInPage() {
             {t('auth:signIn.forgotLink')}
           </Link>
         </div>
+        {captchaEnabled && <TurnstileWidget ref={captchaRef} onToken={setCaptchaToken} />}
         <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
           {t('auth:signIn.submit')}
         </Button>
