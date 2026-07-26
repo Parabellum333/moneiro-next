@@ -353,3 +353,289 @@ the `moneiro-dev` remote Supabase project's Auth settings. Verified 2026-07-27.*
   settings (not yet reviewed as part of this stage) — production activation
   is explicitly out of scope until that audit and a separate go/no-go for
   production happen.
+
+## 5S.4a — Remote Auth baseline, manually verified
+
+**Status: the `moneiro-dev` remote Auth configuration is documented below as a
+baseline for 5S.4b. Every value in this section was manually observed by
+Andrei in the Supabase Dashboard on 2026-07-27, cross-checked against this
+repo's own code — it is NOT Management API evidence.** An earlier automated
+attempt at this audit (read-only `GET /v1/projects/{ref}/config/auth`) was
+abandoned because no CLI subcommand exposes a safe way to make that call
+without extracting the Management API access token by hand — a line this
+project does not cross. No screenshot, user email, user ID, CAPTCHA secret,
+API key, SMTP credential, or access token is reproduced here; every value
+below is either a boolean/enum toggle or a non-secret numeric setting.
+
+- **Project**: `moneiro-dev`, ref `ulfiviabgadeeusmyovx`, **Free plan**.
+- **Method**: manual Supabase Dashboard review by Andrei (Authentication
+  settings pages), read out loud/typed into the task, not fetched by this
+  agent through any API call. Nothing here should be cited later as "verified
+  via Management API" — it wasn't.
+
+### User signups and email/password (remote, sanitized)
+
+| Setting | Remote value |
+|---|---|
+| Allow new users to sign up | ON |
+| Allow manual linking | OFF |
+| Allow anonymous sign-ins | OFF |
+| Confirm email | ON |
+| Email provider | ON |
+| Secure email change | ON |
+| Secure password change (recent-login reauth) | OFF |
+| Require current password when updating password | ON |
+| Native leaked-password protection (HIBP) | **OFF** |
+| Minimum password length | **6** |
+| Password requirements | lowercase + uppercase + digits + symbols |
+| Email OTP length | 8 digits |
+| Email OTP expiration | 3600 seconds |
+
+**Providers**: only Email is ON. Phone, SAML, Web3, every listed OAuth
+provider (Apple/Azure/Bitbucket/Discord/Facebook/Figma/GitHub/GitLab/Google/
+Kakao/Keycloak/LinkedIn/Notion/Twitch/X-Twitter/Slack/Spotify/WorkOS/Zoom),
+custom OAuth/OIDC providers, the OAuth Server, and OAuth Apps are all OFF/0 —
+matches the app, which only ever calls `signInWithPassword`/`signUp` (see
+`src/features/auth/authService.ts`; no `signInWithOAuth` call exists anywhere
+in the codebase).
+
+### CAPTCHA (remote, sanitized)
+
+Enabled, provider Cloudflare Turnstile, secret **PRESENT** (value never
+inspected or recorded) — same project already exercised end-to-end in 5S.3c
+(manual real login/recovery, and automated rejection-path proof in
+`security-tests-remote/captchaRemoteBoundary.test.ts`). Nothing new to add
+here beyond what 5S.3c already documents.
+
+### Refresh tokens and sessions (remote, sanitized)
+
+| Setting | Remote value |
+|---|---|
+| Detect and revoke potentially compromised refresh tokens | ON |
+| Refresh token reuse interval | 10 seconds |
+| Single session per user | OFF (Free plan does not expose this control) |
+| Session time-box | 0 / never (Free plan does not expose this control) |
+| Inactivity timeout | 0 / never (Free plan does not expose this control) |
+| JWT expiry | **UNKNOWN** — not exposed on the Dashboard page Andrei had
+  available; not obtainable without the Management API access this stage
+  explicitly avoided. |
+
+### Rate limits (remote, sanitized) vs. this repo's local defaults
+
+| Limit | Remote (moneiro-dev) | Local (`supabase/config.toml`) |
+|---|---|---|
+| Emails | 2/hour, project-wide | `email_sent = 2` |
+| SMS | 30/hour | `sms_sent = 30` |
+| Token refresh | 150/5 min/IP (= 1800/hour) | `token_refresh = 150` |
+| Token verification | 30/5 min/IP (= 360/hour) | `token_verifications = 30` |
+| Anonymous sign-ins | 30/hour/IP | `anonymous_users = 30` |
+| Sign-up/sign-in | 30/5 min/IP (= 360/hour) | `sign_in_sign_ups = 30` |
+| Web3 sign-up/sign-in | 30/5 min/IP | `web3 = 30` |
+| IP address forwarding | OFF | n/a (local has no upstream proxy) |
+
+Every remote rate limit Andrei observed matches this repo's local
+`[auth.rate_limit]` defaults exactly — `moneiro-dev` has never been
+customized away from Supabase's platform defaults. The one limit that
+matters most in practice today is **emails: 2/hour**, since `moneiro-dev`
+has no custom SMTP configured (see below) — this is a real, already-known
+constraint on any manual testing session that signs up or resets more than
+two accounts per hour.
+
+### URL configuration (remote, sanitized) — port inventory, verified in code
+
+| Value | Remote |
+|---|---|
+| Site URL | `http://localhost:5199` |
+| Redirect URL | `http://localhost:5199/**` |
+| Redirect URL | `http://localhost:5173/**` |
+
+Zero external domains, zero external wildcards — both entries are
+`localhost`-only, appropriate for a dev-only project on the Free plan.
+
+**Where each port actually comes from, verified by reading the code, not
+assumed:**
+- **`5173`** is Vite's own unconfigured default port, and is the exact port
+  `.claude/launch.json` (this session's Browser-pane dev-server launcher)
+  pins: `npm run dev -- --port 5173 --strictPort`. `package.json`'s own
+  `"dev": "vite"` script has no `--port` flag, so a bare `npm run dev` also
+  lands on 5173 by Vite's own default. **This port is live, current, and
+  used today.**
+- **`5199`** does not appear anywhere in this repository's tracked
+  tooling — not in any Playwright config (`playwright.config.ts` → 4173,
+  `playwright.captcha.config.ts` → 4174, `playwright.captcha-local.config.ts`
+  → 4175, `playwright.dev-auth.config.ts` → 5183), not in `package.json`, not
+  in `.claude/launch.json`, not in `supabase/config.toml` (whose own local
+  `site_url` is `http://127.0.0.1:3000`, a fourth, also-unrelated value). A
+  repo-wide search for the literal string `5199` returns exactly one
+  unrelated hit (a numeric assertion in
+  `src/features/finance/savingsCalculations.test.ts`, a savings-balance test
+  value that has nothing to do with ports). **This makes `5199` look like a
+  stale/manual value with no corresponding tooling in the current
+  codebase** — candidate for removal or explanation in 5S.4b, not removed
+  here.
+- `authService.ts`'s `redirectTo()` builds every Auth redirect
+  (`/auth/verify-email`, `/auth/reset-password`) from
+  `window.location.origin` at request time — so whichever port the browser
+  actually happens to be on is what gets sent to Supabase, and that value
+  must already be present in the allow-list above (with wildcard
+  `/**`) or GoTrue rejects the redirect. The registered wildcards cover
+  5173 and 5199 but not 4173/4174/4175/5183 (the Playwright suites' ports)
+  — those suites never rely on a real emailed redirect link completing in a
+  real browser against `moneiro-dev` (5S.3b/dev-auth run against the LOCAL
+  stack, whose own `site_url`/`additional_redirect_urls` are patched
+  separately by `scripts/run-captcha-local-e2e.mjs`; nothing in this repo's
+  test suites sends a real link through `moneiro-dev` remote). PKCE
+  (`flowType: 'pkce'` in `src/lib/supabase/client.ts`) requires the redirect
+  actually used to match the allow-list and the `code_verifier` to still be
+  present in the same browser that started the flow — both already proven
+  working end-to-end in 5S.3c's manual verification.
+
+### SMTP (remote, sanitized)
+
+Custom SMTP: **OFF** — `moneiro-dev` uses Supabase's own default email
+provider, capped at the 2 emails/hour limit above. The app sends exactly two
+kinds of Supabase-triggered emails today, confirmed by reading the code:
+sign-up confirmation (`authService.signUp` →
+`emailRedirectTo: redirectTo('/auth/verify-email')`) and password recovery
+(`authService.requestPasswordReset` →
+`redirectTo: redirectTo('/auth/reset-password')`). There is no email-change
+flow in the app at all (no `updateUser({ email })` call anywhere in
+`src/features/settings` or `src/features/auth`), so "Secure email change: ON"
+is a forward-configured, currently-unexercised setting, not something any
+existing screen depends on.
+
+### MFA — Dashboard capability vs. actual Moneiro implementation
+
+**These are two entirely different things and must not be conflated:**
+
+- **Dashboard MFA capability (project-level, `moneiro-dev`)**: TOTP/App
+  Authenticator enrollment is **ENABLED** (max 10 factors/user), Phone/SMS
+  MFA is disabled (requires Pro), and "Limit duration of AAL1 sessions" is
+  ON — a user who *has* an enrolled MFA factor must verify it within 15
+  minutes of signing in. This is a *capability the project allows*, set at
+  the Supabase project level.
+- **Actual Moneiro implementation**: **NOT IMPLEMENTED.** A repo-wide search
+  for every MFA entry point in the installed `@supabase/supabase-js` SDK —
+  `auth.mfa.enroll`, `auth.mfa.challenge`, `auth.mfa.verify`,
+  `auth.mfa.unenroll`, `auth.mfa.listFactors`,
+  `auth.mfa.getAuthenticatorAssuranceLevel`, and any reference to `aal1`/
+  `aal2` — returns **zero matches** anywhere in `src/`. Moneiro has no
+  enrollment UI, no challenge/verify step in the sign-in flow, and no way for
+  a user to add or remove a factor. Because "Limit duration of AAL1
+  sessions" only affects a user who already has a factor enrolled, and no
+  Moneiro user can ever enroll one through the app today, this setting is
+  currently inert in practice — but it is real project configuration, not a
+  hypothetical, and becomes immediately relevant the day MFA UI is built.
+- **Password change vs. password recovery**: Moneiro has exactly one
+  password-change mechanism today — the emailed-link recovery flow
+  (`ForgotPasswordPage` → email → `ResetPasswordPage` →
+  `authService.updatePassword` → `auth.updateUser({ password })`, with no
+  `captchaToken` parameter, unchanged since 5S.3a/5S.3b/5S.3c). There is no
+  separate "change password while signed in" screen anywhere in
+  `src/features/settings`. Whether the remote's "Require current password
+  when updating password" toggle (no corresponding field found in this
+  repo's local `supabase/config.toml` schema — only `secure_password_change`
+  exists there, `= false` locally) interacts with the recovery-session-based
+  `updateUser()` call is unverified against a same-day API reference for
+  that exact field; it has not broken anything observed so far (5S.3c's
+  manual recovery-then-password-change was verified successful the same
+  day), but must be explicitly re-checked before any authenticated
+  change-password screen is ever built.
+
+### Client-side password rules vs. remote policy — a real, documented gap
+
+`src/features/auth/validation.ts`'s `newPassword` schema enforces only
+`min(8)`/`max(72)` — no uppercase/lowercase/digit/symbol check, and no
+client-side message describes those requirements. `src/i18n/locales/{en,ro}/
+auth.ts`'s `errors.weakPassword` ("This password is too weak." /
+"Parola este prea slabă.") is generic and does not name the actual remote
+requirement (lowercase + uppercase + digits + symbols). This means: today, a
+password that is 8+ characters but, say, all-lowercase passes client
+validation, gets submitted, and is rejected by GoTrue server-side as
+`weak_password` — the user only learns the real reason from a generic
+message, never proactively. The client's 8-character minimum is *stricter*
+than the remote's minimum of 6, so no password client-approved-but-below-
+remote-minimum can occur today — the only real user-facing gap is
+complexity, not length.
+
+### Classification for 5S.4b
+
+**IMMEDIATE 5S.4b CANDIDATES** (safe, scoped, no beta/production blockers):
+- Raise remote `minimum_password_length` from 6 to 8, matching the client's
+  existing rule (removes the theoretical gap where a direct API call could
+  set a 6–7 character password the UI would never allow).
+- Align client-side password validation and the `weakPassword` message
+  (EN+RO) with the remote's actual complexity requirement
+  (lowercase+uppercase+digit+symbol), so the failure is caught and explained
+  before submit, not after a round-trip.
+- Investigate and resolve the `5199` vs `5173` Site URL/redirect
+  discrepancy — confirm with Andrei whether `5199` is a stale manual value
+  to remove, or a real workflow this document is missing, then update the
+  Dashboard allow-list to match only real, currently-used ports.
+- Re-verify "Require current password when updating password" against
+  current Supabase Auth API docs before any authenticated change-password
+  screen is built (not urgent today — no such screen exists).
+
+**DEFERRED BEFORE CLOSED BETA:**
+- Custom SMTP and a real sending domain (removes the 2 emails/hour ceiling
+  and improves deliverability/trust).
+- The real beta domain and its exact (non-localhost) redirect URLs.
+- Removing every `localhost` redirect entry once a real beta/production
+  Supabase project exists — `moneiro-dev` itself can keep them, since it is
+  dev-only by design.
+- A full TOTP MFA user-facing implementation, if and when approved as a
+  product requirement (enroll/challenge/verify/unenroll UI — none exists
+  today).
+- MFA on every external administrative account this project depends on
+  (Supabase organization, Cloudflare, the Git/code hosting provider) — see
+  below, none of these are verifiable through Auth configuration.
+- Re-evaluating a Supabase Pro upgrade for native HIBP leaked-password
+  protection and session controls (time-box/inactivity/single-session),
+  none of which Free exposes.
+
+**KNOWN/ACCEPTED FOR DEVELOPMENT** (not a defect, not something to "fix" on
+`moneiro-dev` right now):
+- Default Supabase SMTP, 2 emails/hour — acceptable for a dev-only project
+  with a handful of manual testers.
+- Native leaked-password protection OFF (Free-plan limitation) — compensated
+  client-side by the HIBP range-API check documented in F-03 above; that
+  compensating control's own documented limitations still apply unchanged.
+- Session time-box / inactivity timeout / single-session-per-user all
+  unavailable on Free — accepted for now, revisit with any Pro upgrade
+  decision.
+- JWT expiry is UNKNOWN for `moneiro-dev` — not a claim that it's wrong, just
+  that it was not observable through the Dashboard page available for this
+  audit, and the Management API path to read it was deliberately not taken.
+- `localhost` redirect URLs on `moneiro-dev` are correct and expected for a
+  dev-only project — not a finding, not something to remove here.
+
+### External administrative MFA — MANUAL, not verifiable through Auth config
+
+None of the following can be checked through Supabase Auth settings and were
+**not assumed to be enabled**:
+- MFA on the Supabase account/organization that owns `moneiro-dev` —
+  **MANUAL**: verify in the Supabase Dashboard under
+  Organization/Account → Security settings.
+- MFA on the Cloudflare account backing the Turnstile widget — **MANUAL**:
+  verify at the Cloudflare dashboard, My Profile → Authentication.
+- MFA on the Git/code-hosting provider account for this repository —
+  **MANUAL**: verify in that provider's own account security settings.
+
+### UNKNOWN / MANUAL fields, summarized
+
+- JWT expiry (remote) — **UNKNOWN**, not exposed by the Dashboard page
+  available; Management API access was deliberately not used to obtain it.
+- Whether "Require current password when updating password" affects a
+  recovery-session `updateUser()` call — **UNKNOWN**, not cross-checked
+  against a same-day authoritative API reference for that specific toggle.
+- Supabase org/account MFA, Cloudflare account MFA, Git/code-hosting account
+  MFA — all **MANUAL**, external to this project's configuration entirely.
+
+**Method note, stated plainly for anyone reading this later**: every value
+above came from Andrei manually reading the Supabase Dashboard on
+2026-07-27 and relaying it into this audit — it is not, and must never be
+cited as, output from an automated Management API call. The automated
+read-only path (5S.4a's first attempt) remains blocked for the same reason
+documented then: no CLI subcommand exposes a safe way to read remote Auth
+config without manually extracting the Management API access token, which
+this project's process does not do.
