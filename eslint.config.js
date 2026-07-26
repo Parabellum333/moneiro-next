@@ -32,7 +32,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['e2e/**/*.ts', 'playwright.config.ts', 'vite.config.ts'],
+    files: [
+      'e2e/**/*.ts',
+      'playwright.config.ts',
+      'vite.config.ts',
+      'security-tests/**/*.ts',
+      'vitest.security.config.ts',
+    ],
     languageOptions: {
       globals: globals.node,
     },

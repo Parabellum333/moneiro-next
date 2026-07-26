@@ -106,3 +106,72 @@ is NOT a fix, and the advisory is expected to keep appearing in `npm audit`.**
 3. if a patch is released for the 7.x branch (a `7.18.x`/`7.19+` release
    that resolves GHSA-qwww-vcr4-c8h2 without requiring the 8.x jump);
 4. whenever React, Vite, or React Router itself is next modernized.
+
+## JWT and cross-user isolation — verified at the HTTP layer (5S.2)
+
+Earlier security review work (Security Gate 5S.0) flagged that JWT
+signature/expiry/claims handling could not be exercised from the pgTAP suite
+and was therefore UNKNOWN. **That gap is closed** by
+`security-tests/authBoundary.test.ts`, run via:
+
+```bash
+npm run test:security:auth-boundary
+```
+
+### Why this exists alongside pgTAP
+
+pgTAP (`supabase/tests/*.test.sql`, run via `npx supabase test db`) proves RLS
+*policy logic* is correct — but it does so by calling
+`set_config('request.jwt.claims', ...)` directly inside a Postgres session,
+which **simulates an already-verified claims object**. It never sends a real
+HTTP request, never touches GoTrue or PostgREST, and can't prove anything
+about JWT signature verification, expiry enforcement, or malformed-token
+handling — those all happen in Auth/PostgREST, one layer above Postgres.
+
+`authBoundary.test.ts` closes exactly that gap: every assertion is a real
+`fetch()` against the local Supabase REST API (`http://127.0.0.1:54321` by
+default), carrying either a real session token (obtained through the actual
+Auth sign-up/sign-in flow) or a deliberately-forged token, so what's actually
+being verified is GoTrue/PostgREST's own JWT handling — the layer pgTAP
+cannot reach.
+
+### What it proves (all currently passing)
+
+- A valid session token can read only its own `profiles` row.
+- User A and User B, two real ephemeral accounts created through the real
+  Auth flow, are fully isolated: A cannot read or write B's `profiles` row
+  and vice versa — verified by reading the row back after a write attempt,
+  not just trusting an empty response array.
+- Anonymous requests (no user session, just the publishable key) are refused
+  both on a direct table read and on the `ensure_personal_setup` RPC.
+- A structurally valid JWT signed with the wrong key is rejected (401) on
+  both REST and RPC.
+- A JWT correctly signed with the real local secret but with an `exp` in the
+  past is rejected (401) on both REST and RPC.
+- Arbitrary non-JWT text, a token missing a segment, and a token with an
+  invalid base64/JSON payload segment are all rejected (401).
+- A correctly-signed token missing `sub` never grants access to any user's
+  data (PostgREST accepts the request; the RLS-driven query returns zero
+  rows; the RPC raises `not authenticated`, surfaced as 400/`P0001`).
+- A correctly-signed token missing `role` falls back to the anon Postgres
+  role and is rejected (401/`42501`) exactly like a real anonymous request.
+
+### Safety rules this suite enforces on itself
+
+- It refuses to run at all unless the Supabase URL's host is `localhost`,
+  `127.0.0.1`, or `::1` — checked before any request is made, and covered by
+  its own dedicated test.
+- The local API URL, anon key, service-role key, and JWT secret are obtained
+  exclusively through `supabase status -o json` at runtime and held only in
+  the test process's memory — never written to a file, never logged, never
+  hardcoded. Negative-case tokens are signed with that same local-only secret
+  using Node's built-in `crypto` (no new dependency, no app-facing JWT
+  verifier — this signing code only ever runs inside this local test file).
+- It runs under its own Vitest config (`vitest.security.config.ts`), never as
+  part of `npm run test`, so the normal unit suite stays fully offline.
+- Two ephemeral users are created per run with unique emails and are
+  best-effort deleted via the admin API in `afterAll`.
+
+This document intentionally does not include any real token, secret, or
+connection string — see the suite's own inline comments for the exact
+mechanics.

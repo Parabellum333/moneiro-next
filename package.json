@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:security:auth-boundary": "vitest run --config vitest.security.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
