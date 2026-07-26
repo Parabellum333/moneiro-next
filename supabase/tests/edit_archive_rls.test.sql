@@ -11,7 +11,7 @@
 --   * nothing is ever hard-deleted (no DELETE grant exists).
 
 begin;
-select plan(20);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a@example.test'),
@@ -126,9 +126,31 @@ select throws_ok(
   '23514', null,
   'a whitespace-only category name is refused');
 
+-- Categorize the existing transaction with the custom category first, so
+-- archiving it can be proven not to touch transactions that already use it.
+update public.transactions set category_id = (select id from public.categories where name = 'Hobby')
+  where merchant = 'Shop';
+
 select lives_ok(
   $$ update public.categories set is_archived = true where name = 'Hobby' $$,
   'A can archive their own custom category');
+
+-- Archiving is a soft-archive only: historical transactions keep their
+-- category exactly as it was (the FK is never nulled, nothing cascades).
+select is(
+  (select c.name from public.transactions t join public.categories c on c.id = t.category_id
+   where t.merchant = 'Shop'),
+  'Hobby', 'a historical transaction keeps its category after the category is archived');
+
+-- The (household, lower(btrim(name))) unique index covers archived rows too
+-- (categories_household_custom_name_uk), so an archived custom name stays
+-- reserved — a household cannot create a second category with that name,
+-- which is what lets a later restore never collide.
+select throws_ok(
+  $$ insert into public.categories (household_id, name, kind, is_default)
+     select public.ensure_personal_setup(), 'Hobby', 'expense', false $$,
+  '23505', null,
+  'an archived custom category''s name stays reserved and cannot be reused');
 
 select throws_ok(
   $$ update public.categories set is_archived = true where key = 'groceries' $$,

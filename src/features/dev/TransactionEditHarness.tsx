@@ -33,6 +33,13 @@ const TRANSACTIONS: TransactionView[] = [
     merchant: null, description: 'Către numerar', occurred_at: '2026-07-19',
     base_amount: '100.0000', is_archived: false,
   },
+  {
+    id: 'txn-adjustment', type: 'adjustment', status: 'cleared', source: 'manual',
+    account_id: 'acc-ron', category_id: null, amount: '-15.0000', currency: 'RON',
+    to_account_id: null, to_amount: null, to_currency: null,
+    merchant: null, description: 'Corecție comision bancar', occurred_at: '2026-07-18',
+    base_amount: '-15.0000', is_archived: false,
+  },
 ]
 
 export function TransactionEditHarness() {

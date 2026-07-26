@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
-import { Alert, Button, Input, Modal, Select } from '@/components/ui'
+import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
@@ -63,6 +63,7 @@ interface Props {
  */
 export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues, txn = null }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { toast } = useToast()
   const createTransfer = useCreateTransfer()
   const updateTransferMutation = useUpdateTransfer()
   const editing = txn != null
@@ -141,6 +142,9 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
         setFailure(errorKeyFor(e))
         return
       }
+      // Feedback after a successful edit only (F-05); fired exactly once, only
+      // on this success path — never on failure, never twice.
+      toast({ message: t('money:txn.saved'), tone: 'positive' })
       reset()
       onClose()
       return

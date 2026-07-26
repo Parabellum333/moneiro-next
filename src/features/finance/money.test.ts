@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   formatMoney,
   fromMinorUnits,
+  isNonZeroAmount,
   isPositiveAmount,
   normalizeAmountInput,
   positiveAmountSchema,
+  signedNonZeroAmountSchema,
   sumAmounts,
   toMinorUnits,
 } from './money'
@@ -36,6 +38,24 @@ describe('money helpers', () => {
   it('zod schema rejects invalid and accepts valid amounts', () => {
     expect(positiveAmountSchema.safeParse('12,50').success).toBe(true)
     expect(positiveAmountSchema.safeParse('0').success).toBe(false)
+  })
+
+  it('validates signed nonzero decimal amounts (adjustments only)', () => {
+    expect(isNonZeroAmount('-15')).toBe(true)
+    expect(isNonZeroAmount('15')).toBe(true)
+    expect(isNonZeroAmount('-0.01')).toBe(true)
+    expect(isNonZeroAmount('-1234.5678')).toBe(true)
+    expect(isNonZeroAmount('0')).toBe(false)
+    expect(isNonZeroAmount('0.00')).toBe(false)
+    expect(isNonZeroAmount('-0')).toBe(false)
+    expect(isNonZeroAmount('abc')).toBe(false)
+    expect(isNonZeroAmount('-1.234567')).toBe(false) // > 4 decimals
+  })
+
+  it('signed schema accepts a negative correction and rejects zero', () => {
+    expect(signedNonZeroAmountSchema.safeParse('-22,50').success).toBe(true)
+    expect(signedNonZeroAmountSchema.safeParse('-22.50').data).toBe('-22.50')
+    expect(signedNonZeroAmountSchema.safeParse('0').success).toBe(false)
   })
 
   it('round-trips through integer minor units exactly (BigInt, no float)', () => {

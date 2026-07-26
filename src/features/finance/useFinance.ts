@@ -32,10 +32,12 @@ import {
   createIncomeOrExpense,
   createTransfer,
   listTransactions,
+  updateAdjustment,
   updateIncomeOrExpense,
   updateTransfer,
 } from './transactionsService'
 import type {
+  AdjustmentEdit,
   IncomeExpenseEdit,
   IncomeExpenseInput,
   TransferEdit,
@@ -260,6 +262,16 @@ export function useUpdateTransfer() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: TransferEdit }) => updateTransfer(id, input),
+    onSuccess: invalidate,
+  })
+}
+
+/** Edits an adjustment — amount/date/reason only; type, category and currency
+ *  never move (F-01). */
+export function useUpdateAdjustment() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AdjustmentEdit }) => updateAdjustment(id, input),
     onSuccess: invalidate,
   })
 }

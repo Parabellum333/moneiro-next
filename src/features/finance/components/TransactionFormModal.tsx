@@ -3,14 +3,14 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
-import { Alert, Button, Input, Modal, Select } from '@/components/ui'
+import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import { useProfile } from '@/features/profile/useProfile'
-import { positiveAmountSchema } from '../money'
+import { positiveAmountSchema, signedNonZeroAmountSchema } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
-import { useCreateIncomeExpense, useUpdateIncomeExpense } from '../useFinance'
+import { useCreateIncomeExpense, useUpdateAdjustment, useUpdateIncomeExpense } from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
 
 const schema = z.object({
@@ -21,6 +21,11 @@ const schema = z.object({
   description: z.string().trim().max(500),
   occurredAt: z.string().min(1),
 })
+// An adjustment has no income/expense shape: the amount may be negative (it
+// corrects a balance up or down), and there is no account/category to pick —
+// those two fields stay in the shape only so the same form state/schema can
+// be reused; they are never rendered or sent for an adjustment (F-01).
+const adjustmentSchema = schema.extend({ amount: signedNonZeroAmountSchema })
 type FormValues = z.input<typeof schema>
 
 function today(): string {
@@ -47,17 +52,23 @@ interface Props {
  */
 export function TransactionFormModal({ open, onClose, accounts, categories, txn = null }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { toast } = useToast()
   const createTxn = useCreateIncomeExpense()
   const updateTxn = useUpdateIncomeExpense()
+  const updateAdjustmentTxn = useUpdateAdjustment()
   const profile = useProfile()
   const baseCurrency = profile.data?.base_currency ?? null
   const editing = txn != null
+  // An adjustment is never created here (only via the reconciliation "add
+  // adjustment" flow) — this only ever applies while editing one (F-01).
+  const isAdjustment = editing && txn.type === 'adjustment'
   const [kind, setKind] = useState<'income' | 'expense'>(
     txn?.type === 'income' ? 'income' : 'expense',
   )
   const [fxChoice, setFxChoice] = useState<FxRateChoice | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
+  const activeSchema = isAdjustment ? adjustmentSchema : schema
   const {
     register,
     handleSubmit,
@@ -65,7 +76,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(activeSchema),
     // `values` (not `defaultValues`) so opening the modal on another row
     // re-seeds every field from the real transaction.
     values: {
@@ -108,56 +119,75 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
 
   const onSubmit = handleSubmit(async (values) => {
     setFailure(null)
-    const parsed = schema.parse(values)
-    const account = accounts.find((a) => a.id === parsed.accountId)
-    if (!account) return
+    const parsed = activeSchema.parse(values)
 
     try {
-      if (editing) {
-        await updateTxn.mutateAsync({
+      if (isAdjustment) {
+        // Amount, date and reason only — type, category, account and currency
+        // are never sent, so they cannot move (F-01).
+        await updateAdjustmentTxn.mutateAsync({
           id: txn.id,
           input: {
+            amount: parsed.amount,
+            occurredAt: parsed.occurredAt,
+            description: parsed.description || null,
+          },
+        })
+      } else {
+        const account = accounts.find((a) => a.id === parsed.accountId)
+        if (!account) return
+
+        if (editing) {
+          await updateTxn.mutateAsync({
+            id: txn.id,
+            input: {
+              type: kind,
+              accountId: account.id,
+              amount: parsed.amount,
+              categoryId: parsed.categoryId || null,
+              merchant: parsed.merchant || null,
+              description: parsed.description || null,
+              occurredAt: parsed.occurredAt,
+            },
+          })
+        } else {
+          // Record WHERE the base-conversion rate came from, when the user chose one.
+          const isProvider =
+            fxChoice?.origin === 'NBM' || fxChoice?.origin === 'ECB' || fxChoice?.origin === 'FRANKFURTER_BLEND'
+          const provenance =
+            foreignCurrency && fxChoice
+              ? {
+                  fxRateId: isProvider ? (fxChoice.fxRateId ?? null) : null,
+                  exchangeRate: fxChoice.rate,
+                  exchangeRateOrigin: fxChoice.origin,
+                  exchangeRateDate: (isProvider ? fxChoice.effectiveDate : undefined) ?? parsed.occurredAt,
+                  exchangeRateProvider: isProvider ? (fxChoice.provider ?? null) : null,
+                }
+              : {}
+
+          await createTxn.mutateAsync({
             type: kind,
             accountId: account.id,
+            currency: account.currency,
             amount: parsed.amount,
             categoryId: parsed.categoryId || null,
             merchant: parsed.merchant || null,
             description: parsed.description || null,
             occurredAt: parsed.occurredAt,
-          },
-        })
-      } else {
-        // Record WHERE the base-conversion rate came from, when the user chose one.
-        const isProvider =
-          fxChoice?.origin === 'NBM' || fxChoice?.origin === 'ECB' || fxChoice?.origin === 'FRANKFURTER_BLEND'
-        const provenance =
-          foreignCurrency && fxChoice
-            ? {
-                fxRateId: isProvider ? (fxChoice.fxRateId ?? null) : null,
-                exchangeRate: fxChoice.rate,
-                exchangeRateOrigin: fxChoice.origin,
-                exchangeRateDate: (isProvider ? fxChoice.effectiveDate : undefined) ?? parsed.occurredAt,
-                exchangeRateProvider: isProvider ? (fxChoice.provider ?? null) : null,
-              }
-            : {}
-
-        await createTxn.mutateAsync({
-          type: kind,
-          accountId: account.id,
-          currency: account.currency,
-          amount: parsed.amount,
-          categoryId: parsed.categoryId || null,
-          merchant: parsed.merchant || null,
-          description: parsed.description || null,
-          occurredAt: parsed.occurredAt,
-          status: 'cleared',
-          ...provenance,
-        })
+            status: 'cleared',
+            ...provenance,
+          })
+        }
       }
     } catch (e) {
       // The database explains refusals (reconciled, owned by a receipt…).
       setFailure(errorKeyFor(e))
       return
+    }
+    // Feedback after a successful edit only — a create closes silently, as
+    // before (F-05). Fired exactly once, only on this success path.
+    if (editing) {
+      toast({ message: t('money:txn.saved'), tone: 'positive' })
     }
     reset()
     setFxChoice(null)
@@ -165,13 +195,23 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
   })
 
   const disabled = accounts.length === 0
-  const pending = isSubmitting || createTxn.isPending || updateTxn.isPending
+  const pending =
+    isSubmitting || createTxn.isPending || updateTxn.isPending || updateAdjustmentTxn.isPending
+  const adjustmentAccount = isAdjustment ? accounts.find((a) => a.id === txn.account_id) : undefined
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? t('money:txn.editTitle') : kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
+      title={
+        isAdjustment
+          ? t('money:txn.editAdjustment')
+          : editing
+            ? t('money:txn.editTitle')
+            : kind === 'income'
+              ? t('money:txn.income')
+              : t('money:txn.expense')
+      }
       closeLabel={t('common:close')}
       footer={
         <>
@@ -189,31 +229,35 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {failure && <Alert tone="danger">{tk(t, failure)}</Alert>}
-          {!failure && (createTxn.isError || updateTxn.isError) && <Alert tone="danger">{t('common:saveError')}</Alert>}
+          {!failure && (createTxn.isError || updateTxn.isError || updateAdjustmentTxn.isError) && (
+            <Alert tone="danger">{t('common:saveError')}</Alert>
+          )}
 
-          <div
-            role="tablist"
-            aria-label={t('money:txn.status')}
-            className="inline-flex gap-1 rounded-lg bg-surface-muted p-1"
-          >
-            {(['expense', 'income'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={kind === k}
-                onClick={() => setKind(k)}
-                className={
-                  'min-h-touch flex-1 rounded-md px-4 text-sm font-medium transition-colors ' +
-                  (kind === k
-                    ? 'bg-surface text-ink shadow-card'
-                    : 'text-ink-muted hover:text-ink')
-                }
-              >
-                {t(`money:txn.${k}`)}
-              </button>
-            ))}
-          </div>
+          {!isAdjustment && (
+            <div
+              role="tablist"
+              aria-label={t('money:txn.status')}
+              className="inline-flex gap-1 rounded-lg bg-surface-muted p-1"
+            >
+              {(['expense', 'income'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={kind === k}
+                  onClick={() => setKind(k)}
+                  className={
+                    'min-h-touch flex-1 rounded-md px-4 text-sm font-medium transition-colors ' +
+                    (kind === k
+                      ? 'bg-surface text-ink shadow-card'
+                      : 'text-ink-muted hover:text-ink')
+                  }
+                >
+                  {t(`money:txn.${k}`)}
+                </button>
+              ))}
+            </div>
+          )}
 
           <Input
             label={t('money:txn.amount')}
@@ -222,23 +266,36 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
             error={errors.amount ? tk(t, errors.amount.message ?? '') : undefined}
             {...register('amount')}
           />
-          <Select
-            label={t('money:txn.account')}
-            options={accountOptions}
-            error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined}
-            {...register('accountId')}
-          />
-          {editing && (
-            <p className="text-xs text-ink-subtle">
-              {t('money:txn.sameCurrencyOnly', { currency: txn.currency })}
-            </p>
+          {isAdjustment ? (
+            // The account (and its currency) never move on an adjustment edit —
+            // shown for context only, not as an editable control (F-01).
+            <div>
+              <p className="text-sm font-medium text-ink">{t('money:txn.adjustmentAccountLabel')}</p>
+              <p className="text-sm text-ink-muted">
+                {adjustmentAccount ? `${adjustmentAccount.name} · ${adjustmentAccount.currency}` : txn.currency}
+              </p>
+            </div>
+          ) : (
+            <>
+              <Select
+                label={t('money:txn.account')}
+                options={accountOptions}
+                error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined}
+                {...register('accountId')}
+              />
+              {editing && (
+                <p className="text-xs text-ink-subtle">
+                  {t('money:txn.sameCurrencyOnly', { currency: txn.currency })}
+                </p>
+              )}
+              <Select
+                label={t('money:txn.category')}
+                options={categoryOptions}
+                {...register('categoryId')}
+              />
+              <Input label={t('money:txn.merchant')} {...register('merchant')} />
+            </>
           )}
-          <Select
-            label={t('money:txn.category')}
-            options={categoryOptions}
-            {...register('categoryId')}
-          />
-          <Input label={t('money:txn.merchant')} {...register('merchant')} />
           <Input label={t('money:txn.description')} {...register('description')} />
           <Input
             label={t('money:txn.date')}

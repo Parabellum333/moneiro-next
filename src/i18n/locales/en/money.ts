@@ -165,6 +165,8 @@ export default {
     edit: 'Edit',
     editTitle: 'Edit transaction',
     editTransfer: 'Edit transfer',
+    editAdjustment: 'Edit adjustment',
+    adjustmentAccountLabel: "This adjustment's account",
     saved: 'Transaction updated.',
     archive: 'Archive',
     archiveTitle: 'Archive this transaction?',

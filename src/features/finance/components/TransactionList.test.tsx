@@ -50,6 +50,7 @@ vi.mock('../useFinance', async () => {
     // The edit modals are the real components, so their hooks must exist too.
     useCreateIncomeExpense: inert,
     useUpdateIncomeExpense: inert,
+    useUpdateAdjustment: inert,
     useCreateTransfer: inert,
     useUpdateTransfer: inert,
   }

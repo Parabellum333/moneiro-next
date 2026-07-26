@@ -230,6 +230,35 @@ export async function updateTransfer(id: string, input: TransferEdit): Promise<v
   if (error) throw error
 }
 
+/**
+ * Edits an adjustment in place. An adjustment has no income/expense/transfer
+ * shape: `type` is never sent (it stays `'adjustment'`), and `category_id` and
+ * `currency` are never sent either — `transactions_category_shape` requires a
+ * null category for this type, and the account/currency pairing that created
+ * the correction must not move. Only the amount (which may be negative — the
+ * DB's `transactions_amount_sign` check exempts adjustments), the date and the
+ * reason (`description`) are editable.
+ */
+export interface AdjustmentEdit {
+  amount: string
+  occurredAt: string
+  description: string | null
+}
+
+export async function updateAdjustment(id: string, input: AdjustmentEdit): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('transactions')
+    .update(
+      asUpdate({
+        amount: input.amount,
+        occurred_at: input.occurredAt,
+        description: input.description,
+      }),
+    )
+    .eq('id', id)
+  if (error) throw error
+}
+
 /** Soft archive — the row is kept for audit and history; nothing is deleted.
  *  The database refuses it for a reconciled transaction or one owned by a
  *  receipt / debt payment / interest event / paid bill. */

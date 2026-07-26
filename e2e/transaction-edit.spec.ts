@@ -81,6 +81,21 @@ for (const lang of ['ro', 'en'] as const) {
     await expect(page.getByRole('dialog')).toBeVisible()
     const selects = page.getByRole('dialog').locator('select')
     expect(await selects.count()).toBeGreaterThanOrEqual(2)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    // An adjustment opens its own reduced form (F-01): the stored negative
+    // amount is preserved exactly, and there is no income/expense toggle, no
+    // category and no merchant field to misclassify it through.
+    await page.getByTestId('txn-edit-txn-adjustment').click()
+    const adjDialog = page.getByRole('dialog')
+    await expect(adjDialog).toBeVisible()
+    await expect(adjDialog.locator('input').first()).toHaveValue('-15.0000')
+    expect(await adjDialog.getByRole('tablist').count()).toBe(0)
+    expect(await adjDialog.locator('select').count()).toBe(0)
+    expect(await adjDialog.innerText()).not.toMatch(RAW_KEY)
+    await page.keyboard.press('Escape')
+    await expect(adjDialog).toBeHidden()
   })
 }
 

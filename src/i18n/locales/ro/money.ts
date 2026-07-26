@@ -165,6 +165,8 @@ export default {
     edit: 'Modifică',
     editTitle: 'Modifică tranzacția',
     editTransfer: 'Modifică transferul',
+    editAdjustment: 'Modifică ajustarea',
+    adjustmentAccountLabel: 'Contul acestei ajustări',
     saved: 'Tranzacție actualizată.',
     archive: 'Arhivează',
     archiveTitle: 'Arhivezi această tranzacție?',

@@ -29,6 +29,24 @@ export const positiveAmountSchema = z
   .transform(normalizeAmountInput)
   .refine(isPositiveAmount, 'money:validation.amountInvalid')
 
+// Same shape as AMOUNT_RE, with an optional leading sign.
+const SIGNED_AMOUNT_RE = /^-?\d{1,15}(\.\d{1,4})?$/
+
+/** True for a signed decimal string that is not zero (an adjustment corrects
+ *  a balance up or down; a zero correction is not a correction). */
+export function isNonZeroAmount(value: string): boolean {
+  const v = value.trim()
+  if (!SIGNED_AMOUNT_RE.test(v)) return false
+  return /[1-9]/.test(v)
+}
+
+/** Zod schema for a required, signed, nonzero money amount — an adjustment's
+ *  amount may be negative, unlike every other transaction type. */
+export const signedNonZeroAmountSchema = z
+  .string()
+  .transform(normalizeAmountInput)
+  .refine(isNonZeroAmount, 'money:validation.amountInvalid')
+
 const SCALE = 4n
 const SCALE_FACTOR = 10n ** SCALE
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderWithProviders } from '@/test/render'
 
 // t returns its key so assertions are language-independent.
 vi.mock('react-i18next', () => ({
@@ -20,10 +21,16 @@ const updateTxn = {
   isPending: false,
   isError: false,
 }
+const updateAdjustmentTxn = {
+  mutateAsync: vi.fn<WriteFn>(async () => {}),
+  isPending: false,
+  isError: false,
+}
 
 vi.mock('../useFinance', () => ({
   useCreateIncomeExpense: () => createTxn,
   useUpdateIncomeExpense: () => updateTxn,
+  useUpdateAdjustment: () => updateAdjustmentTxn,
 }))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => ({ data: { base_currency: 'RON' } }),
@@ -88,6 +95,15 @@ const categories: CategoryView[] = [
     is_essential: false,
     is_archived: false,
   },
+  {
+    id: 'c-archived-hobby',
+    key: null,
+    name: 'Hobby',
+    kind: 'expense',
+    is_default: false,
+    is_essential: false,
+    is_archived: true,
+  },
 ]
 
 const expense: TransactionView = {
@@ -109,9 +125,37 @@ const expense: TransactionView = {
   is_archived: false,
 }
 
+// A historical transaction categorized with what is now an archived category
+// (F-02): archiving never touches the transactions that already used it.
+const expenseWithArchivedCategory: TransactionView = {
+  ...expense,
+  id: 't-2',
+  category_id: 'c-archived-hobby',
+}
+
+// A reconciliation adjustment — negative amount, no category (F-01).
+const adjustment: TransactionView = {
+  id: 't-adj-1',
+  type: 'adjustment',
+  status: 'cleared',
+  source: 'manual',
+  account_id: 'a1',
+  category_id: null,
+  amount: '-15.0000',
+  currency: 'RON',
+  to_account_id: null,
+  to_amount: null,
+  to_currency: null,
+  merchant: null,
+  description: 'Bank fee correction',
+  occurred_at: '2026-05-10',
+  base_amount: '-15.0000',
+  is_archived: false,
+}
+
 function renderModal(txn: TransactionView | null = null) {
   const onClose = vi.fn()
-  render(
+  renderWithProviders(
     <TransactionFormModal
       open
       onClose={onClose}
@@ -138,6 +182,36 @@ beforeEach(() => {
   updateTxn.mutateAsync = vi.fn<WriteFn>(async () => {})
   updateTxn.isPending = false
   updateTxn.isError = false
+  updateAdjustmentTxn.mutateAsync = vi.fn<WriteFn>(async () => {})
+  updateAdjustmentTxn.isPending = false
+  updateAdjustmentTxn.isError = false
+})
+
+describe('TransactionFormModal — archived custom category (F-02)', () => {
+  it('still offers an archived category on the historical transaction that already uses it', () => {
+    renderModal(expenseWithArchivedCategory)
+    expect(categoryField()).toHaveValue('c-archived-hobby')
+    const labels = within(categoryField())
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(labels).toContain('Hobby')
+  })
+
+  it('never offers an archived category on a transaction that does not already use it', () => {
+    renderModal(expense) // uses 'c-custom', not the archived category
+    const labels = within(categoryField())
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(labels).not.toContain('Hobby')
+  })
+
+  it('never offers an archived category when creating a new transaction', () => {
+    renderModal(null)
+    const labels = within(categoryField())
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(labels).not.toContain('Hobby')
+  })
 })
 
 describe('TransactionFormModal — edit mode (F-01)', () => {
@@ -199,6 +273,17 @@ describe('TransactionFormModal — edit mode (F-01)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 
+  it('shows feedback after a successful edit, exactly once (F-05)', async () => {
+    renderModal(expense)
+
+    await userEvent.clear(amountField())
+    await userEvent.type(amountField(), '90')
+    await userEvent.click(saveButton())
+
+    await waitFor(() => expect(updateTxn.mutateAsync).toHaveBeenCalledTimes(1))
+    expect(await screen.findAllByText('money:txn.saved')).toHaveLength(1)
+  })
+
   it('blocks the save on an invalid amount and never calls the update', async () => {
     const { onClose } = renderModal(expense)
 
@@ -226,6 +311,8 @@ describe('TransactionFormModal — edit mode (F-01)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     // The raw database sentence is never shown to the user.
     expect(screen.queryByText(/belongs to a receipt/)).not.toBeInTheDocument()
+    // A failed save never shows the success feedback (F-05).
+    expect(screen.queryByText('money:txn.saved')).not.toBeInTheDocument()
   })
 
   it('disables the save button while the update is in flight (no double submit)', async () => {
@@ -285,5 +372,96 @@ describe('TransactionFormModal — create mode (no regression)', () => {
     })
     expect(updateTxn.mutateAsync).not.toHaveBeenCalled()
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+    // The "updated" feedback is only for an edit, never a fresh create (F-05).
+    expect(screen.queryByText('money:txn.saved')).not.toBeInTheDocument()
+  })
+})
+
+describe('TransactionFormModal — adjustment edit (F-01)', () => {
+  it('titles itself as an adjustment edit, with no income/expense tabs, category or merchant field', () => {
+    renderModal(adjustment)
+
+    expect(screen.getByRole('heading', { name: 'money:txn.editAdjustment' })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('money:txn.category')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('money:txn.merchant')).not.toBeInTheDocument()
+    // The account is shown for context, but not as an editable control.
+    expect(screen.queryByLabelText('money:txn.account')).not.toBeInTheDocument()
+    expect(screen.getByText('Cont curent · RON')).toBeInTheDocument()
+    // The stored negative amount is preserved exactly, sign included.
+    expect(amountField()).toHaveValue('-15.0000')
+  })
+
+  it('saves amount/date/description only — type, category, account and currency can never move', async () => {
+    const { onClose } = renderModal(adjustment)
+
+    await userEvent.clear(amountField())
+    await userEvent.type(amountField(), '-22.5000')
+    await userEvent.clear(descriptionField())
+    await userEvent.type(descriptionField(), 'Corrected fee amount')
+    fireEvent.change(dateField(), { target: { value: '2026-05-12' } })
+
+    await userEvent.click(saveButton())
+
+    await waitFor(() => expect(updateAdjustmentTxn.mutateAsync).toHaveBeenCalledTimes(1))
+    expect(updateAdjustmentTxn.mutateAsync).toHaveBeenCalledWith({
+      id: 't-adj-1',
+      input: {
+        amount: '-22.5000',
+        occurredAt: '2026-05-12',
+        description: 'Corrected fee amount',
+      },
+    })
+    // No other mutation path is ever reached for an adjustment.
+    expect(updateTxn.mutateAsync).not.toHaveBeenCalled()
+    expect(createTxn.mutateAsync).not.toHaveBeenCalled()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(await screen.findAllByText('money:txn.saved')).toHaveLength(1)
+  })
+
+  it('preserves full decimal precision on a signed amount (no float drift)', async () => {
+    renderModal(adjustment)
+
+    await userEvent.clear(amountField())
+    await userEvent.type(amountField(), '-1234.5678')
+    await userEvent.click(saveButton())
+
+    await waitFor(() => expect(updateAdjustmentTxn.mutateAsync).toHaveBeenCalledTimes(1))
+    const call = updateAdjustmentTxn.mutateAsync.mock.calls[0]?.[0] as {
+      input: { amount: string }
+    }
+    expect(call.input.amount).toBe('-1234.5678')
+  })
+
+  it('accepts a positive correction too (a sign, not a type)', async () => {
+    renderModal(adjustment)
+
+    await userEvent.clear(amountField())
+    await userEvent.type(amountField(), '15')
+    await userEvent.click(saveButton())
+
+    await waitFor(() => expect(updateAdjustmentTxn.mutateAsync).toHaveBeenCalledTimes(1))
+    expect(updateAdjustmentTxn.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ input: expect.objectContaining({ amount: '15' }) }),
+    )
+  })
+
+  it('refuses a zero amount — a correction of nothing is not a correction', async () => {
+    renderModal(adjustment)
+
+    await userEvent.clear(amountField())
+    await userEvent.type(amountField(), '0')
+    await userEvent.click(saveButton())
+
+    expect(await screen.findByText('money:validation.amountInvalid')).toBeInTheDocument()
+    expect(updateAdjustmentTxn.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('never shows the income/expense create form for an adjustment (no duplicate form)', () => {
+    // Same component, same modal instance — no separate AdjustmentFormModal.
+    renderModal(adjustment)
+    expect(screen.queryByRole('heading', { name: 'money:txn.editTitle' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'money:txn.expense' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'money:txn.income' })).not.toBeInTheDocument()
   })
 })
