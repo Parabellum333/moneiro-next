@@ -298,3 +298,58 @@ remote activation with a real site key is 5S.3c, not this stage.**
   artificially added.
 - **Next step**: 5S.3c — creating a real Cloudflare Turnstile widget, and
   activating real CAPTCHA enforcement on `moneiro-dev` remote. Not done here.
+
+## Cloudflare Turnstile CAPTCHA — active on moneiro-dev remote (5S.3c)
+
+**Status: real Cloudflare Turnstile CAPTCHA is now enabled and enforced on
+the `moneiro-dev` remote Supabase project's Auth settings. Verified 2026-07-27.**
+
+- **Verified 2026-07-27**: a real Cloudflare Turnstile widget was created and
+  wired to `moneiro-dev`'s Supabase Auth "Enable CAPTCHA protection" setting
+  (Turnstile provider). This is the first stage where CAPTCHA is live against
+  a real Supabase project, not just the local stack (5S.3b) or a stubbed
+  widget (5S.3a).
+- **Manually demonstrated against the real remote project** (real Site Key,
+  real Turnstile widget, real Supabase Auth — no mocking): the Turnstile
+  Managed widget produced a valid token; sign-in with that token was
+  accepted and opened `/app/today`; page refresh, sign-out, and signing back
+  in all continued to work; forgot-password with a solved Turnstile challenge
+  sent the real recovery email; the password was changed successfully via
+  that link. These are real, one-time, human-verified outcomes — not
+  something an automated suite reproduces (see below for why).
+- **Automatically verified** (`security-tests-remote/captchaRemoteBoundary.test.ts`,
+  run via `npm run test:security:captcha-remote-boundary` with
+  `ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST=true`): real requests against
+  `moneiro-dev` — sign-in, sign-up, and forgot-password — are all rejected
+  with GoTrue's `captcha_failed` error when no `captchaToken` is supplied,
+  and equally rejected when a malformed one is. Sign-in's rejection is
+  asserted to never be `invalid_credentials`, proving the CAPTCHA gate runs
+  before any credential check, not after. No real Turnstile token is ever
+  produced or automated by this suite — only the rejection path is
+  exercised; the acceptance path above was verified by hand, once, and is
+  not re-run automatically (Cloudflare's real widget cannot be solved
+  headlessly without defeating its own purpose).
+- **Secret Key**: exists only in `moneiro-dev`'s own Supabase Auth
+  configuration (the CAPTCHA provider secret field in the dashboard). It is
+  not present anywhere in this repository, this document, `.env.local`, or
+  any test file — the app's frontend never needs it (only GoTrue, talking to
+  Cloudflare's siteverify endpoint server-side, does).
+- **Site Key**: the public Turnstile site key exists only in this project's
+  local `.env.local` (`VITE_TURNSTILE_SITE_KEY`) and, when this app is
+  deployed, in that deployment's environment configuration. It is public by
+  design (Cloudflare's own model — the site key is meant to ship in
+  client-side code) but is still never printed by any test or script in this
+  repo.
+- **CAPTCHA is NOT yet active on production.** This stage activates CAPTCHA
+  on `moneiro-dev` only. A separate, deliberate activation step (with its own
+  verification) is required before any production Supabase project enforces
+  it.
+- **Rollback**: disable "Enable CAPTCHA protection" under Auth settings in
+  the `moneiro-dev` Supabase dashboard. This is a remote dashboard toggle
+  only — no code, migration, or config-file change in this repository is
+  needed to roll back, and none is required to roll forward either (the
+  frontend has been CAPTCHA-capable since 5S.3a).
+- **Next step**: audit `moneiro-dev`'s Auth rate limits and related Auth
+  settings (not yet reviewed as part of this stage) — production activation
+  is explicitly out of scope until that audit and a separate go/no-go for
+  production happen.
