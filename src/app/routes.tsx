@@ -14,20 +14,23 @@ import {
   PublicOnlyRoute,
 } from '@/components/routing/guards'
 import { TodayPage } from '@/features/today/TodayPage'
-import { MoneyPage } from '@/features/money/MoneyPage'
-import { AccountDetailPage } from '@/features/money/AccountDetailPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
-import { HelpPage } from '@/features/help/HelpPage'
 import { NotFoundPage } from '@/features/common/NotFoundPage'
 
 // Heavy feature routes are split into their own chunks and loaded on demand,
 // keeping the initial bundle small. A named export is adapted to lazy()'s
 // default-export contract. The shared <Suspense> boundary lives in AppShell.
+// `TodayPage` stays a static import: it is the redirect target of the index
+// route, so it loads on essentially every session regardless — lazy-loading
+// it would only add a round-trip, never reduce real time-to-interactive.
 const named = <T extends Record<string, unknown>, K extends keyof T>(
   loader: () => Promise<T>,
   name: K,
 ) => lazy(() => loader().then((m) => ({ default: m[name] as ComponentType })))
 
+const MoneyPage = named(() => import('@/features/money/MoneyPage'), 'MoneyPage')
+const AccountDetailPage = named(() => import('@/features/money/AccountDetailPage'), 'AccountDetailPage')
+const SettingsPage = named(() => import('@/features/settings/SettingsPage'), 'SettingsPage')
+const HelpPage = named(() => import('@/features/help/HelpPage'), 'HelpPage')
 const FxConverterPage = named(() => import('@/features/fx/pages/FxConverterPage'), 'FxConverterPage')
 const CategoriesPage = named(() => import('@/features/money/CategoriesPage'), 'CategoriesPage')
 const StatementsListPage = named(() => import('@/features/reconciliation/pages/StatementsListPage'), 'StatementsListPage')
