@@ -32,7 +32,6 @@ export default {
     invalidPayment: 'Enter a valid monthly payment.',
     needMinPayment: 'Add a minimum payment to estimate.',
     pay: 'Pay',
-    payLater: 'A proper payment split (principal, interest, fee) is coming soon. Use a manual transfer until then.',
   },
   debtPay: {
     assumptionEstimate: 'An interest estimate; the real value is the one on your statement or contract.',

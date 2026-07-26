@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
-import { useProfile } from '@/features/profile/useProfile'
 import {
   createRule,
   generateOccurrences,
@@ -110,12 +109,6 @@ export function useOccurrences() {
 
 export function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
-}
-
-/** The household base currency from the profile (null until loaded). */
-export function useProfileBase(): string | null {
-  const profile = useProfile()
-  return profile.data?.base_currency ?? null
 }
 
 /**

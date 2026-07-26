@@ -6,7 +6,8 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
-import { useProfileBase, useSaveGoal, useReserveFunds } from '../usePlanning'
+import { useProfile } from '@/features/profile/useProfile'
+import { useSaveGoal, useReserveFunds } from '../usePlanning'
 import { todayISO } from '../usePlanning'
 import {
   FUNDING_MODES,
@@ -36,7 +37,8 @@ function opt(t: TFunction, prefix: string, values: readonly string[]) {
 export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Props) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const accounts = useAccounts()
-  const base = useProfileBase()
+  const profile = useProfile()
+  const base = profile.data?.base_currency ?? null
   const save = useSaveGoal()
   const reserve = useReserveFunds()
   const [step, setStep] = useState(0)

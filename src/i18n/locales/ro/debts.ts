@@ -32,7 +32,6 @@ export default {
     invalidPayment: 'Introdu o plată lunară validă.',
     needMinPayment: 'Adaugă o plată minimă pentru estimare.',
     pay: 'Plătește',
-    payLater: 'Plata corectă (principal, dobândă, comision) vine în curând. Folosește un transfer manual până atunci.',
   },
   debtPay: {
     assumptionEstimate: 'Estimare a dobânzii; valoarea reală este cea din extras sau contract.',

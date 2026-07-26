@@ -16,7 +16,7 @@ import { tk } from '@/i18n/tk'
 import { formatMoney, isPositiveAmount, normalizeAmountInput, sumAmounts } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import { useCategories } from '@/features/finance/useFinance'
-import { useProfileBase } from '../usePlanning'
+import { useProfile } from '@/features/profile/useProfile'
 import {
   useArchivePeriod,
   useBudgetPeriods,
@@ -33,7 +33,8 @@ export function BudgetTab() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const periods = useBudgetPeriods()
   const categories = useCategories()
-  const base = useProfileBase()
+  const profile = useProfile()
+  const base = profile.data?.base_currency ?? null
   const createPeriod = useCreatePeriod()
   const upsertAllocation = useUpsertAllocation()
   const archivePeriod = useArchivePeriod()
