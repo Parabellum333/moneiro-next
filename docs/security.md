@@ -60,3 +60,49 @@ Supabase Auth:
   an equivalent enforced server-side (e.g. a Postgres Auth hook that performs
   the same HIBP range lookup before a password is accepted, regardless of
   which client called the API).
+
+## GHSA-qwww-vcr4-c8h2 — React Router RSC CSRF bypass — ACCEPTED RISK, TEMPORARY
+
+**Status: a temporary, documented, and actively guarded risk acceptance. This
+is NOT a fix, and the advisory is expected to keep appearing in `npm audit`.**
+
+- **Severity**: HIGH (CVSS 7.1), per the GitHub Security Advisory.
+- **Affected range**: `react-router` / `react-router-dom` `>= 7.12.0, < 8.3.0`.
+- **Installed version**: `react-router-dom` (and its `react-router`
+  dependency) `7.18.0` — inside the affected range.
+- **The vulnerability**: "RSC Mode CSRF Bypass Allows Action Execution Before
+  400 Response" — a CSRF bypass in React Router's **unstable React Server
+  Components (RSC) APIs** that can let an attacker trigger a server action
+  before the framework's own 400 rejection is returned.
+- **Why Moneiro is not exposed**: the advisory's own text states "this only
+  affects your application if you are using the unstable RSC APIs." Moneiro
+  is a client-only Vite SPA using React Router's **Data Mode**
+  (`createBrowserRouter`) rendered via plain `createRoot` in `src/main.tsx` —
+  there is no SSR, no Framework Mode, no manual hydration, and none of the
+  RSC APIs (`unstable_createCallServer`, `unstable_getRSCStream`,
+  `unstable_matchRSCServerRequest`, `unstable_routeRSCServerRequest`, or any
+  other `unstable_*RSC*` export) are imported or referenced anywhere in the
+  codebase. There is no server action to bypass in the first place.
+- **The advisory stays visible on purpose**: `npm audit --omit=dev` will
+  continue to report this finding for `react-router`/`react-router-dom`. It
+  is not suppressed, hidden, or configured away. Do not interpret a future
+  clean-looking summary line as this being resolved — check the advisory ID.
+- **The guard**: `src/app/noReactRouterRsc.test.ts` runs on every `npm run
+  test` and fails the build the moment any RSC API, SSR entry file
+  (`entry.rsc.*` / `entry.ssr.*` / `entry.server.*`), `react-router.config.*`,
+  `hydrateRoot` call, or `@react-router/dev` dependency is introduced —
+  exactly the conditions that would turn this from a theoretical,
+  version-range-only finding into a real, exploitable one. If that guard ever
+  fails, this risk acceptance is no longer valid and must be re-evaluated
+  immediately, not worked around.
+- **The real fix**: React Router `8.3.0` (first patched version). Upgrading
+  from the 7.x line to 8.x is a separate, larger compatibility/modernization
+  effort (a major version, beyond the v6→v7 compat layer this app already
+  relies on) and is explicitly out of scope for this stage.
+
+**This exception must be re-evaluated:**
+1. before a public beta;
+2. before introducing SSR, RSC, or Framework Mode to this app;
+3. if a patch is released for the 7.x branch (a `7.18.x`/`7.19+` release
+   that resolves GHSA-qwww-vcr4-c8h2 without requiring the 8.x jump);
+4. whenever React, Vite, or React Router itself is next modernized.
