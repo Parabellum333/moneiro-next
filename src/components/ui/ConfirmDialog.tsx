@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { Alert, Button, Modal } from './index'
+import { Alert } from './Alert'
+import { Button } from './Button'
+import { Modal } from './Modal'
 
 /**
  * A confirmation before a consequential, but reversible-by-record, action —
