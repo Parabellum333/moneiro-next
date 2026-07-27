@@ -17,7 +17,7 @@ import { tk } from '@/i18n/tk'
 export function ResetPasswordPage() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
   const navigate = useNavigate()
-  const { status } = useAuth()
+  const { status, isRecovery } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
@@ -46,7 +46,21 @@ export function ResetPasswordPage() {
   // Wait for the recovery session (from the email link) to be restored.
   if (status === 'loading') return <FullScreenLoader />
 
-  if (status === 'unauthenticated') {
+  // Security Gate 5S.4c.2 — the form finalizes a password change via
+  // `updateUser({ password })`, which acts on WHATEVER session is currently
+  // active. It must therefore be reachable ONLY from a genuine password-recovery
+  // session (the `PASSWORD_RECOVERY` event, tracked as `isRecovery` in
+  // AuthProvider) — never from an ordinary signed-in session that merely
+  // navigated here, and never when signed out. Both of those get the neutral
+  // "request a new link" panel instead of the form.
+  //
+  // This branch deliberately does NOT navigate away: a real recovery session
+  // briefly renders here as plain `authenticated` before its `PASSWORD_RECOVERY`
+  // event lands (auth-js dispatches it on a `setTimeout(…, 0)`, after
+  // `getSession()` has already resolved). Redirecting on that transient frame
+  // would abort the legitimate recovery flow; showing a non-navigating panel
+  // that re-renders into the form once `isRecovery` flips true is safe.
+  if (!isRecovery) {
     return (
       <AuthLayout
         title={t('auth:reset.title')}

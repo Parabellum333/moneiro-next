@@ -207,3 +207,60 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     ).toEqual([])
   })
 })
+
+/**
+ * Security Gate 5S.4c.2 — REAL proof (against the local Supabase stack, no
+ * mocks) that a normal, fully-authenticated session that merely navigates to
+ * /auth/reset-password NEVER gets the new-password form. Only a genuine
+ * password-recovery session (PASSWORD_RECOVERY) may. The form finalizes a
+ * password change via `updateUser({ password })`, which acts on the active
+ * session — so exposing it to an ordinary session would let any signed-in user
+ * rewrite their password with no recovery challenge. The real recovery path
+ * still reaching the form is covered end-to-end by the PKCE regression in
+ * e2e-captcha-local/captchaLocal.spec.ts.
+ */
+test.describe('password-reset recovery gate (5S.4c.2)', () => {
+  let gateEmail: string
+  let gateUserId: string
+
+  test.beforeAll(async () => {
+    gateEmail = uniqueEmail('reset-gate')
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email: gateEmail,
+      password: PASSWORD,
+      email_confirm: true,
+    })
+    if (error || !created.user) throw error ?? new Error('user creation returned no user')
+    gateUserId = created.user.id
+  })
+
+  test.afterAll(async () => {
+    if (gateUserId) {
+      try {
+        await admin.auth.admin.deleteUser(gateUserId)
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  })
+
+  test('a normal signed-in session cannot open the password-reset form', async ({ page }) => {
+    // Sign in for real — this establishes an ordinary session, NOT a recovery one.
+    await fillAndSubmitSignIn(page, gateEmail, PASSWORD)
+    // This user has not onboarded, so a successful sign-in lands on /onboarding —
+    // either way it is now authenticated.
+    await expect(page).toHaveURL(/\/(app|onboarding)/, { timeout: 15000 })
+
+    await page.goto('/auth/reset-password')
+    await expect(page).toHaveURL(/\/auth\/reset-password/)
+
+    // The neutral "request a new link" panel must render (language-independent
+    // selector: the link always points at /auth/forgot-password)...
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({ timeout: 10000 })
+    // ...and, crucially, the new-password form must NOT be present, so
+    // `updateUser({ password })` is unreachable. The panel above having settled
+    // is proof the page did not merely lag before flipping to a form.
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Salvează parola|Save password/i })).toHaveCount(0)
+  })
+})

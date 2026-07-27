@@ -541,6 +541,21 @@ existing screen depends on.
   manual recovery-then-password-change was verified successful the same
   day), but must be explicitly re-checked before any authenticated
   change-password screen is ever built.
+- **Recovery-session gate on `ResetPasswordPage` (5S.4c.2)**: because
+  `updateUser({ password })` acts on whatever session is active, the
+  new-password form is now rendered ONLY when the session originated from a
+  `PASSWORD_RECOVERY` event (`AuthProvider`'s `isRecovery` flag). An ordinary
+  authenticated session that merely navigates to `/auth/reset-password` — like
+  a signed-out visitor — gets the neutral "request a new link" panel, never the
+  form, so a normal session can no longer silently rewrite its own password
+  through this screen. The gate is non-navigating on purpose: auth-js dispatches
+  `PASSWORD_RECOVERY` on a `setTimeout(…, 0)` after `getSession()` resolves, so
+  a real recovery session momentarily renders as plain `authenticated` before
+  the event lands — redirecting on that frame would abort the legitimate flow.
+  Covered by unit tests (`ResetPasswordPage.test.tsx` — recovery-session gate)
+  and by real local-Supabase E2E: a normal session is blocked
+  (`e2e-dev-auth/authTransition.spec.ts`) while the genuine PKCE recovery still
+  reaches the form (`e2e-captcha-local/captchaLocal.spec.ts`).
 
 ### Client-side password rules vs. remote policy — gap closed by 5S.4b.1
 
