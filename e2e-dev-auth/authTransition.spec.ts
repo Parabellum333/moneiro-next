@@ -50,11 +50,19 @@ const ANON_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''
 // Node-side only (the Playwright test-runner process) — never passed to the
 // browser page, never part of the built app bundle.
 const SERVICE_ROLE_KEY = process.env.E2E_LOCAL_SERVICE_ROLE_KEY ?? ''
+// Mailpit (local dev mail capture — not a secret) — used by the recovery
+// session lifecycle suite (5S.4c.2a) to read a real password-reset email
+// without ever sending anything externally.
+const MAILPIT_URL = process.env.E2E_LOCAL_MAILPIT_URL ?? ''
 
 function assertLocalOnly(url: string): void {
-  if (!url) throw new Error('VITE_SUPABASE_URL is not set — run via `npm run test:e2e:dev-auth`, not directly.')
+  if (!url)
+    throw new Error(
+      'VITE_SUPABASE_URL is not set — run via `npm run test:e2e:dev-auth`, not directly.',
+    )
   const { hostname } = new URL(url)
-  const allowed = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+  const allowed =
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
   if (!allowed) {
     throw new Error(
       `Refusing to run: Supabase URL host "${hostname}" is not local. ` +
@@ -63,8 +71,19 @@ function assertLocalOnly(url: string): void {
   }
 }
 assertLocalOnly(SUPABASE_URL)
-if (!ANON_KEY) throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY is not set — run via `npm run test:e2e:dev-auth`.')
-if (!SERVICE_ROLE_KEY) throw new Error('E2E_LOCAL_SERVICE_ROLE_KEY is not set — run via `npm run test:e2e:dev-auth`.')
+if (!ANON_KEY)
+  throw new Error(
+    'VITE_SUPABASE_PUBLISHABLE_KEY is not set — run via `npm run test:e2e:dev-auth`.',
+  )
+if (!SERVICE_ROLE_KEY)
+  throw new Error(
+    'E2E_LOCAL_SERVICE_ROLE_KEY is not set — run via `npm run test:e2e:dev-auth`.',
+  )
+if (!MAILPIT_URL)
+  throw new Error(
+    'E2E_LOCAL_MAILPIT_URL is not set — run via `npm run test:e2e:dev-auth`.',
+  )
+assertLocalOnly(MAILPIT_URL)
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 const PASSWORD = 'DevAuthTransition-1!'
@@ -84,7 +103,10 @@ function watchForCrashSignals(page: Page) {
   page.on('pageerror', (err) => pageErrors.push(err))
   page.on('console', (msg: ConsoleMessage) => {
     const text = msg.text()
-    if (SUSPENSE_INPUT_PATTERN.test(text) || UNEXPECTED_APP_ERROR_PATTERN.test(text)) {
+    if (
+      SUSPENSE_INPUT_PATTERN.test(text) ||
+      UNEXPECTED_APP_ERROR_PATTERN.test(text)
+    ) {
       badConsoleMessages.push(text)
     }
   })
@@ -104,12 +126,15 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
 
   test.beforeAll(async () => {
     email = uniqueEmail('signin')
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-    })
-    if (createError || !created.user) throw createError ?? new Error('user creation returned no user')
+    const { data: created, error: createError } = await admin.auth.admin.createUser(
+      {
+        email,
+        password: PASSWORD,
+        email_confirm: true,
+      },
+    )
+    if (createError || !created.user)
+      throw createError ?? new Error('user creation returned no user')
     userId = created.user.id
 
     // `profiles` has no service_role grant (RLS-restricted to the owner —
@@ -120,7 +145,10 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     // /onboarding. `ensureProfile`'s own upsert uses ignoreDuplicates, so it
     // never overwrites this.
     const setupClient = createClient(SUPABASE_URL, ANON_KEY)
-    const { error: signInError } = await setupClient.auth.signInWithPassword({ email, password: PASSWORD })
+    const { error: signInError } = await setupClient.auth.signInWithPassword({
+      email,
+      password: PASSWORD,
+    })
     if (signInError) throw signInError
     // `profiles_onboarding_complete_fields` (see
     // supabase/migrations/20260723040353_require_household_base_currency.sql)
@@ -152,7 +180,9 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     }
   })
 
-  test('sign-in reaches /app/today with the Today page visible, no crash', async ({ sharedPage: page }) => {
+  test('sign-in reaches /app/today with the Today page visible, no crash', async ({
+    sharedPage: page,
+  }) => {
     const { pageErrors, badConsoleMessages } = watchForCrashSignals(page)
 
     await fillAndSubmitSignIn(page, email, PASSWORD)
@@ -161,12 +191,17 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     // The onboarding-step "Today" content ensureProfile/ensurePersonalHousehold
     // renders for a brand-new, account-less household — proof the real
     // TodayPage rendered, not a blank or error screen.
-    await expect(page.getByText(/Bun venit|Welcome/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(/Bun venit|Welcome/i)).toBeVisible({
+      timeout: 10000,
+    })
 
     const bodyText = (await page.locator('body').innerText()).toLowerCase()
     expect(bodyText).not.toContain('unexpected application error')
 
-    expect(badConsoleMessages, `crash-signaling console messages: ${badConsoleMessages.join('\n')}`).toEqual([])
+    expect(
+      badConsoleMessages,
+      `crash-signaling console messages: ${badConsoleMessages.join('\n')}`,
+    ).toEqual([])
     expect(
       pageErrors.map((e) => e.message),
       `uncaught page errors: ${pageErrors.map((e) => e.message).join('\n')}`,
@@ -181,18 +216,25 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     await page.reload()
 
     await expect(page).toHaveURL(/\/app\/today$/, { timeout: 15000 })
-    await expect(page.getByText(/Bun venit|Welcome/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(/Bun venit|Welcome/i)).toBeVisible({
+      timeout: 10000,
+    })
 
     const bodyText = (await page.locator('body').innerText()).toLowerCase()
     expect(bodyText).not.toContain('unexpected application error')
-    expect(badConsoleMessages, `crash-signaling console messages: ${badConsoleMessages.join('\n')}`).toEqual([])
+    expect(
+      badConsoleMessages,
+      `crash-signaling console messages: ${badConsoleMessages.join('\n')}`,
+    ).toEqual([])
     expect(
       pageErrors.map((e) => e.message),
       `uncaught page errors: ${pageErrors.map((e) => e.message).join('\n')}`,
     ).toEqual([])
   })
 
-  test('logout returns to sign-in and a fresh sign-in works again', async ({ sharedPage: page }) => {
+  test('logout returns to sign-in and a fresh sign-in works again', async ({
+    sharedPage: page,
+  }) => {
     await page.getByRole('button', { name: /Deconectare|Sign out/i }).click()
     await expect(page).toHaveURL(/\/auth\/sign-in$/, { timeout: 10000 })
 
@@ -200,7 +242,10 @@ test.describe.serial('post-login rendering (hotfix regression)', () => {
     await fillAndSubmitSignIn(page, email, PASSWORD)
     await expect(page).toHaveURL(/\/app\/today$/, { timeout: 15000 })
 
-    expect(badConsoleMessages, `crash-signaling console messages: ${badConsoleMessages.join('\n')}`).toEqual([])
+    expect(
+      badConsoleMessages,
+      `crash-signaling console messages: ${badConsoleMessages.join('\n')}`,
+    ).toEqual([])
     expect(
       pageErrors.map((e) => e.message),
       `uncaught page errors: ${pageErrors.map((e) => e.message).join('\n')}`,
@@ -230,7 +275,8 @@ test.describe('password-reset recovery gate (5S.4c.2)', () => {
       password: PASSWORD,
       email_confirm: true,
     })
-    if (error || !created.user) throw error ?? new Error('user creation returned no user')
+    if (error || !created.user)
+      throw error ?? new Error('user creation returned no user')
     gateUserId = created.user.id
   })
 
@@ -244,7 +290,9 @@ test.describe('password-reset recovery gate (5S.4c.2)', () => {
     }
   })
 
-  test('a normal signed-in session cannot open the password-reset form', async ({ page }) => {
+  test('a normal signed-in session cannot open the password-reset form', async ({
+    page,
+  }) => {
     // Sign in for real — this establishes an ordinary session, NOT a recovery one.
     await fillAndSubmitSignIn(page, gateEmail, PASSWORD)
     // This user has not onboarded, so a successful sign-in lands on /onboarding —
@@ -256,11 +304,231 @@ test.describe('password-reset recovery gate (5S.4c.2)', () => {
 
     // The neutral "request a new link" panel must render (language-independent
     // selector: the link always points at /auth/forgot-password)...
-    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({
+      timeout: 10000,
+    })
     // ...and, crucially, the new-password form must NOT be present, so
     // `updateUser({ password })` is unreachable. The panel above having settled
     // is proof the page did not merely lag before flipping to a form.
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Salvează parola|Save password/i })).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: /Salvează parola|Save password/i }),
+    ).toHaveCount(0)
+  })
+})
+
+/**
+ * Security Gate 5S.4c.2a — REAL proof (local Supabase + Mailpit, no mocks)
+ * that the recovery grant established by a genuine PASSWORD_RECOVERY event:
+ *   - survives a refresh in the same browser tab (required tests 1, 2);
+ *   - is ended by a successful password change, so the route cannot be
+ *     reused afterward (required tests 3, 9);
+ *   - is ended by signing out while still open (required test 4);
+ *   - is never opened by a bogus recovery URL with no real session, since no
+ *     PASSWORD_RECOVERY event ever fires for it (required test 7).
+ *
+ * This is defense-in-depth layered on the 5S.4c.2 gate above: the real
+ * authority is always Supabase Auth's own session, independently re-checked
+ * on every load (`AuthProvider.resolveRecovery`, src/features/auth/
+ * AuthProvider.tsx) — it does not replace a server-side secure-password-change
+ * control. "Required test 5" (a marker never leaks to a different user) and
+ * "required test 6" (marker expiry) exercise the exact same production code
+ * deterministically in src/features/auth/AuthProvider.test.tsx and
+ * src/features/auth/recoverySession.test.ts — not duplicated here, to respect
+ * `moneiro-dev`-local's `email_sent = 2`/hour Auth rate limit (only two real
+ * `forgot-password` emails are sent across this whole describe block).
+ */
+interface MailpitMessageSummary {
+  ID: string
+}
+interface MailpitMessageDetail {
+  Text?: string
+  HTML?: string
+}
+
+async function fetchLatestResetLink(
+  email: string,
+  timeoutMs = 20000,
+): Promise<string> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const searchRes = await fetch(
+      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+    )
+    if (searchRes.ok) {
+      const searchJson = (await searchRes.json()) as {
+        messages?: MailpitMessageSummary[]
+      }
+      const latest = searchJson.messages?.[0]
+      if (latest) {
+        const msgRes = await fetch(`${MAILPIT_URL}/api/v1/message/${latest.ID}`)
+        if (msgRes.ok) {
+          const msg = (await msgRes.json()) as MailpitMessageDetail
+          const body = `${msg.Text ?? ''}\n${msg.HTML ?? ''}`
+          const match = body.match(
+            /https?:\/\/[^\s"'<>]*\/auth\/(?:v1\/verify|reset-password)[^\s"'<>]*/,
+          )
+          if (match) return match[0].replace(/&amp;/g, '&')
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  throw new Error(
+    `no reset-password email found for ${email} within ${timeoutMs}ms`,
+  )
+}
+
+/** Real forgot-password submit (no CAPTCHA — this suite never enables it) + real Mailpit fetch. */
+async function requestRealRecoveryLink(page: Page, email: string): Promise<string> {
+  await page.goto('/auth/forgot-password')
+  await page.locator('input[type="email"]').fill(email)
+  await page.getByRole('button', { name: /Trimite linkul|Send the link/i }).click()
+  await expect(
+    page.getByRole('button', { name: /Trimite linkul|Send the link/i }),
+  ).not.toBeVisible({
+    timeout: 15000,
+  })
+  return fetchLatestResetLink(email)
+}
+
+test.describe('password-reset recovery session lifecycle (5S.4c.2a)', () => {
+  const createdUserIds: string[] = []
+
+  test.afterAll(async () => {
+    for (const id of createdUserIds) {
+      try {
+        await admin.auth.admin.deleteUser(id)
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  })
+
+  test('a real recovery session shows the form, survives a refresh, and a successful change ends the grant', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    const email = uniqueEmail('recovery-lifecycle')
+    const { data: created } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+    })
+    expect(created.user).toBeTruthy()
+    if (created.user) createdUserIds.push(created.user.id)
+
+    const resetLink = await requestRealRecoveryLink(page, email)
+
+    // Required test 1: the real recovery link opens the new-password form.
+    await page.goto(resetLink, { timeout: 15000 })
+    await expect(page).toHaveURL(/\/auth\/reset-password/, { timeout: 10000 })
+    await expect(page.locator('input[type="password"]')).toHaveCount(2)
+
+    // Required test 2: a refresh in the SAME tab must still show the form —
+    // auth-js does not re-fire PASSWORD_RECOVERY on a cold reload, so only
+    // the tab-scoped sessionStorage marker can make this hold.
+    await page.reload()
+    await expect(page).toHaveURL(/\/auth\/reset-password/)
+    await expect(page.locator('input[type="password"]')).toHaveCount(2, {
+      timeout: 10000,
+    })
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toHaveCount(0)
+
+    // Required tests 3 & 9: complete the change for real, then prove the
+    // route cannot be reused — `updateUser({ password })` must never be
+    // reachable again for this session.
+    const passwords = page.locator('input[type="password"]')
+    await passwords.nth(0).fill('LifecycleReuseCheck-1!')
+    await passwords.nth(1).fill('LifecycleReuseCheck-1!')
+    await page
+      .getByRole('button', { name: /Salvează parola|Save password/i })
+      .click()
+    // Admin-created users have never onboarded, so ProtectedRoute sends the
+    // now-normal session on to /onboarding — still proof the recovery form's
+    // own navigate() away fired, i.e. the change actually succeeded.
+    await expect(page).toHaveURL(/\/(app|onboarding)/, { timeout: 15000 })
+
+    await page.goto('/auth/reset-password')
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({
+      timeout: 10000,
+    })
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: /Salvează parola|Save password/i }),
+    ).toHaveCount(0)
+  })
+
+  test('signing out while a recovery grant is still open ends it (required test 4)', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    const email = uniqueEmail('recovery-logout')
+    const { data: created } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+    })
+    expect(created.user).toBeTruthy()
+    const userId = created.user!.id
+    createdUserIds.push(userId)
+    // Pre-complete onboarding so the recovery session can reach a full app
+    // shell (with a sign-out control) without ever submitting a new password.
+    const setupClient = createClient(SUPABASE_URL, ANON_KEY)
+    const { error: signInError } = await setupClient.auth.signInWithPassword({
+      email,
+      password: PASSWORD,
+    })
+    expect(signInError).toBeNull()
+    const { error: profileError } = await setupClient.from('profiles').upsert(
+      {
+        id: userId,
+        onboarding_completed: true,
+        country_code: 'MD',
+        fiscal_residence_country_code: 'MD',
+        locale: 'ro',
+        base_currency: 'MDL',
+        timezone: 'Europe/Chisinau',
+      },
+      { onConflict: 'id' },
+    )
+    expect(profileError).toBeNull()
+    await setupClient.auth.signOut()
+
+    const resetLink = await requestRealRecoveryLink(page, email)
+    await page.goto(resetLink, { timeout: 15000 })
+    await expect(page).toHaveURL(/\/auth\/reset-password/, { timeout: 10000 })
+    await expect(page.locator('input[type="password"]')).toHaveCount(2)
+
+    // Navigate away WITHOUT completing the password change, then sign out —
+    // the recovery session is a real, still-"authenticated" Supabase session,
+    // so ordinary routing and the real sign-out control both apply to it.
+    await page.goto('/app/today')
+    await expect(page).toHaveURL(/\/app\/today$/, { timeout: 15000 })
+    await page.getByRole('button', { name: /Deconectare|Sign out/i }).click()
+    await expect(page).toHaveURL(/\/auth\/sign-in$/, { timeout: 10000 })
+
+    await page.goto('/auth/reset-password')
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({
+      timeout: 10000,
+    })
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+  })
+
+  test('a fake recovery URL with no real session never opens the form; zero updateUser is reachable (required test 7)', async ({
+    page,
+  }) => {
+    // No user created, no email sent — Supabase's own PKCE code exchange
+    // rejects the bogus code, so no session and no PASSWORD_RECOVERY ever
+    // exist for this page load at all.
+    await page.goto('/auth/reset-password?code=not-a-real-recovery-code')
+    await expect(page).toHaveURL(/\/auth\/reset-password/)
+    await expect(page.locator('a[href="/auth/forgot-password"]')).toBeVisible({
+      timeout: 10000,
+    })
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: /Salvează parola|Save password/i }),
+    ).toHaveCount(0)
   })
 })

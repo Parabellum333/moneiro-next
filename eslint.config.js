@@ -6,7 +6,21 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   // supabase/functions is Deno (Deno.serve, npm: imports) — linted/typechecked by Deno, not this config.
-  { ignores: ['dist', 'playwright-report', 'playwright-report-captcha', 'playwright-report-captcha-local', 'test-results', 'coverage', 'supabase/functions'] },
+  // supabase/.temp is a gitignored runtime artifact directory written by `supabase start` (bundled/minified
+  // Edge Runtime code) — not source this repo owns. Only that leaf is ignored; supabase/migrations,
+  // supabase/functions and supabase/tests (pgTAP) stay linted normally.
+  {
+    ignores: [
+      'dist',
+      'playwright-report',
+      'playwright-report-captcha',
+      'playwright-report-captcha-local',
+      'test-results',
+      'coverage',
+      'supabase/functions',
+      'supabase/.temp/**',
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

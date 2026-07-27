@@ -754,3 +754,85 @@ transcribed from Andrei's manual verification.
   built (no such screen exists today).
 - All items under "DEFERRED BEFORE CLOSED BETA" and "KNOWN/ACCEPTED FOR
   DEVELOPMENT" above are unaffected by 5S.4b.2 and remain as written.
+
+## 5S.4c.2a — Recovery session lifecycle hardening — CLOSED
+
+**Status: DONE, local-only.** No remote Supabase or Cloudflare configuration
+was touched by this stage.
+
+The 5S.4c.2 gate (above) made `ResetPasswordPage` render the new-password form
+only when `AuthProvider`'s `isRecovery` flag is true. That flag lived only in
+React state, so it reset to `false` on every reload — a real, still-valid
+recovery session would fall back to the neutral "request a new link" panel
+after a refresh, since auth-js does not re-fire `PASSWORD_RECOVERY` on a cold
+reload (the URL's recovery parameters are already consumed by then).
+
+**What changed**: `src/features/auth/recoverySession.ts` adds a tab-scoped
+marker — `{ userId, expiresAt }`, nothing else (no token, password, or link) —
+written to `sessionStorage` (cleared when the tab closes, never shared across
+tabs, never sent over the network) the moment a genuine `PASSWORD_RECOVERY`
+event is observed. `AuthProvider` now honors that marker on every session
+resolution (`resolveRecovery`), but ONLY alongside a session it independently
+obtained from Supabase via `getSession()`/`onAuthStateChange` — the marker
+never grants anything by itself. A 15-minute TTL matches the AAL1 session
+window already configured on `moneiro-dev` (5S.4a). The marker is dropped the
+moment it no longer applies: wrong user, expired, sign-out, or a successful
+password change (`completeRecovery()`, called from `ResetPasswordPage` right
+before navigating away) — so the route can never be revisited to reuse a
+already-spent or stale grant.
+
+**This is defense-in-depth on the client only.** The actual authority for
+whether `updateUser({ password })` is allowed to run is, as before, Supabase
+Auth's own session — independently re-checked on every load. This marker does
+not, and cannot, substitute for a server-side "secure password change"
+control; it only closes the "does the grant survive a refresh" gap in the
+client-side gate.
+
+**Verified**:
+- Unit: `src/features/auth/recoverySession.test.ts` (marker round-trip,
+  cross-user rejection, TTL expiry, malformed-storage handling, and a static
+  source-scan proving the module never references `localStorage`).
+- Component: `src/features/auth/AuthProvider.test.tsx` (`PASSWORD_RECOVERY`
+  → marker written; a fresh mount with a still-valid same-user marker
+  recognizes recovery without a new event, i.e. simulated refresh;
+  `completeRecovery()`; `SIGNED_OUT`; a different real user's session never
+  inherits another user's marker; a stale/bogus marker present at mount grants
+  nothing) and `src/features/auth/pages/ResetPasswordPage.test.tsx`
+  (`completeRecovery()` is called exactly once on a successful change, never
+  on failure; `updateUser` stays unreachable whenever `isRecovery` is false,
+  covering every refusal reason uniformly).
+- Real, local-only E2E (`e2e-dev-auth/authTransition.spec.ts`, run via
+  `npm run test:e2e:dev-auth`, ephemeral users via the admin API, Mailpit for
+  the real reset email, refuses to run against anything but
+  `localhost`/`127.0.0.1`/`::1`): a real recovery link opens the form and the
+  form is still there after a real `page.reload()`; a real successful password
+  change ends the grant so the route cannot be reused; signing out while a
+  grant is still open (never completed) ends it too; a bogus `?code=` with no
+  real session never opens the form. The existing 5S.4c.2 gate test and the
+  hotfix-regression suite in the same file were re-run unchanged and still
+  pass. The real CAPTCHA-local PKCE regression
+  (`e2e-captcha-local/captchaLocal.spec.ts`, 5S.3b) was also re-run unchanged
+  and still passes, confirming `completeRecovery()` did not disturb that flow.
+- `npm run test:security:auth-boundary` (18/18) re-run unchanged and passing —
+  this stage does not touch JWT/RLS/cross-user isolation.
+
+**Local tooling note**: `scripts/run-dev-auth-e2e.mjs` now temporarily adds
+`http://localhost:5183/**` (this suite's own dev-server port) to local
+`supabase/config.toml`'s `additional_redirect_urls` and restarts the local
+stack so a real recovery email redirects back to it, then always restores the
+original config and restarts again — even on failure or interrupt — mirroring
+the pattern `scripts/run-captcha-local-e2e.mjs` already used for its own port.
+Only two real `forgot-password` emails are sent across the whole 5S.4c.2a
+suite, to stay well inside local `supabase/config.toml`'s
+`[auth.rate_limit] email_sent = 2`/hour.
+
+### Also fixed this stage: an ESLint false-positive on a local-only artifact
+
+`supabase/.temp/` is a gitignored directory GoTrue/`supabase start` writes
+locally (bundled Edge Runtime code, among other run state) — not source this
+repo owns, and never committed. `eslint.config.js`'s `ignores` list did not
+exclude it, so a local `npm run lint` run after `supabase start` had ever
+executed would fail on a minified, machine-generated file with no relation to
+this codebase. Fixed by adding `supabase/.temp/**` to that ignore list —
+narrowly: `supabase/functions` (Deno, already ignored), `supabase/migrations`,
+and `supabase/tests` (pgTAP) are all still linted/tracked exactly as before.
