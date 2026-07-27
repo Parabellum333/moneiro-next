@@ -81,6 +81,7 @@ export function SignUpPage() {
         <PasswordInput
           label={t('auth:fields.password')}
           autoComplete="new-password"
+          hint={t('auth:validation.passwordRequirements')}
           error={errors.password ? tk(t, errors.password.message ?? '') : undefined}
           {...register('password')}
         />

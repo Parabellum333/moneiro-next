@@ -7,16 +7,25 @@ import { cn } from '@/lib/cn'
 interface PasswordInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: string
+  /** Visible, always-shown requirements text — shown instead of `error` when there's no error yet. */
+  hint?: string
   error?: string
 }
 
 /** Password field with a show/hide toggle. Integrates with react-hook-form. */
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
-  ({ label, error, className, id, ...props }, ref) => {
+  ({ label, hint, error, className, id, ...props }, ref) => {
     const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth'])
     const autoId = useId()
     const inputId = id ?? autoId
+    const hintId = `${inputId}-hint`
     const errorId = `${inputId}-error`
+    // The hint is only rendered when there's no error (see below), so its id
+    // must only appear here when it will actually resolve to an element —
+    // otherwise aria-describedby dangles while an error is showing.
+    const describedBy =
+      [error ? errorId : null, !error && hint ? hintId : null].filter(Boolean).join(' ') ||
+      undefined
     const [visible, setVisible] = useState(false)
 
     return (
@@ -30,7 +39,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             id={inputId}
             type={visible ? 'text' : 'password'}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
+            aria-describedby={describedBy}
             className={cn(
               'min-h-touch w-full rounded-md border bg-surface ps-3 pe-12 text-base text-ink ' +
                 'placeholder:text-ink-subtle transition-colors focus-visible:outline ' +
@@ -55,10 +64,16 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             )}
           </button>
         </div>
-        {error && (
+        {error ? (
           <p id={errorId} className="text-sm text-danger" role="alert">
             {error}
           </p>
+        ) : (
+          hint && (
+            <p id={hintId} className="text-sm text-ink-subtle">
+              {hint}
+            </p>
+          )
         )}
       </div>
     )

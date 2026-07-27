@@ -52,6 +52,12 @@ export default {
     passwordRequired: 'Enter your password.',
     passwordMin: 'Password must be at least 8 characters.',
     passwordMax: 'Password can be at most 72 characters.',
+    passwordLowercase: 'Password must include at least one lowercase letter.',
+    passwordUppercase: 'Password must include at least one uppercase letter.',
+    passwordDigit: 'Password must include at least one number.',
+    passwordSymbol: 'Password must include at least one symbol.',
+    passwordRequirements:
+      'Use 8–72 characters with at least one lowercase letter, one uppercase letter, one number, and one symbol.',
     confirmRequired: 'Confirm your password.',
     passwordMismatch: 'Passwords do not match.',
   },

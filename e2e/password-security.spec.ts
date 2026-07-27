@@ -68,11 +68,15 @@ const COPY = {
     submit: 'Creează contul',
     pwned: 'Această parolă a apărut într-o breșă de date. Alege una diferită.',
     unavailable: 'Nu am putut verifica parola. Încearcă din nou.',
+    passwordHint:
+      'Folosește 8–72 de caractere, cu cel puțin o literă mică, o literă mare, o cifră și un simbol.',
   },
   en: {
     submit: 'Create account',
     pwned: 'This password has appeared in a data breach. Choose a different one.',
     unavailable: "We couldn't verify this password. Please try again.",
+    passwordHint:
+      'Use 8–72 characters with at least one lowercase letter, one uppercase letter, one number, and one symbol.',
   },
 } as const
 
@@ -122,6 +126,22 @@ for (const lang of ['ro', 'en'] as const) {
 
       await expect(page.getByRole('alert')).toHaveText(copy.unavailable)
       expect(supabase.count()).toBe(0)
+    })
+
+    // Security Gate 5S.4b.1 — the new-password complexity policy's requirements
+    // must be visible, complete, and non-truncated before submit, at every
+    // configured viewport (this file runs across all of playwright.config.ts's
+    // projects, 320px through 1440px).
+    test('shows the password requirements hint, fully visible with no horizontal scroll', async ({ page }) => {
+      await page.goto('/auth/sign-up')
+
+      const hint = page.getByText(copy.passwordHint, { exact: true })
+      await expect(hint).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow).toBe(false)
     })
   })
 }

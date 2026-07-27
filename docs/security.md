@@ -542,32 +542,60 @@ existing screen depends on.
   day), but must be explicitly re-checked before any authenticated
   change-password screen is ever built.
 
-### Client-side password rules vs. remote policy — a real, documented gap
+### Client-side password rules vs. remote policy — gap closed by 5S.4b.1
 
-`src/features/auth/validation.ts`'s `newPassword` schema enforces only
-`min(8)`/`max(72)` — no uppercase/lowercase/digit/symbol check, and no
-client-side message describes those requirements. `src/i18n/locales/{en,ro}/
-auth.ts`'s `errors.weakPassword` ("This password is too weak." /
-"Parola este prea slabă.") is generic and does not name the actual remote
-requirement (lowercase + uppercase + digits + symbols). This means: today, a
-password that is 8+ characters but, say, all-lowercase passes client
-validation, gets submitted, and is rejected by GoTrue server-side as
-`weak_password` — the user only learns the real reason from a generic
-message, never proactively. The client's 8-character minimum is *stricter*
-than the remote's minimum of 6, so no password client-approved-but-below-
-remote-minimum can occur today — the only real user-facing gap is
-complexity, not length.
+**Status: CLOSED.** Until this stage, `src/features/auth/validation.ts`'s
+`newPassword` schema enforced only `min(8)`/`max(72)` — no uppercase/
+lowercase/digit/symbol check, and no client-side message described those
+requirements, even though the remote project's complexity requirement
+(lowercase + uppercase + digits + symbols, see the table above) was already
+active. A password that was 8+ characters but, say, all-lowercase passed
+client validation, got submitted, and was rejected by GoTrue server-side as
+`weak_password` — the user only learned the real reason from a generic
+message, never proactively.
+
+**What 5S.4b.1 changed**: `newPassword` now enforces, client-side, exactly
+the remote's already-active complexity policy — at least one lowercase
+letter, one uppercase letter, one digit, and one symbol from the exact
+character set Supabase Auth's `lower_upper_letters_digits_symbols` option
+accepts (`src/features/auth/validation.ts`'s `SUPABASE_SYMBOL` regex) — on
+top of the existing 8–72 length bounds. This is scoped to the two screens
+that establish a **new** password, `SignUpPage` and `ResetPasswordPage`
+(both consume `newPassword` via `signUpSchema`/`resetPasswordSchema`);
+`signInSchema` is untouched, so an existing user's password — however it was
+originally chosen — is never re-validated against this policy at sign-in.
+The requirements are now shown as visible hint text (via `PasswordInput`'s
+`hint` prop) under both fields, in English and Romanian
+(`auth:validation.passwordRequirements`), and are checked before the HIBP
+range-API call and before Supabase Auth is ever contacted — a structurally
+invalid password now never reaches either. See `src/features/auth/
+validation.test.ts`, `SignUpPage.test.tsx`, `ResetPasswordPage.test.tsx`,
+`SignInPage.test.tsx`, and `e2e/password-security.spec.ts` for the test
+coverage proving each of these claims.
+
+**What did NOT change**: the remote project's own configuration was not
+touched by this stage. Remote `minimum_password_length` stays at **6**
+(raising it to 8 is 5S.4b.2, tracked below); remote complexity was already
+on and is unmodified; native (Pro-only) leaked-password protection remains
+OFF on the Free plan, compensated client-side exactly as documented in F-03
+above; the `5199` vs `5173` Site URL/redirect discrepancy remains
+unclarified and untouched; SMTP and MFA remain out of scope, tracked in
+their own deferred items below.
 
 ### Classification for 5S.4b
 
-**IMMEDIATE 5S.4b CANDIDATES** (safe, scoped, no beta/production blockers):
+**5S.4b.1 — DONE** (this stage, client-side only, no remote change): align
+client-side password validation with the remote's already-active complexity
+requirement (lowercase+uppercase+digit+symbol) and show the requirements
+in EN+RO before submit — see "gap closed by 5S.4b.1" above.
+
+**5S.4b.2 CANDIDATE** (safe, scoped, no beta/production blockers, remote
+dashboard change — not made by this stage):
 - Raise remote `minimum_password_length` from 6 to 8, matching the client's
   existing rule (removes the theoretical gap where a direct API call could
   set a 6–7 character password the UI would never allow).
-- Align client-side password validation and the `weakPassword` message
-  (EN+RO) with the remote's actual complexity requirement
-  (lowercase+uppercase+digit+symbol), so the failure is caught and explained
-  before submit, not after a round-trip.
+
+**ALSO STILL OPEN** (unrelated to password complexity, unchanged by 5S.4b.1):
 - Investigate and resolve the `5199` vs `5173` Site URL/redirect
   discrepancy — confirm with Andrei whether `5199` is a stale manual value
   to remove, or a real workflow this document is missing, then update the

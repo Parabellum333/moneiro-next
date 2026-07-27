@@ -74,6 +74,7 @@ export function ResetPasswordPage() {
           label={t('auth:fields.newPassword')}
           autoComplete="new-password"
           autoFocus
+          hint={t('auth:validation.passwordRequirements')}
           error={errors.password ? tk(t, errors.password.message ?? '') : undefined}
           {...register('password')}
         />

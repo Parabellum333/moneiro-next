@@ -34,7 +34,7 @@ describe('ResetPasswordPage — HIBP gate', () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: 'auth:errors.passwordPwned' })
     const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'CompromisedPassword1')
+    await fillAndSubmit(container, 'CompromisedPassword1!')
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(authServiceMock.updatePassword).not.toHaveBeenCalled()
@@ -44,19 +44,51 @@ describe('ResetPasswordPage — HIBP gate', () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: null })
     const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1!')
 
     await waitFor(() => expect(authServiceMock.updatePassword).toHaveBeenCalledTimes(1))
-    expect(authServiceMock.updatePassword).toHaveBeenCalledWith('SafeUnbreachedPassword1')
+    expect(authServiceMock.updatePassword).toHaveBeenCalledWith('SafeUnbreachedPassword1!')
   })
 
   it('an HIBP check failure blocks the submission: Auth is never called', async () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: 'auth:errors.passwordCheckUnavailable' })
     const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'SomePassword1')
+    await fillAndSubmit(container, 'SomePassword1!')
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(authServiceMock.updatePassword).not.toHaveBeenCalled()
+  })
+})
+
+// Security Gate 5S.4b.1 — same policy as SignUpPage, same single schema
+// (src/features/auth/validation.ts's `newPassword`).
+const PASSWORD_HINT_PATTERN =
+  /Use 8–72 characters with at least one lowercase letter, one uppercase letter, one number, and one symbol\.|Folosește 8–72 de caractere, cu cel puțin o literă mică, o literă mare, o cifră și un simbol\./
+
+describe('ResetPasswordPage — new-password complexity policy (5S.4b.1)', () => {
+  it('shows the password requirements before submit, in the active language', () => {
+    const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
+    expect(container.textContent).toMatch(PASSWORD_HINT_PATTERN)
+  })
+
+  it('associates the requirements hint with the new-password field via aria-describedby', () => {
+    const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
+    const passwordInput = container.querySelectorAll('input[type="password"]')[0] as HTMLInputElement
+    const describedBy = passwordInput.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    // Not `#${describedBy}` — React's useId() ids contain colons, which are
+    // not valid unescaped in a CSS ID selector.
+    const hintEl = container.querySelector(`[id="${describedBy}"]`)
+    expect(hintEl?.textContent).toMatch(PASSWORD_HINT_PATTERN)
+  })
+
+  it('rejects an old-style password (no uppercase, no symbol) client-side — HIBP and Auth are never called', async () => {
+    const { container } = render(<MemoryRouter><ResetPasswordPage /></MemoryRouter>)
+    await fillAndSubmit(container, 'alllowercaseonly1')
+
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0))
+    expect(guardNewPasswordMock).not.toHaveBeenCalled()
     expect(authServiceMock.updatePassword).not.toHaveBeenCalled()
   })
 })

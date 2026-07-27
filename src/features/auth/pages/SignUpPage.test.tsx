@@ -60,7 +60,7 @@ describe('SignUpPage — HIBP gate', () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: 'auth:errors.passwordPwned' })
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'CompromisedPassword1')
+    await fillAndSubmit(container, 'CompromisedPassword1!')
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(authServiceMock.signUp).not.toHaveBeenCalled()
@@ -70,13 +70,13 @@ describe('SignUpPage — HIBP gate', () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: null })
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1!')
 
     await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
     // Second arg is the captcha token — undefined here since CAPTCHA is
     // disabled by default (VITE_CAPTCHA_ENABLED unset in this test env).
     expect(authServiceMock.signUp).toHaveBeenCalledWith(
-      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1' },
+      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1!' },
       undefined,
     )
   })
@@ -85,7 +85,7 @@ describe('SignUpPage — HIBP gate', () => {
     guardNewPasswordMock.mockResolvedValue({ errorKey: 'auth:errors.passwordCheckUnavailable' })
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'SomePassword1')
+    await fillAndSubmit(container, 'SomePassword1!')
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(authServiceMock.signUp).not.toHaveBeenCalled()
@@ -98,7 +98,7 @@ describe('SignUpPage — CAPTCHA gate', () => {
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
     expect(screen.queryByText('solve-captcha')).not.toBeInTheDocument()
 
-    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1!')
     await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
   })
 
@@ -106,7 +106,7 @@ describe('SignUpPage — CAPTCHA gate', () => {
     envHolder.captchaEnabled = true
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
 
-    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1!')
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(authServiceMock.signUp).not.toHaveBeenCalled()
@@ -118,13 +118,51 @@ describe('SignUpPage — CAPTCHA gate', () => {
     const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
 
     await userEvent.click(screen.getByText('solve-captcha'))
-    await fillAndSubmit(container, 'SafeUnbreachedPassword1')
+    await fillAndSubmit(container, 'SafeUnbreachedPassword1!')
 
     await waitFor(() => expect(authServiceMock.signUp).toHaveBeenCalledTimes(1))
     expect(authServiceMock.signUp).toHaveBeenCalledWith(
-      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1' },
+      { email: 'newuser@example.test', password: 'SafeUnbreachedPassword1!' },
       'mock-captcha-token',
     )
     expect(captchaHolder.resetSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+// Security Gate 5S.4b.1 — the new-password complexity policy (min 8, max 72,
+// lowercase + uppercase + digit + symbol), enforced client-side ahead of the
+// remote Supabase policy (still minimum 6, no complexity, until 5S.4b.2).
+const PASSWORD_HINT_PATTERN =
+  /Use 8–72 characters with at least one lowercase letter, one uppercase letter, one number, and one symbol\.|Folosește 8–72 de caractere, cu cel puțin o literă mică, o literă mare, o cifră și un simbol\./
+
+describe('SignUpPage — new-password complexity policy (5S.4b.1)', () => {
+  it('shows the password requirements before submit, in the active language', () => {
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+    expect(container.textContent).toMatch(PASSWORD_HINT_PATTERN)
+  })
+
+  it('associates the requirements hint with the password field via aria-describedby', () => {
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+    const passwordInput = container.querySelectorAll('input[type="password"]')[0] as HTMLInputElement
+    const describedBy = passwordInput.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    // Not `#${describedBy}` — React's useId() ids contain colons, which are
+    // not valid unescaped in a CSS ID selector.
+    const hintEl = container.querySelector(`[id="${describedBy}"]`)
+    expect(hintEl?.textContent).toMatch(PASSWORD_HINT_PATTERN)
+  })
+
+  it('rejects an old-style password (no uppercase, no symbol) client-side — HIBP and Auth are never called', async () => {
+    const { container } = render(<MemoryRouter><SignUpPage /></MemoryRouter>)
+    const email = container.querySelector('input[type="email"]') as HTMLInputElement
+    const passwords = container.querySelectorAll('input[type="password"]')
+    await userEvent.type(email, 'newuser@example.test')
+    await userEvent.type(passwords[0] as HTMLInputElement, 'alllowercaseonly1')
+    await userEvent.type(passwords[1] as HTMLInputElement, 'alllowercaseonly1')
+    await userEvent.click(screen.getByRole('button', { name: /Creează contul|Create account/i }))
+
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0))
+    expect(guardNewPasswordMock).not.toHaveBeenCalled()
+    expect(authServiceMock.signUp).not.toHaveBeenCalled()
   })
 })

@@ -70,6 +70,27 @@ describe('SignInPage — no HIBP check on existing-password sign-in', () => {
   })
 })
 
+describe('SignInPage — the new-password complexity policy (5S.4b.1) never applies here', () => {
+  it('accepts an existing, old-style password that would fail every new-password class check', async () => {
+    const { container } = render(<MemoryRouter><SignInPage /></MemoryRouter>)
+    const email = container.querySelector('input[type="email"]') as HTMLInputElement
+    const password = container.querySelector('input[type="password"]') as HTMLInputElement
+    await userEvent.type(email, 'user@example.test')
+    // No uppercase, no digit, no symbol — would be rejected outright by the
+    // new-password schema (SignUpPage/ResetPasswordPage). Sign-in must never
+    // apply that policy: an existing user's real password must always be
+    // submittable, however it was chosen originally.
+    await userEvent.type(password, 'alllowercaseandnothingelse')
+    await userEvent.click(screen.getByRole('button', { name: /Autentifică-te|Sign in/i }))
+
+    await waitFor(() => expect(authServiceMock.signIn).toHaveBeenCalledTimes(1))
+    expect(authServiceMock.signIn).toHaveBeenCalledWith(
+      { email: 'user@example.test', password: 'alllowercaseandnothingelse' },
+      undefined,
+    )
+  })
+})
+
 describe('SignInPage — CAPTCHA gate', () => {
   it('disabled: behaves identically to the existing flow (no widget, Auth called with an undefined token)', async () => {
     envHolder.captchaEnabled = false

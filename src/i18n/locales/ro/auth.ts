@@ -53,6 +53,12 @@ export default {
     passwordRequired: 'Introdu parola.',
     passwordMin: 'Parola trebuie să aibă cel puțin 8 caractere.',
     passwordMax: 'Parola poate avea cel mult 72 de caractere.',
+    passwordLowercase: 'Parola trebuie să conțină cel puțin o literă mică.',
+    passwordUppercase: 'Parola trebuie să conțină cel puțin o literă mare.',
+    passwordDigit: 'Parola trebuie să conțină cel puțin o cifră.',
+    passwordSymbol: 'Parola trebuie să conțină cel puțin un simbol.',
+    passwordRequirements:
+      'Folosește 8–72 de caractere, cu cel puțin o literă mică, o literă mare, o cifră și un simbol.',
     confirmRequired: 'Confirmă parola.',
     passwordMismatch: 'Parolele nu coincid.',
   },
