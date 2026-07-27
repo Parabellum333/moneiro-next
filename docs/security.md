@@ -667,3 +667,75 @@ read-only path (5S.4a's first attempt) remains blocked for the same reason
 documented then: no CLI subcommand exposes a safe way to read remote Auth
 config without manually extracting the Management API access token, which
 this project's process does not do.
+
+## 5S.4b.2 — Remote Auth hardening applied, manually verified — CLOSED
+
+**Status: DONE.** The remote Dashboard changes classified as the "5S.4b.2
+CANDIDATE" above (raise `minimum_password_length` 6 → 8) plus the previously
+"ALSO STILL OPEN" `5199`-vs-`5173` URL discrepancy have both been applied and
+closed. **Every value in this section was applied manually by Andrei in the
+Supabase Dashboard for `moneiro-dev` (ref `ulfiviabgadeeusmyovx`) and verified
+from screenshots Andrei captured and provided manually to this stage.** As in
+5S.4a, this is NOT Management API evidence — no automated read/write of remote
+Auth config was performed by this agent. No screenshot image, local file path,
+user email, user ID, CAPTCHA secret, API key, SMTP credential, or access token
+is reproduced here; every value below is a non-secret numeric/enum/URL setting
+transcribed from Andrei's manual verification.
+
+### What changed on the remote (moneiro-dev), sanitized
+
+| Setting | Before (5S.4a baseline) | After (5S.4b.2) |
+|---|---|---|
+| Minimum password length | `6` | **`8`** |
+| Password requirements (complexity) | lowercase + uppercase + digits + symbols | **unchanged** — lowercase + uppercase + digits + symbols |
+| Site URL | `http://localhost:5199` | **`http://localhost:5173`** |
+| Redirect URL `http://localhost:5173/**` | present | **kept** |
+| Redirect URL `http://localhost:5199/**` | present | **removed** |
+
+- **Minimum password length 8** now matches the client-side `newPassword`
+  rule aligned in 5S.4b.1 (`src/features/auth/validation.ts`, `min(8)`), closing
+  the theoretical gap where a direct API call could have set a 6–7 character
+  password the UI would never allow.
+- **Complexity requirement was not touched** — it was already active
+  (lowercase + uppercase + digits + symbols) and remains exactly as documented
+  in the 5S.4a baseline table and mirrored client-side by 5S.4b.1.
+- **Site URL is now `http://localhost:5173`**, the live Vite/dev-server port
+  this repo actually uses (`.claude/launch.json` pins `--port 5173`; a bare
+  `npm run dev` also lands on 5173 by Vite's default — see the 5S.4a "port
+  inventory" analysis above). The stale `5199` value, which had **no**
+  corresponding tooling anywhere in this repository, has been eliminated: its
+  redirect wildcard `http://localhost:5199/**` was removed and it is no longer
+  the Site URL. This **resolves the `5199`-vs-`5173` discrepancy** that 5S.4a
+  left tracked under "ALSO STILL OPEN".
+- **`http://localhost:5173/**` redirect wildcard was preserved**, so the
+  PKCE redirect flow (`authService.redirectTo()` built from
+  `window.location.origin`; `flowType: 'pkce'`) continues to match the
+  allow-list for the port the app actually runs on — no regression to the
+  sign-up-confirmation or password-recovery email redirect paths.
+- **Saved and reloaded**: Andrei saved each Dashboard page and reloaded it to
+  confirm the new values persisted (not merely staged in the form).
+
+### Scope guardrails honored by 5S.4b.2
+
+- Only the four Auth settings above were changed on the remote. **CAPTCHA,
+  SMTP, MFA, rate limits, RLS, the database, migrations, saveflow, and
+  production were not touched**, consistent with the surrounding sections
+  (5S.3c CAPTCHA, SMTP OFF, MFA-not-implemented, rate-limit inventory) which
+  remain accurate as written.
+- Native leaked-password protection (HIBP) stays **OFF** on the Free plan,
+  still compensated client-side exactly as documented in F-03; not in scope
+  for this stage.
+- JWT expiry remains **UNKNOWN** for the same reason documented in 5S.4a — not
+  observable through the available Dashboard page, and the Management API path
+  was deliberately not taken.
+- This agent made no remote change, no push, and no deploy. `GHSA-qwww-vcr4-c8h2`
+  remains the single accepted, documented `npm audit` finding (see the
+  React Router section above); no other production finding was introduced.
+
+### Remaining open items after 5S.4b.2 (unchanged, still tracked)
+
+- Re-verify "Require current password when updating password" against current
+  Supabase Auth API docs before any authenticated change-password screen is
+  built (no such screen exists today).
+- All items under "DEFERRED BEFORE CLOSED BETA" and "KNOWN/ACCEPTED FOR
+  DEVELOPMENT" above are unaffected by 5S.4b.2 and remain as written.
