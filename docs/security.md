@@ -836,3 +836,80 @@ executed would fail on a minified, machine-generated file with no relation to
 this codebase. Fixed by adding `supabase/.temp/**` to that ignore list —
 narrowly: `supabase/functions` (Deno, already ignored), `supabase/migrations`,
 and `supabase/tests` (pgTAP) are all still linted/tracked exactly as before.
+
+## 5S.4c.3b — Secure password change activated and manually verified — CLOSED
+
+**Status: DONE, remote Dashboard toggle only. No code, migration, or config
+file in this repository was changed to activate this.**
+
+- **Verified 2026-07-28**, project `moneiro-dev` (ref `ulfiviabgadeeusmyovx`).
+- **What changed on the remote**: **"Secure password change" is now
+  enabled.** **"Require current password when updating"** was left
+  **unchanged** — neither toggled nor otherwise touched. Andrei made this
+  change manually in the Supabase Dashboard, saved the page, and reloaded it
+  to confirm the new value persisted (not merely staged in the form) — the
+  same verification discipline used for every prior remote change in this
+  document (5S.3c, 5S.4b.2).
+- **Manually verified by Andrei against the real `moneiro-dev` project**
+  (real Dashboard, real Turnstile CAPTCHA, real email, no mocking): a
+  password-reset request was submitted with CAPTCHA solved; the emailed
+  recovery link was opened; a new, policy-compliant password was saved
+  successfully; signing in with the new password succeeded; the old password
+  was refused; and navigating to `/auth/reset-password` from an ordinary
+  (non-recovery) authenticated session showed the neutral panel, never the
+  new-password form. These are real, one-time, human-verified outcomes on the
+  actual remote project — not something reproduced or re-run by this agent,
+  and not evidence obtained through the Supabase Management API.
+- **What this confirms, put together with the local-only findings of
+  5S.4c.3a**: the real password-recovery flow this app uses
+  (`authService.updatePassword` → `auth.updateUser({ password })`, no
+  `current_password`, no `nonce`) remains compatible with "Secure password
+  change" being enabled on `moneiro-dev`, because a recovery session is
+  always freshly created — GoTrue only demands reauthentication (`nonce`) for
+  a password change when the active session is **not** "recently signed in,"
+  defined as created within the last 24 hours. The client-side recovery gate
+  added in 5S.4c.2a — `ResetPasswordPage` renders the new-password form only
+  when `AuthProvider.isRecovery` is true — continues to hold in front of this
+  server-side setting: it is a separate, independent layer, not a
+  precondition Supabase's own check depends on.
+
+**Limitations — carried forward unchanged from 5S.4c.3a, not resolved by this
+activation:**
+
+- "Secure password change" is not absolute protection for a recently stolen
+  session: per the behavior verified locally in 5S.4c.3a, a session younger
+  than 24 hours is exempt from the reauthentication (`nonce`) requirement —
+  an attacker holding a still-fresh, valid session token can still call
+  `updateUser({ password })` directly against the Supabase Auth REST API,
+  bypassing the Moneiro UI entirely, exactly as already true before this
+  activation.
+- The behavior of a session **older** than 24 hours (whether GoTrue actually
+  then demands a `nonce`) was **not reproduced locally in 5S.4c.3a** — it
+  could not be simulated there without fabricating session age or a JWT, and
+  was marked UNKNOWN rather than assumed. It has not been reproduced here
+  either; this section documents only what Andrei's manual walkthrough above
+  actually exercised (a fresh recovery session).
+- The separate effect of **"Require current password when updating"** on the
+  recovery flow was **not isolated locally** in 5S.4c.3a — the installed
+  Supabase CLI's `supabase/config.toml` schema has no key corresponding to
+  that toggle, so it could not be enabled on the local stack to observe its
+  effect independently of "Secure password change." That toggle remains
+  unchanged on `moneiro-dev` by this stage, so this gap does not currently
+  affect production behavior, but it also means this document still cannot
+  make a claim about how the two settings would interact together against
+  the recovery flow.
+- This remains **defense-in-depth on the server side**, layered behind — not
+  a replacement for — the client-side recovery gate documented in 5S.4c.2 /
+  5S.4c.2a. Each layer is independently necessary: the client gate stops the
+  Moneiro UI from ever exposing the form to a non-recovery session; this
+  server-side setting constrains what Supabase Auth itself will accept
+  regardless of what any client sends.
+- No automated Management API verification was performed for this stage —
+  everything above is Andrei's manual Dashboard/application walkthrough, the
+  same evidentiary standard as 5S.4a and 5S.4b.2.
+
+**Rollback (minimal, if recovery ever starts failing on `moneiro-dev`):**
+disable **only** "Secure password change" in the `moneiro-dev` Dashboard —
+no other Auth setting (CAPTCHA, SMTP, MFA, rate limits, URL configuration,
+"Require current password when updating") should be touched as part of that
+rollback. Investigate the actual cause before re-enabling it.
