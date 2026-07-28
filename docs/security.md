@@ -1020,3 +1020,127 @@ concrete risk this closes is a **shared or kiosk-style device**, where a
 second person using the same browser tab could otherwise have had a brief
 window — or, before this fix, an indefinite one — during which the previous
 user's cached financial data was still sitting in memory.
+
+## 5S.6a — Safe route and profile failure recovery — CLOSED
+
+**Status: DONE, client-side only. No schema, RLS, migration, RPC, remote Auth
+setting, or financial calculation was touched.**
+
+### The causes
+
+Two independent gaps, both reproduced with a real failing test *before* any
+fix, per this stage's own rule against assuming a defect:
+
+1. **No route-level error boundary anywhere.** `src/app/routes.tsx`'s
+   `createBrowserRouter` call had zero `errorElement`s on any route. A
+   structural test walking the real exported `router` (`src/app/
+   routes.test.tsx`) confirmed every single route chain — public, Auth,
+   onboarding, `/app` — was uncovered. React Router's own default fallback
+   for an uncovered route (confirmed by reading its actual implementation,
+   not assumed) renders `"Unexpected Application Error!"` together with the
+   **raw `error.message`**, and in dev the raw stack trace, directly into
+   the DOM — exactly the kind of exposure this gate exists to prevent.
+2. **`ProfileGate`'s missing retry state.** `ProtectedRoute` and
+   `OnboardingGuard` both had `if (profile.isError) return <FullScreenLoader
+   />` — byte-identical to their own loading-state branch. A profile query
+   failure therefore rendered the same infinite spinner as "still loading,"
+   with no error message and no way to recover short of a manual page
+   reload. Reproduced directly: a test asserting a retry control exists when
+   `profile.isError` is true failed against the unmodified guards.
+
+### Files modified
+
+`src/components/routing/RouteErrorBoundary.tsx` (new),
+`src/components/routing/ProfileGate.tsx` (new),
+`src/components/routing/guards.tsx`,
+`src/app/routes.tsx`,
+`src/features/dev/RouteErrorHarness.tsx` (new, dev/e2e-only),
+`src/i18n/locales/{en,ro}/{common,errors}.ts`,
+plus the test files listed below.
+
+### Route error UI and retry
+
+A single `errorElement` (`RouteErrorBoundary`) wraps the entire route tree —
+one new pathless root route in `src/app/routes.tsx`
+(`{ element: <Outlet />, errorElement: <RouteErrorBoundary />, children:
+routes }`) around the existing public/Auth/onboarding/`/app`/dev/not-found
+routes. React Router bubbles an uncaught render error up to the nearest
+ancestor `errorElement`; since this is the only one in the tree, it always
+catches. A dedicated structural test (`src/app/routes.test.tsx`) guards this
+going forward — it fails if any real route chain ever loses errorElement
+coverage.
+
+`RouteErrorBoundary` shows a calm, generic message (`role="alert"`, a
+focused `<h2>` heading, no `dangerouslySetInnerHTML`) in the active language
+(EN/RO, verified in both), with two real actions: **Try again**, which calls
+`navigate(0)` — React Router's own mechanism for re-attempting the current
+route without a page reload or losing the Supabase session — or, if the
+caught error's message matches a dynamic-`import()` failure pattern (a stale
+build chunk), a **real, one-time `window.location.reload()`** instead, since
+an in-app retry cannot fetch a fresh asset manifest. The second button
+navigates somewhere safe based on the *current* auth status (`/app/today` if
+authenticated, `/auth/sign-in` otherwise) with `replace: true` — no redirect
+loop, since it never re-enters the errored route. The caught error itself
+(`useRouteError()`) is never logged (no `console.*`) or rendered anywhere;
+server-side error reporting/observability is explicitly out of scope for
+this stage, tracked as a separate, later operational concern.
+
+### ProfileGate and retry
+
+`src/components/routing/ProfileGate.tsx` centralizes the profile
+loading/error/retry state that used to be duplicated inline in both guards —
+mirroring the existing `HouseholdGate` pattern exactly (same visual
+structure, same `Alert` + `Button` primitives, same `refetch()`-based retry
+with a `loading` state that disables the button while in flight). `useProfile`
+itself (and `profileService.ts`) were not touched — only the two guards were
+refactored to delegate: `ProtectedRoute`/`OnboardingGuard` now wrap their
+`Outlet`/`Navigate` decision in `<ProfileGate>{(profile) => ...}</ProfileGate>`,
+receiving the resolved, non-optional profile row only once it has genuinely
+loaded. A legitimately-not-yet-created profile (`isPending`/`isLoading`, no
+error) is architecturally indistinguishable from "still loading" in this
+gate — there is no separate "missing profile" branch to confuse with a
+network error, and no premature redirect to `/onboarding` on a failed
+request.
+
+### Verified
+
+- Unit/component: `src/components/routing/RouteErrorBoundary.test.tsx` (9
+  tests — Moneiro's UI replaces React Router's default screen; the raw
+  error message is never visible; retry calls `navigate(0)`; safe navigation
+  targets the right destination for both auth states; EN/RO; `role="alert"`
+  + focused heading; no `dangerouslySetInnerHTML`; a chunk-load-style error
+  reloads instead of navigating) and `src/components/routing/
+  ProfileGate.test.tsx` (8 tests — loading, error+retry, raw-error-never-
+  shown, retry-button-disabled-in-flight, successful retry renders children,
+  failed retry keeps the safe state, a pending/non-error profile is never
+  confused with an error). `src/components/routing/guards.test.tsx` adds 4
+  integration tests proving `ProtectedRoute` correctly surfaces this same
+  behavior end-to-end (including that the raw Supabase error text never
+  reaches the DOM). `src/app/routes.test.tsx` structurally guards that every
+  real route chain stays covered.
+- Real, local-only E2E: `e2e/route-error.spec.ts`, driven through a new
+  dev/e2e-only harness (`/dev/route-error`, gated by the same
+  `import.meta.env.DEV || VITE_E2E === 'true'` convention as every other
+  `/dev/*` harness — confirmed **absent** from the real `npm run build`
+  output by grepping `dist/`) — a real render error in a real browser shows
+  the Moneiro UI (not React Router's default screen, no raw message), retry
+  genuinely re-renders the route, safe navigation reaches sign-in, the
+  heading is focused, and there is no horizontal overflow at any configured
+  viewport (320px through 1440px — the suite runs every spec across all six
+  configured breakpoints). 30/30 passed. `e2e/*` (full suite, 559 passed / 5
+  pre-existing skips), `test:e2e:dev-auth` (8/8, including the unrelated
+  5S.4c.2/5S.4c.2a/5S.5a suites re-run unchanged), and
+  `test:security:auth-boundary` (18/18) all re-run and remain green,
+  confirming this stage introduced no regression to auth, recovery, or
+  session cache isolation.
+
+### Limits
+
+This closes UI-level exposure and recoverability — it does not replace
+server-side error observability or reporting (capturing/aggregating what
+actually failed for the team to act on), which remains a separate,
+later operational stage. The chunk-load-error detection is a message-pattern
+heuristic, not a guaranteed classification of every possible transient
+failure; worst case, a non-chunk error is retried in-app first (harmless —
+the user can still reach the reload path by clicking "Try again" again, or
+by refreshing the page themselves) rather than reloading immediately.

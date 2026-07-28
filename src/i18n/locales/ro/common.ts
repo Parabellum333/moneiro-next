@@ -27,6 +27,11 @@ export default {
     errorBody: 'A apărut o problemă la inițializare. Încearcă din nou.',
     retry: 'Încearcă din nou',
   },
+  profile: {
+    errorTitle: 'Nu am putut încărca profilul tău',
+    errorBody: 'A apărut o problemă la încărcarea contului tău. Încearcă din nou.',
+    retry: 'Încearcă din nou',
+  },
   amount: 'Sumă',
   account: 'Cont',
   category: 'Categorie',

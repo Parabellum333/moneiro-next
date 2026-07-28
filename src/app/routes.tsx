@@ -1,13 +1,16 @@
 import { lazy, Suspense, type ComponentType, type ReactElement } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
+import { RouteErrorBoundary } from '@/components/routing/RouteErrorBoundary'
 
 // Etapa 5A.1b — auth + onboarding routes lack AppShell's Suspense boundary, so
 // wrap them: a lazy i18n namespace (auth/onboarding) suspends until it loads,
 // showing the loader instead of a flash of raw keys.
-const nsGate = (el: ReactElement): ReactElement => <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
+const nsGate = (el: ReactElement): ReactElement => (
+  <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
+)
 import {
   OnboardingGuard,
   ProtectedRoute,
@@ -28,20 +31,56 @@ const named = <T extends Record<string, unknown>, K extends keyof T>(
 ) => lazy(() => loader().then((m) => ({ default: m[name] as ComponentType })))
 
 const MoneyPage = named(() => import('@/features/money/MoneyPage'), 'MoneyPage')
-const AccountDetailPage = named(() => import('@/features/money/AccountDetailPage'), 'AccountDetailPage')
-const SettingsPage = named(() => import('@/features/settings/SettingsPage'), 'SettingsPage')
+const AccountDetailPage = named(
+  () => import('@/features/money/AccountDetailPage'),
+  'AccountDetailPage',
+)
+const SettingsPage = named(
+  () => import('@/features/settings/SettingsPage'),
+  'SettingsPage',
+)
 const HelpPage = named(() => import('@/features/help/HelpPage'), 'HelpPage')
-const FxConverterPage = named(() => import('@/features/fx/pages/FxConverterPage'), 'FxConverterPage')
-const CategoriesPage = named(() => import('@/features/money/CategoriesPage'), 'CategoriesPage')
-const StatementsListPage = named(() => import('@/features/reconciliation/pages/StatementsListPage'), 'StatementsListPage')
-const StatementImportPage = named(() => import('@/features/reconciliation/pages/StatementImportPage'), 'StatementImportPage')
-const StatementImportDetailPage = named(() => import('@/features/reconciliation/pages/StatementImportDetailPage'), 'StatementImportDetailPage')
-const ReconcilePage = named(() => import('@/features/reconciliation/pages/ReconcilePage'), 'ReconcilePage')
+const FxConverterPage = named(
+  () => import('@/features/fx/pages/FxConverterPage'),
+  'FxConverterPage',
+)
+const CategoriesPage = named(
+  () => import('@/features/money/CategoriesPage'),
+  'CategoriesPage',
+)
+const StatementsListPage = named(
+  () => import('@/features/reconciliation/pages/StatementsListPage'),
+  'StatementsListPage',
+)
+const StatementImportPage = named(
+  () => import('@/features/reconciliation/pages/StatementImportPage'),
+  'StatementImportPage',
+)
+const StatementImportDetailPage = named(
+  () => import('@/features/reconciliation/pages/StatementImportDetailPage'),
+  'StatementImportDetailPage',
+)
+const ReconcilePage = named(
+  () => import('@/features/reconciliation/pages/ReconcilePage'),
+  'ReconcilePage',
+)
 const PlansPage = named(() => import('@/features/plans/PlansPage'), 'PlansPage')
-const DebtContractPage = named(() => import('@/features/planning/components/DebtContractPage'), 'DebtContractPage')
-const GoalDetailPage = named(() => import('@/features/planning/components/GoalDetailPage'), 'GoalDetailPage')
-const DocumentsPage = named(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
-const ReportsPage = named(() => import('@/features/reports/ReportsPage'), 'ReportsPage')
+const DebtContractPage = named(
+  () => import('@/features/planning/components/DebtContractPage'),
+  'DebtContractPage',
+)
+const GoalDetailPage = named(
+  () => import('@/features/planning/components/GoalDetailPage'),
+  'GoalDetailPage',
+)
+const DocumentsPage = named(
+  () => import('@/features/documents/DocumentsPage'),
+  'DocumentsPage',
+)
+const ReportsPage = named(
+  () => import('@/features/reports/ReportsPage'),
+  'ReportsPage',
+)
 const AiPage = named(() => import('@/features/ai/AiPage'), 'AiPage')
 import { SignInPage } from '@/features/auth/pages/SignInPage'
 import { SignUpPage } from '@/features/auth/pages/SignUpPage'
@@ -132,6 +171,21 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     element: (
       <Suspense fallback={null}>
         <ModalScrollHarness />
+      </Suspense>
+    ),
+  })
+
+  // Security Gate 5S.6a — real-browser proof for RouteErrorBoundary.
+  const RouteErrorHarness = lazy(() =>
+    import('@/features/dev/RouteErrorHarness').then((m) => ({
+      default: m.RouteErrorHarness,
+    })),
+  )
+  routes.push({
+    path: '/dev/route-error',
+    element: (
+      <Suspense fallback={null}>
+        <RouteErrorHarness />
       </Suspense>
     ),
   })
@@ -251,7 +305,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   // Money / Plans page shells — exercise the lazy `money` / `planning` namespaces
   // in a real browser without auth (Etapa 5A.1c e2e).
   const MoneyPageHarness = lazy(() =>
-    import('@/features/dev/MoneyPageHarness').then((m) => ({ default: m.MoneyPageHarness })),
+    import('@/features/dev/MoneyPageHarness').then((m) => ({
+      default: m.MoneyPageHarness,
+    })),
   )
   routes.push({
     path: '/dev/money',
@@ -263,7 +319,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   })
 
   const PlansPageHarness = lazy(() =>
-    import('@/features/dev/PlansPageHarness').then((m) => ({ default: m.PlansPageHarness })),
+    import('@/features/dev/PlansPageHarness').then((m) => ({
+      default: m.PlansPageHarness,
+    })),
   )
   routes.push({
     path: '/dev/plans',
@@ -277,16 +335,39 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   // Etapa 5A.1d — the last feature-namespace surfaces (receipts, reconciliation,
   // documents, reports, ai, help), each rendered without auth to exercise its lazy
   // namespace chunk in a real browser.
-  const gate = (el: ReactElement) => <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
-  const DocumentsPageHarness = named(() => import('@/features/dev/DocumentsPageHarness'), 'DocumentsPageHarness')
-  const ReceiptsListHarness = named(() => import('@/features/dev/ReceiptsListHarness'), 'ReceiptsListHarness')
-  const ReconciliationHarness = named(() => import('@/features/dev/ReconciliationHarness'), 'ReconciliationHarness')
-  const ReportsPageHarness = named(() => import('@/features/dev/ReportsPageHarness'), 'ReportsPageHarness')
-  const AiPageHarness = named(() => import('@/features/dev/AiPageHarness'), 'AiPageHarness')
-  const HelpPageHarness = named(() => import('@/features/dev/HelpPageHarness'), 'HelpPageHarness')
+  const gate = (el: ReactElement) => (
+    <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
+  )
+  const DocumentsPageHarness = named(
+    () => import('@/features/dev/DocumentsPageHarness'),
+    'DocumentsPageHarness',
+  )
+  const ReceiptsListHarness = named(
+    () => import('@/features/dev/ReceiptsListHarness'),
+    'ReceiptsListHarness',
+  )
+  const ReconciliationHarness = named(
+    () => import('@/features/dev/ReconciliationHarness'),
+    'ReconciliationHarness',
+  )
+  const ReportsPageHarness = named(
+    () => import('@/features/dev/ReportsPageHarness'),
+    'ReportsPageHarness',
+  )
+  const AiPageHarness = named(
+    () => import('@/features/dev/AiPageHarness'),
+    'AiPageHarness',
+  )
+  const HelpPageHarness = named(
+    () => import('@/features/dev/HelpPageHarness'),
+    'HelpPageHarness',
+  )
   routes.push({ path: '/dev/documents', element: gate(<DocumentsPageHarness />) })
   routes.push({ path: '/dev/receipts', element: gate(<ReceiptsListHarness />) })
-  routes.push({ path: '/dev/reconciliation', element: gate(<ReconciliationHarness />) })
+  routes.push({
+    path: '/dev/reconciliation',
+    element: gate(<ReconciliationHarness />),
+  })
   routes.push({ path: '/dev/reports', element: gate(<ReportsPageHarness />) })
   routes.push({ path: '/dev/ai', element: gate(<AiPageHarness />) })
   routes.push({ path: '/dev/help', element: gate(<HelpPageHarness />) })
@@ -296,9 +377,25 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     () => import('@/features/dev/TransactionEditHarness'),
     'TransactionEditHarness',
   )
-  routes.push({ path: '/dev/transaction-edit', element: gate(<TransactionEditHarness />) })
+  routes.push({
+    path: '/dev/transaction-edit',
+    element: gate(<TransactionEditHarness />),
+  })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })
 
-export const router = createBrowserRouter(routes)
+// Security Gate 5S.6a — a single top-level errorElement wraps every route
+// (public, Auth, onboarding, /app, dev-only, not-found). React Router
+// bubbles an uncaught render/loader error up to the nearest ancestor
+// errorElement; since none of the routes above define their own, this is
+// the one that always catches. Without it, a thrown error reaches React
+// Router's own default screen instead (raw error message + stack, see
+// RouteErrorBoundary's own comment).
+export const router = createBrowserRouter([
+  {
+    element: <Outlet />,
+    errorElement: <RouteErrorBoundary />,
+    children: routes,
+  },
+])

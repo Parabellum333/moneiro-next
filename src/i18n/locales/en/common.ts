@@ -27,6 +27,11 @@ export default {
     errorBody: 'Something went wrong during initialization. Please try again.',
     retry: 'Try again',
   },
+  profile: {
+    errorTitle: 'We couldn’t load your profile',
+    errorBody: 'Something went wrong while loading your account. Please try again.',
+    retry: 'Try again',
+  },
   amount: 'Amount',
   account: 'Account',
   category: 'Category',
