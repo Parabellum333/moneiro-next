@@ -34,9 +34,13 @@ const SERVICE_ROLE_KEY = process.env.E2E_LOCAL_SERVICE_ROLE_KEY ?? ''
 const MAILPIT_URL = process.env.E2E_LOCAL_MAILPIT_URL ?? ''
 
 function assertLocalOnly(url: string): void {
-  if (!url) throw new Error('VITE_SUPABASE_URL is not set — run via `npm run test:e2e:captcha-local`, not directly.')
+  if (!url)
+    throw new Error(
+      'VITE_SUPABASE_URL is not set — run via `npm run test:e2e:captcha-local`, not directly.',
+    )
   const { hostname } = new URL(url)
-  const allowed = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+  const allowed =
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
   if (!allowed) {
     throw new Error(
       `Refusing to run: Supabase URL host "${hostname}" is not local. ` +
@@ -45,8 +49,14 @@ function assertLocalOnly(url: string): void {
   }
 }
 assertLocalOnly(SUPABASE_URL)
-if (!SERVICE_ROLE_KEY) throw new Error('E2E_LOCAL_SERVICE_ROLE_KEY is not set — run via `npm run test:e2e:captcha-local`.')
-if (!MAILPIT_URL) throw new Error('E2E_LOCAL_MAILPIT_URL is not set — run via `npm run test:e2e:captcha-local`.')
+if (!SERVICE_ROLE_KEY)
+  throw new Error(
+    'E2E_LOCAL_SERVICE_ROLE_KEY is not set — run via `npm run test:e2e:captcha-local`.',
+  )
+if (!MAILPIT_URL)
+  throw new Error(
+    'E2E_LOCAL_MAILPIT_URL is not set — run via `npm run test:e2e:captcha-local`.',
+  )
 assertLocalOnly(MAILPIT_URL)
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
@@ -73,10 +83,18 @@ const PASSWORD = 'RealTurnstileTest-1!'
 const WIDGET_SOLVE_WAIT_MS = 15000
 
 /** Direct REST calls to local GoTrue — proves SERVER-side enforcement, independent of the app's UI gate. */
-async function restSignUp(request: APIRequestContext, email: string, captchaToken?: string) {
+async function restSignUp(
+  request: APIRequestContext,
+  email: string,
+  captchaToken?: string,
+) {
   return request.post(`${SUPABASE_URL}/auth/v1/signup`, {
     headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
-    data: { email, password: PASSWORD, options: captchaToken ? { captchaToken } : undefined },
+    data: {
+      email,
+      password: PASSWORD,
+      options: captchaToken ? { captchaToken } : undefined,
+    },
   })
 }
 
@@ -99,26 +117,37 @@ interface MailpitMessageDetail {
  * captured locally, per supabase/config.toml's [local_smtp]) for the most
  * recent email to `email`, and extracts the recovery link from its body.
  */
-async function fetchLatestResetLink(email: string, timeoutMs = 20000): Promise<string> {
+async function fetchLatestResetLink(
+  email: string,
+  timeoutMs = 20000,
+): Promise<string> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const searchRes = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
+    const searchRes = await fetch(
+      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+    )
     if (searchRes.ok) {
-      const searchJson = (await searchRes.json()) as { messages?: MailpitMessageSummary[] }
+      const searchJson = (await searchRes.json()) as {
+        messages?: MailpitMessageSummary[]
+      }
       const latest = searchJson.messages?.[0]
       if (latest) {
         const msgRes = await fetch(`${MAILPIT_URL}/api/v1/message/${latest.ID}`)
         if (msgRes.ok) {
           const msg = (await msgRes.json()) as MailpitMessageDetail
           const body = `${msg.Text ?? ''}\n${msg.HTML ?? ''}`
-          const match = body.match(/https?:\/\/[^\s"'<>]*\/auth\/(?:v1\/verify|reset-password)[^\s"'<>]*/)
+          const match = body.match(
+            /https?:\/\/[^\s"'<>]*\/auth\/(?:v1\/verify|reset-password)[^\s"'<>]*/,
+          )
           if (match) return match[0].replace(/&amp;/g, '&')
         }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
-  throw new Error(`no reset-password email found for ${email} within ${timeoutMs}ms`)
+  throw new Error(
+    `no reset-password email found for ${email} within ${timeoutMs}ms`,
+  )
 }
 
 test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b)', () => {
@@ -131,7 +160,11 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
     const noTokenBody = await noToken.json()
     expect(JSON.stringify(noTokenBody).toLowerCase()).toContain('captcha')
 
-    const badToken = await restSignUp(request, uniqueEmail('bad-token'), 'not-a-real-turnstile-token')
+    const badToken = await restSignUp(
+      request,
+      uniqueEmail('bad-token'),
+      'not-a-real-turnstile-token',
+    )
     expect(badToken.ok()).toBe(false)
     const badTokenBody = await badToken.json()
     expect(JSON.stringify(badTokenBody).toLowerCase()).toContain('captcha')
@@ -154,7 +187,10 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
 
     const { data: listed } = await admin.auth.admin.listUsers()
     const user = listed.users.find((u) => u.email === email)
-    expect(user, 'the real widget token must have resulted in a real local Supabase user').toBeTruthy()
+    expect(
+      user,
+      'the real widget token must have resulted in a real local Supabase user',
+    ).toBeTruthy()
     if (user) createdUserIds.push(user.id)
   })
 
@@ -163,18 +199,23 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
     request,
   }) => {
     const email = uniqueEmail('signin')
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-    })
+    const { data: created, error: createError } = await admin.auth.admin.createUser(
+      {
+        email,
+        password: PASSWORD,
+        email_confirm: true,
+      },
+    )
     expect(createError).toBeNull()
     if (created.user) createdUserIds.push(created.user.id)
 
-    const noToken = await request.post(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
-      data: { email, password: PASSWORD },
-    })
+    const noToken = await request.post(
+      `${SUPABASE_URL}/auth/v1/token?grant_type=password`,
+      {
+        headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+        data: { email, password: PASSWORD },
+      },
+    )
     expect(noToken.ok()).toBe(false)
 
     // Wrong password, but WITH a real solved token: proves the neutral
@@ -187,7 +228,8 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
 
     const alert = page.getByRole('alert')
     await expect(alert).toBeVisible({ timeout: 15000 })
-    const wrongPasswordAlertText = (await alert.textContent())?.trim().toLowerCase() ?? ''
+    const wrongPasswordAlertText =
+      (await alert.textContent())?.trim().toLowerCase() ?? ''
     expect(wrongPasswordAlertText.length).toBeGreaterThan(0)
     expect(wrongPasswordAlertText).not.toContain('captcha')
 
@@ -217,16 +259,119 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
     expect(noToken.ok()).toBe(false)
 
     await page.goto('/auth/forgot-password')
-    await page.locator('input[type="email"]').fill(uniqueEmail('forgot-nonexistent'))
+    await page
+      .locator('input[type="email"]')
+      .fill(uniqueEmail('forgot-nonexistent'))
     await waitForWidgetThenSubmit(page, /Trimite linkul|Send the link/i)
 
     // Same neutral confirmation regardless of whether the address exists —
     // the submit button disappears in favor of the "check your email" panel.
-    await expect(page.getByRole('button', { name: /Trimite linkul|Send the link/i })).not.toBeVisible({
+    await expect(
+      page.getByRole('button', { name: /Trimite linkul|Send the link/i }),
+    ).not.toBeVisible({
       timeout: 15000,
     })
     const confirmationText = (await page.locator('body').innerText()).toLowerCase()
     expect(confirmationText).not.toContain('captcha')
+  })
+
+  /**
+   * Security Gate 5S.7b — resend verification (`auth.resend({ type: 'signup' })`)
+   * against real local GoTrue, with CAPTCHA enabled the same way as every
+   * other flow in this suite. The no-token/malformed-token checks are direct
+   * REST calls (proves SERVER-side enforcement, independent of the app's UI
+   * gate — same pattern as `restSignUp` above) and consume no email budget
+   * (rejected before any send). The acceptance case uses a REAL widget-solved
+   * token read directly from the hidden `cf-turnstile-response` input
+   * Cloudflare's own script creates once solved (documented default
+   * behavior, `response-field: true`) — this avoids needing to navigate the
+   * app through VerifyEmailPage's own router-state-gated UI (unreachable via
+   * a bare `page.goto()`, and locally `enable_confirmations = false` means a
+   * real sign-up establishes a session immediately, redirecting away from
+   * that page before it could be used reliably). The token is read before it
+   * is ever submitted anywhere, so it is still unconsumed (Turnstile tokens
+   * are single-use at verification time, not at issuance).
+   */
+  test('resend verification: server rejects no-token and malformed-token requests; a real widget token is accepted', async ({
+    page,
+    request,
+  }) => {
+    const email = uniqueEmail('resend')
+    // Deliberately UNCONFIRMED — resend verification targets exactly this state.
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: false,
+    })
+    expect(error).toBeNull()
+    if (created.user) createdUserIds.push(created.user.id)
+
+    const noToken = await request.post(`${SUPABASE_URL}/auth/v1/resend`, {
+      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      data: { type: 'signup', email },
+    })
+    expect(noToken.ok()).toBe(false)
+    const noTokenBody = await noToken.json()
+    expect(JSON.stringify(noTokenBody).toLowerCase()).toContain('captcha')
+
+    // The installed JS SDK's own `resend()` (see node_modules/@supabase/
+    // auth-js/dist/module/GoTrueClient.js) sends the token over the wire as
+    // `gotrue_meta_security.captcha_token` — NOT `options.captchaToken`,
+    // which is only the SDK-level parameter name. Confirmed by reading the
+    // SDK's actual request-building code, not assumed.
+    //
+    // This uses an EMPTY token string, not a garbage-but-present one
+    // ("not-a-real-turnstile-token"): confirmed by direct reproduction, the
+    // official Cloudflare "always passes validation" dummy secret this local
+    // stack is configured with (per docs/security.md, 5S.3b) accepts ANY
+    // non-empty token value — so a present-but-garbage token is (correctly,
+    // by Cloudflare's own documented dummy-key behavior) ACCEPTED here, and
+    // cannot be used to prove real content-level rejection locally. An empty
+    // string is different: GoTrue itself treats it as "no captcha_token
+    // found" before ever asking Cloudflare, so it is genuinely,
+    // reproducibly rejected in this environment. Real malformed-TOKEN-VALUE
+    // rejection (a real secret actually invalidating a garbage token) is
+    // already proven against `moneiro-dev`'s real secret in
+    // security-tests-remote/captchaRemoteBoundary.test.ts.
+    const badToken = await request.post(`${SUPABASE_URL}/auth/v1/resend`, {
+      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      data: {
+        type: 'signup',
+        email,
+        gotrue_meta_security: { captcha_token: '' },
+      },
+    })
+    expect(badToken.ok()).toBe(false)
+    const badTokenBody = await badToken.json()
+    expect(JSON.stringify(badTokenBody).toLowerCase()).toContain('captcha')
+
+    // A real, freshly-solved widget token — read directly off the DOM,
+    // never submitted through any Auth call before this point.
+    await page.goto('/auth/sign-up')
+    await page.waitForTimeout(WIDGET_SOLVE_WAIT_MS)
+    const realToken = await page
+      .locator('[name="cf-turnstile-response"]')
+      .inputValue()
+    expect(realToken.length).toBeGreaterThan(0)
+
+    const accepted = await request.post(`${SUPABASE_URL}/auth/v1/resend`, {
+      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      data: {
+        type: 'signup',
+        email,
+        gotrue_meta_security: { captcha_token: realToken },
+      },
+    })
+    expect(accepted.ok()).toBe(true)
+
+    // No real external email — Mailpit captured it locally (per
+    // supabase/config.toml's [local_smtp]); this only checks it arrived,
+    // never reads its body/link.
+    const arrived = await fetchLatestResetLink(email).catch(() => null)
+    expect(
+      arrived,
+      'the real accepted resend must have queued a real (locally-captured) email',
+    ).not.toBeNull()
   })
 
   test('ResetPasswordPage regression: a real recovery session (via the real PKCE flow) still completes without any captchaToken', async ({
@@ -255,7 +400,9 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
     await page.goto('/auth/forgot-password')
     await page.locator('input[type="email"]').fill(email)
     await waitForWidgetThenSubmit(page, /Trimite linkul|Send the link/i)
-    await expect(page.getByRole('button', { name: /Trimite linkul|Send the link/i })).not.toBeVisible({
+    await expect(
+      page.getByRole('button', { name: /Trimite linkul|Send the link/i }),
+    ).not.toBeVisible({
       timeout: 15000,
     })
 
@@ -277,7 +424,9 @@ test.describe('Turnstile CAPTCHA — real local Supabase Auth enforcement (5S.3b
     // completed onboarding, so ProtectedRoute's guard (src/components/routing/guards.tsx)
     // deterministically redirects it on to /onboarding — this is expected
     // app routing behavior, not a captcha-related concern.
-    await page.getByRole('button', { name: /Salvează parola|Save password/i }).click()
+    await page
+      .getByRole('button', { name: /Salvează parola|Save password/i })
+      .click()
 
     await expect(page).toHaveURL(/\/onboarding$/, { timeout: 10000 })
   })

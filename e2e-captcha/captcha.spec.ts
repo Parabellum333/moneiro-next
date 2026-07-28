@@ -11,7 +11,8 @@ import type { Page } from '@playwright/test'
  */
 
 const SUPABASE_PATTERN = 'https://placeholder.supabase.co/**'
-const TURNSTILE_SCRIPT_PATTERN = 'https://challenges.cloudflare.com/turnstile/v0/api.js**'
+const TURNSTILE_SCRIPT_PATTERN =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js**'
 
 const MOCK_TURNSTILE_SCRIPT = `
 (function () {
@@ -56,7 +57,10 @@ async function mockSupabaseAuth(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        user: { id: '00000000-0000-0000-0000-000000000000', email: 'e2e@example.test' },
+        user: {
+          id: '00000000-0000-0000-0000-000000000000',
+          email: 'e2e@example.test',
+        },
         session: null,
       }),
     })
@@ -77,12 +81,14 @@ const COPY = {
     signInSubmit: 'Autentifică-te',
     signUpSubmit: 'Creează contul',
     forgotSubmit: 'Trimite linkul',
+    resendSubmit: 'Retrimite emailul',
     captchaRequired: 'Te rugăm să completezi verificarea.',
   },
   en: {
     signInSubmit: 'Sign in',
     signUpSubmit: 'Create account',
     forgotSubmit: 'Send the link',
+    resendSubmit: 'Resend email',
     captchaRequired: 'Please complete the verification challenge.',
   },
 } as const
@@ -92,7 +98,10 @@ for (const lang of ['ro', 'en'] as const) {
 
   test.describe(`Turnstile CAPTCHA (${lang.toUpperCase()})`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((l) => localStorage.setItem('moneiro.language', l), lang)
+      await page.addInitScript(
+        (l) => localStorage.setItem('moneiro.language', l),
+        lang,
+      )
       await stubTurnstile(page)
     })
 
@@ -114,7 +123,9 @@ for (const lang of ['ro', 'en'] as const) {
       await page.getByRole('button', { name: copy.signInSubmit }).click()
 
       await expect.poll(() => supabase.count()).toBe(1)
-      await expect.poll(() => page.evaluate(() => window.__turnstileResetCount)).toBe(1)
+      await expect
+        .poll(() => page.evaluate(() => window.__turnstileResetCount))
+        .toBe(1)
     })
 
     test('sign-up: blocked without solving, proceeds with a token, widget resets after the attempt', async ({
@@ -138,7 +149,42 @@ for (const lang of ['ro', 'en'] as const) {
       await page.getByRole('button', { name: copy.signUpSubmit }).click()
 
       await expect.poll(() => supabase.count()).toBe(1)
-      await expect.poll(() => page.evaluate(() => window.__turnstileResetCount)).toBe(1)
+      await expect
+        .poll(() => page.evaluate(() => window.__turnstileResetCount))
+        .toBe(1)
+    })
+
+    // Security Gate 5S.7b — verification resend, reached the same way a real
+    // user would: right after sign-up, on /auth/verify-email with the email
+    // carried through React Router state. A fresh widget mounts there (the
+    // sign-up widget already reset once, per the test above).
+    test('verification resend: blocked without solving, proceeds with a token, widget resets after the attempt', async ({
+      page,
+    }) => {
+      const supabase = await mockSupabaseAuth(page)
+      await page.goto('/auth/sign-up')
+      const password = 'SafeUnbreachedPassword1!'
+      await page.locator('input[type="email"]').fill(uniqueEmail())
+      const passwordFields = page.locator('input[type="password"]')
+      await passwordFields.nth(0).fill(password)
+      await passwordFields.nth(1).fill(password)
+      await solveCaptcha(page)
+      await page.getByRole('button', { name: copy.signUpSubmit }).click()
+      await expect.poll(() => supabase.count()).toBe(1)
+
+      await expect(page.getByTestId('mock-turnstile-solve')).toBeVisible()
+      await page.getByRole('button', { name: copy.resendSubmit }).click()
+
+      await expect(page.getByText(copy.captchaRequired)).toBeVisible()
+      expect(supabase.count()).toBe(1) // resend never reached Supabase
+
+      await solveCaptcha(page)
+      await page.getByRole('button', { name: copy.resendSubmit }).click()
+
+      await expect.poll(() => supabase.count()).toBe(2)
+      await expect
+        .poll(() => page.evaluate(() => window.__turnstileResetCount))
+        .toBe(2)
     })
 
     test('forgot password: blocked without solving, proceeds with a token, widget resets after the attempt', async ({
@@ -158,9 +204,13 @@ for (const lang of ['ro', 'en'] as const) {
       await page.getByRole('button', { name: copy.forgotSubmit }).click()
 
       await expect.poll(() => supabase.count()).toBe(1)
-      await expect.poll(() => page.evaluate(() => window.__turnstileResetCount)).toBe(1)
+      await expect
+        .poll(() => page.evaluate(() => window.__turnstileResetCount))
+        .toBe(1)
       // Always the same neutral confirmation, regardless of whether the address exists.
-      await expect(page.getByRole('button', { name: copy.forgotSubmit })).not.toBeVisible()
+      await expect(
+        page.getByRole('button', { name: copy.forgotSubmit }),
+      ).not.toBeVisible()
     })
 
     test('an expired challenge shows a message and requires solving again before submission', async ({
@@ -172,7 +222,10 @@ for (const lang of ['ro', 'en'] as const) {
 
       // Simulate Turnstile's own expiry — fires the widget's expired-callback.
       await page.evaluate(() => {
-        const widgets = window.__turnstileWidgets as Record<string, { 'expired-callback': () => void }>
+        const widgets = window.__turnstileWidgets as Record<
+          string,
+          { 'expired-callback': () => void }
+        >
         Object.values(widgets)[0]?.['expired-callback']()
       })
 
@@ -184,12 +237,49 @@ for (const lang of ['ro', 'en'] as const) {
       expect(supabase.count()).toBe(0)
     })
 
-    test('no horizontal scroll and the CAPTCHA control stays inside the viewport', async ({ page }) => {
+    test('no horizontal scroll and the CAPTCHA control stays inside the viewport', async ({
+      page,
+    }) => {
       await page.goto('/auth/sign-up')
       await expect(page.getByTestId('mock-turnstile-solve')).toBeVisible()
 
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      )
+      expect(overflow).toBe(false)
+
+      const box = await page.getByTestId('mock-turnstile-solve').boundingBox()
+      const viewport = page.viewportSize()
+      expect(box).not.toBeNull()
+      if (box && viewport) {
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1)
+      }
+    })
+
+    // Security Gate 5S.7b — required test 15 (320px/1440px, no overflow),
+    // for the CAPTCHA widget on /auth/verify-email specifically.
+    test('verification resend: no horizontal scroll and the CAPTCHA control stays inside the viewport', async ({
+      page,
+    }) => {
+      const supabase = await mockSupabaseAuth(page)
+      await page.goto('/auth/sign-up')
+      const password = 'SafeUnbreachedPassword1!'
+      await page.locator('input[type="email"]').fill(uniqueEmail())
+      const passwordFields = page.locator('input[type="password"]')
+      await passwordFields.nth(0).fill(password)
+      await passwordFields.nth(1).fill(password)
+      await solveCaptcha(page)
+      await page.getByRole('button', { name: copy.signUpSubmit }).click()
+      await expect.poll(() => supabase.count()).toBe(1)
+      await expect(page.getByTestId('mock-turnstile-solve')).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
       )
       expect(overflow).toBe(false)
 

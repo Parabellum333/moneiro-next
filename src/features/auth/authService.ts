@@ -30,17 +30,26 @@ async function run(op: () => Promise<{ error: unknown }>): Promise<AuthResult> {
 }
 
 export const authService = {
-  signUp({ email, password }: Credentials, captchaToken?: string): Promise<AuthResult> {
+  signUp(
+    { email, password }: Credentials,
+    captchaToken?: string,
+  ): Promise<AuthResult> {
     return run(() =>
       getSupabaseClient().auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: redirectTo('/auth/verify-email'), captchaToken },
+        options: {
+          emailRedirectTo: redirectTo('/auth/verify-email'),
+          captchaToken,
+        },
       }),
     )
   },
 
-  signIn({ email, password }: Credentials, captchaToken?: string): Promise<AuthResult> {
+  signIn(
+    { email, password }: Credentials,
+    captchaToken?: string,
+  ): Promise<AuthResult> {
     return run(() =>
       getSupabaseClient().auth.signInWithPassword({
         email,
@@ -67,12 +76,21 @@ export const authService = {
     return run(() => getSupabaseClient().auth.updateUser({ password }))
   },
 
-  resendVerification(email: string): Promise<AuthResult> {
+  // Security Gate 5S.7b — `resend({ type: 'signup' })` is the only Auth flow
+  // this app was still not sending a captchaToken for, even though the
+  // installed SDK supports one for it (`ResendParams.options.captchaToken`,
+  // confirmed against node_modules/@supabase/auth-js/dist/module/lib/
+  // types.d.ts). `captchaToken` stays optional and undefined by default, so
+  // this is a no-op change whenever CAPTCHA is disabled.
+  resendVerification(email: string, captchaToken?: string): Promise<AuthResult> {
     return run(() =>
       getSupabaseClient().auth.resend({
         type: 'signup',
         email,
-        options: { emailRedirectTo: redirectTo('/auth/verify-email') },
+        options: {
+          emailRedirectTo: redirectTo('/auth/verify-email'),
+          captchaToken,
+        },
       }),
     )
   },

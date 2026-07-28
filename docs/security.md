@@ -1144,3 +1144,120 @@ heuristic, not a guaranteed classification of every possible transient
 failure; worst case, a non-chunk error is retried in-app first (harmless —
 the user can still reach the reload path by clicking "Try again" again, or
 by refreshing the page themselves) rather than reloading immediately.
+
+## 5S.7b — CAPTCHA-protected verification resend — CLOSED
+
+**Status: DONE, client-side + local-verified only. No remote Auth setting was
+changed — CAPTCHA is already active on `moneiro-dev` (5S.3c) and this stage
+requires no further remote action.**
+
+### The cause
+
+5S.7a's read-only rate-limiting/abuse-surface audit found that `auth.resend({
+type: 'signup' })` — used by `VerifyEmailPage`'s "Resend email" button — was
+the only Auth flow the installed SDK supports a `captchaToken` for
+(`ResendParams.options.captchaToken`, confirmed against
+`node_modules/@supabase/auth-js/dist/module/lib/types.d.ts`) that this app's
+`authService.resendVerification` was not yet sending. Reproduced before any
+fix: a test asserting the SDK call's `options.captchaToken` was set failed
+against the unmodified code (the call never included the field at all).
+
+### The fix
+
+`authService.resendVerification(email, captchaToken?)` — a new, optional,
+default-`undefined` second parameter passed straight through as
+`options.captchaToken`, mirroring `signUp`/`signIn`/`requestPasswordReset`
+exactly. `VerifyEmailPage` now renders the same `TurnstileWidget` (no second
+implementation) gated on `captchaEnabled`, with the identical
+solve → submit → reset lifecycle already used by SignUpPage/SignInPage/
+ForgotPasswordPage: a missing token blocks the resend client-side
+(`auth:errors.captchaRequired`) before any request is made; a solved token is
+sent and the widget is reset immediately after the attempt resolves —
+**success or failure** — so a second resend always requires a fresh solve.
+With CAPTCHA disabled (`VITE_CAPTCHA_ENABLED` unset), no widget renders and
+`resendVerification` is called with `captchaToken: undefined`, byte-identical
+to the pre-existing behavior.
+
+**A build detail worth recording**: the installed JS SDK's `resend()` (like
+`signUp()`) sends the token over the wire as `gotrue_meta_security.captcha_token`,
+not `options.captchaToken` — that name is purely the SDK-level parameter;
+confirmed by reading the SDK's own request-building code
+(`node_modules/@supabase/auth-js/dist/module/GoTrueClient.js`) while building
+the real local E2E test below, not assumed. The app only ever calls the SDK
+method (`authService.ts`), never constructs this wire body itself, so this
+detail affects test design, not application code.
+
+### `captcha_failed` / rate-limit / neutrality
+
+Unchanged, and reused as-is: `authErrorKey()` already mapped
+`captcha_failed` and `over_email_send_rate_limit`/`over_request_rate_limit`
+to safe, translated messages before this stage, and `VerifyEmailPage`
+already rendered whatever `errorKey` `resendVerification` returned through
+that same translation lookup — never raw JSON, never a Supabase error object.
+No enumeration risk: the resend flow was already neutral (it never reveals
+whether an address exists) and stays that way.
+
+### Verified
+
+- Unit: `src/features/auth/authService.test.ts` (2 tests — no token by
+  default; a supplied token transmitted exactly as `options.captchaToken`).
+- Component: `src/features/auth/pages/VerifyEmailPage.test.tsx` (13 tests —
+  disabled/no-widget behavior unchanged; enabled + solved token transmitted,
+  exactly one call; enabled + no token blocks with zero calls; the token
+  never appears in the URL, `Storage.prototype.setItem`, or `console.*`
+  across a full lifecycle; reset on success; reset on failure; an
+  expired/cleared token re-blocks until re-solved; a widget error and a
+  missing site key both fail closed (page-level — the widget's own internal
+  guarantees for these are TurnstileWidget's own test file, reused unchanged,
+  not duplicated here); a double-click while in flight calls Auth once;
+  `captcha_failed` and rate-limit responses render their safe translated text
+  with no raw JSON; EN and RO).
+- Real, local-only E2E mock suite (`e2e-captcha/captcha.spec.ts`, run via
+  `npm run test:e2e:captcha`, Turnstile script + Supabase Auth both
+  intercepted, zero live network calls): resend blocked without solving,
+  proceeds with a token, widget resets after the attempt, no horizontal
+  overflow — in both EN and RO, at every configured viewport. 28/28 passed
+  (up from 20 before this stage).
+- Real, local-only E2E against the actual local Supabase stack
+  (`e2e-captcha-local/captchaLocal.spec.ts`, run via
+  `npm run test:e2e:captcha-local`, CAPTCHA temporarily enabled on the local
+  stack by the existing wrapper script and always restored afterward — see
+  below): a fresh **unconfirmed** ephemeral user (`email_confirm: false`,
+  admin API, deleted in `afterAll`) is used throughout. An empty
+  `captcha_token` is rejected server-side by GoTrue itself before Cloudflare
+  is ever asked (`captcha_failed`, "no captcha_token found"). A **real**
+  Cloudflare-solved widget token — read directly from the hidden
+  `cf-turnstile-response` input Cloudflare's own script creates once solved,
+  never submitted anywhere before being read, so still unconsumed — is
+  accepted by real local GoTrue, and Mailpit confirms a real (locally-
+  captured, never external) confirmation email was actually queued. 5/5
+  passed, including the 4 pre-existing tests in the same file, unchanged.
+  `supabase/config.toml` was verified restored byte-identical after the run
+  (`git status`/`git diff` clean on that file both before and after).
+
+  **A genuine local-environment limit, documented rather than worked
+  around**: a *malformed-but-present* token (e.g. a garbage string) cannot be
+  proven rejected against the local stack, because it is configured with
+  Cloudflare's own official "always passes validation" dummy secret key
+  (`1x0000000000000000000000000000000AA` — already documented in this file
+  under 5S.3b), which by Cloudflare's own design accepts any non-empty token
+  value regardless of content. Confirmed by direct reproduction while
+  building this stage. Real malformed-token-*value* rejection (a real secret
+  actually invalidating a garbage token) is proven separately, against
+  `moneiro-dev`'s real secret, in
+  `security-tests-remote/captchaRemoteBoundary.test.ts` — that coverage
+  already existed for sign-up/sign-in/forgot-password before this stage and
+  was not extended to resend here (out of scope: this stage does not touch
+  `moneiro-dev`).
+- The full existing suite was re-run unchanged and remains green: `npm run
+  test` (1028/1031, 3 pre-existing skips), `npm run build`, `npm run test:e2e`
+  (main suite), `npm run test:e2e:dev-auth`, and `npm run
+  test:security:auth-boundary` (18/18) — confirming this stage introduced no
+  regression to sign-up/sign-in/forgot-password/recovery/session isolation or
+  the earlier CAPTCHA/rate-limit work.
+
+### Scope discipline
+
+Remote Auth rate limits, `fx-rates`, RLS, migrations, and every other 5S.7a
+finding besides this one were deliberately left untouched — this stage closes
+exactly the one gap it was scoped to close.
