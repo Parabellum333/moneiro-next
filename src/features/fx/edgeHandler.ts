@@ -56,6 +56,13 @@ export interface SaveRateInput {
   providerKey: string
 }
 
+/** Result of one atomic per-user quota check (Security Gate 5S.7c.1). */
+export interface QuotaResult {
+  allowed: boolean
+  remaining: number
+  retryAfterSeconds: number
+}
+
 export interface FxHandlerDeps {
   today(): string
   nowMs(): number
@@ -65,6 +72,17 @@ export interface FxHandlerDeps {
   fetchProvider(url: string): Promise<ProviderResponse>
   getSyncState(base: string, quote: string, source: FxProviderSource): Promise<SyncState | null>
   recordSync(base: string, quote: string, source: FxProviderSource, status: 'ok' | 'missing' | 'error', effectiveDate?: string): Promise<void>
+  /**
+   * Atomically checks and consumes one unit of the CALLING USER's real-
+   * provider-call quota (already bound to their user id by the caller — this
+   * pure handler never sees or needs a user id itself). Called immediately
+   * before each real provider fetch attempt — never on a cache hit, and
+   * never while a cooldown suppresses the attempt entirely. Returns `null`
+   * if the check itself could not be performed (e.g. the underlying RPC
+   * failed) — the handler then fails closed (`quota_unavailable`) rather
+   * than guessing the user is within budget.
+   */
+  consumeProviderQuota(): Promise<QuotaResult | null>
   config: FxProviderConfig & { cooldownSeconds?: number }
 }
 
@@ -90,6 +108,10 @@ export type FxHandlerResult =
     }
   | { status: 'missing_rate'; requestedDate: string; source: FxProviderSource; externalCalls: number }
   | { status: 'invalid'; code: string }
+  /** Security Gate 5S.7c.1 — the user's real-provider-call quota is exhausted. */
+  | { status: 'rate_limited'; retryAfterSeconds: number }
+  /** The quota check itself failed — fail closed, the provider was never called. */
+  | { status: 'quota_unavailable' }
 
 function staleWarnings(staleDays: number, extra: FxWarning[] = []): FxWarning[] {
   const w = [...extra]
@@ -153,6 +175,17 @@ export async function handleFxRates(input: FxHandlerInput, deps: FxHandlerDeps):
           return ok(blendCached, [], externalCalls)
         }
       }
+
+      // Security Gate 5S.7c.1 — consume one unit of the user's real-provider-
+      // call quota immediately before this real fetch. A cache hit above (or
+      // the cooldown skip before this loop) never reaches this line, so
+      // neither ever consumes quota. A failed quota check fails closed; an
+      // exhausted quota stops here — the provider is never called, even for
+      // a still-untried fallback source.
+      const quota = await deps.consumeProviderQuota()
+      if (quota === null) return { status: 'quota_unavailable' }
+      if (!quota.allowed) return { status: 'rate_limited', retryAfterSeconds: quota.retryAfterSeconds }
+
       externalCalls++
       let resp: ProviderResponse
       try {

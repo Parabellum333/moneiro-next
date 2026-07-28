@@ -1261,3 +1261,147 @@ whether an address exists) and stays that way.
 Remote Auth rate limits, `fx-rates`, RLS, migrations, and every other 5S.7a
 finding besides this one were deliberately left untouched — this stage closes
 exactly the one gap it was scoped to close.
+
+## 5S.7c.1 — FX provider rate limiting prepared locally — NOT YET REMOTE
+
+**Status: implemented and verified against the local Supabase stack only. The
+migration has NOT been applied to `moneiro-dev` and the updated Edge Function
+has NOT been deployed there — both remain exactly where 5S.7a's audit left
+them. Local and remote are intentionally one migration apart until a
+separate, explicit activation stage runs `supabase db push` /
+`supabase functions deploy fx-rates`.**
+
+### The gap
+
+5S.7a's read-only audit found that `fx-rates` had no server-side limit on how
+many real requests to the external Frankfurter provider a single
+authenticated user could trigger — only the client-side 1-hour cooldown
+(`getSyncState`/cooldown check), which is UX only and never a security
+control, since a client can always be bypassed. An authenticated user could,
+in principle, drive an unbounded number of distinct (pair, date) combinations
+through the cache-miss path, each one a real outbound request to Frankfurter.
+
+### The fix
+
+A new table and function, `public.fx_provider_rate_limits` /
+`public.consume_fx_provider_quota()`
+(`supabase/migrations/20260728202158_fx_provider_rate_limit.sql`), enforce
+**60 real provider calls per authenticated user per rolling 1-hour window**:
+
+- **Cache hits consume nothing.** The quota check sits immediately before the
+  real provider `fetch()`, after the cache-hit and cooldown-skip paths in
+  both the pure handler (`src/features/fx/edgeHandler.ts`) and the Deno Edge
+  Function (`supabase/functions/fx-rates/index.ts`) — a served-from-cache or
+  cooldown-suppressed request never calls `consume_fx_provider_quota()` at
+  all.
+- **Every real attempt consumes one unit, success or failure, never
+  refunded.** The quota is consumed before the `fetch()`, not after a
+  successful response, so a Frankfurter outage still counts against the
+  user's budget (this is deliberate: a failing provider is exactly the
+  scenario a limit exists to contain).
+- **Atomic and persistent in Postgres**, not an in-memory Edge Function
+  counter — Edge Function instances are distributed, so an in-memory counter
+  would reset per-instance and be trivially bypassed by load-balanced
+  requests. `consume_fx_provider_quota()` locks (creating if absent) exactly
+  one row per user via `select ... for update`, so two calls for the *same*
+  user always serialize on that row lock.
+- **Independent per user, keyed by the real authenticated user id.** The Edge
+  Function obtains `user.id` exclusively from `userClient.auth.getUser()` —
+  the same pattern already used for every other identity check in this
+  function — never from the request body. The quota function itself never
+  reads `auth.uid()` or the JWT; it only ever receives `p_user_id` from the
+  Edge Function's own verified value.
+- **The 61st request in-window returns HTTP 429** with a `Retry-After` header
+  (`retry_after_seconds` from the function, always ≥ 1) and a stable generic
+  body (`{"error":"rate_limited"}` — no SQL, no provider detail) — and,
+  critically, the provider is never called for that request.
+- **A failed quota check fails closed**: if the RPC itself errors,
+  `consume_fx_provider_quota()`'s caller returns HTTP 503
+  (`{"error":"rate_limit_unavailable"}`) and the provider is never called —
+  the function never guesses a user is within budget.
+- **The window resets** once `now() >= window_start + 1 hour`; the next
+  request after expiry starts a fresh window with `request_count = 1`.
+
+### No new data, no new client-facing surface
+
+`fx_provider_rate_limits` holds only `user_id` (FK to `auth.users`, `on
+delete cascade`), `window_start`, and `request_count` — no email, JWT,
+client-supplied IP, currency pair, amount, or other personal/financial data.
+RLS is enabled with an explicit deny-all `select` policy for `authenticated`
+(the same pattern already used for `fx_sync_state`), and `anon`/
+`authenticated` have every table privilege explicitly `revoke`d. Only
+`service_role` — the Edge Function's own client — can reach either the table
+or `consume_fx_provider_quota()` (`revoke ... from public, anon,
+authenticated; grant execute ... to service_role`, plus the table-level
+`select, insert, update` grant `service_role` needs since its `BYPASSRLS`
+attribute skips RLS but never substitutes for an ordinary table `GRANT`). The
+function stays `SECURITY INVOKER` with `set search_path = ''`, matching this
+project's existing convention — no `SECURITY DEFINER` function exists
+anywhere in this schema, and this stage does not introduce the first one.
+
+### Verified — local Supabase only
+
+- **pgTAP** (`supabase/tests/fx_provider_rate_limit.test.sql`, 17 tests, run
+  via `supabase test db` against a fully reset local stack): the table exists
+  with RLS enabled; `anon`/`authenticated` reach neither the table nor the
+  function (`42501` on both); `service_role` can call the function; requests
+  1–60 for one user are all allowed, request 61 is denied; `remaining` is
+  correct on a fresh user's first call; `retry_after_seconds` is positive
+  once exhausted; a second user's quota is completely unaffected by the
+  first user's exhaustion; a burst of 70 rapid same-user requests never
+  allows more than 60 (the strongest same-process proof of the row-lock's
+  atomicity a single pgTAP transaction can produce — see the in-file comment
+  on why true cross-connection concurrency can't be simulated inside one
+  transaction); an artificially expired window resets and the next request
+  is allowed again; at most one row ever exists per user even after 60+
+  requests; deleting the user cascades to remove their quota row; and the
+  pre-existing `fx_rates` grants for `authenticated` are unchanged. 189/189
+  pgTAP tests pass repo-wide (up from 172), across all 14 suites.
+- **Unit** (`src/features/fx/edgeHandler.test.ts`, 6 new tests added to the
+  existing 13, mocking `consumeProviderQuota` — no live Frankfurter call): a
+  cache hit consumes zero quota; a real fetch consumes exactly one unit; a
+  failed provider call still consumes its unit; an exhausted quota returns
+  `rate_limited` with the RPC's `retryAfterSeconds` surfaced and the provider
+  never called; a failed quota check returns `quota_unavailable` and the
+  provider is never called; a cooldown-skipped attempt also consumes zero
+  quota. 19/19 pass in this file; 1034/1037 pass repo-wide (3 pre-existing
+  skips, unchanged).
+- **Local DB validation**: `supabase db reset --local` applies all 29
+  migrations from scratch, including the one new migration from this stage,
+  with no error; `supabase migration list --local` confirms exactly one new
+  local migration and does not touch or query `moneiro-dev` (the `--local`
+  flag scopes the command to the local database's own applied-migrations
+  ledger); the installed Supabase CLI (2.110.0) exposes no local advisor-lint
+  subcommand, so the "run advisors" step is N/A here rather than invoked
+  against the remote project (out of scope for a local-only stage).
+- **Full app suite re-run unchanged and green**: `npm run lint`, `npm run
+  typecheck`, `npm run test` (1034/1037, 3 pre-existing skips), `npm run
+  build`, `npm run test:e2e` (559/564, 5 pre-existing skips), `npm run
+  test:e2e:dev-auth` (8/8), `npm run test:security:auth-boundary` (18/18),
+  `npm audit --omit=dev` (only the already-accepted `GHSA-qwww-vcr4-c8h2`
+  React Router advisory, no new findings) — confirming this stage introduced
+  no regression anywhere else, including the FX conversion math, formulas,
+  BigInt/decimal-string precision, provenance, or the existing `fx_rates`/
+  `fx_sync_state` cache.
+
+### A real finding from writing the pgTAP suite
+
+The first pgTAP run (before this table's grants were complete) proved that
+`service_role`'s `BYPASSRLS` attribute does **not** imply ordinary table
+`SELECT`/`INSERT`/`UPDATE` access — confirmed directly with `set role
+service_role` against `fx_sync_state` too, which has the same gap. The
+migration was corrected to explicitly `grant select, insert, update ...  to
+service_role` on the new table; `fx_sync_state`/`fx_rates` were left
+untouched (out of scope — a pre-existing, unrelated table this stage must
+not modify).
+
+### Scope discipline
+
+FX calculation logic, rate formulas, monetary precision (`BigInt`/decimal
+strings), FX provenance, existing `fx_rates` data, the existing cache, and
+supported currency pairs are all untouched — this stage only adds a quota
+check ahead of the real provider call. Authentication, CAPTCHA, other
+financial modules, and all historical migrations besides the one new file
+are untouched. **The migration has not been applied to `moneiro-dev` and the
+updated Edge Function has not been deployed — this stage is local-only by
+design**, per its explicit scope.

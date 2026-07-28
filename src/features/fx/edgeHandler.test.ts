@@ -42,6 +42,7 @@ function makeDeps(over: Partial<FxHandlerDeps> = {}) {
     recordSync: async (b, q, s, status) => {
       sync.set(`${b}:${q}:${s}`, { lastAttemptMs: 1_000_000_000, lastStatus: status })
     },
+    consumeProviderQuota: vi.fn(async () => ({ allowed: true, remaining: 59, retryAfterSeconds: 0 })),
     config: { baseUrl: 'https://api.frankfurter.dev/v2', cooldownSeconds: 3600 },
     ...over,
   }
@@ -205,5 +206,67 @@ describe('handleFxRates (Frankfurter v2)', () => {
     expect(fetchProvider).not.toHaveBeenCalled()
     expect(r.status).toBe('missing_rate')
     if (r.status === 'missing_rate') expect(r.externalCalls).toBe(0)
+  })
+
+  // Security Gate 5S.7c.1 — per-user provider-call quota (real Postgres atomicity
+  // is covered by pgTAP; these tests only prove the pure handler's call ordering
+  // and its response to each quota outcome).
+  describe('provider-call quota (5S.7c.1)', () => {
+    it('a cache hit consumes zero quota', async () => {
+      const { deps } = makeDeps()
+      await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, deps) // populate
+      const consumeProviderQuota = vi.fn(async () => ({ allowed: true, remaining: 59, retryAfterSeconds: 0 }))
+      const r = await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, { ...deps, consumeProviderQuota })
+      expect(r.status).toBe('ok')
+      expect(consumeProviderQuota).not.toHaveBeenCalled()
+    })
+
+    it('a real provider fetch consumes exactly one quota unit', async () => {
+      const consumeProviderQuota = vi.fn(async () => ({ allowed: true, remaining: 59, retryAfterSeconds: 0 }))
+      const { deps, fetchProvider } = makeDeps({ consumeProviderQuota })
+      const r = await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, deps)
+      expect(r.status).toBe('ok')
+      expect(fetchProvider).toHaveBeenCalledTimes(1)
+      expect(consumeProviderQuota).toHaveBeenCalledTimes(1)
+    })
+
+    it('a failed provider call still consumes its quota unit (never refunded)', async () => {
+      const consumeProviderQuota = vi.fn(async () => ({ allowed: true, remaining: 59, retryAfterSeconds: 0 }))
+      const { deps } = makeDeps({
+        consumeProviderQuota,
+        fetchProvider: vi.fn(async () => ({ ok: false, status: 503, text: '' })),
+      })
+      const r = await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, deps)
+      expect(r.status).toBe('missing_rate')
+      expect(consumeProviderQuota).toHaveBeenCalledTimes(1) // consumed despite the outage
+    })
+
+    it('an exhausted quota rejects with rate_limited and never calls the provider', async () => {
+      const consumeProviderQuota = vi.fn(async () => ({ allowed: false, remaining: 0, retryAfterSeconds: 1234 }))
+      const { deps, fetchProvider } = makeDeps({ consumeProviderQuota })
+      const r = await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, deps)
+      expect(r.status).toBe('rate_limited')
+      if (r.status === 'rate_limited') expect(r.retryAfterSeconds).toBe(1234) // surfaced for the caller's Retry-After header
+      expect(fetchProvider).not.toHaveBeenCalled()
+      expect(consumeProviderQuota).toHaveBeenCalledTimes(1) // stops at the first attempt, never tries the blend fallback
+    })
+
+    it('a failed quota check fails closed (quota_unavailable) and never calls the provider', async () => {
+      const consumeProviderQuota = vi.fn(async () => null)
+      const { deps, fetchProvider } = makeDeps({ consumeProviderQuota })
+      const r = await handleFxRates({ base: 'EUR', quote: 'USD', date: '2026-07-24', source: 'ECB' }, deps)
+      expect(r.status).toBe('quota_unavailable')
+      expect(fetchProvider).not.toHaveBeenCalled()
+    })
+
+    it('a cooldown-skipped attempt also consumes zero quota', async () => {
+      const consumeProviderQuota = vi.fn(async () => ({ allowed: true, remaining: 59, retryAfterSeconds: 0 }))
+      const { deps, fetchProvider, sync } = makeDeps({ consumeProviderQuota })
+      sync.set('EUR:MDL:FRANKFURTER_BLEND', { lastAttemptMs: 1_000_000_000 - 60_000, lastStatus: 'missing' })
+      const r = await handleFxRates({ base: 'EUR', quote: 'MDL', date: '2026-07-24', source: 'FRANKFURTER_BLEND' }, deps)
+      expect(r.status).toBe('missing_rate')
+      expect(fetchProvider).not.toHaveBeenCalled()
+      expect(consumeProviderQuota).not.toHaveBeenCalled()
+    })
   })
 })

@@ -6,7 +6,10 @@
 // weekends/holidays, never returns a future rate, and NEVER sends any
 // personal/financial data to the provider (only the pair, date and provider
 // filter). This ports the pure, unit-tested logic in
-// src/features/fx/{edgeHandler,provider,sources,dates}.ts.
+// src/features/fx/{edgeHandler,provider,sources,dates}.ts. Real provider calls
+// are additionally capped at 60/user/rolling-hour via the atomic
+// consume_fx_provider_quota() Postgres function (Security Gate 5S.7c.1) —
+// cache hits and cooldown-skipped attempts never consume quota.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -80,7 +83,8 @@ const STALE_DAYS = 3
 const BACKFILL_DAYS = 7
 const MAX_HISTORY_DAYS = 3660
 const ISO_CCY = /^[A-Z]{3}$/
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const json = (body: unknown, status = 200, extraHeaders?: Record<string, string>) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extraHeaders } })
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
@@ -121,6 +125,21 @@ Deno.serve(async (req: Request) => {
     : chooseSource(base, quote, body.residency === 'MD' ? 'MD' : 'OTHER')
 
   const admin = createClient(supabaseUrl, serviceKey)
+
+  // Security Gate 5S.7c.1 — atomic per-user quota for real Frankfurter calls
+  // (max 60/hour, enforced in Postgres). `user.id` is always the identity
+  // verified above via auth.getUser() — never a value read from the request
+  // body. Called immediately before each real provider fetch attempt, so a
+  // cache hit or a cooldown-skipped attempt never consumes quota. A failed
+  // check fails closed (the caller returns 503 without calling the provider);
+  // no SQL/error detail is ever included in the response.
+  const consumeProviderQuota = async (): Promise<{ allowed: boolean; retryAfterSeconds: number } | null> => {
+    const { data, error } = await admin.rpc('consume_fx_provider_quota', { p_user_id: user.id })
+    const row = data?.[0] as { allowed: boolean; remaining: number; retry_after_seconds: number } | undefined
+    if (error || !row) return null
+    return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds }
+  }
+
   const SEL = 'id, base_currency, quote_currency, source, rate_kind, rate::text, rate_date, provider_effective_date, is_stale, provider_key'
   type Row = { id: string; base_currency: string; quote_currency: string; source: Source; rate_kind: string; rate: string; rate_date: string; provider_effective_date: string; is_stale: boolean; provider_key: string | null }
 
@@ -163,6 +182,12 @@ Deno.serve(async (req: Request) => {
         const bc = await getCached(src)
         if (bc) { await recordSync('missing'); return okResult(bc, [], externalCalls) }
       }
+
+      // Consume one quota unit for this real attempt — see consumeProviderQuota above.
+      const quota = await consumeProviderQuota()
+      if (quota === null) return json({ error: 'rate_limit_unavailable' }, 503)
+      if (!quota.allowed) return json({ error: 'rate_limited' }, 429, { 'Retry-After': String(quota.retryAfterSeconds) })
+
       externalCalls++
       let resp: { ok: boolean; status: number; text: string }
       try {
