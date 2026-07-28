@@ -913,3 +913,110 @@ disable **only** "Secure password change" in the `moneiro-dev` Dashboard —
 no other Auth setting (CAPTCHA, SMTP, MFA, rate limits, URL configuration,
 "Require current password when updating") should be touched as part of that
 rollback. Investigate the actual cause before re-enabling it.
+
+## 5S.5a — Session cache isolation — CLOSED
+
+**Status: DONE, client-side only. No schema, RLS, migration, or remote Auth
+setting was touched.**
+
+### The cause
+
+`AuthProvider` (`src/features/auth/AuthProvider.tsx`) owns the Supabase
+session and reacts to every `onAuthStateChange` event, but until this stage
+it never touched the app's single, module-level TanStack Query cache
+(`src/app/queryClient.ts`'s `queryClient`, provided once via
+`QueryClientProvider` in `AppProviders` — see `src/app/App.tsx`). Query keys
+in this app are scoped by household/user id (e.g. `['accounts', householdId]`
+in `src/features/finance/useFinance.ts`), so a direct "wrong data under the
+same key" collision was already unlikely — but the cache itself is a single
+in-memory object that outlives any individual sign-in, shared across the
+whole SPA session. Nothing cleared it on sign-out, and nothing cleared it if
+a second user signed in directly without an intervening sign-out. A
+compromised or careless shared/kiosk device could therefore have kept the
+previous user's query results (and any pending/failed mutation payloads,
+which can carry financial amounts) resident in the browser's memory after
+that user logged out.
+
+**This was reproduced, not assumed**, before any fix: a controlled test
+(`src/features/auth/AuthProvider.test.tsx`, "session cache isolation
+(5S.5a)") seeded a real `QueryClient`'s query cache and mutation cache with
+data tagged as belonging to a user, drove `AuthProvider` through its real
+`onAuthStateChange` callback with a real `SIGNED_OUT` event, and asserted on
+that same client afterward. Run against the pre-fix code, 4 of the 8
+assertions in that suite failed — the seeded data survived `SIGNED_OUT`
+outright, and survived a direct user-A-to-user-B switch — confirming the gap
+before any implementation began.
+
+### The clearing mechanism
+
+`AuthProvider` now calls `useQueryClient()` (the app's real
+`QueryClientProvider` already wraps it — see `App.tsx` — so no new provider
+or singleton was introduced) and calls that client's `clear()` inside the
+`onAuthStateChange` handler, before `setSession()` runs, so no component can
+render with a stale value for whichever user the event is about to hand the
+tab to. `QueryClient.clear()` (the installed `@tanstack/query-core@5.101.4`)
+empties **both** the query cache and the mutation cache in one synchronous,
+idempotent call — confirmed by reading its actual implementation, not
+assumed from the type signature alone.
+
+A `previousUserIdRef` tracks the user id this tab last knew about, so the
+decision is based on whether the incoming session belongs to a **different**
+user, not merely on which event fired:
+
+| Event | Clears the cache? |
+|---|---|
+| `SIGNED_OUT` | **Always.** |
+| `TOKEN_REFRESHED` | **Never** — same user, same data, only a new token. |
+| `SIGNED_IN` (or any other event) for the **same** user as before | **No** — e.g. a token refresh surfaced as `SIGNED_IN`, or another tab/device. |
+| `SIGNED_IN` (or any other event) for a **different, non-null** previous user — a direct A→B switch with no intervening `SIGNED_OUT` | **Yes**, before that user's data can render. |
+
+The recovery-session marker (5S.4c.2a) is untouched by this change and
+continues to be cleared on the same `SIGNED_OUT` event, independently, via
+its own existing code path (`clearRecoverySession()`).
+
+### Verified
+
+- Unit/component (`src/features/auth/AuthProvider.test.tsx`, describe block
+  `session cache isolation (5S.5a)`, 8 tests, all passing against the fixed
+  code): seeded data present before any event; `SIGNED_OUT` clears the query
+  cache; `SIGNED_OUT` clears the mutation cache; `TOKEN_REFRESHED` does not
+  clear; a repeated `SIGNED_IN` for the same user does not clear; a direct
+  A→B switch (no intervening `SIGNED_OUT`) clears A's data before B's session
+  is reflected; logging out twice in a row is safe and idempotent; the
+  recovery marker is still cleared by the same `SIGNED_OUT` event that clears
+  the cache. No token, password, recovery link, or other secret appears in
+  any of these tests.
+- Real, local-only E2E (`e2e-dev-auth/authTransition.spec.ts`, describe block
+  `session cache isolation across users (5S.5a)`, run via
+  `npm run test:e2e:dev-auth`, two ephemeral users via the admin API, no
+  remote project touched): user A signs in in a real browser, is given one
+  real account via `ensure_personal_setup()` + a direct insert, and sees its
+  name on `/app/money`; A logs out; user B signs in in the **same** browser
+  tab/context and is given a different real account. The test polls the page
+  body text repeatedly while navigating to and loading `/app/money` as B —
+  not just once at the end — and asserts A's account name is **never**
+  present, not even transiently, while confirming B's own account name loads
+  and displays correctly. Passed.
+- The full existing suite (`npm run test`, `npm run test:e2e`,
+  `npm run test:e2e:dev-auth`, `npm run test:security:auth-boundary`) was
+  re-run after this change and remains green — including every 5S.4c.2 /
+  5S.4c.2a recovery-session test, several of which already exercised a direct
+  A→B user switch in the same tab (for the recovery marker) and now
+  incidentally also exercise this cache-clearing path on the same event,
+  with no regression.
+
+### What this does and does not replace
+
+Row-Level Security (`supabase/migrations/*finance_core*` and related
+migrations) remains the primary, server-side control: no query this app
+makes can ever return another household's data in the first place, regardless
+of what is or isn't cached client-side. This stage does not change RLS, and
+does not need to — it addresses a different risk entirely: data this user's
+*own*, legitimately-authorized queries already returned, staying resident in
+this browser's memory after that user is no longer the one using the device.
+On a personal, single-user device this was already a low-severity gap (the
+same person signed back in would just see their own data again); the
+concrete risk this closes is a **shared or kiosk-style device**, where a
+second person using the same browser tab could otherwise have had a brief
+window — or, before this fix, an indefinite one — during which the previous
+user's cached financial data was still sitting in memory.

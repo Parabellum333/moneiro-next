@@ -532,3 +532,122 @@ test.describe('password-reset recovery session lifecycle (5S.4c.2a)', () => {
     ).toHaveCount(0)
   })
 })
+
+/**
+ * Security Gate 5S.5a — REAL proof (local Supabase, no mocks) that user A's
+ * financial data cannot survive in this tab's React Query cache to be shown
+ * to user B after A logs out and B signs in. Each ephemeral user gets their
+ * own household (via the real `ensure_personal_setup` RPC) and a single
+ * account whose NAME is the identifiable value under test — accounts render
+ * their `name` directly on `/app/money` (src/features/money/MoneyPage.tsx).
+ */
+test.describe('session cache isolation across users (5S.5a)', () => {
+  const createdUserIds: string[] = []
+
+  test.afterAll(async () => {
+    for (const id of createdUserIds) {
+      try {
+        await admin.auth.admin.deleteUser(id)
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  })
+
+  /** Creates + onboards an ephemeral user and gives them one account named `accountName`. */
+  async function setUpUserWithAccount(email: string, accountName: string) {
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+    })
+    if (createErr || !created.user)
+      throw createErr ?? new Error('user creation returned no user')
+    createdUserIds.push(created.user.id)
+
+    const setupClient = createClient(SUPABASE_URL, ANON_KEY)
+    const { error: signInError } = await setupClient.auth.signInWithPassword({
+      email,
+      password: PASSWORD,
+    })
+    if (signInError) throw signInError
+    const { error: profileError } = await setupClient.from('profiles').upsert(
+      {
+        id: created.user.id,
+        onboarding_completed: true,
+        country_code: 'MD',
+        fiscal_residence_country_code: 'MD',
+        locale: 'ro',
+        base_currency: 'MDL',
+        timezone: 'Europe/Chisinau',
+      },
+      { onConflict: 'id' },
+    )
+    if (profileError) throw profileError
+
+    const { data: householdId, error: rpcError } = await setupClient.rpc(
+      'ensure_personal_setup',
+    )
+    if (rpcError || !householdId)
+      throw rpcError ?? new Error('ensure_personal_setup returned no household')
+
+    const { error: accountError } = await setupClient.from('accounts').insert({
+      household_id: householdId,
+      name: accountName,
+      type: 'checking',
+      currency: 'MDL',
+      initial_balance: '100',
+    })
+    if (accountError) throw accountError
+
+    await setupClient.auth.signOut()
+  }
+
+  test("user A's account name never appears — not even transiently — after A logs out and B signs in; B's own data loads correctly", async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const emailA = uniqueEmail('cache-a')
+    const emailB = uniqueEmail('cache-b')
+    const accountNameA = `Gate5S5a-User-A-Account-${suffix}`
+    const accountNameB = `Gate5S5a-User-B-Account-${suffix}`
+
+    await setUpUserWithAccount(emailA, accountNameA)
+    await setUpUserWithAccount(emailB, accountNameB)
+
+    // --- User A signs in, in a real browser, and sees their own account. ---
+    await fillAndSubmitSignIn(page, emailA, PASSWORD)
+    await expect(page).toHaveURL(/\/app\/today$/, { timeout: 15000 })
+    await page.goto('/app/money')
+    await expect(page.getByText(accountNameA)).toBeVisible({ timeout: 10000 })
+    expect(await page.locator('body').innerText()).not.toContain(accountNameB)
+
+    // --- Logout. ---
+    await page.getByRole('button', { name: /Deconectare|Sign out/i }).click()
+    await expect(page).toHaveURL(/\/auth\/sign-in$/, { timeout: 10000 })
+
+    // --- User B signs in, in the SAME browser tab/context. ---
+    await fillAndSubmitSignIn(page, emailB, PASSWORD)
+    await expect(page).toHaveURL(/\/app\/today$/, { timeout: 15000 })
+    // Not even transiently on the page A's account name was last visible on:
+    // poll repeatedly while navigating to /app/money and while it loads, not
+    // just once at the end.
+    const deadline = Date.now() + 4000
+    await page.goto('/app/money')
+    while (Date.now() < deadline) {
+      const bodyText = await page.locator('body').innerText()
+      expect(
+        bodyText,
+        "user A's account name leaked into user B's tab",
+      ).not.toContain(accountNameA)
+      if (bodyText.includes(accountNameB)) break
+      await page.waitForTimeout(100)
+    }
+
+    // --- B's own data is shown correctly. ---
+    await expect(page.getByText(accountNameB)).toBeVisible({ timeout: 10000 })
+    const finalBodyText = await page.locator('body').innerText()
+    expect(finalBodyText).not.toContain(accountNameA)
+  })
+})

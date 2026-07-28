@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AuthChangeEvent } from '@supabase/supabase-js'
 
 type MockSession = { user: { id: string; email: string } } | null
@@ -57,6 +58,27 @@ function userSession(id: string, email: string): MockSession {
   return { user: { id, email } }
 }
 
+function renderWithQueryClient(client: QueryClient) {
+  return render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
+  )
+}
+
+/**
+ * `AuthProvider` reads `useQueryClient()` (Security Gate 5S.5a), matching the
+ * real app's provider order (`AppProviders`'s `QueryClientProvider` wraps
+ * `AuthProvider` — see src/app/App.tsx) — so every render of `AuthProvider`
+ * in this file needs a `QueryClientProvider` ancestor, even tests that don't
+ * care about its contents.
+ */
+function makeTestQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } })
+}
+
 beforeEach(() => {
   holder.session = null
   holder.signOut.mockClear()
@@ -71,9 +93,11 @@ afterEach(() => {
 describe('AuthProvider', () => {
   it('restores an absent session as unauthenticated', async () => {
     render(
-      <AuthProvider>
-        <Probe />
-      </AuthProvider>,
+      <QueryClientProvider client={makeTestQueryClient()}>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </QueryClientProvider>,
     )
     await waitFor(() =>
       expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -84,9 +108,11 @@ describe('AuthProvider', () => {
   it('restores an existing session as authenticated', async () => {
     holder.session = { user: { id: 'u1', email: 'user@example.test' } }
     render(
-      <AuthProvider>
-        <Probe />
-      </AuthProvider>,
+      <QueryClientProvider client={makeTestQueryClient()}>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </QueryClientProvider>,
     )
     await waitFor(() =>
       expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
@@ -96,9 +122,11 @@ describe('AuthProvider', () => {
 
   it('signs out through the Supabase client', async () => {
     render(
-      <AuthProvider>
-        <Probe />
-      </AuthProvider>,
+      <QueryClientProvider client={makeTestQueryClient()}>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </QueryClientProvider>,
     )
     await waitFor(() =>
       expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -114,9 +142,11 @@ describe('AuthProvider', () => {
     it('a normal authenticated session (no PASSWORD_RECOVERY, no fake URL params) never grants recovery — required test 8', async () => {
       holder.session = { user: { id: 'u1', email: 'user@example.test' } }
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
@@ -127,9 +157,11 @@ describe('AuthProvider', () => {
 
     it('a real PASSWORD_RECOVERY event grants isRecovery and writes a tab-scoped marker — required test 1', async () => {
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -148,9 +180,11 @@ describe('AuthProvider', () => {
     it('a fresh mount (simulated refresh) recognizes a still-valid same-user marker without a new PASSWORD_RECOVERY event — required test 2', async () => {
       // First mount: real recovery event, as above.
       const first = render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -168,9 +202,11 @@ describe('AuthProvider', () => {
       holder.session = { user: { id: 'u1', email: 'user@example.test' } }
       holder.authCallback = null
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
@@ -180,9 +216,11 @@ describe('AuthProvider', () => {
 
     it('completeRecovery ends the grant so the route cannot be reused after success — required test 3', async () => {
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -202,9 +240,11 @@ describe('AuthProvider', () => {
 
     it('SIGNED_OUT ends the grant — required test 4', async () => {
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -225,9 +265,11 @@ describe('AuthProvider', () => {
 
     it('a marker left by one user never grants recovery to a different user signing in in the same tab — required test 5', async () => {
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -257,9 +299,11 @@ describe('AuthProvider', () => {
       )
       holder.session = { user: { id: 'u1', email: 'user@example.test' } }
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
@@ -277,9 +321,11 @@ describe('AuthProvider', () => {
       // lifecycle is itself proof no such access happens; recoverySession.ts
       // additionally has a dedicated static source-scan test for this.
       const first = render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
@@ -293,9 +339,11 @@ describe('AuthProvider', () => {
       holder.session = { user: { id: 'u1', email: 'user@example.test' } }
       holder.authCallback = null
       render(
-        <AuthProvider>
-          <Probe />
-        </AuthProvider>,
+        <QueryClientProvider client={makeTestQueryClient()}>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
       )
       await waitFor(() =>
         expect(screen.getByTestId('recovery')).toHaveTextContent('true'),
@@ -304,6 +352,205 @@ describe('AuthProvider', () => {
         screen.getByRole('button', { name: 'complete-recovery' }),
       )
       expect(screen.getByTestId('recovery')).toHaveTextContent('false')
+    })
+  })
+
+  // Security Gate 5S.5a — a signed-out (or switched) user's React Query
+  // cache must not remain readable by whoever uses this tab next. Query keys
+  // in this app are scoped by household/user id (see src/features/finance/
+  // useFinance.ts), so a direct key collision is unlikely — but the cache
+  // itself is a single in-memory object shared across the whole SPA session,
+  // untouched by auth state before this gate. These tests seed a REAL
+  // QueryClient (query cache AND mutation cache) with data tagged as
+  // belonging to a user, then drive AuthProvider through its real
+  // onAuthStateChange callback — the same mechanism Supabase itself uses —
+  // and assert on that same client afterward.
+  describe('session cache isolation (5S.5a)', () => {
+    const USER_A = userSession('user-a', 'user-a@example.test')
+    const USER_B = userSession('user-b', 'user-b@example.test')
+
+    function makeClient() {
+      return new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    }
+
+    /** Seeds both the query cache and the mutation cache with data tagged as user A's. */
+    function seedUserAData(client: QueryClient) {
+      client.setQueryData(['transactions', 'household-a'], {
+        marker: 'USER_A_TRANSACTIONS',
+      })
+      client.setQueryData(['accounts', 'household-a'], {
+        marker: 'USER_A_ACCOUNTS',
+      })
+      client.getMutationCache().build(
+        client,
+        {
+          mutationKey: ['add-transaction', 'household-a'],
+          mutationFn: async () => ({ marker: 'USER_A_MUTATION_RESULT' }),
+        },
+        {
+          context: undefined,
+          data: { marker: 'USER_A_MUTATION_RESULT' },
+          error: null,
+          failureCount: 0,
+          failureReason: null,
+          isPaused: false,
+          status: 'success',
+          variables: { marker: 'USER_A_MUTATION_VARIABLES' },
+          submittedAt: Date.now(),
+        },
+      )
+    }
+
+    it('required test 1: seeded data is present in both caches before any auth event', () => {
+      const client = makeClient()
+      seedUserAData(client)
+      expect(client.getQueryCache().getAll().length).toBeGreaterThan(0)
+      expect(client.getMutationCache().getAll().length).toBeGreaterThan(0)
+    })
+
+    it('required test 2 & 3: a real SIGNED_OUT event clears the query cache and the mutation cache', async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-a@example.test',
+        ),
+      )
+      seedUserAData(client)
+      expect(client.getQueryCache().getAll().length).toBeGreaterThan(0)
+      expect(client.getMutationCache().getAll().length).toBeGreaterThan(0)
+
+      fireAuthEvent('SIGNED_OUT', null)
+
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      expect(client.getQueryCache().getAll()).toEqual([])
+      expect(client.getMutationCache().getAll()).toEqual([])
+    })
+
+    it('required test 4: TOKEN_REFRESHED does not clear the cache', async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-a@example.test',
+        ),
+      )
+      seedUserAData(client)
+
+      fireAuthEvent('TOKEN_REFRESHED', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+      )
+
+      expect(client.getQueryCache().getAll().length).toBeGreaterThan(0)
+      expect(client.getMutationCache().getAll().length).toBeGreaterThan(0)
+    })
+
+    it('required test 5: a repeated SIGNED_IN for the same user does not clear the cache', async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-a@example.test',
+        ),
+      )
+      seedUserAData(client)
+
+      // e.g. a token/session object refreshed for the same already-signed-in user.
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('authenticated'),
+      )
+
+      expect(client.getQueryCache().getAll().length).toBeGreaterThan(0)
+      expect(client.getMutationCache().getAll().length).toBeGreaterThan(0)
+    })
+
+    it("required test 6: switching directly from user A to user B, with no intervening SIGNED_OUT, clears A's data before B is shown", async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-a@example.test',
+        ),
+      )
+      seedUserAData(client)
+      expect(client.getQueryCache().getAll().length).toBeGreaterThan(0)
+
+      fireAuthEvent('SIGNED_IN', USER_B)
+
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-b@example.test',
+        ),
+      )
+      expect(client.getQueryCache().getAll()).toEqual([])
+      expect(client.getMutationCache().getAll()).toEqual([])
+    })
+
+    it('required test 7: repeated SIGNED_OUT (logging out twice) is safe and idempotent', async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('SIGNED_IN', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('email')).toHaveTextContent(
+          'user-a@example.test',
+        ),
+      )
+      seedUserAData(client)
+
+      fireAuthEvent('SIGNED_OUT', null)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      expect(client.getQueryCache().getAll()).toEqual([])
+
+      expect(() => fireAuthEvent('SIGNED_OUT', null)).not.toThrow()
+      expect(client.getQueryCache().getAll()).toEqual([])
+      expect(client.getMutationCache().getAll()).toEqual([])
+    })
+
+    it('required test 8: the recovery marker is still cleared by the same SIGNED_OUT event that clears the cache', async () => {
+      const client = makeClient()
+      renderWithQueryClient(client)
+      await waitFor(() =>
+        expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'),
+      )
+      fireAuthEvent('PASSWORD_RECOVERY', USER_A)
+      await waitFor(() =>
+        expect(screen.getByTestId('recovery')).toHaveTextContent('true'),
+      )
+      seedUserAData(client)
+
+      fireAuthEvent('SIGNED_OUT', null)
+
+      await waitFor(() =>
+        expect(screen.getByTestId('recovery')).toHaveTextContent('false'),
+      )
+      expect(window.sessionStorage.getItem(RECOVERY_STORAGE_KEY)).toBeNull()
+      expect(client.getQueryCache().getAll()).toEqual([])
+      expect(client.getMutationCache().getAll()).toEqual([])
     })
   })
 })

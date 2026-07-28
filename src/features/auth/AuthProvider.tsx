@@ -1,6 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
+import { useQueryClient } from '@tanstack/react-query'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { authService } from './authService'
 import {
@@ -48,9 +56,13 @@ function resolveRecovery(session: Session | null): boolean {
  * and refresh are handled entirely by the Supabase client.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [session, setSession] = useState<Session | null>(null)
   const [isRecovery, setIsRecovery] = useState(false)
+  // Tracks the user id this tab last knew about, purely to decide whether an
+  // incoming session belongs to a genuinely different user (5S.5a, below).
+  const previousUserIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const supabase = getSupabaseClient()
@@ -58,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
+      previousUserIdRef.current = data.session?.user.id ?? null
       setSession(data.session)
       setStatus(data.session ? 'authenticated' : 'unauthenticated')
       // A refresh (cold mount) never re-fires PASSWORD_RECOVERY — the URL's
@@ -68,6 +81,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return
+      const nextUserId = next?.user.id ?? null
+      const previousUserId = previousUserIdRef.current
+
+      // Security Gate 5S.5a — a signed-out (or switched) user's React Query
+      // cache must never remain readable by whoever uses this tab next.
+      // `queryClient.clear()` empties both the query cache and the mutation
+      // cache (the installed @tanstack/query-core's own implementation), is
+      // synchronous and idempotent, and runs here — before `setSession`
+      // below — so no component can render with a stale value for whichever
+      // user this event is about to hand the tab to.
+      //   - SIGNED_OUT always clears.
+      //   - TOKEN_REFRESHED never clears — same user, same data, just a new
+      //     token.
+      //   - Any other event (typically SIGNED_IN) that carries a DIFFERENT
+      //     real user than the one this tab previously knew about — e.g. a
+      //     direct A→B sign-in with no intervening SIGNED_OUT — clears too,
+      //     so B's first render can never show A's cached data.
+      //   - A repeated SIGNED_IN for the SAME user (e.g. a token refresh
+      //     surfaced as SIGNED_IN, or another tab/device) does not clear.
+      const isDifferentUser =
+        previousUserId !== null &&
+        nextUserId !== null &&
+        nextUserId !== previousUserId
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear()
+      } else if (event !== 'TOKEN_REFRESHED' && isDifferentUser) {
+        queryClient.clear()
+      }
+      previousUserIdRef.current = nextUserId
+
       if (event === 'PASSWORD_RECOVERY' && next?.user) {
         markRecoverySession(next.user.id)
         setIsRecovery(true)
@@ -85,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false
       sub.subscription.unsubscribe()
     }
-  }, [])
+  }, [queryClient])
 
   const value = useMemo<AuthContextValue>(
     () => ({
