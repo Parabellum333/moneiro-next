@@ -1,6 +1,6 @@
-import { addDays } from './dates'
-import { providerFilterFor } from './sources'
-import type { FxProviderSource } from './types'
+import { addDays } from './dates.ts'
+import { providerFilterFor } from './sources.ts'
+import type { FxProviderSource } from './types.ts'
 
 /**
  * Pure Frankfurter v2 provider helpers (Etapa 3C.6 / hotfix 3C.6a). The request

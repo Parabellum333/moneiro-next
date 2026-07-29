@@ -385,6 +385,14 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Security Gate 5S.7c.1b — fxmockprovider-localtest (supabase/functions/fxmockprovider-localtest)
+# is LOCAL-TEST-ONLY infrastructure, never deployed, called only by fx-rates'
+# own server-to-server fetch() during security-tests-fx/fxEdgeLocal.test.ts —
+# never by a real client, so it carries no user JWT. fx-rates itself keeps the
+# default verify_jwt (unset here, so it stays enabled).
+[functions.fxmockprovider-localtest]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

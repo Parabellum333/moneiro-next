@@ -55,7 +55,9 @@ export default tseslint.config(
       'playwright.captcha-local.config.ts',
       'vite.config.ts',
       'security-tests/**/*.ts',
+      'security-tests-fx/**/*.ts',
       'vitest.security.config.ts',
+      'vitest.security.fx.config.ts',
     ],
     languageOptions: {
       globals: globals.node,

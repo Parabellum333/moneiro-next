@@ -1,5 +1,5 @@
-import type { FxProviderSource, FxRateKind, FxTaxResidency } from './types'
-import { rateKindFor } from './types'
+import type { FxProviderSource, FxRateKind, FxTaxResidency } from './types.ts'
+import { rateKindFor } from './types.ts'
 
 /**
  * Source coverage + selection. NBM (official) is preferred when the tax

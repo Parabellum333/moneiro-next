@@ -1405,3 +1405,202 @@ financial modules, and all historical migrations besides the one new file
 are untouched. **The migration has not been applied to `moneiro-dev` and the
 updated Edge Function has not been deployed — this stage is local-only by
 design**, per its explicit scope.
+
+## 5S.7c.1b — FX rate-limit runtime unified; real local HTTP + concurrency proof — NOT YET REMOTE
+
+**Status: implemented and verified against the local Supabase stack only.
+Nothing new applied to or deployed on `moneiro-dev` — local now carries two
+migrations remote does not (`20260728202158_fx_provider_rate_limit.sql` from
+5S.7c.1, and the corrective grants migration below).**
+
+### The gap this stage closes
+
+A read-only audit (5S.7c.1a) found that `supabase/functions/fx-rates/index.ts`
+(the real deployed entrypoint) and `src/features/fx/edgeHandler.ts` (the
+unit-tested pure handler) were two hand-kept-in-sync copies of the same
+policy — duplicated, not shared — with no automated guard against them
+silently diverging, and no test that ever executed `index.ts` itself. The
+"burst-atomicity" pgTAP test was also flagged as sequential (a single-session
+PL/pgSQL loop), not a proof of real concurrency.
+
+### A. One production handler
+
+`index.ts` is now a thin Deno entrypoint: it verifies the caller's identity
+(`auth.getUser()` — the shared handler is transport-agnostic and never sees a
+user id), parses/bounds the HTTP request, wires `FxHandlerDeps` to real
+Postgres/`fetch()` I/O, and maps `FxHandlerResult` to HTTP. Every decision —
+source selection, cache/cooldown logic, the provider-attempts loop, the
+quota allow/deny outcome — lives exclusively in `handleFxRates()`
+(`src/features/fx/edgeHandler.ts`), imported directly via a relative path
+(`import { handleFxRates } from '../../../src/features/fx/edgeHandler.ts'`).
+`edgeHandler.test.ts` unit-tests that exact function — production and tests
+now run the identical implementation, not a port of it. Deno requires
+explicit file extensions on relative imports, so `edgeHandler.ts` and its own
+dependencies (`dates.ts`, `sources.ts`, `provider.ts`) now import each other
+with `.ts` suffixes; this is accepted by the Node/Vite side too
+(`allowImportingTsExtensions` in `tsconfig.app.json`), so nothing changed for
+`npm run build`/`typecheck`. `index.ts`'s local re-implementations of source
+selection, date math, and the Frankfurter URL/response parser (previously
+duplicated from the same `src/features/fx/*` modules) were deleted entirely.
+
+A structural guard (`src/features/fx/edgeFunctionParity.test.ts`, 12 tests,
+runs in `npm run test`) reads `index.ts`'s own source text — the only
+automated check that ever looks at it, since `supabase/functions` is
+excluded from `tsc`/`eslint` — and asserts: it imports and calls
+`handleFxRates`; it never re-implements source selection, date math, the
+provider loop, or the quota allow/deny decision locally; it never reads a
+client-supplied user id, quota limit, or window duration; the quota RPC is
+always called with only `p_user_id: user.id`; and the provider-URL override
+guard (below) is real and correctly shaped. This is what would catch a
+future edit to one file and not the other.
+
+### The provider-URL override guard (local test support, production-safe by default)
+
+`FX_PROVIDER_BASE_URL` is only ever honored when `FX_LOCAL_TEST_MODE=1` is
+*also* explicitly set, and only when it resolves to a loopback hostname
+(`localhost`/`127.0.0.1`/`::1`) — any other case (the flag unset, a malformed
+URL, a non-loopback host) falls back to the real, hardcoded
+`https://api.frankfurter.dev/v2`. A stray or misconfigured
+`FX_PROVIDER_BASE_URL` can therefore never silently redirect production
+traffic. `edgeFunctionParity.test.ts` statically asserts this fallback logic.
+
+### B. Real local HTTP coverage (`security-tests-fx/fxEdgeLocal.test.ts`, run via `npm run test:security:fx-edge-local`)
+
+Serves the real function tree locally (`supabase functions serve
+--env-file <tmp>`, no positional function name — this also serves the
+provider mock, see below) and drives it with real HTTP requests from a real
+local user (`signUp` against the real local GoTrue), through real PostgREST.
+Covers: no `Authorization` header → 401; a cache miss consumes exactly one
+quota unit and calls the provider exactly once (`externalCalls: 1`, and
+independently confirmed by a new row in `fx_rates`), the next identical
+request is a cache hit consuming zero; an exhausted quota → 429 with a
+positive numeric `Retry-After`, a generic body, and zero provider calls
+(independently confirmed: no `fx_rates` row is ever created for that pair);
+a real RPC failure (the grant temporarily revoked, restored in `finally`) →
+503, zero provider calls, and the response body is scanned for `select`,
+`insert`, `permission denied`, `postgres`, `password`, `service_role`,
+`stack`, `.sql` — none present; a failed provider attempt still consumes its
+quota unit (never refunded); the immediate retry is cooldown-skipped and
+consumes zero.
+
+**The FX provider is `supabase/functions/fxmockprovider-localtest`** — a
+sibling Edge Function, never deployed, not a host-side mock server. Building
+this suite found that a Node HTTP server bound to the host's `127.0.0.1` is
+**not reachable from inside the local edge-runtime's Docker container**
+(confirmed empirically: every request produced a transport-level outage with
+zero mock hits, even though `FX_LOCAL_TEST_MODE`/`FX_PROVIDER_BASE_URL` were
+verifiably correct inside the container's own environment). A sibling
+function *is* reachable — through the edge-runtime's own internal loopback
+listener on port 8081 (discovered empirically; undocumented, but a literal
+`127.0.0.1` address) — so `resolveProviderBaseUrl()`'s loopback-only guard
+needed no exception for this. The mock is deliberately stateless: it always
+answers a Frankfurter-v2-shaped response, except when the requested quote
+currency is the literal string `"XXX"` (ISO 4217's reserved "no currency"
+code), which it answers with a synthetic 500 — the test controls
+success/failure purely by which pair it asks `fx-rates` to resolve, with no
+shared mutable state and no control protocol. `supabase/config.toml` gained
+one new, permanent, narrowly-scoped section,
+`[functions.fxmockprovider-localtest]` with `verify_jwt = false` — this
+function is only ever called by `fx-rates`' own unauthenticated
+server-to-server `fetch()`, never by a client, so it carries no user JWT;
+`fx-rates` itself keeps the default `verify_jwt` (unset, stays enabled).
+Building this suite also surfaced a real, deterministic bug (see below), not
+a flake: every first-ever request to a fresh pair failed both the preferred
+source and the blend fallback until this config change, because the
+sibling call was being rejected for a missing JWT before ever reaching the
+mock's own code.
+
+### A real bug found while building the HTTP suite: `service_role` couldn't write `fx_rates`/`fx_sync_state`
+
+The very first real HTTP request against a genuine cache miss failed with
+"fx_rates upsert did not produce a readable row" — `service_role` had **zero**
+`SELECT`/`INSERT`/`UPDATE` grants on either `fx_rates` or `fx_sync_state`,
+confirmed directly with `set role service_role; select ...`. This is a
+pre-existing bug from Etapa 3C.6 (`20260724143900_fx_rates_engine.sql`),
+unrelated to and predating the rate limiter — `BYPASSRLS` skips RLS but was
+never a substitute for an ordinary table `GRANT`, the same class of gap
+already found and fixed for `fx_provider_rate_limits` in 5S.7c.1. It has
+silently blocked the real fx-rates Edge Function's cache read/write path in
+any real deployment; nothing before this stage ever exercised the real HTTP
+path against a real cache miss to catch it. Per the never-touch-a-historical-
+migration rule, a new corrective migration was created via the real CLI
+command (`npx supabase migration new fx_rates_service_role_grants` →
+`20260729105700_fx_rates_service_role_grants.sql`) — grant-only, no RLS/
+policy/schema change, full rollback documented in its opening comment,
+`fx_rates`'/`fx_sync_state`'s `anon`/`authenticated` grants and RLS policies
+completely untouched (confirmed unchanged by pgTAP test 17, which predates
+this stage).
+
+### C. Real concurrency proof (`security-tests-fx/fxConcurrency.test.ts`, run via `npm run test:security:fx-concurrency`)
+
+80 genuinely concurrent HTTP requests (`Promise.all` over 80
+`admin.rpc('consume_fx_provider_quota', ...)` calls, real local PostgREST,
+`service_role` key held only in-process) against a single fresh user's quota
+row resolve to **exactly 60 `allowed: true` and 20 `allowed: false`**,
+`request_count = 60`, and exactly one row — deterministically, confirmed
+twice more on independent clean local database resets. Repeated against a
+second, independently fresh user (the same starting condition a full
+`db reset --local` would produce for that user, since quota state is fully
+scoped per `user_id` with zero cross-user interaction) with an identical
+result, and the first user's final state is confirmed completely unaffected
+by the second user's burst. **No SQL defect was found** — the existing
+`INSERT ... ON CONFLICT` + `SELECT ... FOR UPDATE` pattern from
+`consume_fx_provider_quota()` (committed in 5S.7c.1, unmodified here) holds
+correctly under real concurrent connections, not just the sequential pgTAP
+loop. True cross-connection concurrency, honestly: this suite opens real,
+independent HTTP connections through PostgREST (not a single-session
+PL/pgSQL loop), which is the strongest concurrency proof available without
+standing up additional infrastructure.
+
+### Residual risks / what remains neither applied nor deployed
+
+- Neither migration (`fx_provider_rate_limit`, `fx_rates_service_role_grants`)
+  has been applied to `moneiro-dev`; the updated `fx-rates` Edge Function has
+  not been deployed. Local is two migrations ahead of remote.
+- The internal edge-runtime port (`8081`) that makes the sibling mock
+  reachable is empirically discovered, not documented by Supabase — it is
+  used only inside `security-tests-fx/fxEdgeLocal.test.ts` (never inside
+  `index.ts` itself), so a future edge-runtime version change could only
+  ever break this local test's own reachability, never production behavior.
+- `fxmockprovider-localtest` must never be deployed — its header comment
+  says so explicitly, and it carries `verify_jwt = false`, appropriate only
+  because it is local-test-only infrastructure never reachable outside a
+  local dev stack.
+- Rollback for `20260729105700_fx_rates_service_role_grants.sql` is
+  documented in its own opening comment (four `revoke` statements, reverse
+  order); it has never been applied anywhere but the local stack, so there
+  is nothing to roll back on `moneiro-dev`.
+
+### Verified
+
+- `edgeFunctionParity.test.ts`: 12/12 (structural handler-unification guard
+  + provider-URL override guard).
+- `fxEdgeLocal.test.ts`: 5/5, real HTTP against the real local stack,
+  confirmed stable across repeated clean resets.
+- `fxConcurrency.test.ts`: 3/3, real concurrent PostgREST requests, confirmed
+  deterministic across repeated clean resets.
+- Local DB: `supabase db reset --local` applies all 30 migrations from
+  scratch with no error; `supabase test db` — 189/189 pgTAP tests pass across
+  all 14 suites (unchanged pass count from 5S.7c.1 plus the new grants
+  migration having zero effect on any existing assertion).
+- Full app suite re-run and green: `npm run lint`; `npm run typecheck`;
+  `npm run test` (1046/1049, 3 pre-existing skips — `fxLiveSmoke.test.ts`,
+  gated and never touching the live provider); `npm run build`;
+  `npm run test:e2e` (559/564, 5 pre-existing skips); `npm run
+  test:e2e:dev-auth` (8/8); `npm run test:security:auth-boundary` (18/18);
+  `npm audit --omit=dev` (only the already-accepted `GHSA-qwww-vcr4-c8h2`
+  React Router advisory; `noReactRouterRsc.test.ts` stays green).
+
+### Scope discipline
+
+FX calculations, monetary precision, decimal-string/BigInt, FX provenance,
+the existing `fx_rates` cache, the cooldown rule, provider/blend source
+ordering, the public payload of the function (beyond the errors already
+defined in 5S.7c.1), general authentication, financial tables, historical
+RLS policies, historical migrations, CAPTCHA, SMTP, MFA, and passwords are
+all untouched. Cache hit → zero quota; cooldown skip → zero quota; every
+real provider attempt → one unit; provider failure → the unit stays
+consumed; an exceeded limit → 429 + `Retry-After`; an RPC failure → 503
+fail-closed; no raw error ever reaches a response; no automatic retry was
+ever hidden anywhere. **Nothing was applied to or deployed on `moneiro-dev`,
+saveflow, or production — this stage is local-only by design.**

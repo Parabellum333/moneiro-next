@@ -1,16 +1,22 @@
-import { addDays, daysBetween, isFutureDate, isValidIsoDate } from './dates'
-import { chooseReferenceSource } from './sources'
-import { buildProviderUrl, parseFrankfurterRate } from './provider'
-import type { FxProviderConfig } from './provider'
-import { rateKindFor } from './types'
-import type { FxProviderSource, FxRateKind, FxTaxResidency, FxWarning } from './types'
+import { addDays, daysBetween, isFutureDate, isValidIsoDate } from './dates.ts'
+import { chooseReferenceSource } from './sources.ts'
+import { buildProviderUrl, parseFrankfurterRate } from './provider.ts'
+import type { FxProviderConfig } from './provider.ts'
+import { rateKindFor } from './types.ts'
+import type { FxProviderSource, FxRateKind, FxTaxResidency, FxWarning } from './types.ts'
 
 /**
- * The pure fx-rates request handler (Etapa 3C.6). All I/O is injected, so the
- * whole policy — validation, cache-first, one external call on a miss, cooldown,
- * up-to-7-day backfill with a real effective date, "never a future rate",
- * idempotent save and missing_rate (no invented fallback) — is unit-tested here.
- * The Deno edge function wires the same logic to real dependencies.
+ * The pure fx-rates request handler (Etapa 3C.6; unified onto the real Deno
+ * runtime path in Security Gate 5S.7c.1b). All I/O is injected, so the whole
+ * policy — validation, cache-first, one external call on a miss, cooldown,
+ * per-user provider-call quota, up-to-7-day backfill with a real effective
+ * date, "never a future rate", idempotent save and missing_rate (no invented
+ * fallback) — is unit-tested here. `supabase/functions/fx-rates/index.ts`
+ * imports and calls `handleFxRates` directly (relative import, explicit `.ts`
+ * extensions throughout this module so Deno can resolve it) — this is the
+ * SAME function executed in production, not a separate port. `.ts` extensions
+ * are required by Deno's module resolution and are explicitly permitted on
+ * the Vite/tsc side by `allowImportingTsExtensions` (tsconfig.app.json).
  */
 
 const ISO_CCY = /^[A-Z]{3}$/
