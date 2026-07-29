@@ -1748,3 +1748,106 @@ config.toml section — the token lives entirely in code + the ephemeral
 contacted Frankfurter, Cloudflare, `moneiro-dev`, saveflow, or production.
 **Local is still exactly two migrations ahead of remote (30 vs. 28); nothing
 new was applied or deployed anywhere.**
+
+## 5S.7c.2 — FX provider rate limit activated on moneiro-dev — CLOSED
+
+**Status: live on the target project. The two pending FX migrations are
+applied and the real `fx-rates` function is deployed. The local mock
+(`fxmockprovider-localtest`) was never deployed and does not exist remotely.
+No other project, no Git push, no app deploy.**
+
+Date: 2026-07-29. Target project: `moneiro-dev` (ref `ulfiviabgadeeusmyovx`),
+confirmed as the sole linked project via `supabase projects list` before any
+remote-affecting command ran; `saveflow` and every other project were
+untouched throughout.
+
+### Migrations applied
+
+Exactly two, via `supabase db push` (no dry-run flag, the real command),
+after a mandatory local preflight and an explicit manual confirmation:
+
+1. `20260728202158_fx_provider_rate_limit.sql` — creates
+   `fx_provider_rate_limits` (RLS enabled, deny-all policy for
+   `authenticated`, no `anon`/`authenticated` grants) and
+   `consume_fx_provider_quota()` (`SECURITY INVOKER`, `search_path = ''`,
+   atomic fixed-window limiter, `EXECUTE` restricted to `service_role`).
+2. `20260729105700_fx_rates_service_role_grants.sql` — grants `service_role`
+   `SELECT`/`INSERT`/`UPDATE` on `fx_rates` and `fx_sync_state` (the gap the
+   5S.7c.1 local audit found: `BYPASSRLS` bypasses row security, not table
+   grants).
+
+`supabase migration list --linked` confirmed local and remote both at 30
+migrations before deploying anything further; `db push --dry-run` had
+already confirmed these were the *only* two pending migrations, with nothing
+else in the diff.
+
+### `fx-rates` deployed — the mock was not
+
+`supabase functions deploy fx-rates` (named explicitly, no `--env-file`, no
+local env vars, no bare/all-functions deploy). Post-deploy
+`supabase functions list` shows exactly one function on the project:
+`fx-rates`, `ACTIVE`, `verify_jwt: true` (config unchanged from what was
+already live), new version. `fxmockprovider-localtest` is absent from the
+remote function list — it has never been deployed, by design (5S.7c.1c/1d).
+
+### Remote DB state verified (catalog/grant checks, read-only)
+
+- `fx_provider_rate_limits`: `PRIMARY KEY (user_id)`, `FOREIGN KEY (user_id)
+  REFERENCES auth.users(id) ON DELETE CASCADE` — one row per user, enforced
+  at the schema level, not just application logic.
+- RLS enabled on `fx_provider_rate_limits`, `fx_rates`, `fx_sync_state`;
+  `fx_provider_rate_limits` carries a single `PERMISSIVE` policy for
+  `authenticated`/`SELECT` with `qual = false` (deny-all) and no
+  `INSERT`/`UPDATE`/`DELETE` policy at all (denied by default under RLS).
+  `anon`/`authenticated` hold zero table grants on it.
+- `fx_rates`/`fx_sync_state`: `authenticated` retains its pre-existing
+  `SELECT`-only grant, unchanged; `anon` still has none; `service_role` now
+  has the intended `SELECT`/`INSERT`/`UPDATE` (the project's own baseline
+  default privileges already extended further, which is pre-existing and
+  outside this migration's scope).
+- `consume_fx_provider_quota()`: `prosecdef = false` (`SECURITY INVOKER`,
+  confirmed, not `DEFINER`), `proconfig = {search_path=""}`. `EXECUTE` grants
+  are exactly `service_role` and the table owner (`postgres`) — no `PUBLIC`,
+  `anon`, or `authenticated` entry.
+- The optional transactional RPC smoke test (Section F) was marked **N/A**
+  by design — the catalog/grant evidence above was already unambiguous, and
+  a live call risked touching a real user row for no added certainty; the
+  gate itself permits this substitution.
+
+### Unauthenticated access check
+
+Exactly one unauthenticated `GET` was sent to the live `fx-rates` endpoint.
+Response: `401`, gateway-level `{"code":"UNAUTHORIZED_NO_AUTH_HEADER",
+"message":"Missing authorization header"}` — rejected before reaching
+function code, no SQL, stack trace, key, or other internal detail exposed.
+No further requests were sent to the live endpoint; Frankfurter was never
+contacted from this gate.
+
+### Advisors (post-deploy, compared against known baseline)
+
+- Security: one `WARN` — `auth_leaked_password_protection` (pre-existing
+  project-wide Auth setting, unrelated to FX rate limiting) — the only
+  finding, matching the "pre-existing findings only" acceptance criterion.
+  No new security finding of any kind.
+- Performance: a large set of pre-existing `unused_index` `INFO` findings
+  spanning the whole schema (none introduced by either FX migration — the
+  new `fx_provider_rate_limits` primary-key index is not among them).
+
+### Local preflight (required before any remote write)
+
+`supabase db reset --local` — 30/30 migrations clean. `supabase test db` —
+189/189 pgTAP. `test:security:fx-edge-local` — 5/5.
+`test:security:fx-concurrency` — 3/3, exactly 60 allowed / 20 denied.
+`test:security:fx-mock-gate` — 10/10. `npm run lint`, `npm run typecheck`,
+`npm run test` (1059/1062, 3 pre-existing skips), `npm run build` — all
+clean. `git diff --check` clean; only `.claude/` untracked throughout.
+
+### Scope discipline
+
+No app deploy, no Git push, no change to `saveflow` or any other Supabase
+project, no Cloudflare/Lemon Squeezy interaction, no volume traffic against
+the live endpoint, no user created via `service_role`, no real user's token
+or credentials used or displayed, no secret value or digest recorded in this
+document. `moneiro-dev` (`ulfiviabgadeeusmyovx`) was the only remote system
+touched, and only for the two named migrations and the single named function
+deploy described above.
