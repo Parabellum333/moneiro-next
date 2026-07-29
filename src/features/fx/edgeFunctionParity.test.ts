@@ -2,6 +2,11 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+const CONFIG_TOML_PATH = resolve(process.cwd(), 'supabase/config.toml')
+const configToml = readFileSync(CONFIG_TOML_PATH, 'utf8')
+const MOCK_INDEX_PATH = resolve(process.cwd(), 'supabase/functions/fxmockprovider-localtest/index.ts')
+const mockSource = readFileSync(MOCK_INDEX_PATH, 'utf8')
+
 /**
  * Security Gate 5S.7c.1b — structural guard against the fx-rates Edge
  * Function silently re-diverging from the shared, unit-tested handler. A
@@ -83,5 +88,80 @@ describe('fx-rates provider URL override guard (5S.7c.1b)', () => {
 describe('fx-rates has no debug/test-only HTTP surface (5S.7c.1b)', () => {
   it('never branches on an X-Debug-* header — the local test suite warms up via a real request instead', () => {
     expect(source).not.toMatch(/X-Debug-/)
+  })
+})
+
+describe('verify_jwt=false is scoped exclusively to the local-test-only mock (5S.7c.1d)', () => {
+  it('exactly one [functions.*] section exists in config.toml, and it is fxmockprovider-localtest', () => {
+    const sections = configToml.match(/^\[functions\.[^\]]+\]/gm) ?? []
+    expect(sections).toEqual(['[functions.fxmockprovider-localtest]'])
+  })
+
+  it('config.toml never disables JWT verification for fx-rates', () => {
+    expect(configToml).not.toMatch(/\[functions\.fx-rates\]/)
+  })
+
+  it('every verify_jwt=false in config.toml sits under the mock section, never a bare/global override', () => {
+    const globalOverride = configToml.match(/^\s*verify_jwt\s*=\s*false\s*$/gm) ?? []
+    // Exactly one occurrence repo-wide, and it must be the one already
+    // proven above to sit under [functions.fxmockprovider-localtest].
+    expect(globalOverride.length).toBe(1)
+  })
+})
+
+describe('fxmockprovider-localtest fails closed (5S.7c.1d)', () => {
+  it('requires FX_LOCAL_TEST_MODE === "1" before anything else', () => {
+    expect(mockSource).toMatch(/Deno\.env\.get\(['"]FX_LOCAL_TEST_MODE['"]\)\s*!==\s*['"]1['"]/)
+  })
+
+  it('requires a server-side FX_LOCAL_MOCK_TOKEN with no hardcoded fallback value', () => {
+    // The read must be a bare env lookup — never `?? 'something'` or a
+    // string-literal default standing in when the env var is unset.
+    const read = mockSource.match(/const\s+serverToken\s*=\s*Deno\.env\.get\(['"]FX_LOCAL_MOCK_TOKEN['"]\)\s*(?:\r?\n|;)/)
+    expect(read, 'FX_LOCAL_MOCK_TOKEN read not found, or has a fallback appended on the same statement').not.toBeNull()
+  })
+
+  it('enforces a real minimum length on the server-side token, not just truthiness', () => {
+    expect(mockSource).toMatch(/serverToken\.length\s*<\s*MIN_TOKEN_LENGTH/)
+    const minLen = mockSource.match(/MIN_TOKEN_LENGTH\s*=\s*(\d+)/)
+    expect(minLen, 'MIN_TOKEN_LENGTH constant not found').not.toBeNull()
+    expect(Number(minLen![1])).toBeGreaterThanOrEqual(16)
+  })
+
+  it('reads the request token only from the dedicated header — never a query string, URL segment, or body field', () => {
+    expect(mockSource).toMatch(/req\.headers\.get\(TOKEN_HEADER\)/)
+    expect(mockSource).not.toMatch(/searchParams\.get\(['"](token|key|auth)['"]\)/i)
+    expect(mockSource).not.toMatch(/req\.json\(\)|req\.text\(\)/) // never reads a body at all
+  })
+
+  it('never logs anything (no console.* call anywhere in the file, so the token can never leak into a log)', () => {
+    expect(mockSource).not.toMatch(/console\./)
+  })
+
+  it('the 404 response never reveals that this is a mock or an FX provider', () => {
+    const notFoundFn = mockSource.match(/function notFound\(\)[\s\S]*?\n\}/)
+    expect(notFoundFn, 'notFound() not found').not.toBeNull()
+    expect(notFoundFn![0].toLowerCase()).not.toMatch(/mock|frankfurter|token|fx-rates/)
+  })
+})
+
+describe('fx-rates only ever sends the mock token under the already-verified local-override condition (5S.7c.1d)', () => {
+  it('the header assignment is gated on isLocalMockProvider AND a present token — never unconditional', () => {
+    expect(source).toMatch(/if\s*\(\s*isLocalMockProvider\s*&&\s*localMockToken\s*\)\s*headers\[TOKEN_HEADER\]\s*=\s*localMockToken/)
+  })
+
+  it('isLocalMockProvider is derived from resolveProviderBaseUrl()’s own result — not a second FX_LOCAL_TEST_MODE/loopback check', () => {
+    const decl = source.match(/const\s+isLocalMockProvider\s*=\s*[^\n]+/)
+    expect(decl, 'isLocalMockProvider declaration not found').not.toBeNull()
+    expect(decl![0]).toMatch(/providerBase\s*!==\s*OFFICIAL_PROVIDER_BASE_URL/)
+    expect(decl![0]).not.toMatch(/FX_LOCAL_TEST_MODE|localhost|127\.0\.0\.1/)
+  })
+
+  it('never reads a client-supplied token, mock flag, or provider override from the request body', () => {
+    expect(source).not.toMatch(/body\.(token|mockToken|localMockToken|fxLocalMockToken)\b/i)
+  })
+
+  it('FX_LOCAL_MOCK_TOKEN is read only from this function’s own environment', () => {
+    expect(source).toMatch(/Deno\.env\.get\(['"]FX_LOCAL_MOCK_TOKEN['"]\)/)
   })
 })

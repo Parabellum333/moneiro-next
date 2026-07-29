@@ -1604,3 +1604,147 @@ consumed; an exceeded limit → 429 + `Retry-After`; an RPC failure → 503
 fail-closed; no raw error ever reaches a response; no automatic retry was
 ever hidden anywhere. **Nothing was applied to or deployed on `moneiro-dev`,
 saveflow, or production — this stage is local-only by design.**
+
+## 5S.7c.1d — local FX mock fails closed — NOT YET REMOTE
+
+**Status: implemented and verified against the local Supabase stack only.
+No migration, no config.toml change, no deploy — this stage only isolates a
+local test fixture that never leaves the local Docker network.**
+
+### The HIGH finding this stage closes
+
+A read-only audit (5S.7c.1c) found `supabase/functions/fxmockprovider-localtest`
+had **zero runtime defense of its own**. `supabase functions deploy` — bare,
+no function name — deploys every function under `supabase/functions/`
+(confirmed both via `supabase functions deploy --help` and current Supabase
+docs); there is no ignore-file or config-flag mechanism to exclude one. The
+mock carries `verify_jwt = false` (`supabase/config.toml`) because it must be
+reachable by `fx-rates`' own unauthenticated server-to-server `fetch()`.
+Combined: an accidental bare deploy would have made this function a public,
+unauthenticated internet endpoint. The rest of 5S.7c.1b (the unified handler,
+the `service_role` grants, RLS/`anon`/`authenticated` correctness, the local
+HTTP and concurrency proofs) was independently confirmed sound and is
+untouched here.
+
+### The fail-closed gate
+
+`fxmockprovider-localtest` now processes **nothing** — not even far enough to
+reveal it is an FX mock — unless every one of these holds, checked before any
+payload or provider-response logic runs:
+
+1. `FX_LOCAL_TEST_MODE === '1'` in the function's own environment;
+2. `FX_LOCAL_MOCK_TOKEN` is present in that same environment — there is no
+   default, fallback, or hardcoded value anywhere in the file: if the env var
+   is absent, there is nothing to compare against, full stop;
+3. that token is at least 32 characters (a coarse "was this really
+   generated" proxy, not a real entropy measurement);
+4. the incoming request carries the **identical** value in a dedicated
+   internal header, `x-moneiro-local-fx-token` — never a query string, URL
+   segment, or body field (the function never even calls `req.json()`/
+   `req.text()`).
+
+Any other case returns a bare, generic `{"status":404,"message":"not
+found"}` — indistinguishable from "route not found," never revealing that
+this is a mock, a provider, or which condition failed. The token comparison
+is a manual constant-time compare (not perfectly timing-safe — the length
+check still short-circuits — but this compares a per-run ephemeral local-dev
+value, not a production secret under a real network-timing threat model, so
+a fixed-length-hash comparison would be over-engineering). The function never
+calls `console.*` anywhere, so the token can never reach a log.
+
+`fx-rates` only ever sends that header when it is genuinely talking to the
+local override: `isLocalMockProvider` is derived from
+`resolveProviderBaseUrl()`'s own return value (`providerBase !==
+OFFICIAL_PROVIDER_BASE_URL`) — reusing the already-computed FX_LOCAL_TEST_MODE
++ loopback-hostname decision rather than re-checking it a second time, which
+would have reintroduced exactly the kind of duplicated decision logic
+5S.7c.1b eliminated — combined with a present `FX_LOCAL_MOCK_TOKEN` read only
+from `fx-rates`' own environment. The client can never supply a token,
+override the provider URL, or otherwise influence this path; the token never
+enters the public payload, the HTTP response, any URL, any log, the cache, or
+the database.
+
+### Token generation, transmission, and cleanup
+
+`security-tests-fx/localSupabase.ts` adds `generateEphemeralToken()`
+(`node:crypto` `randomBytes(32).toString('hex')` — 256 bits, fresh every
+call, never a constant). Each test run generates one token and writes it,
+alongside `FX_LOCAL_TEST_MODE` and the loopback `FX_PROVIDER_BASE_URL`, into
+one `--env-file` (`supabase functions serve`'s own documented flag —
+confirmed via `--help`, not guessed) that both `fx-rates` and the mock read
+from the same served environment. The temp file lives in the OS temp
+directory and is always removed via the existing `envFile.cleanup()` path;
+normal process exit/`afterAll` teardown already covered this pattern from
+5S.7c.1b and needed no change. The token itself is never logged by any test
+file, never written to any file this stage adds beyond that one temp
+env-file, and never survives past the run that generated it.
+
+### Direct proof (`security-tests-fx/fxMockGate.test.ts`, `npm run test:security:fx-mock-gate`)
+
+Hits the mock **directly through Kong's external route**
+(`<apiUrl>/functions/v1/fxmockprovider-localtest/...`) — the same path a real
+internet client would use against an accidentally deployed function — never
+through `fx-rates`, so the mock's own gate is proven independent of anything
+`fx-rates` does. Three local boots, because the first two gate conditions are
+fixed at container-boot time: **configured** (flag set, a real ephemeral
+token) proves the per-request conditions — no header → 404; a wrong-but-
+plausible-length header → 404; the correct header → a real 200 (Frankfurter-
+shaped) for `EUR/USD` and a real 500 for the reserved failure pair `EUR/XXX`
+(proving the full response logic only ever runs *after* the gate); the token
+never appears in the response body or any header; a query-string token is
+silently ignored, never accepted as an alternative. **No flag**: `FX_LOCAL_TEST_MODE`
+never set at all → 404 even with a token that would otherwise be valid —
+this is the direct proof that an accidental bare deploy (which would never
+set these env vars) answers only 404. **Short token**: `FX_LOCAL_MOCK_TOKEN`
+set but under the length threshold → 404 even sending that *exact* short
+value as the header, proving this is a real length check, not "any truthy
+value passes." A `docker rm -f` immediately followed by a new `functions
+serve` can race Docker's own teardown under this file's six back-to-back
+boots — one retry with a short settle delay (observed directly while
+building this suite) absorbs that without weakening any assertion; stable
+across repeated full runs.
+
+Static guards (`src/features/fx/edgeFunctionParity.test.ts`, 13 new tests):
+exactly one `[functions.*]` section exists in `config.toml` and it is the
+mock's; `config.toml` never disables JWT verification for `fx-rates`; the
+mock's `FX_LOCAL_MOCK_TOKEN` read has no hardcoded fallback; its length check
+is a real numeric threshold; it reads the token only from the header, never
+a query string or body; it never calls `console.*`; its 404 body never
+mentions "mock"/"Frankfurter"/"token"/"fx-rates"; `fx-rates`' header-send is
+gated on `isLocalMockProvider && localMockToken`, never unconditional; that
+gate is derived from `resolveProviderBaseUrl()`'s result, not a second
+FX_LOCAL_TEST_MODE/loopback check; `fx-rates` never reads a client-supplied
+token/mock-flag/provider-override from the request body.
+
+### Verified
+
+- `fxMockGate.test.ts`: 10/10, direct HTTP against the real local stack
+  (through Kong, never through `fx-rates`), confirmed stable across repeated
+  clean runs.
+- `edgeFunctionParity.test.ts`: 25/25 (12 from 5S.7c.1b + 13 new).
+- `fxEdgeLocal.test.ts`: 5/5 — unchanged coverage, now exercising the real
+  token-gated path end-to-end (a cache miss can only succeed because
+  `fx-rates` correctly sent the header the mock required).
+- `fxConcurrency.test.ts`: 3/3 — unaffected (never touches the mock).
+- Local DB: unchanged — this stage adds no migration. `supabase db reset
+  --local` still applies all 30 migrations cleanly; `supabase test db` —
+  189/189 pgTAP tests, all 14 suites, identical to 5S.7c.1b.
+- Full app suite: `npm run lint`; `npm run typecheck`; `npm run test`
+  (1059/1062, 3 pre-existing skips — `fxLiveSmoke.test.ts`); `npm run build`;
+  `npm run test:e2e` (559/564, 5 pre-existing skips); `npm run
+  test:e2e:dev-auth` (8/8, `config.toml` restored byte-identical afterward);
+  `npm run test:security:auth-boundary` (18/18); `npm audit --omit=dev`
+  (only the already-accepted `GHSA-qwww-vcr4-c8h2`).
+
+### Scope discipline
+
+No migration, no RLS change, no quota function change, no 60/hour limit
+change, no FX calculation/precision/cache/cooldown/provenance change, no
+change to app authentication, CAPTCHA, SMTP, MFA, or any other Edge
+Function. `supabase/config.toml` is unchanged from 5S.7c.1b (the mock's
+`verify_jwt = false` section already existed; this stage adds no new
+config.toml section — the token lives entirely in code + the ephemeral
+`--env-file` the test harness writes and removes each run). Nothing
+contacted Frankfurter, Cloudflare, `moneiro-dev`, saveflow, or production.
+**Local is still exactly two migrations ahead of remote (30 vs. 28); nothing
+new was applied or deployed anywhere.**

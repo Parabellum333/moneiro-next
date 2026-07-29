@@ -49,6 +49,18 @@ function resolveProviderBaseUrl(): string {
   return OFFICIAL_PROVIDER_BASE_URL
 }
 
+// Security Gate 5S.7c.1d — the mock provider (supabase/functions/
+// fxmockprovider-localtest) fails closed unless it receives this exact
+// header, so this function only ever sends it when `providerBase` is
+// genuinely the local-test override (i.e. resolveProviderBaseUrl() already
+// confirmed FX_LOCAL_TEST_MODE=1 AND a loopback host — reusing that already-
+// computed result rather than re-checking the same condition a second time),
+// AND a server-side token is present. There is no client input anywhere in
+// this path: FX_LOCAL_MOCK_TOKEN is read only from this function's own
+// environment, generated fresh per test run by the test harness — never
+// hardcoded, never accepted from the request body/query/URL.
+const TOKEN_HEADER = 'x-moneiro-local-fx-token'
+
 type Row = {
   id: string
   base_currency: string
@@ -85,6 +97,10 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const providerBase = resolveProviderBaseUrl()
+    // True only when resolveProviderBaseUrl() actually returned the override
+    // (never re-checks FX_LOCAL_TEST_MODE/the loopback host a second time).
+    const isLocalMockProvider = providerBase !== OFFICIAL_PROVIDER_BASE_URL
+    const localMockToken = isLocalMockProvider ? Deno.env.get('FX_LOCAL_MOCK_TOKEN') : undefined
     const cooldownSeconds = Number(Deno.env.get('FX_PROVIDER_COOLDOWN_SECONDS') ?? '3600')
 
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } })
@@ -145,7 +161,12 @@ Deno.serve(async (req: Request) => {
         return saved
       },
       fetchProvider: async (url) => {
-        const r = await fetch(url, { headers: { Accept: 'application/json' } })
+        const headers: Record<string, string> = { Accept: 'application/json' }
+        // Only ever sent for a real, already-verified local-test override —
+        // never for the official provider, and never derived from anything
+        // the client supplied.
+        if (isLocalMockProvider && localMockToken) headers[TOKEN_HEADER] = localMockToken
+        const r = await fetch(url, { headers })
         return { ok: r.ok, status: r.status, text: await r.text() }
       },
       getSyncState: async (b, q, s) => {

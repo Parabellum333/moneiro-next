@@ -1,11 +1,15 @@
-import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
-import { assertLocalOnly, dbQueryLocal, getLocalSupabaseConfig } from './localSupabase'
+import {
+  assertLocalOnly,
+  dbQueryLocal,
+  generateEphemeralToken,
+  getLocalSupabaseConfig,
+  removeStaleContainer,
+  startFunctionsServe,
+  writeTempEnvFile,
+} from './localSupabase'
 import type { LocalConfig } from './localSupabase'
 
 /**
@@ -41,65 +45,6 @@ const MOCK_PROVIDER_BASE_URL = 'http://127.0.0.1:8081/fxmockprovider-localtest'
 // fxmockprovider-localtest treats this reserved ISO 4217 "no currency" code
 // as its one and only failure signal — see that function's own header.
 const FAIL_QUOTE = 'XXX'
-
-/**
- * `supabase functions serve` runs the function inside its own Docker
- * container — a plain `spawn(..., {env})` passthrough only reaches the CLI's
- * own process, never the container, so FX_LOCAL_TEST_MODE / FX_PROVIDER_BASE_URL
- * would silently never arrive. `--env-file` is the real, documented flag for
- * this. The file is written fresh into an OS temp directory and always
- * removed by the caller once the process is done with it.
- */
-function writeTempEnvFile(vars: Record<string, string>): { path: string; cleanup: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), 'fx-edge-local-env-'))
-  const path = join(dir, '.env')
-  writeFileSync(path, Object.entries(vars).map(([k, v]) => `${k}=${v}`).join('\n'), 'utf8')
-  return { path, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
-}
-
-/**
- * `supabase functions serve` manages a fixed-named Docker container
- * (`supabase_edge_runtime_moneiro-next`). A prior run that didn't shut down
- * cleanly (a crashed test, an interrupted debug session) leaves that name
- * taken, and the next `serve` then either fails outright ("Conflict... name
- * already in use") or — worse — silently attaches to the STALE container
- * instead of creating a fresh one honoring the new --env-file. Force-removing
- * it first guarantees a fresh start.
- */
-function removeStaleContainer(): void {
-  try {
-    execFileSync('docker', ['rm', '-f', 'supabase_edge_runtime_moneiro-next'], { stdio: 'ignore' })
-  } catch {
-    // nothing to remove — that's the common case
-  }
-}
-
-/** No function name given — serves every function under supabase/functions/, i.e. both fx-rates and its local-test-only mock provider. */
-function startFunctionsServe(envFilePath: string): Promise<ChildProcess> {
-  return new Promise((resolveReady, reject) => {
-    const child = spawn('npx', ['supabase', 'functions', 'serve', '--env-file', envFilePath], {
-      shell: true,
-      env: process.env,
-    })
-    let ready = false
-    let output = ''
-    const onData = (d: Buffer) => {
-      output += d.toString()
-      if (!ready && /Serving functions on/.test(output)) {
-        ready = true
-        resolveReady(child)
-      }
-    }
-    child.stdout?.on('data', onData)
-    child.stderr?.on('data', onData)
-    child.on('exit', (code) => {
-      if (!ready) reject(new Error(`supabase functions serve exited before becoming ready (code ${code})`))
-    })
-    setTimeout(() => {
-      if (!ready) reject(new Error('supabase functions serve did not become ready in time'))
-    }, READY_TIMEOUT_MS)
-  })
-}
 
 interface FxResponse {
   status: number
@@ -163,11 +108,16 @@ describe('fx-rates Edge Function — real local HTTP (5S.7c.1b)', () => {
     userId = id
 
     removeStaleContainer() // guarantee a fresh container honoring THIS run's --env-file
+    // 5S.7c.1d — a fresh token per run, given to both fx-rates (which sends
+    // it) and the mock (which requires it) via the same --env-file. Never
+    // logged, never written anywhere but this one temp file.
+    const mockToken = generateEphemeralToken()
     envFile = writeTempEnvFile({
       FX_LOCAL_TEST_MODE: '1',
       FX_PROVIDER_BASE_URL: MOCK_PROVIDER_BASE_URL,
+      FX_LOCAL_MOCK_TOKEN: mockToken,
     })
-    functionsProcess = await startFunctionsServe(envFile.path)
+    functionsProcess = await startFunctionsServe(envFile.path, READY_TIMEOUT_MS)
 
     // "Serving functions on" in the log means the HTTP listener is up, but a
     // cold worker can still be mid-way through loading --env-file, and the

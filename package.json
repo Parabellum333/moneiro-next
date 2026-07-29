@@ -17,6 +17,7 @@
     "test:security:captcha-remote-boundary": "vitest run --config vitest.security.captcha-remote.config.ts",
     "test:security:fx-edge-local": "vitest run --config vitest.security.fx.config.ts security-tests-fx/fxEdgeLocal.test.ts",
     "test:security:fx-concurrency": "vitest run --config vitest.security.fx.config.ts security-tests-fx/fxConcurrency.test.ts",
+    "test:security:fx-mock-gate": "vitest run --config vitest.security.fx.config.ts security-tests-fx/fxMockGate.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
     "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs",
