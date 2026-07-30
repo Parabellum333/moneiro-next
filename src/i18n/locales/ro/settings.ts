@@ -9,8 +9,8 @@ export default {
   saved: 'Modificările au fost salvate.',
   language: 'Limba aplicației',
   languageHint: 'Alege limba interfeței.',
-  // Etapa 6A.3b — secțiunea „Plan” din Settings. Doar statusul Free/Pro; fără
-  // prețuri, fără checkout, fără link Lemon Squeezy (domeniul etapei 6B.2).
+  // Etapa 6A.3b — secțiunea „Plan” din Settings. Etapa 6B.3a adaugă acțiuni
+  // reale de checkout/portal (generate exclusiv de server — vezi PlanSection.tsx).
   plan: {
     title: 'Plan',
     currentPlan: 'Planul curent',
@@ -31,5 +31,18 @@ export default {
     cancelledUntil: 'Accesul tău Pro continuă până la {{date}}.',
     pastDue:
       'Am întâmpinat o problemă la procesarea ultimei plăți — funcțiile Pro rămân active cât timp reîncercăm.',
+    upgradeTitle: 'Treci la Pro',
+    upgradeMonthly: 'Lunar — {{price}}/lună',
+    upgradeAnnual: 'Anual — {{price}}/an',
+    manageSubscription: 'Gestionează abonamentul',
+    checkoutErrorExistingSubscription: 'Gospodăria ta are deja un abonament Pro activ.',
+    checkoutErrorInProgress:
+      'O plată este deja în curs pentru gospodăria ta. Te rugăm să aștepți puțin și să încerci din nou.',
+    checkoutErrorPeriodConflict:
+      'Ai început deja o plată pentru o altă perioadă de facturare. Te rugăm să aștepți expirarea acesteia și să încerci din nou.',
+    checkoutErrorGeneric: 'Nu am putut porni plata. Te rugăm să încerci din nou.',
+    portalErrorNoSubscription: 'Gospodăria ta nu are încă un abonament de gestionat.',
+    portalErrorGeneric: 'Nu am putut deschide portalul de facturare. Te rugăm să încerci din nou.',
+    sessionExpired: 'Sesiunea ta a expirat. Te rugăm să te autentifici din nou.',
   },
 } as const

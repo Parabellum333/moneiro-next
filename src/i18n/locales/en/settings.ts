@@ -9,8 +9,8 @@ export default {
   saved: 'Your changes have been saved.',
   language: 'App language',
   languageHint: 'Choose the interface language.',
-  // Etapa 6A.3b — the Settings "Plan" section. Free/Pro status only; no
-  // pricing, no checkout, no Lemon Squeezy link (6B.2's scope).
+  // Etapa 6A.3b — the Settings "Plan" section. Etapa 6B.3a adds real
+  // checkout/portal actions (server-generated only — see PlanSection.tsx).
   plan: {
     title: 'Plan',
     currentPlan: 'Current plan',
@@ -31,5 +31,18 @@ export default {
     cancelledUntil: 'Your Pro access continues until {{date}}.',
     pastDue:
       'We had trouble processing your last payment — your Pro features remain active while we retry.',
+    upgradeTitle: 'Upgrade to Pro',
+    upgradeMonthly: 'Monthly — {{price}}/month',
+    upgradeAnnual: 'Annual — {{price}}/year',
+    manageSubscription: 'Manage subscription',
+    checkoutErrorExistingSubscription: 'Your household already has an active Pro subscription.',
+    checkoutErrorInProgress:
+      'A checkout is already in progress for your household. Please wait a moment and try again.',
+    checkoutErrorPeriodConflict:
+      'You already started a checkout for a different billing period. Please wait for it to expire, then try again.',
+    checkoutErrorGeneric: 'We could not start checkout. Please try again.',
+    portalErrorNoSubscription: 'Your household does not have a subscription to manage yet.',
+    portalErrorGeneric: 'We could not open the billing portal. Please try again.',
+    sessionExpired: 'Your session has expired. Please sign in again.',
   },
 } as const
