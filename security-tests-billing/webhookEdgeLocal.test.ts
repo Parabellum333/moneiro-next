@@ -68,11 +68,24 @@ async function callWebhook(
   return { status: res.status, body: parsed }
 }
 
-function subscriptionCreatedBody(householdId: string, opts: { subId?: string; customerId?: string; variantId?: string; testMode?: boolean } = {}) {
+function subscriptionCreatedBody(
+  householdId: string,
+  opts: { subId?: string; customerId?: string; variantId?: string; testMode?: boolean; checkoutIntentId?: string; createdAt?: string } = {},
+) {
   const subId = opts.subId ?? `sub-${randomUUID().slice(0, 8)}`
+  // Etapa 6B.2 — every subscription_created now requires custom_data.
+  // checkout_intent_id and data.attributes.created_at. Most scenarios below
+  // need a REAL 'ready' row (seeded via createReadyCheckoutIntent) for the
+  // call to actually reach 'applied'; a few negative-path tests never get
+  // far enough to touch the intents table at all and only need a syntactically
+  // valid UUID here, so the default falls back to a fresh random one.
   return {
     raw: JSON.stringify({
-      meta: { event_name: 'subscription_created', custom_data: { household_id: householdId }, test_mode: opts.testMode ?? true },
+      meta: {
+        event_name: 'subscription_created',
+        custom_data: { household_id: householdId, checkout_intent_id: opts.checkoutIntentId ?? randomUUID() },
+        test_mode: opts.testMode ?? true,
+      },
       data: {
         type: 'subscriptions',
         id: subId,
@@ -85,6 +98,7 @@ function subscriptionCreatedBody(householdId: string, opts: { subId?: string; cu
           renews_at: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
           ends_at: null,
           trial_ends_at: null,
+          created_at: opts.createdAt ?? new Date(Date.now() - 60_000).toISOString(),
           updated_at: new Date().toISOString(),
           test_mode: opts.testMode ?? true,
         },
@@ -100,12 +114,31 @@ function subscriptionRow(subId: string): { status: string; household_id: string 
 }
 
 /** Creates one fresh, real household (and its owning auth.users row) directly via the CLI's own --local connection. */
-function createHousehold(): string {
+function createHousehold(): { householdId: string; userId: string } {
   const userId = randomUUID()
   const householdId = randomUUID()
   dbQueryLocal(`insert into auth.users (id, email) values ('${userId}', 'webhook-edge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test')`)
   dbQueryLocal(`insert into public.households (id, created_by, base_currency) values ('${householdId}', '${userId}', 'RON')`)
-  return householdId
+  return { householdId, userId }
+}
+
+/**
+ * Seeds a real, directly-inserted 'ready' checkout intent (never through
+ * reserve_checkout_intent()/checkout-create — this suite is about the
+ * WEBHOOK entrypoint, not checkout creation) so a subscription_created call
+ * against it can genuinely reach 'applied'. Mirrors billing_webhook.test.
+ * sql's own pg_temp.seed_ready_intent fixture.
+ */
+function createReadyCheckoutIntent(householdId: string, userId: string, variantId: string = ALLOWED_VARIANT_ID): string {
+  const intentId = randomUUID()
+  dbQueryLocal(`
+    insert into public.billing_checkout_intents
+      (id, household_id, requested_by, billing_period, ls_variant_id, status, ls_checkout_id, checkout_url, checkout_expires_at)
+    values
+      ('${intentId}', '${householdId}', '${userId}', 'monthly', '${variantId}', 'ready', 'ls-checkout-${intentId}',
+       'https://millicheckout.example.test/${intentId}', now() + interval '25 minutes')
+  `)
+  return intentId
 }
 
 describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () => {
@@ -120,8 +153,8 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
     cfg = getLocalSupabaseConfig()
     assertLocalOnly(cfg.apiUrl)
 
-    sharedHouseholdId = createHousehold()
-    const warmupHouseholdId = createHousehold()
+    sharedHouseholdId = createHousehold().householdId
+    const warmup = createHousehold()
 
     removeStaleContainer()
     secret = generateEphemeralToken()
@@ -135,10 +168,14 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
 
     // Cold-start warmup: poll with a real, harmless, throwaway call (its own
     // dedicated household — never sharedHouseholdId) until the function
-    // genuinely answers (mirrors fxEdgeLocal.test.ts's own warmup).
+    // genuinely answers (mirrors fxEdgeLocal.test.ts's own warmup). Needs a
+    // REAL ready checkout intent — a nonexistent one now makes the RPC raise
+    // MN005, which surfaces as 500 (never in the warmup's accepted 200/400
+    // set), so the loop would otherwise spin until the deadline every time.
+    const warmupIntentId = createReadyCheckoutIntent(warmup.householdId, warmup.userId)
     const deadline = Date.now() + READY_TIMEOUT_MS
     for (;;) {
-      const { raw } = subscriptionCreatedBody(warmupHouseholdId, { subId: `warmup-${Date.now()}` })
+      const { raw } = subscriptionCreatedBody(warmup.householdId, { subId: `warmup-${Date.now()}`, checkoutIntentId: warmupIntentId })
       const res = await callWebhook(cfg.apiUrl, raw, { secret }).catch(() => null)
       if (res && (res.status === 200 || res.status === 400)) break
       if (Date.now() > deadline) throw new Error('lemon-squeezy-webhook never became ready in time')
@@ -158,7 +195,9 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   })
 
   it('2. a genuinely valid signature is accepted with NO Supabase Authorization header at all', async () => {
-    const { raw, subId } = subscriptionCreatedBody(createHousehold())
+    const { householdId, userId } = createHousehold()
+    const intentId = createReadyCheckoutIntent(householdId, userId)
+    const { raw, subId } = subscriptionCreatedBody(householdId, { checkoutIntentId: intentId })
     const res = await callWebhook(cfg.apiUrl, raw, { secret })
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ outcome: 'applied' })
@@ -190,7 +229,9 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   })
 
   it('6. an exact duplicate delivery (same signature) returns 200 duplicate and produces no second effect', async () => {
-    const { raw, subId } = subscriptionCreatedBody(createHousehold())
+    const { householdId, userId } = createHousehold()
+    const intentId = createReadyCheckoutIntent(householdId, userId)
+    const { raw, subId } = subscriptionCreatedBody(householdId, { checkoutIntentId: intentId })
     const first = await callWebhook(cfg.apiUrl, raw, { secret })
     expect(first.status).toBe(200)
     expect(first.body).toEqual({ outcome: 'applied' })
@@ -204,7 +245,9 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   })
 
   it('7. at least 10 genuinely concurrent identical requests produce exactly one applied effect', async () => {
-    const { raw, subId } = subscriptionCreatedBody(createHousehold())
+    const { householdId, userId } = createHousehold()
+    const intentId = createReadyCheckoutIntent(householdId, userId)
+    const { raw, subId } = subscriptionCreatedBody(householdId, { checkoutIntentId: intentId })
     const BURST = 12
     const results = await Promise.all(Array.from({ length: BURST }, () => callWebhook(cfg.apiUrl, raw, { secret })))
 
@@ -223,15 +266,21 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   })
 
   it('8. a customer/subscription cannot be moved from household A to household B via a second subscription_created', async () => {
-    const householdA = createHousehold()
-    const householdB = createHousehold()
-    const { raw } = subscriptionCreatedBody(householdA) // creates a fresh customer under household A
+    const { householdId: householdA, userId: userA } = createHousehold()
+    const { householdId: householdB, userId: userB } = createHousehold()
+    const intentA = createReadyCheckoutIntent(householdA, userA)
+    const intentB = createReadyCheckoutIntent(householdB, userB)
+    const { raw } = subscriptionCreatedBody(householdA, { checkoutIntentId: intentA }) // creates a fresh customer under household A
     const created = JSON.parse(raw) as { data: { attributes: { customer_id: string } } }
     const custId = created.data.attributes.customer_id
     const firstRes = await callWebhook(cfg.apiUrl, raw, { secret })
     expect(firstRes.status).toBe(200) // sanity: A really did claim this customer
 
-    const remapBody = subscriptionCreatedBody(householdB, { customerId: custId }).raw
+    // householdB's own intent is genuinely valid/ready/matching, so the RPC
+    // reaches the anti-remap customer check itself, not an intent-binding
+    // rejection — proving the underlying billing_customers constraint, not
+    // just "the intent didn't validate".
+    const remapBody = subscriptionCreatedBody(householdB, { customerId: custId, checkoutIntentId: intentB }).raw
     const res = await callWebhook(cfg.apiUrl, remapBody, { secret })
     expect(res.status).toBe(500) // a real DB constraint violation — never silently accepted
     expect(res.body).toEqual({ error: 'internal_error' })
@@ -248,9 +297,10 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   })
 
   it('10. cancelled/paused/past_due/unpaid/expired all produce the already-defined entitlement (spot check: cancelled -> Free once past ends_at)', async () => {
-    const { raw, subId } = subscriptionCreatedBody(createHousehold())
+    const { householdId, userId } = createHousehold()
+    const intentId = createReadyCheckoutIntent(householdId, userId)
+    const { raw, subId } = subscriptionCreatedBody(householdId, { checkoutIntentId: intentId })
     const created = JSON.parse(raw) as { data: { attributes: { customer_id: string } }; meta: { custom_data: { household_id: string } } }
-    const householdId = created.meta.custom_data.household_id
     await callWebhook(cfg.apiUrl, raw, { secret })
 
     const cancelBody = {

@@ -2,16 +2,18 @@
 
 Etapa 6A.1 (architecture audit) / 6A.2 (local schema) / 6A.3a (server-side
 limit enforcement) / 6A.3b (UI gates and limit handling) / 6B.1 (local Lemon
-Squeezy webhook sync). Household-scoped, Lemon Squeezy as Merchant of Record.
-Six existing features (accounts, budgets, recurring rules, goals, statement
+Squeezy webhook sync) / 6B.2 (local checkout-create and portal-link Edge
+Functions). Household-scoped, Lemon Squeezy as Merchant of Record. Six
+existing features (accounts, budgets, recurring rules, goals, statement
 imports, receipt OCR) have their commercial limits enforced at the
 authoritative data boundary (6A.3a) and surfaced in the UI (6A.3b). As of
 6B.1, a local-only Edge Function keeps `billing_customers`/`subscriptions`
-in sync with Lemon Squeezy webhook deliveries — **still no real Lemon
-Squeezy account has been accessed, and nothing is deployed**: checkout,
-the customer portal, and remote deployment remain 6B.2/6B.3. See
-[security.md](./security.md) once the webhook/checkout Edge Functions
-deploy for their own hardening record.
+in sync with Lemon Squeezy webhook deliveries. As of 6B.2, two more
+local-only Edge Functions let a household owner start a checkout and open
+the Lemon Squeezy customer portal — **still no real Lemon Squeezy account
+has been accessed, and nothing is deployed**: remote deployment remains
+6B.3. See [security.md](./security.md) once the webhook/checkout Edge
+Functions deploy for their own hardening record.
 
 ## Ownership model (6A.1 decision, approved)
 
@@ -436,9 +438,179 @@ unnecessary noise for this app's model and would only ever be recorded as
 ## What is explicitly out of scope here (6B.1)
 
 No checkout, no customer portal, no real product/variant id, no real Lemon
-Squeezy webhook secret, no new UI, no prices — all 6B.2/6B.3. No remote
-Supabase access, no `supabase functions deploy`, no DNS. The Free/Pro
-status-mapping matrix and the six entitlement-enforcement triggers (6A.3a)
-are completely unchanged — this stage only keeps the data those already
-read in sync with a (still entirely local, synthetic) Lemon Squeezy webhook
-delivery.
+Squeezy webhook secret, no new UI, no prices — checkout/portal are 6B.2,
+remote deployment is 6B.3. No remote Supabase access, no `supabase functions
+deploy`, no DNS. The Free/Pro status-mapping matrix and the six
+entitlement-enforcement triggers (6A.3a) are completely unchanged — this
+stage only keeps the data those already read in sync with a (still entirely
+local, synthetic) Lemon Squeezy webhook delivery.
+
+## Etapa 6B.2 — checkout-create and portal-link (local-only)
+
+Two more local-only Edge Functions, same thin-entrypoint architecture as
+6B.1: `checkout-create` (`supabase/functions/checkout-create/index.ts` →
+`src/features/billing/checkoutHandler.ts`) and `portal-link`
+(`supabase/functions/portal-link/index.ts` →
+`src/features/billing/portalHandler.ts`). Unlike the webhook, both are
+called directly from the browser by an authenticated household owner, so
+both keep `verify_jwt` at its Supabase-managed default (enabled) — no
+`[functions.checkout-create]`/`[functions.portal-link]` section exists in
+`supabase/config.toml` — and both implement their own real CORS origin
+allowlist (`MONEIRO_ALLOWED_ORIGINS`), since neither fx-rates nor the
+webhook needed one before. The official Lemon Squeezy API base URL
+(`https://api.lemonsqueezy.com/v1`) is a hardcoded literal constant in each
+entrypoint, with no env var or override path of any kind — unlike fx-rates'
+own gated local-test override, this stage's gate explicitly forbids a
+configurable provider base URL in production.
+
+### Authorization model — owner-only, resolved server-side
+
+Both functions: extract the bearer token, resolve the user via
+`admin.auth.getUser(jwt)`, then look up the caller's role in
+`household_members` for the `householdId` the request names. Only
+`role = 'owner'` proceeds; a non-owner member and a household the caller is
+not a member of at all resolve to the identical `403 forbidden` — the
+endpoint never reveals whether a household id exists to a non-member. A
+client-supplied role, plan, price, variant, customer id, redirect url, or
+subscription state is never read from the request body anywhere in either
+handler — `checkoutEdgeFunctionParity.test.ts` statically greps both
+entrypoints' source to guard against a client-controlled field ever being
+read. This required a new grant migration
+(`20260730142000_household_members_service_role_grant.sql`): `service_role`
+had never needed to read `household_members` before 6B.2.
+
+### `billing_checkout_intents` — the checkout state machine
+
+One new table (`20260730140000_billing_checkout_intents.sql`), `service_role`
+only (RLS enabled, deny-all policy for `authenticated`, same convention as
+6A.2/6B.1): one row per checkout attempt, `status` one of `creating` /
+`ready` / `consumed` / `expired` / `failed`. Four RPCs, `SECURITY INVOKER`
+(the pattern `process_lemon_squeezy_webhook()` already established — no new
+`SECURITY DEFINER` surface introduced), `search_path = ''`, revoked from
+`public`/`anon`/`authenticated`, granted only to `service_role`:
+
+- **`reserve_checkout_intent`** — the sole entrypoint `checkout-create` calls
+  before ever contacting Lemon Squeezy. Advisory-lock-serialized per
+  household (`pg_advisory_xact_lock(hashtext(household_id), ...)`, the same
+  pattern the 6A.3a enforcement triggers and the 6B.1 webhook RPC use),
+  backed by a DB-level partial unique index
+  (`billing_checkout_intents_one_live_per_household`, `where status in
+  ('creating', 'ready')`) as a second, independent invariant — a household
+  can never end up with two simultaneously live intents even under real
+  concurrency, proven with a genuine race in
+  `supabase/tests/billing_checkout_intents.test.sql`. Blocks a new checkout
+  outright (`MN003`) while the household already has a non-terminal
+  subscription; reuses an unexpired `ready` intent for the same
+  period/variant (`reuse_ready`, zero Lemon Squeezy calls); rejects a
+  different period/variant while one is still live (`MN004`); a short-lived
+  `creating` lease (`lease_expires_at`) lets a concurrent caller detect and
+  wait on an in-flight reservation, or safely reclaim the same row in place
+  once the lease has genuinely expired (never a second orphaned row).
+- **`finalize_checkout_intent`** — called only after a genuinely successful,
+  already-validated Lemon Squeezy `/checkouts` response; transitions
+  `creating → ready`.
+- **`fail_checkout_intent`** — called when the provider call itself failed,
+  freeing the household's one-live-intent slot sooner than the lease would.
+  A late failure signal against an already-resolved intent is a no-op, never
+  an error.
+- **`get_ready_checkout_intent`** — read-only lookup of a household's
+  current unexpired ready intent, if any.
+
+`checkout_url` is treated as a capability secret throughout: nulled the
+instant an intent leaves `ready` (consumed, expired, or failed) — a
+completed or expired checkout can never be read back out of this table by
+anyone, proven directly in the pgTAP suite.
+
+### Checkout-intent ↔ webhook binding (the anti-forgery core of 6B.2)
+
+`process_lemon_squeezy_webhook()`'s `subscription_created` branch
+(`20260730141500_webhook_checkout_intent_binding.sql`, a pure
+`CREATE OR REPLACE` — every other event's contract is byte-for-byte
+unchanged) now additionally **requires** `meta.custom_data.checkout_intent_id`
+(validated as a well-formed UUID one layer up, in
+`webhookHandler.ts`'s own sanitization, alongside the pre-existing
+`household_id` check) and, atomically in the same transaction as the
+subscription/customer insert, verifies:
+
+- the intent exists, and its `status = 'ready'` (never already consumed,
+  expired, or failed);
+- its `household_id` matches the payload's own `household_id`;
+- its `ls_variant_id` matches the subscription's own `variant_id`;
+- the subscription's own provider-reported creation time
+  (`data.attributes.created_at`, forwarded as `provider_created_at` —
+  **never** the webhook's own receipt time, so a delayed delivery is never
+  falsely treated as having missed the window) is not later than the
+  intent's `checkout_expires_at`;
+- the household still has no other non-terminal subscription — the same
+  check `reserve_checkout_intent()` already performs, re-verified here as
+  defense in depth against any race outside that RPC's own advisory lock.
+
+Any failure raises `MN005` and rolls back the whole call, including the
+idempotency-ledger claim — exactly like every other precondition in this
+function — so a reused, forged, expired, or cross-household checkout intent
+can never bind a subscription to the wrong household, not even partially.
+On success the intent transitions to `consumed` in the same transaction as
+the subscription insert (`consumed_at` set, `checkout_url` nulled) — the
+ledger's own `ls_signature` `UNIQUE` constraint (6B.1) already makes a
+retried delivery of the identical webhook return `duplicate` before ever
+reaching this logic, so an intent is consumed at most once no matter how
+many times the same webhook is retried. Every 6B.1 invariant this touches
+(signature verification, idempotency, out-of-order protection, the refund
+ordering rule, tenant isolation) is unchanged and re-proven in the expanded
+`supabase/tests/billing_webhook.test.sql` (58 assertions, up from 47) and
+`security-tests-billing/webhookEdgeLocal.test.ts`.
+
+### `checkout-create` request flow
+
+`POST { householdId, billingPeriod }` only — `variantId`/`storeId`/`price`/
+`redirectUrl`/`plan`/`email` in the body are never read. The variant id is
+resolved **server-side** from `billingPeriod` via
+`LEMON_SQUEEZY_PRO_MONTHLY_VARIANT_ID`/`LEMON_SQUEEZY_PRO_ANNUAL_VARIANT_ID`,
+each independently required to already be a member of
+`LEMON_SQUEEZY_PRO_VARIANT_IDS` (the same allowlist the webhook enforces) —
+a divergence between the two is treated as a configuration bug and fails
+closed. After `reserve_checkout_intent()` returns `claimed_creating`, the
+handler builds the exact Lemon Squeezy `POST /checkouts` JSON:API body
+itself (store/variant/test_mode from env, `expires_at` from the server
+clock, the authenticated user's own email, `custom.household_id` +
+`custom.checkout_intent_id` as the only checkout metadata) and POSTs it.
+The response is validated field-by-field before any of it is trusted:
+HTTP status, `Content-Type`, JSON:API `type = "checkouts"`, `store_id`,
+`variant_id`, `test_mode` all matching what was requested, a valid
+`expires_at`, and an `https` url on the exact configured
+`LEMON_SQUEEZY_CHECKOUT_HOST` with no embedded credentials — any single
+deviation fails closed with a generic `500` and marks the intent `failed`
+(never a partial/best-effort acceptance). A transport failure is never
+retried automatically; a successful provider response whose own
+`finalize_checkout_intent()` then fails never returns the url to the client
+(the orphaned checkout is left to expire on its own — the provider POST is
+never retried either way, since Lemon Squeezy checkout links carry no
+natural idempotency key of their own).
+
+### `portal-link` request flow
+
+`POST { householdId }` only — no subscription/customer id or url is ever
+read from the body. The Lemon Squeezy subscription id is resolved
+exclusively from `subscriptions` (most recently updated row for the
+household), never from the caller; no subscription on record is a plain
+`404 no_subscription`, never calling Lemon Squeezy at all. The provider
+`GET /subscriptions/{id}` response is validated the same way (JSON:API
+structure, subscription/store id match, `test_mode`, a non-null `https`
+`urls.customer_portal` on the approved host) before its url is trusted. A
+transient failure (a thrown transport error, or a `5xx`) gets exactly one
+retry, never more; a definitive `4xx` is never retried. The portal url is a
+one-time-readable capability exactly like a checkout url: **never persisted
+to any table**, never cached, and never logged by this module (asserted
+directly — `handlePortalLink`'s own tests spy on every `console.*` method
+across a full successful run) — it is returned to the client as the only
+field in the `200` response body, once, at request time.
+
+### What is explicitly out of scope here (6B.2)
+
+No real Lemon Squeezy account, product, store, or variant id anywhere. No
+remote Supabase access, no `supabase functions deploy`. No cancel/downgrade
+flow beyond what the customer portal itself already offers Lemon Squeezy
+side. The Free/Pro status-mapping matrix, `household_plan_snapshot()`, and
+the six entitlement-enforcement triggers (6A.3a) are completely unchanged.
+Remote deployment, real product/variant configuration, and registering the
+real webhook in the Lemon Squeezy dashboard all remain 6B.3.

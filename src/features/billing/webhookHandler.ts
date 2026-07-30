@@ -185,6 +185,15 @@ function resolveHouseholdId(customData: Record<string, unknown> | null): string 
   return raw
 }
 
+/** Same shape as resolveHouseholdId, for meta.custom_data.checkout_intent_id (6B.2). */
+function resolveCheckoutIntentId(customData: Record<string, unknown> | null): string | null | 'invalid' {
+  if (!customData) return null
+  const raw = customData.checkout_intent_id
+  if (raw === undefined || raw === null) return null
+  if (typeof raw !== 'string' || !ISO_UUID.test(raw)) return 'invalid'
+  return raw
+}
+
 /**
  * Builds the sanitized subscription-object payload for the RPC. Every field
  * is individually typed/length/format-checked here — nothing unverified
@@ -192,7 +201,7 @@ function resolveHouseholdId(customData: Record<string, unknown> | null): string 
  */
 function buildSubscriptionPayload(
   envelope: ParsedEnvelope,
-  requireHouseholdId: boolean,
+  isSubscriptionCreated: boolean,
 ): Record<string, unknown> | null {
   const a = envelope.attributes
   const lsCustomerId = idField(a, 'customer_id')
@@ -223,7 +232,20 @@ function buildSubscriptionPayload(
 
   const householdResolved = resolveHouseholdId(envelope.customData)
   if (householdResolved === 'invalid') return null
-  if (requireHouseholdId && householdResolved === null) return null
+  if (isSubscriptionCreated && householdResolved === null) return null
+
+  // Etapa 6B.2 — subscription_created must additionally bind to the checkout
+  // intent that produced it. checkout_intent_id (meta.custom_data) and
+  // provider_created_at (data.attributes.created_at — the PROVIDER's own
+  // creation time, never this webhook's receipt time) are only meaningful
+  // for subscription_created; every other subscription-object event omits
+  // them (the RPC never reads them outside that one branch).
+  const checkoutIntentResolved = resolveCheckoutIntentId(envelope.customData)
+  if (checkoutIntentResolved === 'invalid') return null
+  if (isSubscriptionCreated && checkoutIntentResolved === null) return null
+
+  const providerCreatedAt = a.created_at
+  if (isSubscriptionCreated && !isValidIsoTimestamp(providerCreatedAt)) return null
 
   for (const val of [a.renews_at, a.ends_at, a.trial_ends_at]) {
     if (val !== null && val !== undefined && !isValidIsoTimestamp(val)) return null
@@ -231,6 +253,8 @@ function buildSubscriptionPayload(
 
   return {
     household_id: householdResolved,
+    checkout_intent_id: checkoutIntentResolved,
+    provider_created_at: isSubscriptionCreated ? providerCreatedAt : null,
     ls_customer_id: lsCustomerId,
     ls_subscription_id: lsSubscriptionId,
     variant_id: variantId,
@@ -326,13 +350,14 @@ export async function handleLemonSqueezyWebhook(
 
   const isSubscriptionEvent = SUBSCRIPTION_OBJECT_EVENTS.has(envelope.eventName)
   const isInvoiceEvent = INVOICE_OBJECT_EVENTS.has(envelope.eventName)
+  const isSubscriptionCreated = envelope.eventName === 'subscription_created'
 
   let resourceType: 'subscriptions' | 'subscription-invoices'
   let payload: Record<string, unknown> | null
 
   if (isSubscriptionEvent) {
     resourceType = 'subscriptions'
-    payload = buildSubscriptionPayload(envelope, envelope.eventName === 'subscription_created')
+    payload = buildSubscriptionPayload(envelope, isSubscriptionCreated)
     if (payload === null) return { httpStatus: 400, reason: 'field_invalid' }
     // Plan/product identity is decided ONLY by variant id membership in the
     // allowlist — custom_data.plan (if a caller even sent one) is never read

@@ -1,0 +1,20 @@
+-- Etapa 6B.2 — grants service_role read access to household_members.
+--
+-- checkout-create and portal-link (both Edge Functions, service_role
+-- client) must verify household ownership SERVER-SIDE before ever touching
+-- a checkout intent or calling Lemon Squeezy — this is the exact
+-- "householdId verified server-side; only the household owner can create a
+-- checkout" requirement from this stage's own gate. Every other table these
+-- two functions touch (billing_checkout_intents, subscriptions,
+-- billing_customers) already carries an explicit service_role grant from
+-- its own migration; household_members simply never had a service_role
+-- caller before this stage. No new table, no RLS/policy change, no change
+-- to what `authenticated` itself can do — service_role already bypasses RLS
+-- via its BYPASSRLS role attribute, so the missing piece was purely the
+-- baseline table-level grant Postgres still requires regardless.
+--
+-- ===========================================================================
+-- ROLLBACK (manual):
+--   revoke select on table public.household_members from service_role;
+-- ===========================================================================
+grant select on table public.household_members to service_role;

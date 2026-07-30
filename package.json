@@ -20,6 +20,7 @@
     "test:security:fx-mock-gate": "vitest run --config vitest.security.fx.config.ts security-tests-fx/fxMockGate.test.ts",
     "test:security:billing-concurrency": "vitest run --config vitest.security.billing.config.ts security-tests-billing/entitlementConcurrency.test.ts",
     "test:security:webhook-edge-local": "vitest run --config vitest.security.billing.config.ts security-tests-billing/webhookEdgeLocal.test.ts",
+    "test:security:checkout-portal-edge-local": "vitest run --config vitest.security.billing.config.ts security-tests-billing/checkoutPortalEdgeLocal.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
     "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs",

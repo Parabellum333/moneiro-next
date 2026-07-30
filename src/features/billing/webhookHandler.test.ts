@@ -13,6 +13,7 @@ const TEST_SECRET = 'synthetic-test-secret-do-not-use-in-production'
 const STORE_ID = '10101'
 const VARIANT_ID = '20202'
 const HOUSEHOLD_ID = '11111111-2222-3333-4444-555555555555'
+const CHECKOUT_INTENT_ID = '66666666-7777-8888-9999-aaaaaaaaaaaa'
 
 function sign(body: string, secret = TEST_SECRET): string {
   return createHmac('sha256', secret).update(body, 'utf8').digest('hex')
@@ -28,9 +29,13 @@ function baseConfig(overrides: Partial<WebhookConfig> = {}): WebhookConfig {
   }
 }
 
-function subscriptionBody(overrides: Record<string, unknown> = {}, customData: Record<string, unknown> | null = { household_id: HOUSEHOLD_ID }) {
+function subscriptionBody(
+  overrides: Record<string, unknown> = {},
+  customData: Record<string, unknown> | null = { household_id: HOUSEHOLD_ID, checkout_intent_id: CHECKOUT_INTENT_ID },
+  eventName = 'subscription_created',
+) {
   return JSON.stringify({
-    meta: { event_name: 'subscription_created', custom_data: customData, test_mode: true },
+    meta: { event_name: eventName, custom_data: customData, test_mode: true },
     data: {
       type: 'subscriptions',
       id: '999',
@@ -43,6 +48,7 @@ function subscriptionBody(overrides: Record<string, unknown> = {}, customData: R
         renews_at: '2026-08-30T00:00:00.000Z',
         ends_at: null,
         trial_ends_at: null,
+        created_at: '2026-07-30T11:30:00.000Z',
         updated_at: '2026-07-30T12:00:00.000Z',
         test_mode: true,
         ...overrides,
@@ -279,6 +285,56 @@ describe('handleLemonSqueezyWebhook — field validation', () => {
   })
 })
 
+describe('handleLemonSqueezyWebhook — checkout intent binding (6B.2, subscription_created only)', () => {
+  it('rejects subscription_created with a household_id but no checkout_intent_id at all', async () => {
+    const body = subscriptionBody({}, { household_id: HOUSEHOLD_ID })
+    const { deps } = stubDeps()
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 400, reason: 'field_invalid' })
+  })
+
+  it('rejects a checkout_intent_id that is not a valid UUID', async () => {
+    const body = subscriptionBody({}, { household_id: HOUSEHOLD_ID, checkout_intent_id: 'not-a-uuid' })
+    const { deps } = stubDeps()
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 400, reason: 'field_invalid' })
+  })
+
+  it('rejects subscription_created with a missing created_at', async () => {
+    const body = subscriptionBody({ created_at: undefined })
+    const { deps } = stubDeps()
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 400, reason: 'field_invalid' })
+  })
+
+  it('rejects subscription_created with a non-ISO created_at', async () => {
+    const body = subscriptionBody({ created_at: 'not-a-timestamp' })
+    const { deps } = stubDeps()
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 400, reason: 'field_invalid' })
+  })
+
+  it('forwards checkout_intent_id and provider_created_at (from data.attributes.created_at) to the RPC for subscription_created', async () => {
+    const body = subscriptionBody()
+    const { deps, processWebhook } = stubDeps('applied')
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 200, outcome: 'applied' })
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.checkout_intent_id).toBe(CHECKOUT_INTENT_ID)
+    expect(call.payload.provider_created_at).toBe('2026-07-30T11:30:00.000Z')
+  })
+
+  it('a follow-up subscription-object event (subscription_updated) needs neither checkout_intent_id nor created_at', async () => {
+    const body = subscriptionBody({ status: 'past_due' }, null, 'subscription_updated')
+    const { deps, processWebhook } = stubDeps('applied')
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_updated', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 200, outcome: 'applied' })
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.checkout_intent_id).toBeNull()
+    expect(call.payload.provider_created_at).toBeNull()
+  })
+})
+
 describe('handleLemonSqueezyWebhook — store/variant/test_mode allowlist (fail closed)', () => {
   it('rejects a store id not equal to the configured LEMON_SQUEEZY_STORE_ID', async () => {
     const body = subscriptionBody({ store_id: 999999 })
@@ -312,7 +368,7 @@ describe('handleLemonSqueezyWebhook — store/variant/test_mode allowlist (fail 
 
 describe('handleLemonSqueezyWebhook — custom_data.plan is always ignored', () => {
   it('a custom_data.plan claiming "pro" has zero effect — acceptance depends only on the variant allowlist', async () => {
-    const body = subscriptionBody({ variant_id: 424242 }, { household_id: HOUSEHOLD_ID, plan: 'pro' })
+    const body = subscriptionBody({ variant_id: 424242 }, { household_id: HOUSEHOLD_ID, checkout_intent_id: CHECKOUT_INTENT_ID, plan: 'pro' })
     const { deps } = stubDeps()
     const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
     // Still rejected — the disallowed variant id is what decides this, not custom_data.plan.
@@ -320,7 +376,7 @@ describe('handleLemonSqueezyWebhook — custom_data.plan is always ignored', () 
   })
 
   it('the sanitized payload passed to the RPC never includes a "plan" field at all', async () => {
-    const body = subscriptionBody({}, { household_id: HOUSEHOLD_ID, plan: 'pro' })
+    const body = subscriptionBody({}, { household_id: HOUSEHOLD_ID, checkout_intent_id: CHECKOUT_INTENT_ID, plan: 'pro' })
     const { deps, processWebhook } = stubDeps('applied')
     await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
     expect(processWebhook).toHaveBeenCalledTimes(1)
