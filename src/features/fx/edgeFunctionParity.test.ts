@@ -91,21 +91,29 @@ describe('fx-rates has no debug/test-only HTTP surface (5S.7c.1b)', () => {
   })
 })
 
-describe('verify_jwt=false is scoped exclusively to the local-test-only mock (5S.7c.1d)', () => {
-  it('exactly one [functions.*] section exists in config.toml, and it is fxmockprovider-localtest', () => {
-    const sections = configToml.match(/^\[functions\.[^\]]+\]/gm) ?? []
-    expect(sections).toEqual(['[functions.fxmockprovider-localtest]'])
+describe('verify_jwt=false is scoped exclusively to known, justified server-to-server functions (5S.7c.1d / 6B.1)', () => {
+  // fxmockprovider-localtest never carries a real client JWT (5S.7c.1d — a
+  // local-test-only sibling function, called only by fx-rates itself).
+  // lemon-squeezy-webhook never carries one either (6B.1 — Lemon Squeezy is
+  // a server-to-server caller with no Supabase session; its own X-Signature
+  // HMAC is the entire authentication boundary — see webhookHandler.ts).
+  // Any OTHER [functions.*] section is unexpected and must fail this test.
+  const KNOWN_VERIFY_JWT_FALSE_SECTIONS = ['fxmockprovider-localtest', 'lemon-squeezy-webhook']
+
+  it('only the known, justified functions ever appear as a [functions.*] section in config.toml', () => {
+    const sections = (configToml.match(/^\[functions\.([^\]]+)\]/gm) ?? []).map((s) => s.replace(/^\[functions\.|\]$/g, ''))
+    expect(sections.sort()).toEqual([...KNOWN_VERIFY_JWT_FALSE_SECTIONS].sort())
   })
 
   it('config.toml never disables JWT verification for fx-rates', () => {
     expect(configToml).not.toMatch(/\[functions\.fx-rates\]/)
   })
 
-  it('every verify_jwt=false in config.toml sits under the mock section, never a bare/global override', () => {
+  it('every verify_jwt=false in config.toml sits under a known, justified section — never a bare/global override', () => {
     const globalOverride = configToml.match(/^\s*verify_jwt\s*=\s*false\s*$/gm) ?? []
-    // Exactly one occurrence repo-wide, and it must be the one already
-    // proven above to sit under [functions.fxmockprovider-localtest].
-    expect(globalOverride.length).toBe(1)
+    // Exactly one occurrence per known section — never more, never a stray
+    // one outside any [functions.*] block.
+    expect(globalOverride.length).toBe(KNOWN_VERIFY_JWT_FALSE_SECTIONS.length)
   })
 })
 

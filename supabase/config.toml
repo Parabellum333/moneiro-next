@@ -393,6 +393,15 @@ deno_version = 2
 [functions.fxmockprovider-localtest]
 verify_jwt = false
 
+# Etapa 6B.1 — lemon-squeezy-webhook is server-to-server only: Lemon Squeezy
+# never carries a Supabase user JWT, so verify_jwt must be off for this
+# function specifically (every other function keeps the default, enabled).
+# Authentication is exclusively the HMAC-SHA256 X-Signature the shared
+# handler verifies before anything else — see
+# src/features/billing/webhookHandler.ts.
+[functions.lemon-squeezy-webhook]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

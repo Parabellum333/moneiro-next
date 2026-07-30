@@ -1,14 +1,17 @@
 # Moneiro — billing & Free/Pro entitlements (foundation)
 
 Etapa 6A.1 (architecture audit) / 6A.2 (local schema) / 6A.3a (server-side
-limit enforcement). Household-scoped, Lemon Squeezy as Merchant of Record.
-**This stage is still local-only**: no Edge Function exists yet, no Lemon
-Squeezy account was accessed — but as of 6A.3a, six existing features
-(accounts, budgets, recurring rules, goals, statement imports, receipt OCR)
-now have their commercial limits enforced at the authoritative data
-boundary itself. No UI gate exists yet (6A.3b's scope) — see
-[security.md](./security.md) once the webhook/checkout Edge Functions ship
-for their own hardening record.
+limit enforcement) / 6A.3b (UI gates and limit handling) / 6B.1 (local Lemon
+Squeezy webhook sync). Household-scoped, Lemon Squeezy as Merchant of Record.
+Six existing features (accounts, budgets, recurring rules, goals, statement
+imports, receipt OCR) have their commercial limits enforced at the
+authoritative data boundary (6A.3a) and surfaced in the UI (6A.3b). As of
+6B.1, a local-only Edge Function keeps `billing_customers`/`subscriptions`
+in sync with Lemon Squeezy webhook deliveries — **still no real Lemon
+Squeezy account has been accessed, and nothing is deployed**: checkout,
+the customer portal, and remote deployment remain 6B.2/6B.3. See
+[security.md](./security.md) once the webhook/checkout Edge Functions
+deploy for their own hardening record.
 
 ## Ownership model (6A.1 decision, approved)
 
@@ -254,9 +257,188 @@ regression and the entitlement limit itself is not bypassable through it
 underlying reconciliation-integrity gap is real, pre-existing, and out of
 this stage's scope to close.
 
-## What is explicitly out of scope here
+## Etapa 6B.1 — the Lemon Squeezy webhook Edge Function (local-only)
 
-No Edge Function (checkout, webhook, customer portal — 6B.1/6B.2). No Lemon
-Squeezy SDK, env var, product id, or variant id. No UI change or gate (no
-badge, modal, or translated message anywhere yet — 6A.3b's scope). No remote
-Supabase or Lemon Squeezy access of any kind.
+**Endpoint**: `lemon-squeezy-webhook` (`supabase/functions/lemon-squeezy-webhook/index.ts`),
+`verify_jwt = false` for this function only (`supabase/config.toml`) — Lemon
+Squeezy is a server-to-server caller with no Supabase user session, so
+authentication is **exclusively** the Lemon Squeezy `X-Signature` HMAC-SHA256
+header, verified over the raw request body via Web Crypto
+(`crypto.subtle.verify`, never a hand-rolled string comparison) before
+`JSON.parse` ever runs. POST only; no CORS headers of any kind (never a
+wildcard origin — this endpoint is never called from a browser). All real
+policy (signature verification, structural/field validation, the
+store/variant/test-mode allowlist, event routing) lives in the pure, unit-
+tested `src/features/billing/webhookHandler.ts` — `index.ts` is a thin
+entrypoint that reads the raw body/headers/env once and wires real I/O,
+exactly like `fx-rates`/`src/features/fx/edgeHandler.ts` (Security Gate
+5S.7c.1b). The handler never sends an outbound request to Lemon Squeezy and
+never imports its SDK.
+
+### Env contract (names only — no values are ever committed)
+
+| Variable | Purpose | Fails closed when |
+|---|---|---|
+| `LEMON_SQUEEZY_WEBHOOK_SECRET` | The webhook signing secret. | Missing → every request gets a generic `500`. |
+| `LEMON_SQUEEZY_STORE_ID` | The single allowed Lemon Squeezy store id. | Missing/blank → every request gets a generic `500`. |
+| `LEMON_SQUEEZY_PRO_VARIANT_IDS` | Comma-separated allowlist of variant ids that count as "Pro". | Missing/empty → every request gets a generic `500`. |
+| `LEMON_SQUEEZY_EXPECT_TEST_MODE` | `'true'` or `'false'` — must match the payload's own `test_mode` exactly (a local/staging deployment expects only `test_mode: true` deliveries, production only `false`). | Missing/any other value → every request gets a generic `500`. |
+
+None of these are read anywhere except this one Edge Function. Never set in
+`.env`/`.env.local` (those are client-bundle files); for local testing they
+are supplied per-run via `supabase functions serve --env-file` (see
+"Local test procedure" below) — never hardcoded, never committed. A
+`custom_data.plan` field, if a payload ever includes one, is never read
+anywhere in this module — the only thing that decides Pro eligibility for a
+`subscription_created` is the variant id's membership in
+`LEMON_SQUEEZY_PRO_VARIANT_IDS`.
+
+### Supported events
+
+Routed through one common subscription-object handler (mirrors the object
+Lemon Squeezy itself sends one shape for):
+`subscription_created`, `subscription_updated`, `subscription_cancelled`,
+`subscription_resumed`, `subscription_expired`, `subscription_paused`,
+`subscription_unpaused`.
+
+Routed through the invoice-object path:
+`subscription_payment_success`, `subscription_payment_recovered`,
+`subscription_payment_refunded`. `subscription_payment_failed` is recorded
+as informational only (the ledger claim is the entire effect) — Pro/Free
+stays determined by the subscription object and `household_plan_snapshot()`,
+never by a payment-failure event.
+
+Any other valid, signed event is recorded in the ledger with outcome
+`ignored_unsupported` and answered `200` (no pointless provider retry loop
+for something deliberately unhandled).
+
+### Status/refund mapping — unchanged, never duplicated
+
+The webhook **only ever syncs data** (`billing_customers`/`subscriptions`/
+`subscription_webhook_events`); it never decides Free vs Pro. The status-
+mapping table earlier in this document and `household_plan_snapshot()`
+(6A.3a) remain the single, unchanged source of that decision — nothing in
+6B.1 touches either.
+
+**Household mapping**: `subscription_created` requires
+`meta.custom_data.household_id` (a valid UUID for an existing household);
+`billing_customers`/`subscriptions`' own 6A.2 constraints (`household_id`
+primary key, `ls_customer_id`/`ls_subscription_id` each `UNIQUE`) reject any
+attempt to link a customer or subscription id already claimed by a different
+household — proven directly in `supabase/tests/billing_webhook.test.sql` and
+`security-tests-billing/webhookEdgeLocal.test.ts`. Every follow-up event
+resolves its household from the **existing** `subscriptions` row via
+`ls_subscription_id` (never from the payload) — `subscriptions.household_id`
+is immutable post-creation (`guard_subscription_household_immutable()`,
+6A.2), so a webhook can never move a subscription between households; a
+`custom_data.household_id` on a follow-up event, if present, must agree with
+the resolved household or the whole call is rejected. An invoice event for
+an unrecognized `ls_subscription_id` fails outright — it can never create a
+household mapping on its own.
+
+**Refund invariant** — the reason `subscriptions` gained two new columns
+this stage (`last_effective_payment_invoice_id`, `last_effective_payment_at`;
+no new table): a partial refund (`refunded: false`, or a non-`'refunded'`
+invoice status) never revokes access, only logs. A full refund
+(`refunded: true` or `status: 'refunded'`) revokes (`access_revoked_at =
+now()`, `access_revoked_reason = 'refund'`) **only when its own invoice
+timestamp is not older than the most recent effective payment already
+accepted** for that subscription — an out-of-order delivery of an old
+refund can never undo a newer, already-accepted payment. Every accepted
+`subscription_payment_success`/`recovered` advances
+`last_effective_payment_at` and clears any standing revocation, and that
+clearing itself can never be re-reverted by a still-later, out-of-order
+refund of an even older invoice. `access_revoked_reason` is always exactly
+`'refund'` or `'chargeback'` (6A.2's own `CHECK`) — never arbitrary provider
+text.
+
+### Idempotency
+
+`subscription_webhook_events.ls_signature` is `UNIQUE` (6A.2) — the internal
+RPC's very first statement is an `INSERT` into that ledger; a genuine retry
+(identical raw body ⇒ identical HMAC) hits that constraint and returns
+`'duplicate'` immediately, before touching anything else. Two genuinely
+concurrent identical deliveries resolve to exactly one applied effect —
+Postgres's own unique-constraint enforcement serializes the race, no
+advisory lock needed for this part (a separate `pg_advisory_xact_lock` keyed
+by household id does still serialize the actual subscription-state mutation
+between two *different*, non-duplicate events for the same subscription).
+Proven with 12 real concurrent HTTP requests against the deployed function
+in `security-tests-billing/webhookEdgeLocal.test.ts` (mirrors the 6A.3a
+concurrency proof's own pattern).
+
+### Out-of-order protection
+
+Subscription-object events order strictly on `data.attributes.updated_at`
+(`subscriptions.provider_updated_at`) — **never** on when the Edge Function
+happened to receive the delivery. An event whose `updated_at` is not newer
+than what is already stored is recorded as `ignored_out_of_order` and
+changes nothing. Invoice-object events order on their own `updated_at`
+against `last_effective_payment_at` (refund invariant above).
+
+### Retry behavior — when the provider should retry vs. not
+
+- **`200`** — the delivery was fully processed (`applied`, `duplicate`, or
+  any `ignored_*` outcome). Lemon Squeezy should never retry a `200`.
+- **`400`/`401`/`413`/`500` from validation** (bad signature, disallowed
+  store/variant/test-mode, malformed structure) — the payload itself is the
+  problem; retrying an identical delivery will never succeed differently,
+  but nothing partial is ever left behind either way.
+- **`500` from the internal RPC** (an unknown-subscription follow-up event,
+  a non-existent household, a real database error) — the whole transaction,
+  **including the idempotency-ledger claim itself**, rolls back, so a
+  legitimate retry of the same delivery is reprocessed from scratch, not
+  short-circuited to a false `'duplicate'`. This is exactly why the ledger
+  `INSERT` and every subsequent step happen inside one single PL/pgSQL
+  function call rather than a sequence of independent statements.
+
+### Local test procedure
+
+1. `npx supabase db reset --local` — applies the 6B.1 migration
+   (`20260730120000_lemon_squeezy_webhook_processing.sql`).
+2. `npx supabase test db` — pgTAP, including
+   `supabase/tests/billing_webhook.test.sql` (47 assertions: creation,
+   anti-remap, duplicate delivery, out-of-order subscription/invoice events,
+   partial/full refund, refund-then-newer-payment, unsupported events, a
+   simulated DB error leaving no partial ledger row).
+3. `npm run test` — includes `src/features/billing/webhookHandler.test.ts`
+   (43 unit tests: known HMAC vectors, valid/invalid/missing/tampered
+   signatures, missing secret, oversized body, invalid JSON after a valid
+   signature, event-name/meta mismatch, invalid fields, disallowed
+   store/variant/test-mode, `custom_data.plan` proven to have zero effect).
+4. `npm run test:security:webhook-edge-local` — real local HTTP integration
+   (`security-tests-billing/webhookEdgeLocal.test.ts`): spawns the real
+   deployed function via `supabase functions serve --env-file
+   <synthetic-secret>`, sends genuinely HMAC-signed synthetic payloads with
+   **no Supabase Authorization header at all**, and asserts the full HTTP
+   contract end-to-end, including a 12-request concurrency burst. A fresh
+   ephemeral secret and fresh synthetic households are generated per run;
+   nothing is ever hardcoded or committed.
+
+Every one of the above is local-only by construction —
+`assertLocalOnly()`/the same-named guard in every suite refuses to run
+against anything but `localhost`/`127.0.0.1`/`::1`, and no step ever reaches
+a real Lemon Squeezy endpoint.
+
+### Events to select in the Lemon Squeezy dashboard at 6B.3
+
+When the real webhook is registered against a live Lemon Squeezy store
+(6B.3 — out of scope here), select exactly the events this function
+understands, nothing more: `subscription_created`, `subscription_updated`,
+`subscription_cancelled`, `subscription_resumed`, `subscription_expired`,
+`subscription_paused`, `subscription_unpaused`,
+`subscription_payment_success`, `subscription_payment_recovered`,
+`subscription_payment_refunded`, `subscription_payment_failed`. Any other
+event Lemon Squeezy offers (order-level events, license-key events, etc.) is
+unnecessary noise for this app's model and would only ever be recorded as
+`ignored_unsupported`.
+
+## What is explicitly out of scope here (6B.1)
+
+No checkout, no customer portal, no real product/variant id, no real Lemon
+Squeezy webhook secret, no new UI, no prices — all 6B.2/6B.3. No remote
+Supabase access, no `supabase functions deploy`, no DNS. The Free/Pro
+status-mapping matrix and the six entitlement-enforcement triggers (6A.3a)
+are completely unchanged — this stage only keeps the data those already
+read in sync with a (still entirely local, synthetic) Lemon Squeezy webhook
+delivery.
