@@ -3012,6 +3012,32 @@ export type Database = {
         Args: { p_rule: string; p_until: string }
         Returns: number
       }
+      // Etapa 6A.3b — hand-maintained, not machine-regenerated: `supabase
+      // gen types --local` (the only remote-free variant of the repo's own
+      // generation mechanism) was tried first, but it drops every `| null`
+      // union from RPC Args/Returns shapes for this schema (a demonstrated
+      // CLI defect, not a real signature change — reproduced against this
+      // exact function and reverted rather than silently weakening every
+      // other RPC's types in this file). This entry mirrors
+      // get_household_entitlements(household_id)'s real `returns table (...)`
+      // in supabase/migrations/20260730094607_billing_entitlement_enforcement.sql
+      // exactly: `plan` is always 'free'/'pro' (never null); every other
+      // column is genuinely nullable (no subscription → status/
+      // effective_until are null; Pro → every limit is null).
+      get_household_entitlements: {
+        Args: { p_household_id: string }
+        Returns: {
+          plan: string
+          status: string | null
+          effective_until: string | null
+          accounts_limit: number | null
+          budgets_limit: number | null
+          recurring_rules_limit: number | null
+          goals_limit: number | null
+          statement_imports_limit: number | null
+          receipt_ocr_limit: number | null
+        }[]
+      }
       mark_occurrence_paid: {
         Args: { p_occurrence: string; p_paid_date?: string }
         Returns: string
@@ -3405,3 +3431,8 @@ export type FxSyncStateRow = Tbl['fx_sync_state']['Row']
 export type ReceiptRow = Tbl['receipts']['Row']
 export type ReceiptItemRow = Tbl['receipt_items']['Row']
 export type ReceiptAuditRow = Tbl['receipt_audit_events']['Row']
+
+/** Etapa 6A.3b — the single typed shape for get_household_entitlements()'s
+ *  return row. */
+export type HouseholdEntitlementsRow =
+  Database['public']['Functions']['get_household_entitlements']['Returns'][number]

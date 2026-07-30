@@ -15,9 +15,12 @@ import { Alert, Button, Input, Modal, Select, Switch } from '@/components/ui'
 import { currencyOptions } from '@/features/onboarding/options'
 import { tk } from '@/i18n/tk'
 import { cn } from '@/lib/cn'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import { ACCOUNT_TYPES } from '../model'
 import type { AccountType } from '../model'
 import {
+  useAccounts,
   useCreateAccount,
   useCreateAccountWithDebt,
   useCreateAccountWithSavings,
@@ -72,6 +75,8 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
   const createPlain = useCreateAccount()
   const createDebt = useCreateAccountWithDebt()
   const createSavings = useCreateAccountWithSavings()
+  const accounts = useAccounts()
+  const planLimitGate = usePlanLimitGate()
 
   const [step, setStep] = useState(0)
   const [advanced, setAdvanced] = useState(false)
@@ -133,6 +138,13 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
       return
     }
     setError(null)
+    // Client-side optimization only (6A.3b) — an obviously-impossible create
+    // opens PlanLimitDialog before ever reaching the server. The database
+    // trigger (6A.3a) remains the real authority regardless; see the catch
+    // block below for the server-rejection path (stale cache, another tab,
+    // real concurrency).
+    const activeCount = (accounts.data ?? []).filter((a) => !a.is_archived).length
+    if (!planLimitGate.checkActiveCount('accounts', activeCount)) return
     try {
       if (category === 'debt') {
         await createDebt.mutateAsync({ core: debtCreateCore(draft), terms: toDebtTerms(draft) })
@@ -145,7 +157,8 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
         await createPlain.mutateAsync(toPlainAccountInput(draft))
       }
       close()
-    } catch {
+    } catch (e) {
+      if (planLimitGate.handleError(e)) return
       // Surfaced by mutationError below; keep the wizard open for a retry.
     }
   }
@@ -155,6 +168,7 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
     : t('money:account.initialBalance')
 
   return (
+    <>
     <Modal
       open={open}
       onClose={close}
@@ -355,6 +369,8 @@ export function AccountWizard({ open, onClose, defaultCurrency }: Props) {
         )}
       </div>
     </Modal>
+    {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+    </>
   )
 }
 

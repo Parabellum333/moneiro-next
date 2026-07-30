@@ -13,6 +13,7 @@ import {
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useProfile, useUpdateProfile } from '@/features/profile/useProfile'
+import { PlanSection } from './PlanSection'
 import type { ProfileRow } from '@/lib/supabase/database.types'
 import { getCountry } from '@/lib/regions/countries'
 import {
@@ -117,6 +118,8 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
           </Button>
         </div>
       </Card>
+
+      <PlanSection />
 
       {/* Profile */}
       <Card className="flex flex-col gap-4">

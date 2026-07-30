@@ -59,4 +59,37 @@ export default {
     title: 'Configurare incompletă',
     body: 'Aplicația nu este configurată. Contactează administratorul.',
   },
+  // Etapa 6A.3b — PlanLimitDialog, comun tuturor fluxurilor de creare/
+  // reactivare limitate (conturi, bugete, reguli recurente, obiective,
+  // importuri de extrase, scanare bonuri). Serverul (6A.3a) rămâne mereu
+  // autoritatea reală; acest dialog doar explică un refuz sau previne o
+  // acțiune evident imposibilă.
+  planLimit: {
+    title: 'Ai atins limita planului Free',
+    capLine: 'Planul Free permite până la {{unit}}.',
+    monthlyLine: 'Planul Free permite {{unit}} pe lună calendaristică.',
+    currentLine: 'Ai în prezent {{unit}}.',
+    existingDataPreserved: 'Datele tale existente sunt în siguranță — nimic nu este șters sau ascuns.',
+    manageExisting: 'Gestionează datele existente',
+    goToPlan: 'Gestionează planul',
+    ownerOnly: 'Numai proprietarul gospodăriei poate gestiona abonamentul.',
+    unitAccounts_one: '{{count}} cont activ',
+    unitAccounts_few: '{{count}} conturi active',
+    unitAccounts_other: '{{count}} de conturi active',
+    unitBudgets_one: '{{count}} buget activ',
+    unitBudgets_few: '{{count}} bugete active',
+    unitBudgets_other: '{{count}} de bugete active',
+    unitRecurringRules_one: '{{count}} regulă recurentă activă',
+    unitRecurringRules_few: '{{count}} reguli recurente active',
+    unitRecurringRules_other: '{{count}} de reguli recurente active',
+    unitGoals_one: '{{count}} obiectiv activ',
+    unitGoals_few: '{{count}} obiective active',
+    unitGoals_other: '{{count}} de obiective active',
+    unitStatementImports_one: '{{count}} extras importat cu succes',
+    unitStatementImports_few: '{{count}} extrase importate cu succes',
+    unitStatementImports_other: '{{count}} de extrase importate cu succes',
+    unitReceiptOcr_one: '{{count}} bon scanat cu succes',
+    unitReceiptOcr_few: '{{count}} bonuri scanate cu succes',
+    unitReceiptOcr_other: '{{count}} de bonuri scanate cu succes',
+  },
 } as const

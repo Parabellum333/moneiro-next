@@ -10,7 +10,9 @@ import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import { FREQUENCIES } from '../model'
 import type { RecurringKind, RecurringRuleView } from '../model'
-import { useCreateRule, useUpdateRule } from '../usePlanning'
+import { useCreateRule, useRecurringRules, useUpdateRule } from '../usePlanning'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
 const schema = z.object({
   amount: positiveAmountSchema,
@@ -42,6 +44,8 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const createRule = useCreateRule()
   const updateRule = useUpdateRule()
+  const rules = useRecurringRules()
+  const planLimitGate = usePlanLimitGate()
   const [kind, setKind] = useState<RecurringKind>(rule?.kind ?? 'expense')
 
   const {
@@ -119,13 +123,28 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
       startDate: parsed.startDate,
       endDate: parsed.endDate || null,
     }
-    if (rule) await updateRule.mutateAsync({ id: rule.id, input })
-    else await createRule.mutateAsync(input)
+    try {
+      if (rule) {
+        await updateRule.mutateAsync({ id: rule.id, input })
+      } else {
+        // Client-side optimization only (6A.3b) — reactivation is gated the
+        // same way in RecurringTab; the database trigger (6A.3a) remains the
+        // real authority, see the catch block for the server-rejection path.
+        const activeCount = (rules.data ?? []).filter((r) => r.status === 'active').length
+        if (!planLimitGate.checkActiveCount('recurring_rules', activeCount)) return
+        await createRule.mutateAsync(input)
+      }
+    } catch (e) {
+      if (planLimitGate.handleError(e)) return
+      // Surfaced by createRule.isError/updateRule.isError below; keep the modal open for a retry.
+      return
+    }
     reset()
     onClose()
   })
 
   return (
+    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -186,5 +205,7 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
         </form>
       )}
     </Modal>
+    {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+    </>
   )
 }

@@ -7,8 +7,10 @@ import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
-import { useSaveGoal, useReserveFunds } from '../usePlanning'
+import { useSaveGoal, useReserveFunds, useGoals } from '../usePlanning'
 import { todayISO } from '../usePlanning'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import {
   FUNDING_MODES,
   GOAL_PRIORITIES,
@@ -41,6 +43,8 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
   const base = profile.data?.base_currency ?? null
   const save = useSaveGoal()
   const reserve = useReserveFunds()
+  const goals = useGoals()
+  const planLimitGate = usePlanLimitGate()
   const [step, setStep] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
@@ -108,6 +112,14 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
       return setError('savings:goal.err.targetRequired')
     if (d.fundingMode === 'dedicated_account' && !d.linkedAccountId)
       return setError('savings:goal.err.accountRequired')
+    // Client-side optimization only (6A.3b) — only for a NEW goal; editing an
+    // existing goal never hits the active-count limit. The database trigger
+    // (6A.3a) remains the real authority, see the catch block below for the
+    // server-rejection path (stale cache, another tab, real concurrency).
+    if (!goal) {
+      const activeCount = (goals.data ?? []).filter((g) => g.status === 'active').length
+      if (!planLimitGate.checkActiveCount('goals', activeCount)) return
+    }
     try {
       const goalId = await save.mutateAsync({
         goalId: goal?.id ?? null,
@@ -146,7 +158,8 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
       }
       onCreated?.(goalId)
       onClose()
-    } catch {
+    } catch (e) {
+      if (planLimitGate.handleError(e)) return
       // Surfaced by save.isError.
     }
   }
@@ -154,6 +167,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
   const pending = save.isPending || reserve.isPending
 
   return (
+    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -256,6 +270,8 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
         )}
       </div>
     </Modal>
+    {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+    </>
   )
 }
 

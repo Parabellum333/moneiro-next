@@ -35,6 +35,8 @@ import {
 import { effectiveOccurrenceStatus } from '../model'
 import type { RecurringRuleView } from '../model'
 import { RecurringRuleFormModal } from './RecurringRuleFormModal'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
 function ruleLabel(rule: RecurringRuleView, categories: CategoryView[], t: TFunction): string {
   if (rule.merchant) return rule.merchant
@@ -61,6 +63,7 @@ export function RecurringTab() {
   const markPaid = useMarkOccurrencePaid()
   const markSkipped = useMarkOccurrenceSkipped()
   const restore = useRestoreOccurrence()
+  const planLimitGate = usePlanLimitGate()
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<RecurringRuleView | null>(null)
@@ -82,6 +85,15 @@ export function RecurringTab() {
 
   const openNew = () => { setEditing(null); setFormOpen(true) }
   const openEdit = (r: RecurringRuleView) => { setEditing(r); setFormOpen(true) }
+
+  // Reactivation is gated exactly like creation (6A.3b) — the client
+  // pre-check is a UX optimization only, the database trigger (6A.3a) stays
+  // authoritative; see the mutate() onError below for the real rejection path.
+  const reactivateRule = (r: RecurringRuleView) => {
+    const activeCount = allRules.filter((x) => x.status === 'active').length
+    if (!planLimitGate.checkActiveCount('recurring_rules', activeCount)) return
+    setStatus.mutate({ id: r.id, status: 'active' }, { onError: (e) => planLimitGate.handleError(e) })
+  }
 
   const occ = (occurrences.data ?? []).map((o) => ({ ...o, eff: effectiveOccurrenceStatus(o, today) }))
   const openOcc = occ.filter((o) => o.eff === 'planned' || o.eff === 'overdue')
@@ -162,7 +174,7 @@ export function RecurringTab() {
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
                           <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
                           {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
-                          {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'active' })} />}
+                          {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
                           {r.status !== 'archived' && <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
                         </div>
                       </Card>
@@ -190,6 +202,8 @@ export function RecurringTab() {
           <Button variant="danger" loading={markSkipped.isPending} onClick={() => { if (skipOccurrence) markSkipped.mutate(skipOccurrence, { onSuccess: () => setSkipOccurrence(null) }) }}>{t('planning:recurring.skip')}</Button></>}>
         <p className="text-base text-ink-muted">{t('planning:recurring.skipConfirmBody')}</p>
       </Modal>
+
+      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

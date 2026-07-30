@@ -25,6 +25,8 @@ import { GoalReserveModal } from './GoalReserveModal'
 import type { ReserveMode } from './GoalReserveModal'
 import { ContributionPlanModal } from './ContributionPlanModal'
 import { EmergencyFundPanel } from './EmergencyFundPanel'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
 const STATUS_TONE: Record<GoalStatus, BadgeTone> = {
   active: 'positive',
@@ -46,6 +48,7 @@ export function GoalDetailPage() {
   const role = useHouseholdRole()
   const save = useSaveGoal()
   const archiveEvent = useArchiveReserveEvent()
+  const planLimitGate = usePlanLimitGate()
 
   const [editOpen, setEditOpen] = useState(false)
   const [reserveModal, setReserveModal] = useState<ReserveMode | null>(null)
@@ -130,12 +133,24 @@ export function GoalDetailPage() {
       .map((a) => ({ value: a.id, label: a.name, reserved: money(String(Number(byAccount.get(a.id)) / 10000), goal.currency) as string }))
   })()
 
-  const updateStatus = (status: GoalStatus) => save.mutate({
-    goalId: goal.id, householdId: '', title: goal.title, goalType: goal.goal_type, currency: goal.currency,
-    targetAmount: goal.target_amount, fundingMode: goal.funding_mode, priority: goal.priority,
-    targetDate: goal.target_date, linkedAccountId: goal.linked_account_id, includeInSafeToSpend: goal.include_in_safe_to_spend,
-    emergencyMonths: goal.emergency_months, status, note: goal.note,
-  })
+  const updateStatus = (status: GoalStatus, onError?: (e: unknown) => void) => save.mutate(
+    {
+      goalId: goal.id, householdId: '', title: goal.title, goalType: goal.goal_type, currency: goal.currency,
+      targetAmount: goal.target_amount, fundingMode: goal.funding_mode, priority: goal.priority,
+      targetDate: goal.target_date, linkedAccountId: goal.linked_account_id, includeInSafeToSpend: goal.include_in_safe_to_spend,
+      emergencyMonths: goal.emergency_months, status, note: goal.note,
+    },
+    onError ? { onError } : undefined,
+  )
+
+  // Reactivation is gated exactly like creation (6A.3b) — the client
+  // pre-check is a UX optimization only, the database trigger (6A.3a) stays
+  // authoritative; see the onError above for the real rejection path.
+  const reactivateGoal = () => {
+    const activeCount = (goals.data ?? []).filter((g) => g.status === 'active').length
+    if (!planLimitGate.checkActiveCount('goals', activeCount)) return
+    updateStatus('active', (e) => planLimitGate.handleError(e))
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -251,7 +266,7 @@ export function GoalDetailPage() {
           {goal.status === 'active' ? (
             <Button variant="ghost" onClick={() => updateStatus('paused')}>{t('savings:goal.pause')}</Button>
           ) : goal.status === 'paused' ? (
-            <Button variant="ghost" onClick={() => updateStatus('active')}>{t('savings:goal.reactivate')}</Button>
+            <Button variant="ghost" onClick={() => reactivateGoal()}>{t('savings:goal.reactivate')}</Button>
           ) : null}
           {goal.status !== 'completed' && (
             <Button variant="ghost" onClick={() => (progress.reached ? updateStatus('completed') : setConfirmComplete(true))}>{t('savings:goal.markComplete')}</Button>
@@ -285,6 +300,8 @@ export function GoalDetailPage() {
           <Alert tone="warning">{t('savings:goal.confirmArchiveEvent')}</Alert>
         </Modal>
       )}
+
+      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
@@ -15,6 +15,24 @@ vi.mock('./useReceiptTransactions', () => ({ useRecordReceiptExpense: () => ({ m
 vi.mock('@/lib/supabase/client', () => ({
   getSupabaseClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ returns: () => Promise.resolve({ data: [], error: null }) }) }) }) }) }) }),
 }))
+
+const gate = vi.hoisted(() => ({
+  checkActiveCount: vi.fn(() => true),
+  handleError: vi.fn(() => false),
+  dialogProps: null as Record<string, unknown> | null,
+}))
+vi.mock('@/features/billing/usePlanLimitGate', () => ({
+  usePlanLimitGate: () => gate,
+}))
+vi.mock('@/features/billing/components/PlanLimitDialog', () => ({
+  PlanLimitDialog: (props: { feature: string }) => <div data-testid="plan-limit-dialog">{props.feature}</div>,
+}))
+
+beforeEach(() => {
+  gate.checkActiveCount.mockReset().mockReturnValue(true)
+  gate.handleError.mockReset().mockReturnValue(false)
+  gate.dialogProps = null
+})
 
 const ev = { line: 0, lineText: 'x', rule: 'r' }
 function draft(): ReceiptOcrResult {
@@ -140,5 +158,60 @@ describe('ReceiptReviewModal', () => {
     expect(i0.baseRateOrigin).toBe('ECB')
     expect(i0.baseFxRateId).toBe('fx-usdmdl')
     expect(i0.charge.fxRateId).not.toBe(i0.baseFxRateId)
+  })
+})
+
+describe('ReceiptReviewModal — entitlement limit gate (6A.3b, receipt OCR)', () => {
+  it('never runs a client-side pre-check — checkActiveCount is never called for receipt OCR', async () => {
+    const user = userEvent.setup()
+    const recordFn = vi.fn(async () => ({ receiptId: 'r1', transactionId: 't1', duplicate: 'none' as const }))
+    renderModal(recordFn)
+    await walkToConfirm(user)
+    await user.click(screen.getByTestId('receipt-save'))
+    await waitFor(() => expect(recordFn).toHaveBeenCalled())
+
+    expect(gate.checkActiveCount).not.toHaveBeenCalled()
+  })
+
+  it('a server-side monthly-quota rejection opens the dialog via handleError', async () => {
+    const rejection = { code: 'MN001', message: 'entitlement_limit_exceeded' }
+    const recordFn = vi.fn().mockRejectedValue(rejection)
+    gate.handleError.mockReturnValue(true)
+    const user = userEvent.setup()
+    renderModal(recordFn)
+    await walkToConfirm(user)
+    await user.click(screen.getByTestId('receipt-save'))
+
+    await waitFor(() => expect(gate.handleError).toHaveBeenCalledWith(rejection))
+    // The entitlement rejection must not be mistaken for a possible-duplicate warning.
+    expect(screen.queryByTestId('receipt-save-anyway')).not.toBeInTheDocument()
+  })
+
+  it('an unrelated save error keeps using the existing generic error handling', async () => {
+    const recordFn = vi.fn().mockRejectedValue(new Error('network down'))
+    gate.handleError.mockReturnValue(false)
+    const user = userEvent.setup()
+    renderModal(recordFn)
+    await walkToConfirm(user)
+    await user.click(screen.getByTestId('receipt-save'))
+
+    await waitFor(() => expect(gate.handleError).toHaveBeenCalled())
+    expect(screen.queryByTestId('plan-limit-dialog')).not.toBeInTheDocument()
+    expect(screen.getByText(i18n.t('common:saveError'))).toBeInTheDocument()
+  })
+
+  it('the possible-duplicate flow is unaffected: handleError returning false for it falls through unchanged', async () => {
+    const calls: RecordReceiptInput[] = []
+    const recordFn = vi.fn(async (i: RecordReceiptInput) => {
+      calls.push(i)
+      if (!i.possibleDuplicateConfirmed) throw new Error('possible_duplicate_requires_confirmation')
+      return { receiptId: 'r1', transactionId: 't1', duplicate: 'none' as const }
+    })
+    gate.handleError.mockReturnValue(false)
+    const user = userEvent.setup()
+    renderModal(recordFn)
+    await walkToConfirm(user)
+    await user.click(screen.getByTestId('receipt-save'))
+    await waitFor(() => expect(screen.getByTestId('receipt-save-anyway')).toBeInTheDocument())
   })
 })

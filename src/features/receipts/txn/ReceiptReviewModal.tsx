@@ -15,6 +15,8 @@ import type { ReceiptChargeChoice, ReceiptItemDraft, ReceiptReviewState } from '
 import { useRecordReceiptExpense } from './useReceiptTransactions'
 import { findFingerprintDuplicates } from './receiptTransactionService'
 import type { RecordReceiptInput, RecordReceiptResult } from './receiptTransactionService'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
 /**
  * Etapa 4C — the real review + confirm flow. A verified OCR draft is reviewed
@@ -52,6 +54,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
   const { toast } = useToast()
   const record = useRecordReceiptExpense()
   const doRecord = recordFn ?? record.mutateAsync
+  const planLimitGate = usePlanLimitGate()
 
   const initial = useMemo(() => toReceiptReview(draft, { profileCurrency }), [draft, profileCurrency])
   const [form, setForm] = useState<ReceiptReviewState>(initial.state)
@@ -158,6 +161,13 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
       toast({ message: t('receipts:review.saved'), tone: 'positive' })
       onSaved(res.receiptId)
     } catch (e) {
+      // No client-side pre-check for receipt OCR (6A.3b) — the "successful
+      // uses per month" quota can't be reliably counted from already-fetched
+      // data, so the server's rejection is the only signal.
+      if (planLimitGate.handleError(e)) {
+        setSubmitting(false)
+        return
+      }
       const msg = e instanceof Error ? e.message : String(e)
       if (msg.includes('possible_duplicate_requires_confirmation')) {
         setDupWarning(true)
@@ -191,6 +201,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
   )
 
   return (
+    <>
     <Modal open={open} onClose={onClose} title={t('receipts:review.title')} closeLabel={t('common:close')} footer={footer}>
       <div className="flex flex-col gap-4">
         <Alert tone="info">{t('receipts:review.privacyNote')}</Alert>
@@ -307,6 +318,8 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
         )}
       </div>
     </Modal>
+    {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+    </>
   )
 }
 

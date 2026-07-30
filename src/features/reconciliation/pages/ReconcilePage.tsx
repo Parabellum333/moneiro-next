@@ -25,6 +25,8 @@ import { computeLiveReconciliation } from '../reconLiveMath'
 import type { ReconciliationResult } from './../domain/reconciliationMath'
 import type { ReconciliationAuditRow } from '@/lib/supabase/database.types'
 import { AdjustmentModal } from '../components/AdjustmentModal'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
 export function ReconcilePage() {
   const { accountId } = useParams()
@@ -40,6 +42,7 @@ export function ReconcilePage() {
   const createRecon = useCreateReconciliation()
   const complete = useCompleteReconciliation()
   const reopen = useReopenReconciliation()
+  const planLimitGate = usePlanLimitGate()
 
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
@@ -67,7 +70,12 @@ export function ReconcilePage() {
     setFinalizeError(null)
     try {
       await complete.mutateAsync(current.id)
-    } catch {
+    } catch (e) {
+      // No client-side pre-check for statement imports (6A.3b) — the "successful
+      // uses per month" quota can't be reliably counted from already-fetched
+      // data, so the server's rejection is the only signal. Only fall back to
+      // the generic message when it's NOT the entitlement limit.
+      if (planLimitGate.handleError(e)) return
       setFinalizeError(t('reconciliation:reconcile.cannotFinalize'))
     }
   }
@@ -156,6 +164,8 @@ export function ReconcilePage() {
       {!current && latestCompleted && <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.reopenHint')}</p>}
 
       <HistorySection reconIds={new Set(accountRecons.map((r) => r.id))} audit={audit.data ?? []} />
+
+      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

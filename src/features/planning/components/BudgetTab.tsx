@@ -17,6 +17,8 @@ import { formatMoney, isPositiveAmount, normalizeAmountInput, sumAmounts } from 
 import { categoryLabel } from '@/features/finance/model'
 import { useCategories } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import {
   useArchivePeriod,
   useBudgetPeriods,
@@ -38,6 +40,7 @@ export function BudgetTab() {
   const createPeriod = useCreatePeriod()
   const upsertAllocation = useUpsertAllocation()
   const archivePeriod = useArchivePeriod()
+  const planLimitGate = usePlanLimitGate()
 
   const [month, setMonth] = useState(currentMonth())
   const [allocOpen, setAllocOpen] = useState(false)
@@ -63,6 +66,19 @@ export function BudgetTab() {
   }
 
   const unconverted = rows.reduce((n, r) => n + r.unconverted_count, 0)
+
+  const createNewPeriod = () => {
+    if (!base) return
+    // Client-side optimization only (6A.3b); the database trigger (6A.3a)
+    // stays authoritative — see the mutate() onError below for the real
+    // rejection path.
+    const activeCount = (periods.data ?? []).filter((p) => p.status === 'active').length
+    if (!planLimitGate.checkActiveCount('budgets', activeCount)) return
+    createPeriod.mutate(
+      { month: monthFirst, baseCurrency: base },
+      { onError: (e) => planLimitGate.handleError(e) },
+    )
+  }
 
   const saveAllocation = () => {
     const amt = normalizeAmountInput(allocAmount)
@@ -96,7 +112,7 @@ export function BudgetTab() {
         <Skeleton className="h-40 w-full" />
       ) : !activePeriod ? (
         <EmptyState icon={PiggyBank} title={t('planning:budget.noPeriod')} description={t('planning:budget.noPeriodBody')}
-          actions={<Button loading={createPeriod.isPending} onClick={() => base && createPeriod.mutate({ month: monthFirst, baseCurrency: base })}>{t('planning:budget.createPeriod')}</Button>} />
+          actions={<Button loading={createPeriod.isPending} onClick={createNewPeriod}>{t('planning:budget.createPeriod')}</Button>} />
       ) : (
         <>
           {unconverted > 0 && <Alert tone="warning">{t('planning:budget.unconvertedWarning', { count: unconverted })}</Alert>}
@@ -153,6 +169,7 @@ export function BudgetTab() {
           <Input label={t('planning:budget.allocationAmount')} inputMode="decimal" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} />
         </div>
       </Modal>
+      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

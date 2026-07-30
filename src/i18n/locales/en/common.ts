@@ -59,4 +59,39 @@ export default {
     title: 'Configuration missing',
     body: 'The application is not configured. Please contact the administrator.',
   },
+  // Etapa 6A.3b — PlanLimitDialog, shared across every gated create/reactivate
+  // flow (accounts, budgets, recurring rules, goals, statement imports,
+  // receipt OCR). The server (6A.3a) is always the real authority; this only
+  // explains a rejection or heads off an obviously-impossible action.
+  planLimit: {
+    title: 'You’ve reached your Free plan limit',
+    capLine: 'Free plan allows up to {{unit}}.',
+    monthlyLine: 'Free plan allows {{unit}} per calendar month.',
+    currentLine: 'You currently have {{unit}}.',
+    existingDataPreserved: 'Your existing data is safe — nothing is deleted or hidden.',
+    manageExisting: 'Manage existing data',
+    goToPlan: 'Manage your plan',
+    ownerOnly: 'Only the household owner can manage the subscription.',
+    unitAccounts_one: '{{count}} active account',
+    // English has no CLDR "few" plural category — this key exists only to
+    // satisfy EN/RO key parity (dictionaries.test.ts); i18next never selects
+    // it for the 'en' locale, so it's kept identical to _other.
+    unitAccounts_few: '{{count}} active accounts',
+    unitAccounts_other: '{{count}} active accounts',
+    unitBudgets_one: '{{count}} active budget',
+    unitBudgets_few: '{{count}} active budgets',
+    unitBudgets_other: '{{count}} active budgets',
+    unitRecurringRules_one: '{{count}} active recurring rule',
+    unitRecurringRules_few: '{{count}} active recurring rules',
+    unitRecurringRules_other: '{{count}} active recurring rules',
+    unitGoals_one: '{{count}} active goal',
+    unitGoals_few: '{{count}} active goals',
+    unitGoals_other: '{{count}} active goals',
+    unitStatementImports_one: '{{count}} successful statement import',
+    unitStatementImports_few: '{{count}} successful statement imports',
+    unitStatementImports_other: '{{count}} successful statement imports',
+    unitReceiptOcr_one: '{{count}} successful receipt scan',
+    unitReceiptOcr_few: '{{count}} successful receipt scans',
+    unitReceiptOcr_other: '{{count}} successful receipt scans',
+  },
 } as const
