@@ -30,6 +30,17 @@ insert into public.households (id, created_by, base_currency)
   values ('00000000-0000-0000-0000-00000000a100','00000000-0000-0000-0000-0000000000a1','RON');
 insert into public.household_members (household_id,user_id,role)
   values ('00000000-0000-0000-0000-00000000a100','00000000-0000-0000-0000-0000000000a1','owner');
+-- This fixture needs 5 active accounts for household A to exercise distinct
+-- debt-payment scenarios (unrelated to Etapa 6A.3a entitlements) — give it
+-- Pro so the new accounts-active-limit trigger does not interfere.
+reset role;
+insert into public.billing_customers (household_id, ls_customer_id)
+  values ('00000000-0000-0000-0000-00000000a100', 'test-pro-debtpay-a');
+insert into public.subscriptions (household_id, ls_customer_id, ls_subscription_id, variant_id, status, provider_updated_at)
+  values ('00000000-0000-0000-0000-00000000a100', 'test-pro-debtpay-a', 'test-pro-debtpay-a-sub', 'variant-monthly', 'active', now());
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 insert into public.accounts (id,household_id,name,type,currency,initial_balance) values
   ('00000000-0000-0000-0000-0000000a2000','00000000-0000-0000-0000-00000000a100','Cash','cash','RON',100000),
   ('00000000-0000-0000-0000-0000000a3000','00000000-0000-0000-0000-00000000a100','Card','card','RON',-1000),
