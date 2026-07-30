@@ -90,6 +90,17 @@ details) builds on these same invariants — same-household composite FKs, RLS
 functions. See [recurring-budget-debt.md](./recurring-budget-debt.md) for the
 full model and its invariants.
 
+## Billing & entitlements (Free/Pro)
+
+Household-scoped billing (Lemon Squeezy) builds on the same tenancy
+invariants — a structural composite FK ties each subscription to its
+household's billing customer, `household_id` is immutable, RLS denies
+`anon`/`authenticated` entirely (writes are `service_role`-only), and the one
+`SECURITY DEFINER` exception in this schema exists solely to give an
+authenticated household member a safe, server-authoritative read of their
+own entitlements. See [billing-architecture.md](./billing-architecture.md)
+for the full model.
+
 ## Advisor status (known/accepted)
 
 - `auth_leaked_password_protection` (WARN) — a Dashboard Auth toggle.
