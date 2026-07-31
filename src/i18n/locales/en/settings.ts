@@ -17,6 +17,7 @@ export default {
     free: 'Free',
     pro: 'Pro',
     limitsTitle: 'Free plan limits',
+    proLimitsTitle: 'Pro plan benefits',
     unlimited: 'Unlimited',
     accounts: 'Accounts',
     budgets: 'Budgets',

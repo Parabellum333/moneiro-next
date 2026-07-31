@@ -17,6 +17,7 @@ export default {
     free: 'Free',
     pro: 'Pro',
     limitsTitle: 'Limitele planului Free',
+    proLimitsTitle: 'Beneficiile planului Pro',
     unlimited: 'Nelimitat',
     accounts: 'Conturi',
     budgets: 'Bugete',

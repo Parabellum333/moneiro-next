@@ -104,6 +104,13 @@ describe('PlanSection — Free plan', () => {
     expect(section.textContent).toMatch(/5/)
     expect(section.textContent).toMatch(/2/)
   })
+
+  it('shows the "Free plan limits" title', () => {
+    mockUseEntitlements.mockReturnValue(success(free()))
+    mockUseHouseholdRole.mockReturnValue({ data: 'owner' })
+    renderPlan()
+    expect(screen.getByText('Free plan limits')).toBeInTheDocument()
+  })
 })
 
 describe('PlanSection — Pro plan', () => {
@@ -114,6 +121,15 @@ describe('PlanSection — Pro plan', () => {
     expect(screen.getByText('Pro')).toBeInTheDocument()
     const unlimitedCount = screen.getAllByText('Unlimited').length
     expect(unlimitedCount).toBe(6)
+  })
+
+  it('shows the "Pro plan benefits" title, never "Free plan limits"', () => {
+    mockUseEntitlements.mockReturnValue(success(pro()))
+    mockUseHouseholdRole.mockReturnValue({ data: 'owner' })
+    renderPlan()
+    expect(screen.getByText('Pro plan benefits')).toBeInTheDocument()
+    expect(screen.queryByText('Free plan limits')).not.toBeInTheDocument()
+    expect(document.getElementById('plan')!.textContent).not.toMatch(/free plan limits/i)
   })
 })
 

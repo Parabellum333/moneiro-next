@@ -587,6 +587,20 @@ retried automatically; a successful provider response whose own
 never retried either way, since Lemon Squeezy checkout links carry no
 natural idempotency key of their own).
 
+### No provider trial (Etapa 6B.3d decision)
+
+Moneiro's Pro checkout does **not** use a Lemon Squeezy trial period — the
+Monthly and Annual variants are configured with no trial in the Lemon
+Squeezy dashboard (Test Mode, verified manually). **Free is Moneiro's own,
+permanent evaluation tier**; a provider-side trial would just be a second,
+redundant "try before you buy" mechanism layered on top of it. `on_trial`
+remains fully supported at every layer this doc already describes
+(`household_plan_snapshot()`'s status-mapping matrix,
+`reserve_checkout_intent()`'s non-terminal-subscription check,
+`process_lemon_squeezy_webhook()`) — defensively, for historical data and
+for any provider-side configuration drift — but it is never the commercial
+offer Moneiro presents; no UI copy invites a trial.
+
 ### `portal-link` request flow
 
 `POST { householdId }` only — no subscription/customer id or url is ever

@@ -165,7 +165,9 @@ export function PlanSection() {
       )}
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-ink">{t('settings:plan.limitsTitle')}</h3>
+        <h3 className="text-sm font-semibold text-ink">
+          {isPro ? t('settings:plan.proLimitsTitle') : t('settings:plan.limitsTitle')}
+        </h3>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
           {limits.map((l) => (
             <div key={l.label} className="flex items-baseline justify-between gap-2 border-b border-border py-1 text-sm">
