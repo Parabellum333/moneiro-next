@@ -154,6 +154,10 @@ Before shipping to production:
   plan allows (Authentication → Policies; checks passwords against
   HaveIBeenPwned). Accepted as pending for the development project.
 
+See [docs/launch-roadmap.md](./docs/launch-roadmap.md) for the full,
+evidence-based launch-readiness audit and the remaining staged plan to a
+public launch.
+
 ## Testing
 
 ```bash

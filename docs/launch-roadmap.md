@@ -1,0 +1,421 @@
+# Moneiro — launch roadmap (post-Etapa 6)
+
+Authoritative, evidence-based map of everything between "Etapa 6 internally
+complete" and a real public launch. Produced by a strictly read-only audit
+(Etapa 7A) of the entire repository (excluding `node_modules`, build
+artifacts, and `.claude/`). Every claim below is backed by a file:line
+citation or an explicit "not found (searched X)" — nothing here is inferred
+from documentation intent alone. See [security.md](./security.md) and
+[billing-architecture.md](./billing-architecture.md) for the underlying
+gate-by-gate evidence this roadmap summarizes.
+
+## 1. Baseline
+
+- **Commit audited**: `921e9d4677af68fc32ff395694d26efa3679cbd9`, branch
+  `master`, zero tracked modifications, `.claude/` present but untracked and
+  not read/modified during this audit.
+- **Etapa 6 state**: internally complete (6A.1–6C.2, documented in
+  billing-architecture.md and closed in security.md § 5S.8a). Checkout and
+  webhook processing are verified end-to-end on `moneiro-dev` Test Mode for
+  both Monthly and Annual households. Downgrade lifecycle (cancel → grace →
+  expiry → Free) verified end-to-end with real remote data (6C.1).
+- **External blockers already tracked, not re-opened here**: Customer Portal
+  retest and Partial/Full Refund retest are blocked by a Lemon Squeezy
+  Support/store-activation issue outside Moneiro's code — see
+  billing-architecture.md's "External retest checklist" (lines 828–843) and
+  security.md § 5S.8a. This roadmap does not duplicate or re-scope that work.
+- **Standing restrictions** (unchanged, apply to every etapa below unless a
+  step explicitly names its own remote/cost/approval gate): no Lemon Squeezy
+  Live Mode without separate authorization; no production charges; no public
+  deploy/DNS, Supabase remote writes, or cost commitment without the user's
+  explicit, freshly-stated approval at the time.
+
+## 2. MVP / launch definition
+
+**Must exist before any real public user can sign up and use Moneiro with
+real financial data:**
+- A functioning legal/trust surface (Privacy Policy, Terms of Service,
+  Refund Policy) — Moneiro processes financial data and real payments and
+  currently has none of these anywhere in the app or repo.
+- A way for a user to delete their account/household and their data —
+  currently does not exist anywhere in the codebase (confirmed by exhaustive
+  grep, see § 3).
+- Baseline HTTP security headers (CSP at minimum) — currently entirely
+  absent (no meta tag, no edge/hosting header, no `_headers` file).
+- A documented, current resolution (not silence) on the two already-flagged
+  security exceptions that explicitly demand re-evaluation "before a public
+  beta": `GHSA-qwww-vcr4-c8h2` (security.md line 64) and the leaked-password
+  Supabase-Pro gap (F-03, security.md line 3).
+- The billing documentation must stop asserting a capability ("export") that
+  does not exist in code — either build it or correct the claim (see § 6,
+  contradiction #1).
+
+**Can legitimately be deferred past an initial/soft launch:**
+- PWA installability (manifest/service worker/icons) — the app is a fully
+  usable responsive website without it.
+- Multi-household support/switching, email-change flow — single-household
+  password auth is complete and internally consistent as shipped.
+- Analytics, formal CI, error-monitoring SDK, health-check endpoints —
+  valuable but not user-facing blockers.
+- Additional languages beyond ro/en — the two shipped languages are complete
+  and the extra-locale registry is inert, unadvertised infrastructure, not a
+  broken promise.
+
+**Must never be shipped as a silent placeholder without a decision:**
+- `/app/reports` and `/app/ai` currently render `PagePlaceholder` — a
+  self-labeled, honest "being built" state (`src/features/common/
+  PagePlaceholder.tsx`), not a broken page — but they are still linked from
+  primary navigation (`src/app/navigation.ts` lines 31–45) with no
+  visibility gate. That is a product decision to make explicitly (§ 8), not
+  something to leave as-is by default.
+- `/app/documents` falls back to the same placeholder unless
+  `VITE_RECEIPT_SCAN_ENABLED` is set (`src/features/documents/
+  DocumentsPage.tsx` lines 7–13; flag defined `src/lib/env.ts` line 32,
+  default off) — same decision required.
+
+## 3. Route/page inventory and verdict
+
+| Route | Verdict | Evidence |
+|---|---|---|
+| `/` | redirect only, no page | `src/app/routes.tsx:114` → `/app/today` |
+| `/auth/sign-in` | complete | `SignInPage.tsx` + `authService.ts:49-60` |
+| `/auth/sign-up` | complete | `SignUpPage.tsx:44-55` + `authService.ts:33-47` |
+| `/auth/forgot-password` | complete | `ForgotPasswordPage.tsx:31-46` |
+| `/auth/verify-email` | complete | `VerifyEmailPage.tsx:35` + resend flow |
+| `/auth/reset-password` | complete | `ResetPasswordPage.tsx:37-54`, recovery-session gated |
+| `/onboarding` | complete (narrow, intentional scope) | `OnboardingPage.tsx:98-116`, `guards.tsx:33-50` |
+| `/app/today` | complete | `TodayPage.tsx:28,37-44,46-47,64` |
+| `/app/money` | complete | `MoneyPage.tsx:62-81,136-140` |
+| `/app/money/converter` | complete | FX gate closed remotely, security.md § 5S.7c.2 |
+| `/app/money/categories` | complete | `CategoriesPage.tsx:40,86-91,229-230` |
+| `/app/money/statements`, `/statements/import`, `/statements/:importId` | complete | `StatementsListPage.tsx`, `StatementImportPage.tsx`, parsers for camt/ofx/qif/csv |
+| `/app/money/:accountId`, `/:accountId/reconcile` | complete | `AccountDetailPage.tsx:45,55-60,82-96`, `ReconcilePage.tsx:66,108` |
+| `/app/plans` (+ 6 tabs) | complete | `PlansPage.tsx:29-36`, e.g. `GoalsTab.tsx` (268 lines), `SavingsTab.tsx` (276 lines) |
+| `/app/plans/debt/:accountId`, `/plans/goals/:goalId` | complete | `DebtContractPage`, `GoalDetailPage` real wizards/forms |
+| `/app/documents` | **conditional placeholder** | `DocumentsPage.tsx:7-13`; real only when `VITE_RECEIPT_SCAN_ENABLED=true` (off by default) |
+| `/app/reports` | **placeholder, self-labeled** | `ReportsPage.tsx:1-8` — literal `<PagePlaceholder .../>`, no chart/report logic |
+| `/app/ai` | **placeholder, self-labeled** | `AiPage.tsx:1-8` — same pattern, no AI logic anywhere in `src/features/ai/` |
+| `/app/settings` | complete, minus account lifecycle (see § 4) | `SettingsPage.tsx:82-118` |
+| `/app/help` | complete (minimal, intentional) | `HelpPage.tsx:4` — "No fake data, no placeholders" |
+| `/dev/*` (12+ harness routes, `/dev/ui`) | dev-only, correctly excluded from prod | gated by `import.meta.env.DEV` / `VITE_E2E`, `src/app/routes.tsx:143-384` |
+| `*` (404) | present | `NotFoundPage`, not deep-audited (low risk, standard fallback) |
+| **No route exists for**: landing page, pricing, contact, Privacy Policy, Terms of Service, Refund Policy, cookie disclosure | **missing entirely** | zero matches anywhere in `src/app/routes.tsx` or `src/` for any of these; unauthenticated visitors are routed straight into the auth gate, never a marketing/trust page |
+
+Primary navigation (`src/app/navigation.ts:31-45`) links to both placeholder
+routes (`/app/reports`, `/app/ai`) unconditionally — a real, not broken, but
+non-functional destination for any user who clicks them today.
+
+## 4. Category findings (full detail)
+
+### A. Product completeness
+Today/Money/Plans/Reconciliation/Receipts(flagged)/Help are complete with
+real create/edit/archive flows and empty/loading/error states (see table
+above for citations). Reports and AI are honest placeholders. Documents is
+conditional on a currently-off feature flag. Settings is complete for
+profile/plan/sign-out but has **no account/household deletion control and no
+data-export control** (`SettingsPage.tsx` — no danger-zone section at all).
+
+**Contradiction found**: `billing-architecture.md` line 126 lists "export"
+as an always-Free, never-gated feature — but an exhaustive grep across
+`src/` for export functionality (`exportData`, `exportCsv`, `download(`,
+"GDPR", CSV-generation call sites) found **no outbound data-export feature
+anywhere** — only inbound bank-statement CSV *import* parsers. The
+documentation asserts a capability the code does not have.
+
+### B. Public website & trust
+Confirmed absent in its entirety: no landing page, no pricing page, no
+contact page, no Privacy Policy, no Terms of Service, no Refund Policy, no
+cookie/analytics disclosure. `/` performs an unconditional redirect straight
+into the authenticated app shell (`routes.tsx:114`); there is no public
+surface for a visitor who is not already signing in.
+
+### C. Auth & onboarding
+Password-based signup/signin/verify/reset/logout are complete and
+defensively engineered (CAPTCHA hooks, recovery-session gating, full
+`queryClient.clear()` on sign-out — `AuthProvider.tsx:107-108,143-145`).
+Missing: account/household deletion (not found, exhaustive grep), email
+change (not found — `SettingsPage.tsx:108-109` shows email as read-only
+text only), magic-link/OTP (not found — password is the only mechanism),
+and multi-household switching (not found — each user is auto-provisioned
+exactly one personal household, `HouseholdGate.tsx:27`,
+`householdService.ts:8`, with no picker UI anywhere).
+
+### D. PWA & mobile
+Zero PWA implementation: no `manifest.json`, no service worker, no install
+prompt handling, no icon set beyond `public/favicon.svg` (confirmed by a
+repo-wide grep for `serviceWorker`/`manifest.json`/`workbox`/
+`vite-plugin-pwa`/`beforeinstallprompt` — zero matches; `vite.config.ts` has
+no PWA plugin). This is separate from mobile *responsiveness*, which is
+solid: `MobileNavigation.tsx:37-67` is a real safe-area-aware bottom tab bar
+with a raised center action, and `AppShell.tsx:39-46` opens a genuine
+hamburger `BottomSheet` for secondary destinations.
+
+### E. i18n & regionalization
+Two languages fully shipped and correct: `ro` (canonical/default) and `en`
+(fallback) — `src/i18n/config.ts:7,11-12`. A 24-locale registry
+(`localeRegistry.ts:57-86`) exists as inert, unadvertised infrastructure —
+every entry beyond ro/en has `enabled: false`, and no UI component renders a
+language picker exposing them, so there is no over-promising anywhere.
+Pseudo-locales (`qps`/`qpr`) and RTL plumbing (`ar`/`he` entries, `dir`
+attribute wiring) exist but are dev/test-only or disabled — real RTL is
+untested against a live language.
+
+### F. Accessibility & UX
+Strong: real focus trap (`useFocusTrap.ts`) wired into the canonical
+`Modal.tsx` (`role="dialog"`, `aria-modal`, Escape-to-close, backdrop
+click); a working skip-to-content link (`AppShell.tsx:29-34`); app-wide
+`prefers-reduced-motion` handling (`global.css:68-77`); consistent
+`:focus-visible` outlines (`global.css:19-29`). Gap: no automated
+contrast-ratio verification exists in-repo — the semantic color-token
+system (`tailwind.config.ts:12-48`) is structured but WCAG compliance
+itself is unverified, not "failing," just unproven.
+
+### G. Security & privacy (repo-visible)
+`docs/security.md` documents 18 closed/tracked gates spanning auth
+hardening, RLS/session isolation, CAPTCHA, FX rate limiting, and billing.
+Two items in that same log explicitly demand action before a public beta and
+are still open as of this audit: **F-03** (leaked-password protection,
+mitigated only at the application layer, native protection gated on a
+Supabase Pro-plan cost decision) and **`GHSA-qwww-vcr4-c8h2`** (React Router
+RSC CSRF bypass, HIGH severity, accepted as a temporary risk specifically
+because Moneiro doesn't use the affected RSC APIs, but the doc itself says
+"this exception must be re-evaluated ... before a public beta").
+`npm audit` (read-only) confirms exactly these two findings and nothing new
+(3 HIGH: `brace-expansion` dev-tooling-only, and the same React Router CVE).
+No CSP or any other HTTP security header exists anywhere in the repo (no
+meta tag, no edge-function header, no `_headers` file) — confirmed by a
+repo-wide grep. Logging is clean: zero `console.log` in `src/`, and
+`RouteErrorBoundary.tsx:27-31` deliberately never logs the caught error
+because it may carry financial data. 5 Edge Functions exist
+(`checkout-create`, `fx-rates`, `fxmockprovider-localtest`,
+`lemon-squeezy-webhook`, `portal-link`); CORS is handled deliberately
+per-function, though `fx-rates`' CORS handling wasn't confirmed and is
+worth a targeted look.
+
+### H. Performance & reliability
+Route-level lazy-loading is used extensively (`routes.tsx`, shared `named()`
+adapter). `RouteErrorBoundary.tsx:33-86` is a real, complete top-level error
+boundary (chunk-reload recovery, auth-aware recovery actions). Missing:
+any error-monitoring SDK (Sentry/LogRocket/Bugsnag — not found in
+`package.json` or `src/`), any health-check/uptime endpoint (not found),
+and a generic backup/restore runbook (only per-migration rollback notes
+exist inside individual security.md entries, not a standalone procedure).
+36 migration files exist under `supabase/migrations/`.
+
+### I. Production infrastructure
+`.env.example` documents exactly 3 required keys (`VITE_APP_NAME`,
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) plus 3 optional
+feature flags. No Cloudflare hosting config exists anywhere (`wrangler.toml`,
+`_headers`, `_redirects` — all absent; Turnstile CAPTCHA is a separate,
+already-integrated Cloudflare *product*, not hosting). No deployment script
+exists (`scripts/` has only two Playwright e2e runners; `package.json` has
+no `deploy` script). **Zero `.github/` directory anywhere in the
+repository** — there is no CI pipeline at all, not even lint-on-PR.
+
+### J. Billing (Etapa 6) — reference only, not re-audited
+Internally complete per billing-architecture.md and security.md § 5S.8a.
+Portal and Refund remote retests remain externally blocked on Lemon Squeezy
+Support. Live Mode has never been touched and requires its own separate
+authorization. Not reopened by this roadmap.
+
+### K. Launch operations
+None of the following were found anywhere in the repo: an analytics SDK, a
+support/contact email or form, incident-response/on-call/status-page
+documentation, an in-app feedback mechanism, a CHANGELOG/release-notes file,
+or any beta/waitlist/invite-only gating in the auth flow.
+
+## 5. Launch blockers
+
+**P0 — blocks any real public launch:**
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | No Privacy Policy / Terms of Service / Refund Policy anywhere | § 3, § 4.B — zero routes, zero files |
+| 2 | No account/household deletion capability | § 4.C, § 4.A — exhaustive grep, zero matches |
+| 3 | No HTTP security headers (CSP at minimum) | § 4.G — zero matches repo-wide |
+| 4 | `GHSA-qwww-vcr4-c8h2` not yet re-evaluated for public beta (self-imposed requirement in security.md) | security.md:64,103-108 |
+| 5 | F-03 leaked-password gap not yet re-evaluated for public beta (self-imposed requirement) | security.md:3,58-62 |
+| 6 | Documentation asserts a data-export feature that does not exist in code | § 4.A |
+
+**P1 — needed before a public beta, not before a controlled/internal soft launch:**
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | No CI pipeline at all (`.github/` absent) | § 4.I |
+| 2 | No error-monitoring SDK | § 4.H |
+| 3 | No support/contact channel anywhere | § 4.K |
+| 4 | No analytics | § 4.K |
+| 5 | `/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations | § 2, § 3 |
+| 6 | External retests still pending (Portal, Refund) — already tracked, not new | billing-architecture.md "External retest checklist" |
+| 7 | `fx-rates` Edge Function CORS handling unconfirmed | § 4.G |
+
+**P2 — can follow launch:**
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | No PWA (manifest/service worker/icons) | § 4.D |
+| 2 | No multi-household support/switching | § 4.C |
+| 3 | No email-change flow | § 4.C |
+| 4 | No health-check/uptime monitoring | § 4.H |
+| 5 | No generic backup/restore runbook (only per-migration rollback notes) | § 4.H |
+| 6 | No languages beyond ro/en (infra ready, unadvertised) | § 4.E |
+| 7 | No formal WCAG contrast verification | § 4.F |
+| 8 | No Cloudflare hosting/DNS/deploy tooling | § 4.I |
+
+## 6. Decision log — product decisions still needed
+
+These are choices only the product owner can make; this audit intentionally
+stops short of deciding them.
+
+1. **Documents/Receipts**: ship with `VITE_RECEIPT_SCAN_ENABLED=true` at
+   launch, or keep it off and hide the nav item instead of showing a
+   placeholder?
+2. **Reports and AI**: hide from primary navigation until real, or keep
+   visible as an honest "being built" state for early users?
+3. **Data export**: actually build it, or correct
+   `billing-architecture.md` line 126 to stop claiming it exists?
+4. **Account/household deletion**: build a real in-app flow before any
+   public access to real financial data, or accept a temporary manual
+   process (a support inbox that doesn't exist yet either) for deletion
+   requests?
+5. **Language scope**: ship ro/en only for v1, or invest in additional
+   locales (infrastructure already supports it) before launch?
+6. **Supabase Pro upgrade** for native leaked-password protection — a
+   budget decision, not a technical one.
+7. **Error-monitoring vendor** (e.g. Sentry) — a cost/vendor decision.
+8. **Hosting/DNS provider** for public deploy (Cloudflare Pages or
+   otherwise) — an infrastructure/cost decision.
+9. **Lemon Squeezy Live Mode activation timing** — a separate, explicit
+   business decision, independent of and later than everything above.
+
+## 7. Etapele rămase (7B–12)
+
+Numbering continues after this audit (Etapa 7A). Not forced to a fixed
+count — grouped by what evidence in § 4–5 actually supports.
+
+### Etapa 7B — Documentation & trust-surface reconciliation
+- **Scop**: fix the export-claim contradiction (§ 4.A); add a minimal CSP
+  meta tag/baseline security headers in `index.html`; make and record the
+  Documents/Reports/AI navigation-visibility decisions (§ 6, items 1–2).
+- **Scope**: doc edits + `index.html`/nav config changes only.
+- **Out-of-scope**: building Reports/AI features themselves; remote deploy.
+- **Dependențe**: Decision log items 1–3 answered first.
+- **Criterii de acceptare**: no doc anywhere asserts a capability the code
+  doesn't have; a CSP header is present and doesn't break the app in local
+  dev/build.
+- **Teste obligatorii**: `npm run build`, `npm run test`, manual
+  local-preview check that CSP doesn't block Supabase/Lemon Squeezy calls.
+- **Remote/cost gates**: none — fully local.
+- **Rezultat**: one commit, e.g. `docs(launch): reconcile export claim and add baseline CSP`.
+
+### Etapa 7C — Account lifecycle & data rights
+- **Scop**: implement account/household deletion (§ 5 P0-2) and, per the
+  Decision-log outcome, either a real data-export feature or its removal
+  from the documented feature set; optionally email-change (P2).
+- **Scope**: new UI in Settings + Supabase RPC/migration for deletion,
+  local-only first.
+- **Out-of-scope**: remote deploy of the new migration/Edge changes (folds
+  into Etapa 12's deploy step).
+- **Dependențe**: Decision log item 3–4.
+- **Criterii de acceptare**: a household owner can request deletion and it
+  is honored; exported data (if built) matches what's actually stored.
+- **Teste obligatorii**: RLS/unit tests for the new deletion path, same
+  rigor as existing entitlement tests.
+- **Remote/cost gates**: local Supabase only until Etapa 12.
+- **Rezultat**: one commit per sub-feature, e.g.
+  `feat(settings): add household deletion request flow`.
+
+### Etapa 8 — Public website & trust pages
+- **Scop**: build Privacy Policy, Terms of Service, Refund Policy, a
+  contact/support surface, and minimal landing/pricing content (§ 5 P0-1).
+- **Scope**: new public routes (outside `/app`), static legal content.
+- **Out-of-scope**: real legal review (external, not something to fabricate
+  — flag clearly that legal text needs human/legal sign-off before it's
+  authoritative).
+- **Dependențe**: none technical; content/legal decision-gated.
+- **Criterii de acceptare**: an unauthenticated visitor at `/` sees a real
+  page, not an auth-gate bounce; Privacy/Terms/Refund are reachable and
+  linked from Settings and the checkout flow.
+- **Teste obligatorii**: route tests for the new public pages; i18n parity
+  (ro/en) for all new copy.
+- **Remote/cost gates**: none for content; publishing publicly is Etapa 12.
+- **Rezultat**: one commit, e.g. `feat(trust): add public legal and support pages`.
+
+### Etapa 9 — PWA & installability
+- **Scop**: `manifest.json`, service worker (cache strategy + update
+  prompt), real icon set, offline fallback (§ 5 P2-1).
+- **Out-of-scope**: native app store packaging.
+- **Dependențe**: none.
+- **Criterii de acceptare**: Lighthouse PWA installability check passes
+  locally; app updates cleanly on new deploys (no stale-cache lock-in).
+- **Teste obligatorii**: manual install-prompt verification in a real
+  browser (per this repo's existing "test UI changes in a browser" norm).
+- **Remote/cost gates**: none.
+- **Rezultat**: one commit, e.g. `feat(pwa): add manifest, service worker, and icons`.
+
+### Etapa 10 — CI pipeline
+- **Scop**: `.github/workflows/` running lint, typecheck, unit tests (and
+  security-suite scripts already defined in `package.json`) on every PR
+  (§ 5 P1-1).
+- **Out-of-scope**: deploy automation (Etapa 12).
+- **Dependențe**: none.
+- **Criterii de acceptare**: a PR with a failing test/lint/typecheck is
+  blocked; a clean PR passes.
+- **Teste obligatorii**: the workflow itself, run once against this repo's
+  current state.
+- **Remote/cost gates**: GitHub Actions free tier — confirm the repo's
+  actual GitHub hosting/plan before assuming zero cost.
+- **Rezultat**: one commit, e.g. `ci: add lint/typecheck/test workflow`.
+
+### Etapa 11 — Observability & pre-beta security re-evaluation
+- **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and
+  F-03 per their own documented re-evaluation triggers (§ 5 P0-4/5); decide
+  and, if approved, integrate an error-monitoring SDK; confirm/fix
+  `fx-rates` CORS (§ 5 P1-7).
+- **Out-of-scope**: upgrading to React Router 8.x (a separate modernization
+  effort, explicitly out of scope per security.md line 98-101) unless the
+  re-evaluation concludes it's now required.
+- **Dependențe**: Decision log items 6–7 (Supabase Pro, monitoring vendor).
+- **Criterii de acceptare**: both security.md entries updated with a dated
+  re-evaluation verdict; monitoring SDK (if approved) capturing real errors
+  in a non-prod environment first.
+- **Teste obligatorii**: `npm audit` clean re-run; monitoring SDK
+  smoke-tested against a deliberately-thrown error.
+- **Remote/cost gates**: Supabase Pro upgrade and monitoring vendor are
+  both cost decisions requiring explicit approval before any purchase.
+- **Rezultat**: one commit for code changes + a security.md update
+  following its existing append-only gate format.
+
+### Etapa 12 — Production deploy & Live Mode
+- **Scop**: everything that is inherently external/cost/deploy-gated:
+  Cloudflare (or chosen host) + DNS setup, a real Supabase production
+  project with migrations deployed, Edge Function deploys, secret rotation
+  procedure, a real deploy/rollback script, then — only after separate
+  explicit authorization — Lemon Squeezy Live Mode activation and the
+  already-documented external retest checklist.
+- **Out-of-scope**: any actual Live Mode charge without a dedicated,
+  freshly-stated authorization, exactly as every prior etapa in this
+  project has required.
+- **Dependențe**: Etapa 7B–11 substantially complete; Decision log item 8–9.
+- **Criterii de acceptare**: production app reachable at the real domain
+  with all P0 blockers from § 5 resolved; rollback plan tested at least
+  once before real user traffic.
+- **Teste obligatorii**: full existing test suite + security-suite scripts
+  green against the production-equivalent build.
+- **Remote/cost gates**: every step in this etapa is remote/cost/deploy —
+  each sub-step requires its own explicit, freshly-stated approval, per
+  this project's standing rule that prior approvals don't carry forward.
+- **Rezultat**: no single commit — this etapa is primarily infrastructure
+  action, documented afterward in security.md/billing-architecture.md
+  following their existing formats.
+
+## 8. Next immediately-implementable gate
+
+**Etapa 7B** — the only remaining stage that is simultaneously (a) fully
+internal, (b) zero Supabase remote access, (c) zero Lemon Squeezy contact,
+(d) zero cost, and (e) not blocked by an external party. Its two code-level
+fixes (the export-claim contradiction and a baseline CSP) are both small,
+evidence-backed, and require no product decision beyond the three Decision
+Log items already listed (§ 6.1–3) — everything after 7C escalates into
+either public-facing legal content, paid infrastructure, or external
+retests.
