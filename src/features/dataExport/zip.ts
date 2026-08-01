@@ -28,6 +28,23 @@ export interface ZipEntry {
   content: string | Uint8Array
 }
 
+/**
+ * Etapa 7C.1b — thrown by `buildZip` the moment its running size crosses
+ * `maxBytes`, BEFORE the final `concat()` calls that would otherwise
+ * allocate one large merged buffer for the whole (over-budget) archive.
+ * On Supabase's hosted Edge Function runtime (256 MB memory, 2s CPU per
+ * request), allocating-then-rejecting is not good enough — the allocation
+ * itself is the risk this exists to avoid.
+ */
+export class ZipBudgetExceededError extends Error {
+  readonly maxBytes: number
+  constructor(maxBytes: number) {
+    super(`ZIP archive exceeded the ${maxBytes}-byte budget before assembly completed`)
+    this.maxBytes = maxBytes
+    this.name = 'ZipBudgetExceededError'
+  }
+}
+
 /** Bit-by-bit CRC-32 (IEEE 802.3 polynomial) — no precomputed table, simplicity over raw speed. */
 export function crc32(data: Uint8Array): number {
   let crc = ~0
@@ -64,8 +81,19 @@ function concat(chunks: Uint8Array[]): Uint8Array {
  * in-memory content only — never reads or writes any file on disk, which
  * is what keeps `exportHandler.ts` able to guarantee "never persisted
  * server-side" (docs/data-lifecycle.md § 3).
+ *
+ * `maxBytes`, when given, is enforced INCREMENTALLY (Etapa 7C.1b): checked
+ * after every single entry is appended, so a `ZipBudgetExceededError`
+ * aborts before the final `concat()` calls ever allocate one large merged
+ * buffer for an archive already known to be over budget. The check is
+ * against the running LOCAL-records size only (the dominant contributor —
+ * real content, not the central directory's small per-entry bookkeeping),
+ * which is a few dozen bytes/entry short of the true final size; the
+ * caller (`exportHandler.ts`) still re-checks the exact final byte length
+ * as the authoritative gate — this incremental check exists purely to
+ * avoid the large allocation, not to be the last word on the exact bound.
  */
-export function buildZip(entries: readonly ZipEntry[], now: Date = new Date()): Uint8Array {
+export function buildZip(entries: readonly ZipEntry[], now: Date = new Date(), maxBytes?: number): Uint8Array {
   const encoder = new TextEncoder()
   const { time, date } = dosDateTime(now)
   const localParts: Uint8Array[] = []
@@ -115,6 +143,13 @@ export function buildZip(entries: readonly ZipEntry[], now: Date = new Date()): 
     centralParts.push(new Uint8Array(central.buffer), nameBytes)
 
     offset += 30 + nameBytes.length + size
+
+    // Incremental check (see the function doc comment) — aborts before any
+    // further entry is processed and before the final concat() allocates a
+    // full merged buffer for an archive already known to be over budget.
+    if (maxBytes !== undefined && offset > maxBytes) {
+      throw new ZipBudgetExceededError(maxBytes)
+    }
   }
 
   const centralDirOffset = offset

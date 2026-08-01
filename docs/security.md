@@ -2420,3 +2420,150 @@ hardening is pure application logic).
 No secret value, project ref, Lemon Squeezy id, signed URL, real household
 id, or local-environment value appears anywhere in the changed files or
 this entry.
+
+## 5S.10c — Household export: real pagination and hosted-runtime-sized budgets — CLOSED
+
+**Status: 5S.10b's own bounds (200,000 rows / 200 MiB) were only ever
+validated against local Docker, which has neither Supabase's HOSTED Edge
+Function memory cap (256 MB) nor its CPU cap (2s/request). A dedicated
+pre-deploy audit found the real gap this closes: every table was still
+read via ONE unbounded `select().limit(N)` call — up to 20,001 rows in a
+single PostgREST round trip for the widest table — never true pagination.
+That single request alone could plausibly exhaust the 2s CPU budget before
+this function's own logic even started. Now closed with real keyset
+pagination and budgets sized for the actual hosted constraints.**
+
+### The gap
+
+`fetchTableViaUserClient` (5S.10b's version) issued exactly one
+`select(...).limit(MAX_ROWS_PER_TABLE + 1)` per table — correctly bounded
+in row COUNT, but not in the cost of the single request producing that
+count. A hosted PostgREST instance planning, executing, and serializing up
+to 20,001 rows × 43 columns (`debt_details`, this schema's widest table)
+in one response is a real risk to the 2-second-per-request CPU ceiling —
+independent of, and not mitigated by, the row/byte/archive caps 5S.10b
+already had.
+
+### Real keyset pagination (never OFFSET)
+
+Every table is now read via `fetchPageViaUserClient`
+(`supabase/functions/export-household/index.ts`), at most `PAGE_SIZE =
+500` rows per PostgREST request, using PostgREST's documented keyset idiom
+— `or=(created_at.gt.X,and(created_at.eq.X,id.gt.Y))` — never `OFFSET`
+(which re-scans every already-returned row on each page, and can skip or
+duplicate rows entirely under concurrent writes; keyset pagination on a
+strictly ordered, unique key does neither). The cursor for each next page
+comes only from the last row of the previous page — never client-supplied,
+never re-derived from anything but a row this function itself already
+read. `exportHandler.ts`'s orchestration (`ExportHandlerDeps.fetchPage`)
+loops per table until a page shorter than `PAGE_SIZE` signals "no more
+rows," with a `MAX_PAGES_PER_TABLE` structural safety net guarding against
+a pathological cursor bug turning into an infinite loop.
+
+### Budgets re-sized for the real hosted ceiling (256 MB / 2s CPU)
+
+- `MAX_ROWS_PER_TABLE` / `MAX_TOTAL_ROWS`: `200,000` → **`25,000`**
+  (both, kept equal — a single table can never structurally exceed the
+  whole export's own cumulative budget).
+- `MAX_UNCOMPRESSED_BYTES`: `200 MiB` → **`24 MiB`** (÷ 25,000 rows ≈
+  1,007 bytes/row headroom — generously above this schema's actual widest
+  realistic row width).
+- `MAX_ZIP_BYTES`: `200 MiB` → **`32 MiB`** (kept above the uncompressed
+  cap on purpose — STORED entries add only small, fixed per-entry
+  overhead — so the two remain independent, separately-justified checks,
+  not one hiding behind the other).
+
+Full numeric justification for each figure is in
+`src/features/dataExport/exportHandler.ts`'s own doc comment (not
+duplicated here to avoid the two drifting apart).
+
+### The ZIP archive budget is now enforced INCREMENTALLY inside the writer
+
+5S.10b's `MAX_ZIP_BYTES` check ran only after `buildZip` had already fully
+assembled the archive in memory — correct in outcome, but the allocation
+itself was already the risk on a 256 MB budget. `zip.ts`'s `buildZip` now
+accepts an optional `maxBytes` and throws `ZipBudgetExceededError` the
+moment the running size crosses it, entry by entry — **before** the final
+`concat()` calls that would otherwise allocate one large merged buffer for
+an archive already known to be over budget. `exportHandler.ts`'s own
+final-length check remains as the authoritative exact-byte gate; the
+incremental one exists purely to avoid the large allocation, not to be the
+last word on the precise bound.
+
+### Memory hygiene: pages and rows released as soon as they're no longer needed
+
+CSV serialization is now built incrementally per page
+(`csv.ts`'s new `csvHeaderRow`/`csvDataRows`, split out of the old
+`rowsToCsv`) rather than accumulating a full table's raw row objects and
+its full CSV text simultaneously — each page's row array is converted to
+its CSV text and then goes out of scope, so at most one page's worth of
+raw rows is ever held alongside the (much smaller) growing CSV string for
+that table.
+
+### The precise consistency guarantee — stated, not assumed
+
+This was never a single transactional snapshot (a household's data spans
+27 independently-read tables, several of them now spanning multiple
+page-fetches too), but 5S.10a/5S.10b never said so explicitly. The
+manifest now carries a `consistencyNote` field spelling out exactly what
+is and isn't guaranteed: each table (and, within it, each page) is read
+independently while the export runs; a row changed during generation may
+be reflected in a pre- or post-change state depending on timing; a row
+inserted with a `created_at` that sorts before a point a table has already
+scanned past could be missed entirely. This is an accepted trade-off for a
+personal-data export (not a financial reconciliation feature), documented
+rather than silently assumed — see `docs/data-lifecycle.md` § 7.
+
+### Authorization — unchanged from 5S.10b, re-verified
+
+Still exactly one Supabase client (`userClient`, anon key + the caller's
+own forwarded JWT) for JWT verification, the owner lookup, AND every page
+of every table — no `service_role` anywhere in this file, re-confirmed by
+`exportEdgeFunctionParity.test.ts`'s existing structural tests, extended
+with new checks specific to this etapa (real `.or()` keyset filter used,
+no `.range()`/OFFSET pagination, `deps.fetchPage` wired instead of the
+retired `deps.fetchTable`). `verify_jwt` stays at its default (`true` —
+still no `[functions.export-household]` section in `config.toml`). RLS
+applies identically to every single page request, not just a hypothetical
+first one.
+
+### Validation
+
+A NEW real local-HTTP suite,
+`security-tests-data/exportHouseholdEdgeLocal.test.ts` (run via
+`npm run test:security:export-edge-local`, mirroring 6B.2's
+`checkoutPortalEdgeLocal.test.ts` pattern exactly): a real household,
+bulk-seeded with 1,501 real `accounts` rows (3 full 500-row pages + 1
+short page — the exact shape this etapa's own unit tests already covered
+with mocks, now proven against a REAL `supabase functions serve`-hosted
+function and REAL PostgREST/RLS), exported over real HTTP, the real
+returned ZIP parsed, and asserted: every one of the 1,501 rows present
+exactly once (zero duplicates, zero omissions), the manifest's row count
+and `pageSize` match, and a second, small, separate household's export
+contains only ITS OWN 2 rows — cross-household isolation proven from both
+directions over real HTTP, not merely re-asserted from the pgTAP layer.
+27 new/updated unit tests in `exportHandler.test.ts` (pagination
+completeness, exact-page-size-multiple termination, cursor advancement,
+a second-page error propagating, `too_many_pages` safety net), 8 new in
+`zip.test.ts` (incremental budget enforcement, exact-boundary byte math),
+4 new in `exportEdgeFunctionParity.test.ts`. Full repo suite and the
+existing pgTAP suite (`household_export_rls.test.sql` unaffected — RLS
+itself was not touched) were both re-run green.
+
+### Zero remote/deploy
+
+Local Supabase (Docker) was started for the new real-HTTP suite and pgTAP
+re-validation, and stopped immediately after. No Supabase remote project
+was touched, no Lemon Squeezy contact, no deploy, no DNS change, no
+`npm install`/`update`/`fix` (the new local-only test dependencies are all
+already-present packages — `@supabase/supabase-js`, already a direct
+dependency — reused exactly as `checkoutPortalEdgeLocal.test.ts` already
+does; the new `vitest.security.data.config.ts` and the `package.json`
+script entry are configuration, not new packages).
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, signed URL, or
+local-environment value appears anywhere in the changed files, the new
+local-only test fixture (synthetic emails/passwords, never committed
+anywhere real), or this entry.

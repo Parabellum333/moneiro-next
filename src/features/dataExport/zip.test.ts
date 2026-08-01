@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildZip, crc32 } from './zip'
+import { buildZip, crc32, ZipBudgetExceededError } from './zip'
 
 /**
  * A minimal, independent ZIP reader used only by these tests — it walks
@@ -88,5 +88,63 @@ describe('buildZip', () => {
     const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
     expect(view.getUint32(0, true)).toBe(0x06054b50)
     expect(zip.length).toBe(22)
+  })
+
+  it('with no maxBytes given, never throws regardless of size (backward-compatible default)', () => {
+    expect(() => buildZip([{ name: 'a.txt', content: 'x'.repeat(10_000) }])).not.toThrow()
+  })
+
+  it('stays within a generous maxBytes without throwing', () => {
+    expect(() => buildZip([{ name: 'a.txt', content: 'small' }], new Date(), 1_000_000)).not.toThrow()
+  })
+})
+
+describe('buildZip — incremental budget enforcement (Etapa 7C.1b)', () => {
+  it('throws ZipBudgetExceededError once the running size crosses maxBytes', () => {
+    const entries = [
+      { name: 'a.txt', content: 'x'.repeat(100) },
+      { name: 'b.txt', content: 'x'.repeat(100) },
+      { name: 'c.txt', content: 'x'.repeat(100) },
+    ]
+    expect(() => buildZip(entries, new Date(), 150)).toThrow(ZipBudgetExceededError)
+  })
+
+  it('stops BEFORE processing further entries once the budget trips — never allocates the full archive', () => {
+    // A single first entry already over budget: if the incremental check
+    // works, this throws immediately without ever needing the second
+    // entry's (deliberately absurd) size to be realized.
+    const hugeSecondEntrySize = 2 ** 31 // would OOM if ever actually allocated
+    let secondEntryContentAccessed = false
+    const entries = [
+      { name: 'a.txt', content: 'x'.repeat(1000) },
+      {
+        name: 'b.txt',
+        get content() {
+          secondEntryContentAccessed = true
+          return 'x'.repeat(hugeSecondEntrySize)
+        },
+      },
+    ]
+    expect(() => buildZip(entries as { name: string; content: string }[], new Date(), 500)).toThrow(ZipBudgetExceededError)
+    expect(secondEntryContentAccessed).toBe(false)
+  })
+
+  it('the error carries the exact maxBytes value that was exceeded', () => {
+    try {
+      buildZip([{ name: 'a.txt', content: 'x'.repeat(1000) }], new Date(), 10)
+      expect.unreachable('buildZip should have thrown')
+    } catch (e) {
+      expect(e).toBeInstanceOf(ZipBudgetExceededError)
+      expect((e as ZipBudgetExceededError).maxBytes).toBe(10)
+    }
+  })
+
+  it('an archive exactly at the budget does not throw', () => {
+    // 'a.txt' local record: 30 (header) + 5 (name) + 4 (content) = 39 bytes exactly.
+    expect(() => buildZip([{ name: 'a.txt', content: 'abcd' }], new Date(), 39)).not.toThrow()
+  })
+
+  it('one byte over the budget does throw', () => {
+    expect(() => buildZip([{ name: 'a.txt', content: 'abcd' }], new Date(), 38)).toThrow(ZipBudgetExceededError)
   })
 })

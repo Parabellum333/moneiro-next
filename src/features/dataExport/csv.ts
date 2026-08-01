@@ -29,16 +29,29 @@ export function csvCell(raw: unknown): string {
   return `"${value.replace(/"/g, '""')}"`
 }
 
+/** The header line alone (`\r\n`-terminated), in exactly the column order given. */
+export function csvHeaderRow(columns: readonly string[]): string {
+  return columns.map(csvCell).join(',') + '\r\n'
+}
+
 /**
- * Builds one CSV file's full text (header row + one row per record), using
- * `\r\n` line endings (the CSV spec's own convention) and exactly the
- * column order given — never `Object.keys()` order, so a column present in
- * one row but absent in another can never silently shift the header.
+ * The data rows alone (no header), one `\r\n`-terminated line per record,
+ * in exactly the column order given — never `Object.keys()` order, so a
+ * column present in one row but absent in another can never silently shift
+ * the row. Split out from `csvHeaderRow` (Etapa 7C.1b) specifically so a
+ * caller paginating a table can append one page's worth of rows at a time
+ * without ever holding a full table's raw row objects and its full CSV
+ * text in memory simultaneously — see `exportHandler.ts`'s per-page loop.
  */
-export function rowsToCsv(columns: readonly string[], rows: readonly Record<string, unknown>[]): string {
-  const lines = [columns.map(csvCell).join(',')]
+export function csvDataRows(columns: readonly string[], rows: readonly Record<string, unknown>[]): string {
+  let out = ''
   for (const row of rows) {
-    lines.push(columns.map((c) => csvCell(row[c])).join(','))
+    out += columns.map((c) => csvCell(row[c])).join(',') + '\r\n'
   }
-  return lines.join('\r\n') + '\r\n'
+  return out
+}
+
+/** Builds one CSV file's full text (header + every row) in a single call — the simple, non-paginated case (tests, small fixed lists). */
+export function rowsToCsv(columns: readonly string[], rows: readonly Record<string, unknown>[]): string {
+  return csvHeaderRow(columns) + csvDataRows(columns, rows)
 }

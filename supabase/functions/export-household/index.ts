@@ -28,9 +28,15 @@
 // client), the owner lookup, AND every exported-table read. This is a
 // strictly smaller privilege footprint than 7C.1 shipped with, not just a
 // stylistic change.
+// Etapa 7C.1b — every table read is now TRUE keyset pagination (never one
+// unbounded select()). Supabase's hosted Edge Function runtime caps a
+// request at 256 MB memory / 2s CPU — a single 20,000+-row/43-column query
+// (7C.1a's own worst case) risked that budget on ONE PostgREST round trip,
+// before this function's own work even began. See `fetchPageViaUserClient`
+// below and `exportHandler.ts`'s own per-page loop.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { handleExportHousehold } from '../../../src/features/dataExport/exportHandler.ts'
-import type { ExportHandlerDeps, OwnerHousehold } from '../../../src/features/dataExport/exportHandler.ts'
+import type { ExportHandlerDeps, OwnerHousehold, PageCursor } from '../../../src/features/dataExport/exportHandler.ts'
 import { buildSelect, EXPORT_TABLES } from '../../../src/features/dataExport/tables.ts'
 import type { ExportTableSpec } from '../../../src/features/dataExport/tables.ts'
 
@@ -56,27 +62,51 @@ function corsHeaders(originHeader: string | null): Record<string, string> {
   }
 }
 
-async function fetchTableViaUserClient(
+// Etapa 7C.1b — one page, via real keyset pagination: WHERE (created_at,
+// id) > (cursor.createdAt, cursor.id), expressed as PostgREST's documented
+// or=(a.gt.X,and(a.eq.X,b.gt.Y)) idiom, never a skip/OFFSET-based scheme
+// (which re-reads every already-returned row on each page and can skip or
+// duplicate rows under concurrent writes — keyset pagination on a strictly
+// ordered, unique key does neither). cursor.createdAt/cursor.id are never
+// client-supplied — they come only from a row THIS function itself already
+// read on a prior page (see exportHandler.ts), so no extra escaping beyond
+// String() is needed (a Postgres timestamptz/uuid value can't itself
+// contain a comma/paren that would corrupt the filter string).
+async function fetchPageViaUserClient(
   userClient: ReturnType<typeof createClient>,
   spec: ExportTableSpec,
   ctx: { userId: string; householdId: string },
-  limit: number,
+  cursor: PageCursor | null,
+  pageSize: number,
 ): Promise<Record<string, unknown>[]> {
   const select = buildSelect(spec)
-  let query = userClient.from(spec.table).select(select).limit(limit)
+  let query = userClient.from(spec.table).select(select)
   if (spec.scope === 'household') query = query.eq('household_id', ctx.householdId)
   else if (spec.scope === 'self') query = query.eq('id', ctx.userId)
   // spec.scope === 'rls-only' (transaction_splits, no household_id column):
   // no filter applied here — the table's own RLS policy (scoped via a join
   // through transactions.household_id) is what restricts it.
-  // Etapa 7C.1a — a deterministic, stable row order: `created_at` (present
-  // on every one of these 27 tables) as the primary, meaningful key, `id`
-  // (each table's own PK) as a tiebreaker so two rows sharing a timestamp
-  // never leave the order ambiguous between runs. Ordering by a column not
-  // present in `select` is a normal, supported PostgREST query — the
-  // `profiles` table (scope 'self') never selects `id` but is still safe
-  // to order by it (it returns at most one row regardless).
-  query = query.order('created_at', { ascending: true }).order('id', { ascending: true })
+
+  if (cursor && cursor.id !== undefined) {
+    query = query.or(`created_at.gt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`)
+  } else if (cursor) {
+    // Defensive fallback only — in practice unreachable, since a cursor
+    // with `id === undefined` can only arise from `profiles` (scope
+    // 'self'), which returns at most one row and therefore never survives
+    // to request a second page (see exportHandler.ts's loop: a page
+    // shorter than pageSize always ends pagination immediately).
+    query = query.gt('created_at', cursor.createdAt)
+  }
+
+  // A deterministic, stable row order: `created_at` (present on every one
+  // of these 27 tables) as the primary, meaningful key, `id` (each table's
+  // own PK) as a tiebreaker so two rows sharing a timestamp never leave
+  // the order ambiguous between pages or between two separate exports.
+  // Ordering by a column not present in `select` is a normal, supported
+  // PostgREST query — `profiles` never selects `id` but is still safe to
+  // order by it.
+  query = query.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(pageSize)
+
   const { data, error } = await query
   if (error) throw error
   return (data ?? []) as Record<string, unknown>[]
@@ -136,7 +166,7 @@ Deno.serve(async (req: Request) => {
         if (!household) return null
         return { id: household.id as string, name: household.name as string }
       },
-      fetchTable: (spec, ctx, limit) => fetchTableViaUserClient(userClient, spec, ctx, limit),
+      fetchPage: (spec, ctx, cursor, pageSize) => fetchPageViaUserClient(userClient, spec, ctx, cursor, pageSize),
       nowMs: () => Date.now(),
       appVersion: Deno.env.get('MONEIRO_APP_VERSION') || '0.1.0',
     }

@@ -58,12 +58,36 @@ describe('export-household Edge Function — no service_role client (Etapa 7C.1a
   })
 })
 
-describe('export-household Edge Function — deterministic row order (Etapa 7C.1a)', () => {
+describe('export-household Edge Function — deterministic row order (Etapa 7C.1a/7C.1b)', () => {
   it('every table fetch orders by created_at then id', () => {
     const call = source.match(/query\s*=\s*query\.order\([^)]*\)\.order\([^)]*\)/)
     expect(call, 'chained .order().order() call not found').not.toBeNull()
     expect(call![0]).toMatch(/order\(\s*['"]created_at['"]/)
     expect(call![0]).toMatch(/order\(\s*['"]id['"]/)
+  })
+})
+
+describe('export-household Edge Function — real keyset pagination, never OFFSET (Etapa 7C.1b)', () => {
+  it('uses a real keyset (.or() created_at/id compound) filter, never .range()/OFFSET pagination', () => {
+    expect(codeOnly).toMatch(/\.or\(\s*`created_at\.gt\.\$\{cursor\.createdAt\}/)
+    expect(codeOnly).not.toMatch(/\.range\s*\(/)
+    expect(codeOnly).not.toMatch(/\boffset\b/i)
+  })
+
+  it('fetchPageViaUserClient takes and applies a pageSize-bounded .limit(), never one unbounded/very-large limit', () => {
+    expect(codeOnly).toMatch(/\.limit\(\s*pageSize\s*\)/)
+    // The 7C.1a-era single large fetch is gone — no `MAX_ROWS_PER_TABLE + 1`-shaped limit remains.
+    expect(codeOnly).not.toMatch(/MAX_ROWS_PER_TABLE\s*\+\s*1/)
+  })
+
+  it('the fetch function is named for what it now does (one page, not one unbounded table read)', () => {
+    expect(codeOnly).toMatch(/function\s+fetchPageViaUserClient\b/)
+    expect(codeOnly).not.toMatch(/function\s+fetchTableViaUserClient\b/)
+  })
+
+  it('wires deps.fetchPage, not the retired deps.fetchTable', () => {
+    expect(codeOnly).toMatch(/fetchPage\s*:/)
+    expect(codeOnly).not.toMatch(/fetchTable\s*:/)
   })
 })
 
@@ -76,8 +100,8 @@ describe('export-household Edge Function — imports and calls the shared handle
     expect(source).toMatch(/\bhandleExportHousehold\(/)
   })
 
-  it('does not re-implement the volume-limit constants or checks locally', () => {
-    for (const name of ['MAX_ROWS_PER_TABLE', 'MAX_TOTAL_ROWS', 'MAX_UNCOMPRESSED_BYTES', 'MAX_ZIP_BYTES']) {
+  it('does not re-implement the volume-limit or pagination constants locally', () => {
+    for (const name of ['MAX_ROWS_PER_TABLE', 'MAX_TOTAL_ROWS', 'MAX_UNCOMPRESSED_BYTES', 'MAX_ZIP_BYTES', 'PAGE_SIZE', 'MAX_PAGES_PER_TABLE']) {
       expect(source, `found a local re-declaration of "${name}"`).not.toMatch(new RegExp(`\\bconst\\s+${name}\\b`))
     }
   })

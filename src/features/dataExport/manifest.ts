@@ -25,6 +25,8 @@ export interface ManifestLimits {
   maxTotalRows: number
   maxUncompressedBytes: number
   maxZipBytes: number
+  /** Etapa 7C.1b — rows fetched per paginated request; informational, not itself a hard cap. */
+  pageSize: number
 }
 
 export interface ExportManifest {
@@ -33,6 +35,13 @@ export interface ExportManifest {
   householdName: string
   appVersion: string
   limits: ManifestLimits
+  /**
+   * Etapa 7C.1b — the precise consistency guarantee this export offers,
+   * spelled out so it's never assumed to be more than it is. See
+   * `exportHandler.ts`'s own call site for the exact wording and
+   * reasoning, and docs/data-lifecycle.md for the full discussion.
+   */
+  consistencyNote: string
   tables: ManifestTableEntry[]
 }
 
@@ -41,6 +50,7 @@ export function buildManifest(params: {
   householdName: string
   appVersion: string
   limits: ManifestLimits
+  consistencyNote: string
   tables: ManifestTableEntry[]
 }): ExportManifest {
   return {
@@ -49,6 +59,7 @@ export function buildManifest(params: {
     householdName: params.householdName,
     appVersion: params.appVersion,
     limits: params.limits,
+    consistencyNote: params.consistencyNote,
     tables: params.tables,
   }
 }

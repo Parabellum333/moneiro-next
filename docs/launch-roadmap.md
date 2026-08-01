@@ -471,6 +471,27 @@ Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.1 entry and
 457 pgTAP assertions and the full repo suite (154 files / 1480 tests)
 re-confirmed green.
 
+**Etapa 7C.1b — hosted-runtime pagination and budget re-sizing —
+EXECUTED.** 7C.1a's limits (200,000 rows / 200 MiB) were never checked
+against the actual hosted Edge Function ceiling — **256 MB memory, 2s CPU
+per request** — and pagination didn't exist yet (a single `select()` per
+table). Closed both: real keyset pagination (`created_at, id` cursor, 500
+rows/page, never OFFSET) on every table, with per-table and cumulative
+row/byte budgets checked after every page instead of only at the end; the
+ZIP writer now enforces its byte budget incrementally, mid-assembly, not
+only after the full archive is built. New budgets sized against the real
+256 MB/2s ceiling: 25,000 rows/table and cumulative, 24 MiB uncompressed,
+32 MiB final archive. Proven against a real 1,501-row/3-page dataset via a
+new real (non-mocked) Edge-HTTP-local suite
+(`security-tests-data/exportHouseholdEdgeLocal.test.ts`,
+`npm run test:security:export-edge-local`) plus a manual independent-ZIP-reader
+check — not just unit tests against mocked pagination. Authorization
+unchanged (still exactly one anon-keyed, caller-JWT-forwarded client, zero
+`service_role`). Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.1b
+entry and `docs/security.md` § 5S.10c. One commit,
+`fix(data): align export with hosted runtime limits`. Zero remote/deploy;
+zero Lemon Squeezy.
+
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives
 - **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
   a `household_members` DELETE path (doesn't exist today) and a narrowly

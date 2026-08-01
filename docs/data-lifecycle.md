@@ -1,8 +1,10 @@
 # Moneiro — data export & account/household deletion architecture
 
 Etapa 7C.0 — **documentation and architecture only**, superseded for
-**export** by Etapa 7C.1 (§ 7's Etapa 7C.1 entry — real implementation,
-executed). **Deletion (contracts A/B/C, § 4) remains architecture-only** —
+**export** by Etapa 7C.1 (real implementation), Etapa 7C.1a (pre-deploy
+hardening), and Etapa 7C.1b (hosted-runtime pagination and budget
+re-sizing) — see § 7 for each. **Deletion (contracts A/B/C, § 4) remains
+architecture-only** —
 no migration, RPC, Edge Function, or UI exists for it yet. Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
@@ -566,6 +568,138 @@ review time, before a live pgTAP run is even needed.
   remote deploy, no Supabase remote/Lemon Squeezy contact at any point —
   RLS isolation was verified against a **local** Postgres instance only
   (Docker), stopped again immediately after.
+- **Dependențe externe**: none.
+
+### Etapa 7C.1b — Hosted-runtime pagination and budget re-sizing — **EXECUTED**
+- **Scop**: 7C.1/7C.1a's limits (200,000 rows / 200 MiB) were sized without
+  regard to the actual hosted Supabase Edge Function ceiling — **256 MB
+  memory, 2 seconds CPU per request**. A single `select()` per table (no
+  pagination) plus a 200 MiB budget checked only after full assembly could
+  both exceed hosted memory and never actually return the documented 413
+  before the runtime itself killed the request. This etapa closes that gap:
+  real keyset pagination on every table, and budgets sized to plausibly fit
+  the hosted ceiling rather than an arbitrary round number.
+- **Rezultat real** (no migrations; no `service_role` re-introduced — the
+  single `userClient` from 7C.1a is unchanged and re-verified):
+  - **Real keyset pagination**, not OFFSET, on every table:
+    `export-household/index.ts`'s `fetchPageViaUserClient` orders by
+    `created_at, id` and advances via a compound `.or('created_at.gt.X,
+    and(created_at.eq.X,id.gt.Y)')` filter — OFFSET was deliberately
+    avoided because it re-scans skipped rows (CPU cost grows with page
+    number) and can skip or duplicate rows under concurrent writes; a
+    keyset cursor cannot. `PAGE_SIZE = 500` rows/page,
+    `MAX_PAGES_PER_TABLE` derived from `MAX_ROWS_PER_TABLE / PAGE_SIZE`
+    (a safety net, not the primary limit — the row/byte budgets below
+    trip first in every realistic case).
+  - **Budgets re-sized for the hosted ceiling** (`exportHandler.ts`, each
+    constant carries its own numeric-justification comment):
+    `MAX_ROWS_PER_TABLE = MAX_TOTAL_ROWS = 25,000`,
+    `MAX_UNCOMPRESSED_BYTES = 24 MiB`, `MAX_ZIP_BYTES = 32 MiB` — replacing
+    7C.1a's 200,000-row / 200 MiB figures, which had no relationship to the
+    256 MB hosted memory limit. Row/byte totals are checked **immediately
+    after each page**, not after the full export — an oversized table is
+    caught and fails closed (413) before the remaining tables are ever
+    touched, and before a second in-memory copy of an oversized dataset
+    could be built.
+  - **Incremental ZIP-budget enforcement inside the writer itself**:
+    `zip.ts`'s `buildZip()` now takes an optional `maxBytes` and throws
+    `ZipBudgetExceededError` the moment the running local-file-header +
+    content offset crosses it, mid-loop — **before** the final `concat()`
+    calls that would otherwise allocate one large merged buffer for an
+    archive already known to be oversized. The 32 MiB `MAX_ZIP_BYTES`
+    check therefore happens both incrementally (in the writer) and once
+    more, exactly, after assembly (belt-and-suspenders, not redundant:
+    the incremental check bounds peak memory, the final check catches any
+    boundary case the incremental one couldn't see, e.g. STORED-format
+    per-entry overhead accumulating across many small tables).
+  - **Memory hygiene**: each table's page is read, converted to CSV rows,
+    appended to that table's running CSV string, and then the page
+    reference is dropped (no accumulation of all pages of all tables in
+    memory at once) — the only large live objects at any moment are the
+    per-table CSV-so-far string and the growing list of finished ZIP
+    entries, both already bounded by the budgets above.
+  - **ZIP compression**: STORED (uncompressed) entries, unchanged from
+    7C.1 — this was already the CPU-conservative choice (no DEFLATE cost)
+    and remains correct under the 2-second CPU budget; re-confirmed as
+    still the right call rather than revisited.
+  - **Fail-closed, no partial archive**: any page fetch error fails the
+    whole export (never a partial CSV for that table); any budget breach
+    (per-table rows, total rows, uncompressed bytes, ZIP bytes, or
+    too-many-pages) returns HTTP 413 with `{ reason: 'export_too_large',
+    limit, table? }` and no archive body at all — never a ZIP that looks
+    complete but silently stops mid-table.
+  - **`consistencyNote` added to the manifest**: since each table (and
+    each page within a table) is read as an independent request rather
+    than inside one global snapshot, the manifest now says so explicitly
+    — *"Not a single transactional snapshot. Each table is read
+    independently, possibly across multiple pages, while the export runs.
+    Rows changed during generation may reflect their state before or
+    after the change depending on timing."* No stronger guarantee (e.g.
+    "point-in-time consistent") is claimed, because none is provided.
+  - **Authorization unchanged and re-verified**: still exactly one
+    `userClient` (anon key + caller's forwarded JWT), zero
+    `service_role`/`SUPABASE_SERVICE_ROLE_KEY` references anywhere in the
+    function, `verify_jwt=true` (default), RLS applies on every page of
+    every table (not just the first) — proven by the new real
+    Edge-HTTP-local suite below, not assumed from the first page alone.
+- **Teste**:
+  - `zip.test.ts`: 6 new tests for incremental budget enforcement —
+    throws at the correct byte offset, stops before touching later
+    entries (proven via a lazy getter that must never be invoked for a
+    later entry once the budget trips), exact-boundary math (doesn't
+    throw at the exact byte count, throws one byte below it).
+  - `exportHandler.test.ts`: rewritten around the new `fetchPage`-based
+    dependency shape; a `paginatedFetchPage` test double faithfully
+    replicates real PostgREST keyset semantics. New coverage: a
+    1,501-row/3-page scenario, an exact page-size multiple, single-page
+    tables, cursor-advancement correctness, a second-page fetch error
+    propagating as a whole-export failure, and the `too_many_pages`
+    safety net.
+  - `exportEdgeFunctionParity.test.ts`: extended with a keyset-vs-OFFSET
+    structural check (source text never contains an OFFSET-based paging
+    idiom) and confirms the new pagination constants aren't
+    re-implemented divergently between the pure handler and the Deno
+    entrypoint.
+  - **Real, non-mocked proof** (`security-tests-data/exportHouseholdEdgeLocal.test.ts`,
+    new — mirrors the established `checkoutPortalEdgeLocal.test.ts`
+    pattern, run via `npm run test:security:export-edge-local` against a
+    real local `supabase functions serve`, never Supabase remote): seeds
+    one household with **1,501** real `transactions` rows (three full
+    pages) and a second, isolated household with 2 differently-named
+    rows; calls the real deployed function over real HTTP. Confirms (a)
+    every one of the 1,501 rows round-trips exactly once, correctly
+    ordered, with a manifest row count matching exactly — proving no
+    duplicate/missing rows across real page boundaries; (b) the second
+    household's export contains only its own 2 rows, never household A's
+    — real cross-request RLS isolation, not inferred from a single page;
+    (c) a missing token gets a real 401; (d) a real CORS preflight
+    response. All 4 tests passed against the real local stack.
+  - **Manual independent-reader confirmation**: beyond the automated
+    suite, a real export was also fetched once more via a throwaway
+    script and the resulting archive opened with Windows'
+    `System.IO.Compression.ZipFile` (.NET, unrelated to this codebase) —
+    `manifest.json` parsed correctly and reported the new limits
+    (25,000/25,000 rows, 24 MiB/32 MiB, `pageSize: 500`) and the
+    `consistencyNote` text above; `transactions.csv` contained exactly
+    the expected seeded row. Fixture user deleted immediately afterward
+    via `admin.auth.admin.deleteUser`.
+- **Criterii de acceptare**: met — pagination is real (proven against a
+  real multi-page dataset, not asserted from code shape alone); budgets
+  are sized against the actual 256 MB/2s hosted ceiling instead of an
+  arbitrary round number; the ZIP-bytes budget is enforced before, not
+  only after, full-archive allocation; no code path can return a
+  truncated-but-200 archive.
+- **Riscuri**: the exact hosted ceiling numbers (256 MB / 2s) were supplied
+  as a given, not independently re-measured against a live hosted
+  deployment (which this etapa's restrictions correctly forbid touching);
+  the chosen budgets are a conservative estimate, not a proven exact
+  maximum — if hosted behavior later proves them too conservative or not
+  conservative enough, they are a single, well-commented set of constants
+  to revisit, not a structural change.
+- **Rezultat**: one commit, `fix(data): align export with hosted runtime
+  limits`; zero Supabase remote contact, zero deploy, zero Lemon Squeezy
+  contact — all real-HTTP proof ran against local Docker only, stopped
+  again immediately after.
 - **Dependențe externe**: none.
 
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives
