@@ -4,6 +4,24 @@ import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { RouteErrorBoundary } from '@/components/routing/RouteErrorBoundary'
+import { showPlaceholderPages } from '@/lib/env'
+
+/**
+ * Etapa 7B.1 — Reports and AI are still `PagePlaceholder` stubs. Direct
+ * navigation to their route must not render that placeholder in a real
+ * production build (only their nav entries were hidden, but a route left
+ * reachable would still show a "feature" that isn't real). Exported and
+ * pure so the branch is directly unit-testable without env mocking; no
+ * flash, since this is a synchronous element choice, not a post-render
+ * effect, and no loop, since the target ('/app/today') never redirects
+ * further.
+ */
+export function placeholderRouteElement(
+  real: ReactElement,
+  isPlaceholderVisible: boolean,
+): ReactElement {
+  return isPlaceholderVisible ? real : <Navigate to="/app/today" replace />
+}
 
 // Etapa 5A.1b — auth + onboarding routes lack AppShell's Suspense boundary, so
 // wrap them: a lazy i18n namespace (auth/onboarding) suspends until it loads,
@@ -104,8 +122,8 @@ const appChildren: RouteObject[] = [
   { path: 'plans/debt/:accountId', element: <DebtContractPage /> },
   { path: 'plans/goals/:goalId', element: <GoalDetailPage /> },
   { path: 'documents', element: <DocumentsPage /> },
-  { path: 'reports', element: <ReportsPage /> },
-  { path: 'ai', element: <AiPage /> },
+  { path: 'reports', element: placeholderRouteElement(<ReportsPage />, showPlaceholderPages) },
+  { path: 'ai', element: placeholderRouteElement(<AiPage />, showPlaceholderPages) },
   { path: 'settings', element: <SettingsPage /> },
   { path: 'help', element: <HelpPage /> },
 ]

@@ -248,7 +248,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | 2 | No error-monitoring SDK | § 4.H |
 | 3 | No support/contact channel anywhere | § 4.K |
 | 4 | No analytics | § 4.K |
-| 5 | `/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations | § 2, § 3 |
+| 5 | ~~`/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations~~ **RESOLVED in Etapa 7B.1** — hidden from nav and redirected in production; still reachable in dev/test | § 2, § 3; see § 7 "Etapa 7B.1" |
 | 6 | External retests still pending (Portal, Refund) — already tracked, not new | billing-architecture.md "External retest checklist" |
 | 7 | `fx-rates` Edge Function CORS handling unconfirmed | § 4.G |
 
@@ -270,11 +270,17 @@ or any beta/waitlist/invite-only gating in the auth flow.
 These are choices only the product owner can make; this audit intentionally
 stops short of deciding them.
 
-1. **Documents/Receipts**: ship with `VITE_RECEIPT_SCAN_ENABLED=true` at
+1. ~~**Documents/Receipts**: ship with `VITE_RECEIPT_SCAN_ENABLED=true` at
    launch, or keep it off and hide the nav item instead of showing a
-   placeholder?
-2. **Reports and AI**: hide from primary navigation until real, or keep
-   visible as an honest "being built" state for early users?
+   placeholder?~~ **RESOLVED in Etapa 7B.1**: the nav item is now hidden
+   whenever the flag is off — consistent with keeping it off by default at
+   launch. Turning the flag on for a future launch needs no further nav
+   change (the item reappears automatically).
+2. ~~**Reports and AI**: hide from primary navigation until real, or keep
+   visible as an honest "being built" state for early users?~~ **RESOLVED
+   in Etapa 7B.1**: hidden from navigation and their direct routes redirect
+   to Today in any production build; still reachable in development for
+   continued implementation.
 3. **Data export**: actually build it, or correct
    `billing-architecture.md` line 126 to stop claiming it exists?
 4. **Account/household deletion**: build a real in-app flow before any
@@ -336,6 +342,61 @@ count — grouped by what evidence in § 4–5 actually supports.
   request trace; a real-browser check remains prudent before Etapa 12.
 - **Remote/cost gates**: none — fully local, zero deploy, confirmed.
 - **Rezultat**: one commit, `feat(security): add production CSP and response headers`.
+
+### Etapa 7B.1 — Closeout: camera policy and placeholder-page visibility — **EXECUTED**
+- **Scop**: close the two items 7B left open: (a) confirm `Permissions-Policy: camera=()`
+  doesn't break the real receipt-capture implementation, and (b) execute
+  the Documents/Reports/AI navigation-visibility decision that 7B's file
+  scope had excluded.
+- **Camera audit result — policy kept unchanged**: an exhaustive source
+  search found zero use of `navigator.mediaDevices`/`getUserMedia`/the
+  camera Permissions API anywhere in `src/`. Receipt capture
+  (`ReceiptCaptureModal.tsx`) uses only `<input type="file"
+  capture="environment">` — the native OS camera/file chooser, which is not
+  gated by Permissions-Policy's `camera` directive at all (that directive
+  governs in-page `getUserMedia`/`ImageCapture` stream access, not the
+  `capture` attribute). `camera=()` is therefore already the correct,
+  most-restrictive value — `public/_headers` was **not modified**. A new
+  guard test (`src/test/securityHeaders.test.ts`) fails the moment a real
+  MediaDevices call is introduced, forcing this decision to be revisited
+  rather than silently going stale.
+- **Placeholder visibility — executed**: Reports and AI (`PagePlaceholder`
+  stubs) are now hidden from every navigation surface (desktop sidebar,
+  mobile bottom bar, mobile header menu sheet) and their `/app/reports` /
+  `/app/ai` routes redirect to `/app/today` whenever `showPlaceholderPages`
+  is false (`!import.meta.env.PROD` — true for the dev server and Vitest,
+  false for any real `vite build`). Documents now follows the identical
+  pattern for consistency: its nav entry is hidden whenever
+  `receiptScanEnabled` is off (its existing page-level flag gate was
+  already correct and untouched). Verified directly in the real production
+  bundle (`dist/assets/index-*.js`): the route element function for both
+  paths minifies to an unconditional `Navigate({to:"/app/today",
+  replace:true})` — the placeholder branch was fully eliminated by the
+  build, not just theoretically unreachable. Components/routes were not
+  deleted (`ReportsPage`/`AiPage` chunks still exist in `dist/assets/`);
+  dev-only harnesses (`/dev/reports`, `/dev/ai`, etc.) are untouched and
+  remain reachable in development. Plans and Settings (including the
+  billing "Plan" section) were not touched.
+- **Out-of-scope**: implementing Reports, AI, or Documents themselves —
+  still not done, still tracked as open work with no assigned etapa (AI/
+  Reports) or as Documents' existing flag-gated state.
+- **Dependențe**: none — both closeout items were self-contained.
+- **Criterii de acceptare**: met — camera policy validated and linked to
+  the real implementation by a test; placeholder pages unreachable via nav
+  or direct URL in a production build, reachable in dev/test; no regression
+  in any other route.
+- **Teste obligatorii**: `npm run build`, `npm run test`, plus new tests in
+  `src/app/navigation.test.ts`, `src/app/routes.test.tsx`, and
+  `src/test/securityHeaders.test.ts` (camera-policy guard). No manual
+  browser smoke test was performed — verification instead used direct
+  inspection of the real production `dist/` bundle (see security.md), which
+  requires no Supabase contact and no dev server; a real-browser check
+  remains prudent before Etapa 12, unchanged from 7B's own note.
+- **Remote/cost gates**: none — fully local, zero deploy, zero Supabase
+  contact (confirmed by using build-artifact inspection instead of a live
+  app load, specifically to avoid the session-bootstrap network call a real
+  browser load would trigger).
+- **Rezultat**: one commit, `fix(launch): hide placeholders and validate camera policy`.
 
 ### Etapa 7C — Account lifecycle & data rights
 - **Scop**: implement account/household deletion (§ 5 P0-2) and, per the
@@ -440,15 +501,13 @@ count — grouped by what evidence in § 4–5 actually supports.
 
 ## 8. Next immediately-implementable gate
 
-**Etapa 7B is executed** (headers/CSP + documentation truthfulness — see
-§ 7's updated entry and status note; the nav-visibility decision it
-originally also scoped was deferred, not done).
+**Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
+truthfulness, camera-policy validation, and placeholder-page visibility —
+see § 7's updated entries). Etapa 7B is now fully closed; nothing from its
+original scope remains open.
 
 **Etapa 7C — Account lifecycle & data rights** is next. It is fully
 internal, zero Supabase remote access (local-only first, per its own
 scope), zero Lemon Squeezy contact, and zero cost — the only dependency is
 Decision log items 3–4 (§ 6), which are product decisions, not technical
-blockers, and can be made and executed within the same etapa. The
-Documents/Reports/AI navigation-visibility decision (§ 6.1–2), deferred out
-of 7B, has no hard dependency on 7C and can be picked up independently
-whenever convenient — it does not need its own numbered etapa.
+blockers, and can be made and executed within the same etapa.

@@ -2097,3 +2097,107 @@ No secret value, project ref, Lemon Squeezy id, signed URL, QA account
 detail, or local-environment value appears anywhere in `public/_headers`,
 `src/test/securityHeaders.test.ts`, or this entry — every origin listed
 above is a public, static vendor domain.
+
+## 5S.9b — Camera-policy validation and production placeholder-page closeout — CLOSED
+
+**Status: closes out the two items 5S.9a's own originating roadmap entry
+left open. Both are now resolved; no follow-up remote/deploy action is
+required for either.**
+
+### Camera-policy audit
+
+`Permissions-Policy: camera=()` (set in 5S.9a) denies the in-page camera
+Permissions-Policy-controlled feature — the API surface that
+`navigator.mediaDevices`/`getUserMedia`/`ImageCapture` and the camera
+Permissions-API query use. An exhaustive source search (every `.ts`/`.tsx`
+file under `src/`) found **zero** use of any of those anywhere in the
+codebase. The receipt-capture flow
+(`src/features/receipts/components/ReceiptCaptureModal.tsx`) uses only
+`<input type="file" capture="environment">` — the browser's own native
+camera/file chooser. That HTML `capture` attribute hands the entire
+interaction to the OS/browser chrome outside the page's JavaScript context
+and is **not** one of the features Permissions-Policy's `camera` directive
+governs (that directive is specifically about in-page `MediaStream` access).
+`camera=()` was therefore confirmed as already the correct, most-restrictive
+value — **`public/_headers` was not modified**.
+
+A new guard test (`src/test/securityHeaders.test.ts`, "camera policy —
+linked to the real implementation") walks `src/` for
+`navigator.mediaDevices`, `getUserMedia(`, and a camera Permissions-API
+query, and fails the build the moment any of them is introduced — so this
+conclusion can never go silently stale the way a one-time audit note could.
+A companion test pins the current implementation's use of the `capture`
+attribute directly in `ReceiptCaptureModal.tsx`, so the audit is tied to
+the real file, not just asserted in prose.
+
+### Production placeholder-page visibility
+
+Reports and AI (`ReportsPage`/`AiPage`, both still literal `PagePlaceholder`
+stubs — see `docs/billing-architecture.md`'s Free/Pro matrix) were, before
+this entry, reachable from every navigation surface and by direct URL in
+every build, including a real production build, with no indication the
+feature wasn't real. Documents had the same exposure whenever
+`VITE_RECEIPT_SCAN_ENABLED` was off (its default).
+
+**Fix**: a single build-time flag, `showPlaceholderPages` (`src/lib/env.ts`,
+`= !isProduction`, so `true` for the Vite dev server and for Vitest —
+`PROD` is `false` in both — and `false` for any real `vite build`) now
+gates:
+
+- **Navigation** (`src/app/navigation.ts`): `filterNavItemsForBuild`, a
+  pure, directly-unit-tested function, removes the `reports`/`ai` nav
+  entries whenever `showPlaceholderPages` is false, and the `documents`
+  entry whenever `receiptScanEnabled` is false — consumed identically by
+  the desktop sidebar, the mobile bottom bar, and the mobile header menu
+  sheet, none of which needed any change themselves.
+- **Routing** (`src/app/routes.tsx`): `placeholderRouteElement`, also pure
+  and directly tested, replaces the `/app/reports`/`/app/ai` route element
+  with a synchronous `<Navigate to="/app/today" replace />` whenever
+  `showPlaceholderPages` is false — no flash (no intermediate render of the
+  placeholder before redirecting) and no loop (`/app/today` never redirects
+  further).
+
+**Verified in the actual production artifact, not just in theory**: a real
+`npm run build` was run and the resulting `dist/assets/index-*.js` was
+inspected directly. The navigation filter's real logic is present verbatim
+in the minified bundle
+(`t.filter(n=>n.id==="documents"?e.receiptScanEnabled:n.id==="reports"||n.id==="ai"?e.showPlaceholderPages:!0)`),
+and the route-element helper minifies to
+`function J0(t,e){return m.jsx(ri,{to:"/app/today",replace:!0})}` — the
+minifier fully eliminated the placeholder-rendering branch at both of its
+call sites, because `showPlaceholderPages` is a statically-`false` constant
+in a real production build. This is stronger evidence than a live app load
+would have given, and required no Supabase contact at all (a real browser
+load of this app performs a session-bootstrap call on mount regardless of
+route, which would have violated this etapa's zero-remote-contact rule —
+build-artifact inspection was used specifically to avoid that).
+
+Neither `ReportsPage`/`AiPage`/`DocumentsPage` nor their routes were
+deleted — `dist/assets/` still contains their chunks — and every `/dev/*`
+harness (`ReportsPageHarness`, `AiPageHarness`, etc., gated separately on
+`import.meta.env.DEV`) is untouched and still reachable in development.
+Plans and Settings, including the billing "Plan" section inside Settings,
+were not touched by this change.
+
+### Validation
+
+`npm run lint`, `npm run typecheck`, and the full `npm test` suite
+(148 files / 1395 tests, 3 pre-existing skips, zero regressions) were run
+green after these changes, including new tests in
+`src/app/navigation.test.ts`, `src/app/routes.test.tsx`, and the camera
+addition to `src/test/securityHeaders.test.ts`. `npm run build` was run
+twice (once to establish the "before" baseline, once after) and
+`dist/_headers` was re-diffed against `public/_headers` — still identical,
+confirming this etapa made no header change.
+
+### Zero remote/deploy
+
+No Supabase remote call, no Lemon Squeezy contact, no deploy, and no DNS
+change was made or needed for either fix — both are pure build-time/client
+logic. `public/_headers` is unchanged from 5S.9a.
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, signed URL, or
+local-environment value appears anywhere in the changed files or this
+entry.

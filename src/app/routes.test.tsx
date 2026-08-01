@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { Navigate } from 'react-router-dom'
 import type { DataRouteObject } from 'react-router-dom'
-import { router } from './routes'
+import type { ReactElement } from 'react'
+import { router, placeholderRouteElement } from './routes'
 
 /**
  * Security Gate 5S.6a — a route component that throws must never fall
@@ -56,5 +58,44 @@ describe('router error coverage (5S.6a)', () => {
       uncovered,
       `route chains with no errorElement anywhere in their ancestry (a thrown error here reaches React Router's own default screen, which renders "Unexpected Application Error!" plus the raw error message):\n${uncovered.join('\n')}`,
     ).toEqual([])
+  })
+})
+
+/**
+ * Etapa 7B.1 — Reports/AI are still `PagePlaceholder` stubs; direct
+ * navigation to their route must not render that placeholder in a real
+ * production build. `placeholderRouteElement` is tested directly (both
+ * branches, no env mocking); the real exported `router` is only checked for
+ * its current build's behavior — Vitest runs with `PROD=false`, so both
+ * routes are expected to be live here (same as the dev server).
+ */
+describe('placeholder route guard (7B.1)', () => {
+  it('placeholderRouteElement returns the real element unchanged when the placeholder is visible', () => {
+    const real = <div>real page</div>
+    expect(placeholderRouteElement(real, true)).toBe(real)
+  })
+
+  it('placeholderRouteElement returns a replace-redirect to /app/today when the placeholder is hidden', () => {
+    const el = placeholderRouteElement(<div>real page</div>, false)
+    expect(el.type).toBe(Navigate)
+    expect(el.props).toMatchObject({ to: '/app/today', replace: true })
+  })
+
+  it('the redirect target never loops back to itself', () => {
+    const el = placeholderRouteElement(<div>real page</div>, false)
+    expect((el.props as { to: string }).to).not.toBe('/app/reports')
+    expect((el.props as { to: string }).to).not.toBe('/app/ai')
+  })
+
+  it('the real router currently renders the real (placeholder-stub) pages for reports/ai, not a redirect — this build has PROD=false', () => {
+    const chains = collectLeafChains(router.routes)
+    const reportsChain = chains.find((c) => c[c.length - 1]?.path === 'reports')
+    const aiChain = chains.find((c) => c[c.length - 1]?.path === 'ai')
+    expect(reportsChain, 'no route chain found for path "reports"').toBeDefined()
+    expect(aiChain, 'no route chain found for path "ai"').toBeDefined()
+    const reportsLeaf = reportsChain!.at(-1)!
+    const aiLeaf = aiChain!.at(-1)!
+    expect((reportsLeaf.element as ReactElement | undefined)?.type).not.toBe(Navigate)
+    expect((aiLeaf.element as ReactElement | undefined)?.type).not.toBe(Navigate)
   })
 })

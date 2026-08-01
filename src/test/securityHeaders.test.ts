@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -147,5 +147,73 @@ describe('public/_headers — no secrets or environment-specific values', () => 
 
   it('contains no localhost/dev-only origin', () => {
     expect(headersFile).not.toMatch(/localhost|127\.0\.0\.1/)
+  })
+})
+
+/**
+ * Etapa 7B.1 — camera-policy audit. Receipt capture uses only
+ * `<input type="file" capture="environment">` (a native OS file/camera
+ * chooser), never `navigator.mediaDevices`/`getUserMedia` (the in-page
+ * Camera API that Permissions-Policy's `camera` directive actually governs
+ * — the `capture` attribute is not gated by it). `Permissions-Policy:
+ * camera=()` is therefore safe as the most restrictive value and was kept
+ * unchanged. This guard fails the moment that stops being true, so the
+ * header decision above is never silently stale.
+ */
+const FORBIDDEN_CAMERA_APIS = [
+  /\bnavigator\s*\.\s*mediaDevices\b/,
+  /\bgetUserMedia\s*\(/,
+  /\bnavigator\s*\.\s*permissions\s*\.\s*query\s*\(\s*\{\s*name:\s*['"]camera['"]/,
+]
+
+const CODE_EXT = /\.(ts|tsx|js|jsx)$/
+
+function walkSrc(dir: string, out: string[] = []): string[] {
+  let entries: string[]
+  try {
+    entries = readdirSync(dir)
+  } catch {
+    return out
+  }
+  for (const name of entries) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) {
+      out.push(...walkSrc(p, []))
+    } else if (CODE_EXT.test(name)) {
+      out.push(p)
+    }
+  }
+  return out
+}
+
+describe('camera policy — linked to the real implementation (7B.1)', () => {
+  it('Permissions-Policy denies camera by default', () => {
+    expect(headerValue('Permissions-Policy')).toMatch(/camera=\(\)/)
+  })
+
+  it('receipt capture uses only the file-input capture attribute, confirmed in source', () => {
+    const modal = readFileSync(
+      resolve(process.cwd(), 'src/features/receipts/components/ReceiptCaptureModal.tsx'),
+      'utf8',
+    )
+    expect(modal).toMatch(/type="file"/)
+    expect(modal).toMatch(/capture="environment"/)
+  })
+
+  it('no MediaDevices/getUserMedia/camera-Permissions-API call exists anywhere in src/ — if this fails, camera=() must be revisited', () => {
+    const SRC = resolve(process.cwd(), 'src')
+    const self = resolve(__filename)
+    const offenders: string[] = []
+    for (const file of walkSrc(SRC)) {
+      if (resolve(file) === self) continue
+      const source = readFileSync(file, 'utf8')
+      for (const re of FORBIDDEN_CAMERA_APIS) {
+        if (re.test(source)) offenders.push(`${file}: matched ${re}`)
+      }
+    }
+    expect(
+      offenders,
+      `A camera-stream API was introduced — Permissions-Policy: camera=() in public/_headers would silently break it. Revisit the policy (e.g. camera=(self)) before shipping:\n${offenders.join('\n')}`,
+    ).toEqual([])
   })
 })
