@@ -40,15 +40,18 @@ real financial data:**
 - A way for a user to delete their account/household and their data —
   currently does not exist anywhere in the codebase (confirmed by exhaustive
   grep, see § 3).
-- Baseline HTTP security headers (CSP at minimum) — currently entirely
-  absent (no meta tag, no edge/hosting header, no `_headers` file).
+- ~~Baseline HTTP security headers (CSP at minimum)~~ **DONE (Etapa 7B)** —
+  `public/_headers`, confirmed to reach `dist/` at build time.
 - A documented, current resolution (not silence) on the two already-flagged
   security exceptions that explicitly demand re-evaluation "before a public
   beta": `GHSA-qwww-vcr4-c8h2` (security.md line 64) and the leaked-password
-  Supabase-Pro gap (F-03, security.md line 3).
-- The billing documentation must stop asserting a capability ("export") that
-  does not exist in code — either build it or correct the claim (see § 6,
-  contradiction #1).
+  Supabase-Pro gap (F-03, security.md line 3). **Still open** — Etapa 7B
+  re-ran `npm audit` and reconfirmed the finding unchanged, but a formal
+  decision/re-evaluation is Etapa 11's job, not done here.
+- ~~The billing documentation must stop asserting a capability ("export")
+  that does not exist in code~~ **DONE (Etapa 7B)** — corrected in
+  `billing-architecture.md`; the export feature itself is still not built
+  (planned for 7C).
 
 **Can legitimately be deferred past an initial/soft launch:**
 - PWA installability (manifest/service worker/icons) — the app is a fully
@@ -232,10 +235,10 @@ or any beta/waitlist/invite-only gating in the auth flow.
 |---|---|---|
 | 1 | No Privacy Policy / Terms of Service / Refund Policy anywhere | § 3, § 4.B — zero routes, zero files |
 | 2 | No account/household deletion capability | § 4.C, § 4.A — exhaustive grep, zero matches |
-| 3 | No HTTP security headers (CSP at minimum) | § 4.G — zero matches repo-wide |
-| 4 | `GHSA-qwww-vcr4-c8h2` not yet re-evaluated for public beta (self-imposed requirement in security.md) | security.md:64,103-108 |
-| 5 | F-03 leaked-password gap not yet re-evaluated for public beta (self-imposed requirement) | security.md:3,58-62 |
-| 6 | Documentation asserts a data-export feature that does not exist in code | § 4.A |
+| 3 | ~~No HTTP security headers (CSP at minimum)~~ **RESOLVED in Etapa 7B** | `public/_headers` (Cloudflare Pages), evidence-based CSP + baseline headers; see security.md's 7B entry |
+| 4 | `GHSA-qwww-vcr4-c8h2` — **re-audited in 7B, still an open accepted risk, not resolved**: `npm audit` reconfirms `react-router-dom` 7.18.0 in the vulnerable 7.12.0-8.2.0 range; the only automated fix (`npm audit fix --force`) would install `react-router-dom@7.11.0` — a breaking downgrade, not even the documented real fix (8.3.0) — and is a dependency mutation out of 7B's scope. Formal re-evaluation/decision remains Etapa 11's job. | security.md:64,103-108; 7B npm audit rerun |
+| 5 | F-03 leaked-password gap — **unchanged, not addressed in 7B** (still gated on a Supabase Pro cost decision, Etapa 11) | security.md:3,58-62 |
+| 6 | ~~Documentation asserts a data-export feature that does not exist in code~~ **RESOLVED in Etapa 7B** — `billing-architecture.md`'s Free/Pro matrix and its "visible/editable/exportable" phrasing were both corrected; no export feature is claimed to exist anywhere now. A real export feature is still not built (planned for 7C). | § 4.A; `billing-architecture.md` 7B correction note |
 
 **P1 — needed before a public beta, not before a controlled/internal soft launch:**
 
@@ -293,20 +296,46 @@ stops short of deciding them.
 Numbering continues after this audit (Etapa 7A). Not forced to a fixed
 count — grouped by what evidence in § 4–5 actually supports.
 
-### Etapa 7B — Documentation & trust-surface reconciliation
-- **Scop**: fix the export-claim contradiction (§ 4.A); add a minimal CSP
-  meta tag/baseline security headers in `index.html`; make and record the
-  Documents/Reports/AI navigation-visibility decisions (§ 6, items 1–2).
-- **Scope**: doc edits + `index.html`/nav config changes only.
-- **Out-of-scope**: building Reports/AI features themselves; remote deploy.
-- **Dependențe**: Decision log items 1–3 answered first.
-- **Criterii de acceptare**: no doc anywhere asserts a capability the code
-  doesn't have; a CSP header is present and doesn't break the app in local
-  dev/build.
-- **Teste obligatorii**: `npm run build`, `npm run test`, manual
-  local-preview check that CSP doesn't block Supabase/Lemon Squeezy calls.
-- **Remote/cost gates**: none — fully local.
-- **Rezultat**: one commit, e.g. `docs(launch): reconcile export claim and add baseline CSP`.
+### Etapa 7B — Documentation & trust-surface reconciliation — **EXECUTED (partial, see note)**
+- **Scop (original)**: fix the export-claim contradiction (§ 4.A); add a
+  minimal CSP meta tag/baseline security headers in `index.html`; make and
+  record the Documents/Reports/AI navigation-visibility decisions (§ 6,
+  items 1–2).
+- **Mechanism correction found during execution**: a `<meta http-equiv="Content-Security-Policy">`
+  tag cannot deliver most of the headers this etapa actually requires — it
+  cannot set `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, or `Strict-Transport-Security` at all, and a
+  meta-delivered CSP silently ignores `frame-ancestors` per spec. The real
+  mechanism used is `public/_headers` (Cloudflare Pages response-headers
+  format), confirmed to copy verbatim into `dist/_headers` at build time
+  (Vite's default, unmodified `publicDir` behavior) without any deploy.
+- **Scope actually executed**: `public/_headers` (new), `src/test/securityHeaders.test.ts`
+  (new), the export-claim correction in `billing-architecture.md`, this
+  roadmap, and a new `docs/security.md` entry. **Not executed**: the
+  Documents/Reports/AI navigation-visibility decision (§ 6, items 1–2) —
+  this turn's actual scope was explicitly narrowed to headers/CSP and
+  documentation truthfulness only, with an explicit file allowlist that
+  excluded `src/app/navigation.ts` and any other feature/nav code. That
+  decision remains open and undocumented as a decision — still tracked in
+  § 6.
+- **Out-of-scope (confirmed)**: building Reports/AI features themselves;
+  remote deploy; the nav-visibility decision (deferred, see above).
+- **Dependențe**: Decision log items 1–2 (nav visibility) remain
+  unanswered and are **not** blocking 7B's headers/doc-truthfulness work,
+  contrary to what this roadmap originally implied — they were independent
+  in practice.
+- **Criterii de acceptare**: met for the executed scope — no doc anywhere
+  asserts a data-export capability that doesn't exist; a real CSP + baseline
+  security headers exist, are covered by static tests, and were verified
+  not to break `npm run build`.
+- **Teste obligatorii**: `npm run build`, `npm run test`, plus 19 new static
+  tests in `src/test/securityHeaders.test.ts`. No manual browser
+  Supabase/Turnstile smoke test was performed (no local dev server run in
+  this etapa) — the CSP's Supabase/Turnstile/HIBP/Tesseract-CDN origins are
+  justified by source-code evidence (§ below in security.md), not by a live
+  request trace; a real-browser check remains prudent before Etapa 12.
+- **Remote/cost gates**: none — fully local, zero deploy, confirmed.
+- **Rezultat**: one commit, `feat(security): add production CSP and response headers`.
 
 ### Etapa 7C — Account lifecycle & data rights
 - **Scop**: implement account/household deletion (§ 5 P0-2) and, per the
@@ -411,11 +440,15 @@ count — grouped by what evidence in § 4–5 actually supports.
 
 ## 8. Next immediately-implementable gate
 
-**Etapa 7B** — the only remaining stage that is simultaneously (a) fully
-internal, (b) zero Supabase remote access, (c) zero Lemon Squeezy contact,
-(d) zero cost, and (e) not blocked by an external party. Its two code-level
-fixes (the export-claim contradiction and a baseline CSP) are both small,
-evidence-backed, and require no product decision beyond the three Decision
-Log items already listed (§ 6.1–3) — everything after 7C escalates into
-either public-facing legal content, paid infrastructure, or external
-retests.
+**Etapa 7B is executed** (headers/CSP + documentation truthfulness — see
+§ 7's updated entry and status note; the nav-visibility decision it
+originally also scoped was deferred, not done).
+
+**Etapa 7C — Account lifecycle & data rights** is next. It is fully
+internal, zero Supabase remote access (local-only first, per its own
+scope), zero Lemon Squeezy contact, and zero cost — the only dependency is
+Decision log items 3–4 (§ 6), which are product decisions, not technical
+blockers, and can be made and executed within the same etapa. The
+Documents/Reports/AI navigation-visibility decision (§ 6.1–2), deferred out
+of 7B, has no hard dependency on 7C and can be picked up independently
+whenever convenient — it does not need its own numbered etapa.

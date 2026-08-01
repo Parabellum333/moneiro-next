@@ -1,0 +1,18 @@
+# Etapa 7B — production response headers (Cloudflare Pages `_headers` format).
+# Vite copies everything under `public/` verbatim into `dist/` (default
+# `publicDir` behavior, unmodified in vite.config.ts), so this file ships as
+# `dist/_headers`, which Cloudflare Pages reads automatically at serve time.
+# This file has no effect on `npm run dev` (Vite's dev server never reads it)
+# and nothing here is deployed by adding it — see docs/security.md for the
+# full origin inventory and the reasoning behind every directive below.
+#
+# No secrets, project refs, Lemon Squeezy ids, signed URLs, or environment
+# values appear below — every origin is a public, static vendor domain.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co https://api.pwnedpasswords.com https://challenges.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' https://cdn.jsdelivr.net; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  X-Frame-Options: DENY

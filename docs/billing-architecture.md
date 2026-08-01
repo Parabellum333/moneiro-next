@@ -123,7 +123,19 @@ must never leave Pro active no matter what `status` still says.
 | Statement imports | 1 successful import / calendar month (UTC) | unlimited |
 | Receipt OCR | 10 successful processings / calendar month (UTC) | unlimited |
 | Reports | basic | advanced (planned, not gated yet — `ReportsPage` is still a placeholder) |
-| Transactions, categories, history, security, export, existing data | always Free, never gated | |
+| Transactions, categories, history, security, existing data | always Free, never gated | |
+
+**Corrected 7B (documentation-truthfulness pass)**: earlier revisions of this
+table listed "export" alongside the always-Free items above. No data-export
+feature — partial or complete — exists anywhere in the codebase today (a
+repo-wide search for outbound CSV/PDF/GDPR-style export code found nothing;
+`docs/launch-roadmap.md` § 4.A and § 6.3 track this as a launch-blocking gap
+and a pending product decision). This was a documentation error, not a
+retracted feature: nothing that previously worked was removed. A full
+data-export capability is planned as part of Etapa 7C
+(`docs/launch-roadmap.md` § 7, "Etapa 7C — Account lifecycle & data rights")
+and is not yet built — do not treat this table, or any other file in this
+repo, as evidence that it exists until 7C says otherwise.
 
 `get_household_entitlements()` returns exactly these six numeric limits
 (`null` = unlimited), and — as of 6A.3a — they are also enforced directly,
@@ -229,8 +241,10 @@ Archiving, deactivating (suspending), completing, and editing an
 already-active row are **always** allowed, unconditionally, even while a
 household is already over the Free limit (the common post-downgrade state:
 a household that was Pro with 8 accounts, then lost Pro, keeps all 8
-visible/editable/exportable forever — it just cannot create a 9th, or
-reactivate one it archived, until it drops back under 3 or upgrades again).
+visible and editable forever — it just cannot create a 9th, or reactivate
+one it archived, until it drops back under 3 or upgrades again). This data
+is not currently exportable by the user — see the 7B correction under the
+Free/Pro matrix above.
 
 ### Concurrency
 

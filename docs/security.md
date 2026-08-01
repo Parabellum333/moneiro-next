@@ -1965,3 +1965,135 @@ Lemon Squeezy id (customer/subscription/order), no household id, no project
 ref beyond the already-public `moneiro-dev`/`ulfiviabgadeeusmyovx` pairing
 already used throughout this document, no webhook payload, and no
 checkout/portal URL is recorded anywhere in this entry.
+
+## 5S.9a — Production security headers and CSP baseline — CLOSED (build artifact only, never deployed)
+
+**Status: a real Content-Security-Policy and baseline HTTP response headers
+now exist and are covered by static tests. This entry documents the origin
+inventory the CSP is built from and its one documented exception. Nothing in
+this entry was deployed anywhere — see "Zero deploy" below.**
+
+### Mechanism
+
+`public/_headers` (Cloudflare Pages' native response-headers format — a
+plain-text file, no build plugin). Vite's default, unmodified `publicDir`
+behavior copies everything under `public/` verbatim into `dist/` at build
+time; a real `npm run build` in this etapa confirmed `dist/_headers` is
+byte-identical to `public/_headers`. This file has no effect on `npm run
+dev` (the Vite dev server never reads it) and applying it required no
+deploy, no hosting change, and no DNS.
+
+An HTML `<meta http-equiv="Content-Security-Policy">` tag — the mechanism
+this etapa's own originating roadmap entry first sketched — was evaluated
+and rejected: it can only ever deliver the CSP itself, and even then
+silently ignores `frame-ancestors` per spec. It cannot deliver
+`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, or
+`Strict-Transport-Security` at all. `public/_headers` is the only mechanism
+already available in this repo's toolchain able to satisfy the full header
+set below.
+
+### Origin inventory (read-only source audit, not a network trace)
+
+Every third-party origin below was found by reading the actual call site,
+not assumed:
+
+- **Supabase** (`https://*.supabase.co`) — the SDK client
+  (`src/lib/supabase/client.ts`) talks only HTTPS REST/Auth/Edge-Function
+  endpoints under the project's own subdomain; the exact subdomain is a
+  runtime env value (`VITE_SUPABASE_URL`), never hardcoded, hence the
+  subdomain wildcard (scoped to `supabase.co`, never a bare `*`). No
+  Supabase Storage or Realtime/WebSocket usage exists anywhere in `src/`
+  (`.storage.`/`.channel(`/`realtime` all return zero matches) — `wss:`
+  was deliberately **not** added, since nothing in the code opens one.
+- **HaveIBeenPwned range API** (`https://api.pwnedpasswords.com`) — the F-03
+  compensating control (`src/features/auth/pwnedPasswords.ts`), unchanged
+  from its original documentation above.
+- **Cloudflare Turnstile** (`https://challenges.cloudflare.com`) — the
+  *active remote* CAPTCHA (5S.3c, closed). `turnstileLoader.ts` injects the
+  official `/turnstile/v0/api.js` script at runtime (not present in
+  `index.html`, only discoverable by reading the loader), and the widget it
+  renders is a real iframe from the same origin — both `script-src` and
+  `frame-src` allow it; this is the one third-party origin in this policy
+  that is unconditionally live in production today, not flag-gated.
+- **Tesseract.js CDN assets** (`https://cdn.jsdelivr.net`,
+  `https://tessdata.projectnaptha.com`) — the receipt-OCR worker script,
+  WASM core, and per-language `traineddata` (`src/features/receipts/ocr/ocrConfig.ts`).
+  The feature is off by default (`VITE_RECEIPT_SCAN_ENABLED`, a build-time
+  `VITE_`-prefixed flag), but the code ships in the bundle regardless of the
+  flag's value for any given build, so the CSP allows it unconditionally
+  rather than silently breaking the feature the moment a build sets the flag
+  true. `worker-src` carries the jsdelivr origin (the worker script load);
+  `connect-src` carries both (the WASM/traineddata fetches performed by that
+  worker).
+- **Lemon Squeezy — deliberately absent from every directive.** Checkout and
+  the customer portal are full-page `window.location.href` navigations and a
+  `window.open` new tab respectively (`PlanSection.tsx`, documented in
+  5S.8a/6B.2 above) — never an iframe, never a `fetch`/`XHR` from the
+  browser. CSP's `connect-src`/`frame-src`/`script-src` do not govern
+  top-level navigation or `window.open`, so no Lemon Squeezy origin belongs
+  in this policy, and none was added — confirmed by a case-insensitive
+  search of the finished CSP string for any Lemon Squeezy domain spelling.
+
+### The one documented exception: `style-src 'unsafe-inline'`
+
+A real production build was inspected (`dist/index.html`, `dist/assets/*`):
+zero inline `<script>` tags, zero inline event-handler attributes, zero
+`<style>` blocks — `script-src 'self'` (no CDN origin beyond Turnstile
+above) needs no `unsafe-inline`/`unsafe-eval` exception at all. Inline
+**style** is unavoidable: React's `style={{...}}` prop (used in shipped
+code, e.g. `MobileNavigation.tsx`'s `--mobile-nav-h` custom property) sets
+the DOM `style` attribute directly at runtime, which only `style-src
+'unsafe-inline'` (there is no way to nonce or hash a value only known at
+render time) permits. `script-src` carries no such exception anywhere in
+the policy — verified by a static test asserting exactly one directive in
+the whole CSP string contains `unsafe-inline`, and that it is `style-src`.
+
+### `GHSA-qwww-vcr4-c8h2` — re-audited, not resolved
+
+`npm audit` (read-only, no `--fix`, no dependency file touched) was re-run
+in this etapa and reconfirms the finding first recorded in `noReactRouterRsc.test.ts`'s
+own commentary (5S.1a) and `docs/security.md`'s earlier entry (lines 64-109
+above): `react-router-dom` `7.18.0` (direct production dependency) pulls in
+`react-router` inside the vulnerable `7.12.0 - 8.2.0` range. npm's own
+suggested remediation, `npm audit fix --force`, would install
+`react-router-dom@7.11.0` — a breaking **downgrade**, and notably not even
+the documented real fix (`8.3.0`) — so it was **not run**; no
+`package.json`/lockfile change was made in this etapa. This finding remains
+an accepted, temporary, actively-guarded risk exactly as already documented
+above; nothing about its status changed here. A formal re-evaluation
+decision is out of this etapa's scope (tracked as Etapa 11 in
+`docs/launch-roadmap.md`).
+
+### Validation
+
+19 new static tests (`src/test/securityHeaders.test.ts`) assert: the
+`/*` path block exists; the required directives (`default-src`,
+`object-src 'none'`, `base-uri 'self'`, `form-action 'self'`,
+`frame-ancestors 'none'`) are present; no directive anywhere contains a bare
+`*` source; `script-src` never carries `unsafe-inline`/`unsafe-eval`;
+exactly `style-src` carries the one documented `unsafe-inline` exception;
+every origin in the inventory above is present in the directive it belongs
+to; Lemon Squeezy is absent; and the five non-CSP headers
+(`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`,
+`Strict-Transport-Security`, `X-Frame-Options`) are all present with the
+expected values. All tests read only `public/_headers` and `vite.config.ts`
+from disk — no network access, no environment values. A real
+`npm run build` was executed and its `dist/_headers` output diffed
+byte-for-byte against `public/_headers` (identical). `npm run lint`,
+`npm run typecheck`, and the full `npm test` suite were run green
+afterward.
+
+### Zero deploy
+
+This entry documents a build artifact only. No Cloudflare Pages project was
+created or configured, no DNS record was touched, no Supabase remote call
+was made, and no Lemon Squeezy dashboard/API was contacted. `public/_headers`
+takes effect only once an actual Cloudflare Pages deploy exists — tracked as
+part of Etapa 12 in `docs/launch-roadmap.md`, not this entry.
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, signed URL, QA account
+detail, or local-environment value appears anywhere in `public/_headers`,
+`src/test/securityHeaders.test.ts`, or this entry — every origin listed
+above is a public, static vendor domain.
