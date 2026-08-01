@@ -34,14 +34,24 @@ import { buildZip } from './zip.ts'
 import type { ZipEntry } from './zip.ts'
 
 /**
- * A practical UX/reliability cap, not a legal requirement
+ * Etapa 7C.1a — four independent, cumulative resource bounds, all
+ * practical UX/reliability caps rather than legal requirements
  * (docs/data-lifecycle.md § 3/§ 8.5 — "exact threshold is a 7C.1
- * implementation decision"). Chosen generously: even a household several
- * years old, entering multiple transactions a day, stays well under this
- * per table. Exceeding it fails the whole export closed (§ below) rather
- * than silently truncating any table.
+ * implementation decision"). Each is checked as soon as it's knowable —
+ * per-table immediately after that table's fetch, the running totals after
+ * folding that table's contribution in — specifically so memory never
+ * grows past these bounds before the check that would abort it runs; no
+ * table beyond the one that trips a limit is ever fetched, and the ZIP is
+ * never assembled at all once any check has failed.
  */
+/** Per-table cap (unchanged from 7C.1). */
 export const MAX_ROWS_PER_TABLE = 20_000
+/** Cumulative row cap across all 27 exported tables combined — deliberately tighter than 27 × MAX_ROWS_PER_TABLE, which would allow an unrealistic worst case. */
+export const MAX_TOTAL_ROWS = 200_000
+/** Cumulative uncompressed CSV text cap, in bytes, across every table's file. */
+export const MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
+/** Final assembled archive cap, in bytes — a belt-and-suspenders backstop distinct from the uncompressed check (STORED entries carry only small per-entry header overhead, so this rarely differs from the uncompressed total in practice, but is verified separately). */
+export const MAX_ZIP_BYTES = 200 * 1024 * 1024
 
 export interface AuthenticatedUser {
   id: string
@@ -79,10 +89,13 @@ export interface ExportHandlerDeps {
   appVersion: string
 }
 
+/** Which of the four independent bounds (see the MAX_* constants above) tripped — server-internal detail, never surfaced to the client (which only ever sees a generic `export_too_large`). */
+export type ExportLimitKind = 'per_table' | 'total_rows' | 'total_bytes' | 'zip_bytes'
+
 export type ExportResult =
   | { httpStatus: 401; reason: 'missing_token' | 'invalid_token' }
   | { httpStatus: 403; reason: 'not_owner' }
-  | { httpStatus: 413; reason: 'export_too_large'; table: string }
+  | { httpStatus: 413; reason: 'export_too_large'; limit: ExportLimitKind; table?: string }
   | { httpStatus: 200; filename: string; zipBytes: Uint8Array }
 
 /** Bearer token extraction — never any other header/query-string source. */
@@ -107,9 +120,16 @@ export async function handleExportHousehold(
 
   const zipEntries: ZipEntry[] = []
   const manifestTables: ManifestTableEntry[] = []
+  const byteLength = (s: string) => new TextEncoder().encode(s).length
+  let totalRows = 0
+  let totalBytes = 0
 
-  // Fail closed and STOP on the first oversized table — never a partial,
-  // silently-truncated export.
+  // Fail closed and STOP on the first check that trips — per-table, then
+  // the running cumulative-rows and cumulative-bytes totals, evaluated
+  // immediately after THIS table's own fetch/serialize and before the next
+  // table is ever requested. No table beyond the offending one is fetched,
+  // and the ZIP is never assembled at all — never a partial, silently-
+  // truncated export.
   for (const spec of EXPORT_TABLES) {
     const rows = await deps.fetchTable(
       spec,
@@ -117,17 +137,33 @@ export async function handleExportHousehold(
       MAX_ROWS_PER_TABLE + 1,
     )
     if (rows.length > MAX_ROWS_PER_TABLE) {
-      return { httpStatus: 413, reason: 'export_too_large', table: spec.table }
+      return { httpStatus: 413, reason: 'export_too_large', limit: 'per_table', table: spec.table }
     }
-    zipEntries.push({ name: spec.filename, content: rowsToCsv(spec.columns, rows) })
+    totalRows += rows.length
+    if (totalRows > MAX_TOTAL_ROWS) {
+      return { httpStatus: 413, reason: 'export_too_large', limit: 'total_rows', table: spec.table }
+    }
+    const csv = rowsToCsv(spec.columns, rows)
+    totalBytes += byteLength(csv)
+    if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+      return { httpStatus: 413, reason: 'export_too_large', limit: 'total_bytes', table: spec.table }
+    }
+    zipEntries.push({ name: spec.filename, content: csv })
     manifestTables.push({ table: spec.table, filename: spec.filename, rowCount: rows.length })
   }
 
   const generatedAt = new Date(deps.nowMs())
+  const limits = {
+    maxRowsPerTable: MAX_ROWS_PER_TABLE,
+    maxTotalRows: MAX_TOTAL_ROWS,
+    maxUncompressedBytes: MAX_UNCOMPRESSED_BYTES,
+    maxZipBytes: MAX_ZIP_BYTES,
+  }
   const manifest = buildManifest({
     generatedAt,
     householdName: household.name,
     appVersion: deps.appVersion,
+    limits,
     tables: manifestTables,
   })
   // manifest.json first, so a human unzipping by hand sees it before the
@@ -135,6 +171,11 @@ export async function handleExportHousehold(
   zipEntries.unshift({ name: 'manifest.json', content: JSON.stringify(manifest, null, 2) })
 
   const zipBytes = buildZip(zipEntries, generatedAt)
+  if (zipBytes.length > MAX_ZIP_BYTES) {
+    // A distinct, independently-testable backstop from the uncompressed
+    // check above — never returns the oversized archive.
+    return { httpStatus: 413, reason: 'export_too_large', limit: 'zip_bytes' }
+  }
   const dateStr = generatedAt.toISOString().slice(0, 10)
   // Every path segment here is either a fixed literal or a slugified,
   // filesystem-safe string (slugifyForFilename) — never raw user input,

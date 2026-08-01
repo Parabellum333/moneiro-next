@@ -515,7 +515,27 @@ review time, before a live pgTAP run is even needed.
     `Content-Disposition: attachment; filename="...zip"` is what actually
     names the saved file — confirmed working end to end in
     `ExportSection.test.tsx`.
-- **Teste**: 51 unit tests across `csv.test.ts`/`zip.test.ts`/
+  - **Etapa 7C.1a hardening (pre-deploy audit, applied on top of the
+    above)**: the original per-table-only limit was joined by three more
+    — `MAX_TOTAL_ROWS = 200,000` (cumulative across all tables),
+    `MAX_UNCOMPRESSED_BYTES` and `MAX_ZIP_BYTES` (both 200 MiB) — each
+    checked incrementally so memory is bounded before it could grow past
+    them, not just at the end; the manifest now records the exact limit
+    values used. The owner-household lookup's `service_role` client was
+    found unnecessary (the underlying RLS policies already scope it
+    identically) and removed entirely — `export-household/index.ts`
+    constructs exactly one Supabase client now, never a more-privileged
+    one, verified structurally by a dedicated source-text test. Every
+    table query gained a deterministic `.order('created_at').order('id')`.
+    Full detail, including the exact RLS-policy reasoning behind removing
+    `service_role`, is in `docs/security.md` § 5S.10b.
+- **Teste**: 51 original unit tests (see below) plus, from 7C.1a: 19
+  new/updated in `exportHandler.test.ts` (cumulative-rows, cumulative-bytes,
+  the independent zip-bytes check, manifest limits, mid-export-error
+  propagation), 12 new in `exportEdgeFunctionParity.test.ts` (structural
+  proof of zero `service_role` usage), 2 new in `csv.test.ts` (multiline
+  values, mixed null/undefined) — full detail in `docs/security.md`
+  § 5S.10b. Original 51 unit tests across `csv.test.ts`/`zip.test.ts`/
   `tables.test.ts`/`exportHandler.test.ts` (mocked deps — auth, the owner
   gate, fail-closed volume limiting, allowlist enforcement, CSV-injection
   neutralization, lossless decimal round-trip, structural

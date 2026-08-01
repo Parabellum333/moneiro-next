@@ -5,22 +5,29 @@
 // called directly from the browser (Settings → "Export your data").
 //
 // Thin entrypoint, same architecture as checkout-create/portal-link: every
-// real decision (JWT/owner/allowlist/volume-limit/manifest/zip) lives in
+// real decision (JWT/owner/allowlist/volume-limits/manifest/zip) lives in
 // handleExportHousehold() (src/features/dataExport/exportHandler.ts),
 // imported directly — production and exportHandler.test.ts run the
 // identical function.
 //
-// TWO Supabase clients, deliberately never conflated:
-//  - `admin` (service_role) is used ONLY for the owner-household lookup —
-//    an authorization check, not a read of the household's actual
-//    financial data, exactly mirroring checkout-create's/portal-link's own
-//    `getHouseholdRole`.
-//  - `userClient` (anon key + the caller's own forwarded JWT — the same
-//    pattern fx-rates/index.ts already establishes) is what EVERY actual
-//    exported-table read goes through, so RLS enforces cross-household
-//    isolation exactly as it would for any other authenticated request —
-//    this function never widens access beyond what the browser itself
-//    could already read.
+// Etapa 7C.1a — NO service_role client exists anywhere in this file. The
+// original 7C.1 version used a service_role `admin` client for the
+// owner-household lookup (matching checkout-create's/portal-link's own
+// `getHouseholdRole` pattern); a hardening audit confirmed that lookup
+// doesn't actually need it here: `household_members_select`'s RLS policy
+// already restricts every row to `user_id = auth.uid()`
+// (finance_core.sql:292-294) and `households_select`'s policy already
+// allows a member to read their own household
+// (finance_core.sql:255-266) — so the SAME query the admin client ran
+// returns identically scoped results through `userClient` (anon key +
+// the caller's own forwarded JWT), with RLS as an independent second
+// enforcement layer instead of an app-level check alone. `userClient` is
+// therefore now the ONLY Supabase client this function ever constructs —
+// used for JWT verification (`auth.getUser(jwt)`, the same GoTrue
+// validation call `fx-rates/index.ts` already uses against an anon-keyed
+// client), the owner lookup, AND every exported-table read. This is a
+// strictly smaller privilege footprint than 7C.1 shipped with, not just a
+// stylistic change.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { handleExportHousehold } from '../../../src/features/dataExport/exportHandler.ts'
 import type { ExportHandlerDeps, OwnerHousehold } from '../../../src/features/dataExport/exportHandler.ts'
@@ -62,6 +69,14 @@ async function fetchTableViaUserClient(
   // spec.scope === 'rls-only' (transaction_splits, no household_id column):
   // no filter applied here — the table's own RLS policy (scoped via a join
   // through transactions.household_id) is what restricts it.
+  // Etapa 7C.1a — a deterministic, stable row order: `created_at` (present
+  // on every one of these 27 tables) as the primary, meaningful key, `id`
+  // (each table's own PK) as a tiebreaker so two rows sharing a timestamp
+  // never leave the order ambiguous between runs. Ordering by a column not
+  // present in `select` is a normal, supported PostgREST query — the
+  // `profiles` table (scope 'self') never selects `id` but is still safe
+  // to order by it (it returns at most one row regardless).
+  query = query.order('created_at', { ascending: true }).order('id', { ascending: true })
   const { data, error } = await query
   if (error) throw error
   return (data ?? []) as Record<string, unknown>[]
@@ -81,9 +96,9 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const admin = createClient(supabaseUrl, serviceKey)
-
+    // Etapa 7C.1a — no service_role/SUPABASE_SERVICE_ROLE_KEY read anywhere
+    // in this file. userClient (anon key + the caller's own forwarded JWT)
+    // is the only Supabase client this function ever constructs.
     const authHeader = req.headers.get('Authorization')
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader ?? '' } },
@@ -91,12 +106,17 @@ Deno.serve(async (req: Request) => {
 
     const deps: ExportHandlerDeps = {
       async getUser(jwt) {
-        const { data, error } = await admin.auth.getUser(jwt)
+        const { data, error } = await userClient.auth.getUser(jwt)
         if (error || !data.user) return null
         return { id: data.user.id }
       },
       async getOwnerHousehold(userId): Promise<OwnerHousehold | null> {
-        const { data: memberRow, error: memberError } = await admin
+        // RLS-scoped, not an application-level check alone:
+        // household_members_select restricts every row to user_id =
+        // auth.uid() (finance_core.sql:292-294), so this can only ever
+        // return the CALLER's own membership row regardless of the
+        // .eq('user_id', ...) filter below.
+        const { data: memberRow, error: memberError } = await userClient
           .from('household_members')
           .select('household_id')
           .eq('user_id', userId)
@@ -104,7 +124,10 @@ Deno.serve(async (req: Request) => {
           .maybeSingle()
         if (memberError) throw memberError
         if (!memberRow) return null
-        const { data: household, error: householdError } = await admin
+        // households_select allows a member to read their own household
+        // (finance_core.sql:255-266) — the caller was just confirmed to be
+        // one, above.
+        const { data: household, error: householdError } = await userClient
           .from('households')
           .select('id, name')
           .eq('id', memberRow.household_id as string)

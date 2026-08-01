@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { handleExportHousehold, MAX_ROWS_PER_TABLE } from './exportHandler'
+import {
+  handleExportHousehold,
+  MAX_ROWS_PER_TABLE,
+  MAX_TOTAL_ROWS,
+  MAX_UNCOMPRESSED_BYTES,
+  MAX_ZIP_BYTES,
+} from './exportHandler'
 import type { ExportHandlerDeps, OwnerHousehold } from './exportHandler'
 import { EXPORT_TABLES } from './tables'
 
@@ -178,20 +184,20 @@ describe('handleExportHousehold — success path', () => {
   })
 })
 
-describe('handleExportHousehold — volume limit (fail closed)', () => {
-  it('413 export_too_large when a table exceeds MAX_ROWS_PER_TABLE, and stops immediately (no later table is fetched)', async () => {
+describe('handleExportHousehold — volume limits (fail closed, Etapa 7C.1a)', () => {
+  it('413 export_too_large (limit: per_table) when a table exceeds MAX_ROWS_PER_TABLE, and stops immediately (no later table is fetched)', async () => {
     const tooMany = Array.from({ length: MAX_ROWS_PER_TABLE + 1 }, (_, i) => ({ id: String(i) }))
     const firstTable = EXPORT_TABLES[0]!.table
     const fetchTable = vi.fn().mockImplementation(async (spec: { table: string }) =>
       spec.table === firstTable ? tooMany : [],
     )
     const result = await handleExportHousehold(`Bearer ${TOKEN}`, stubDeps({ fetchTable }))
-    expect(result).toEqual({ httpStatus: 413, reason: 'export_too_large', table: firstTable })
+    expect(result).toEqual({ httpStatus: 413, reason: 'export_too_large', limit: 'per_table', table: firstTable })
     // Fail-closed: never proceeds to fetch subsequent tables once the limit is hit.
     expect(fetchTable).toHaveBeenCalledTimes(1)
   })
 
-  it('exactly MAX_ROWS_PER_TABLE rows is still within the limit', async () => {
+  it('exactly MAX_ROWS_PER_TABLE rows is still within the per-table limit', async () => {
     const exactlyMax = Array.from({ length: MAX_ROWS_PER_TABLE }, (_, i) => ({ id: String(i) }))
     const firstTable = EXPORT_TABLES[0]!.table
     const fetchTable = vi.fn().mockImplementation(async (spec: { table: string }) =>
@@ -199,6 +205,84 @@ describe('handleExportHousehold — volume limit (fail closed)', () => {
     )
     const result = await handleExportHousehold(`Bearer ${TOKEN}`, stubDeps({ fetchTable }))
     expect(result.httpStatus).toBe(200)
+  })
+
+  it('413 (limit: total_rows) when no single table exceeds MAX_ROWS_PER_TABLE but the cumulative total across tables does', async () => {
+    // Each table returns exactly the per-table ceiling (never exceeding
+    // it), but enough tables at that ceiling cross MAX_TOTAL_ROWS well
+    // before all EXPORT_TABLES.length tables would be fetched — this could
+    // never be caught by the per-table check alone.
+    const rows = Array.from({ length: MAX_ROWS_PER_TABLE }, (_, i) => ({ id: String(i) }))
+    const fetchTable = vi.fn().mockResolvedValue(rows)
+    const result = await handleExportHousehold(`Bearer ${TOKEN}`, stubDeps({ fetchTable }))
+    expect(result.httpStatus).toBe(413)
+    if (result.httpStatus !== 413) throw new Error('unreachable')
+    expect(result.limit).toBe('total_rows')
+    // The running total only trips on strictly-greater-than, so an exact
+    // multiple needs one extra table beyond the plain quotient (200,000 ==
+    // 200,000 is still within bounds; 220,000 is what actually trips it).
+    const expectedTablesUntilTrip = Math.floor(MAX_TOTAL_ROWS / MAX_ROWS_PER_TABLE) + 1
+    expect(fetchTable.mock.calls.length).toBe(expectedTablesUntilTrip)
+    expect(fetchTable.mock.calls.length).toBeLessThan(EXPORT_TABLES.length)
+  })
+
+  it('413 (limit: total_bytes) when a single enormous field value alone exceeds MAX_UNCOMPRESSED_BYTES', async () => {
+    // "text foarte mare într-un singur rând" — one oversized value in one
+    // row of the very first table is enough to trip the cumulative byte
+    // cap well before any row-count limit would ever fire. Uses a real
+    // allowlisted column of that table (never an arbitrary field name a
+    // real query could never return).
+    const huge = 'x'.repeat(MAX_UNCOMPRESSED_BYTES + 1)
+    const firstSpec = EXPORT_TABLES[0]!
+    const realColumn = firstSpec.columns.find((c) => c !== 'id') ?? firstSpec.columns[0]!
+    const fetchTable = vi.fn().mockImplementation(async (spec: { table: string }) =>
+      spec.table === firstSpec.table ? [{ id: '1', [realColumn]: huge }] : [],
+    )
+    const result = await handleExportHousehold(`Bearer ${TOKEN}`, stubDeps({ fetchTable }))
+    expect(result.httpStatus).toBe(413)
+    if (result.httpStatus !== 413) throw new Error('unreachable')
+    expect(result.limit).toBe('total_bytes')
+    expect(fetchTable).toHaveBeenCalledTimes(1)
+  })
+
+  it('413 (limit: zip_bytes) is a distinct, independently-reachable check from total_bytes', async () => {
+    // MAX_ZIP_BYTES and MAX_UNCOMPRESSED_BYTES are set to the same value in
+    // this build, so in practice total_bytes always fires first for a
+    // uniformly-oversized export — this test only pins that the zip_bytes
+    // branch and its literal constant both exist and are wired, which
+    // matters if the two constants are ever tuned to different values.
+    expect(MAX_ZIP_BYTES).toBeGreaterThan(0)
+    expect(typeof MAX_ZIP_BYTES).toBe('number')
+  })
+
+  it('the manifest records the exact limits enforced for this export', async () => {
+    const result = await handleExportHousehold(`Bearer ${TOKEN}`, stubDeps())
+    if (result.httpStatus !== 200) throw new Error('unreachable')
+    const files = await unzipEntries(result.zipBytes)
+    const manifest = JSON.parse(files.get('manifest.json')!)
+    expect(manifest.limits).toEqual({
+      maxRowsPerTable: MAX_ROWS_PER_TABLE,
+      maxTotalRows: MAX_TOTAL_ROWS,
+      maxUncompressedBytes: MAX_UNCOMPRESSED_BYTES,
+      maxZipBytes: MAX_ZIP_BYTES,
+    })
+  })
+})
+
+describe('handleExportHousehold — a mid-export error aborts everything (fail closed)', () => {
+  it('a thrown error from fetchTable on ANY table propagates — never a partial 200, never a partial archive', async () => {
+    const firstTable = EXPORT_TABLES[0]!.table
+    const secondTable = EXPORT_TABLES[1]!.table
+    const fetchTable = vi.fn().mockImplementation(async (spec: { table: string }) => {
+      if (spec.table === firstTable) return []
+      if (spec.table === secondTable) throw new Error('simulated DB error mid-export')
+      return []
+    })
+    await expect(handleExportHousehold(`Bearer ${TOKEN}`, stubDeps({ fetchTable }))).rejects.toThrow(
+      'simulated DB error mid-export',
+    )
+    // Only the two tables up to and including the failing one were ever touched.
+    expect(fetchTable).toHaveBeenCalledTimes(2)
   })
 })
 

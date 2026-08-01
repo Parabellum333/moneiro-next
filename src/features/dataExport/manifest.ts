@@ -14,11 +14,25 @@ export interface ManifestTableEntry {
   rowCount: number
 }
 
+/**
+ * Etapa 7C.1a — the exact resource bounds enforced for THIS export, so a
+ * human (or a future maintainer) reading a real archive's manifest can see
+ * what limits were live, without needing to cross-reference the source at
+ * the time it was generated.
+ */
+export interface ManifestLimits {
+  maxRowsPerTable: number
+  maxTotalRows: number
+  maxUncompressedBytes: number
+  maxZipBytes: number
+}
+
 export interface ExportManifest {
   formatVersion: string
   generatedAt: string
   householdName: string
   appVersion: string
+  limits: ManifestLimits
   tables: ManifestTableEntry[]
 }
 
@@ -26,6 +40,7 @@ export function buildManifest(params: {
   generatedAt: Date
   householdName: string
   appVersion: string
+  limits: ManifestLimits
   tables: ManifestTableEntry[]
 }): ExportManifest {
   return {
@@ -33,6 +48,7 @@ export function buildManifest(params: {
     generatedAt: params.generatedAt.toISOString(),
     householdName: params.householdName,
     appVersion: params.appVersion,
+    limits: params.limits,
     tables: params.tables,
   }
 }

@@ -59,6 +59,22 @@ describe('rowsToCsv', () => {
     expect(csv).toBe('a,b,c\r\n1,,3\r\n')
   })
 
+  it('a multiline field value is quoted and round-trips its internal newline verbatim, never shifting the row grid', () => {
+    const csv = rowsToCsv(
+      ['id', 'note', 'amount'],
+      [{ id: '1', note: 'Line one\nLine two', amount: '10.00' }, { id: '2', note: 'no newline', amount: '5.00' }],
+    )
+    expect(csv).toBe('id,note,amount\r\n1,"Line one\nLine two",10.00\r\n2,no newline,5.00\r\n')
+  })
+
+  it('null and undefined values across mixed rows never desynchronize the column grid', () => {
+    const csv = rowsToCsv(
+      ['id', 'note'],
+      [{ id: '1', note: null }, { id: '2', note: undefined }, { id: '3', note: 'present' }],
+    )
+    expect(csv).toBe('id,note\r\n1,\r\n2,\r\n3,present\r\n')
+  })
+
   it('produces just the header row for zero records', () => {
     expect(rowsToCsv(['a', 'b'], [])).toBe('a,b\r\n')
   })

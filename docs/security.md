@@ -2318,3 +2318,105 @@ Lemon Squeezy contact, no deploy, no DNS change.
 No secret value, project ref, Lemon Squeezy id, signed URL, real household
 id, or local-environment value appears anywhere in the changed files, the
 pgTAP fixture (synthetic UUIDs only), or this entry.
+
+## 5S.10b — Household export hardening: bounded resources, service_role eliminated, deterministic ordering — CLOSED
+
+**Status: a pre-deploy hardening audit of 5S.10a's export found and closed
+real gaps — no cumulative resource bound existed (only a per-table one),
+and a service_role client was in use where it turned out not to be
+needed. Both are fixed; deletion functionality is unaffected (none
+exists yet).**
+
+### The gap this audit found
+
+The original implementation (5S.10a) bounded only a single table's row
+count (`MAX_ROWS_PER_TABLE = 20,000`) before serializing it into memory.
+Nothing bounded the sum across all 27 tables, nor the total uncompressed
+CSV text size, nor the final archive size — a household with, say,
+15,000 rows in every table would pass every individual per-table check
+while still producing an unbounded-in-practice in-memory export. Separately,
+the owner-household lookup used a `service_role` client
+(`supabase/functions/export-household/index.ts`'s original `admin`
+client) — matching `checkout-create`'s/`portal-link`'s own precedent for
+that exact kind of privileged authorization check, but a closer look at
+the underlying RLS policies showed it wasn't actually necessary here.
+
+### Four independent, cumulative resource bounds (`src/features/dataExport/exportHandler.ts`)
+
+- `MAX_ROWS_PER_TABLE = 20,000` (unchanged).
+- `MAX_TOTAL_ROWS = 200,000` — the running sum across every table,
+  checked immediately after each table's own fetch.
+- `MAX_UNCOMPRESSED_BYTES = 200 MiB` — the running sum of every CSV
+  file's UTF-8 byte length, checked immediately after each table's CSV is
+  built (so a single pathologically large field value in even the first
+  table is caught before any further table is ever fetched).
+- `MAX_ZIP_BYTES = 200 MiB` — a distinct, independently-verified check on
+  the final assembled archive.
+
+Each check fails the whole export closed (`413`, `reason:
+'export_too_large'`, an internal-only `limit` discriminator
+distinguishing which of the four tripped — never surfaced to the client)
+and **stops immediately** — no table beyond the one that trips a limit is
+ever fetched, and the ZIP is never assembled once any check has failed.
+The manifest now also records the exact limit values enforced for that
+export (`ManifestLimits` in `manifest.ts`), so a real archive is
+self-documenting about what bounds were live when it was generated.
+
+### `service_role` eliminated from this Edge Function entirely
+
+Re-reading the RLS policies this audit itself is grounded in:
+`household_members_select` restricts every row to `user_id = auth.uid()`
+(`finance_core.sql:292-294`) and `households_select` already allows a
+member to read their own household (`finance_core.sql:255-266`). Both
+queries the owner-lookup needs therefore return identically scoped
+results whether run as `service_role` or as the caller's own forwarded
+JWT — so `userClient` (anon key + `Authorization: Bearer <caller JWT>`)
+now performs the JWT verification (`auth.getUser(jwt)`, the same
+anon-keyed-client pattern `fx-rates/index.ts` already uses), the owner
+lookup, **and** every exported-table read. **No
+`SUPABASE_SERVICE_ROLE_KEY` is read anywhere in
+`export-household/index.ts` any more, and no second, more-privileged
+Supabase client is ever constructed** — verified structurally by a new
+test file, `exportEdgeFunctionParity.test.ts` (12 assertions, reading the
+real Deno entrypoint's source text the same way `edgeFunctionParity.test.ts`
+already does for `fx-rates`), not just asserted in prose.
+
+### Deterministic ordering
+
+Every table query now carries `.order('created_at').order('id')` — a
+meaningful primary key present on all 27 exported tables, with each
+table's own PK as an exact tiebreaker — so two exports of the same
+unchanged data are now byte-for-byte identical, not just row-set-identical.
+Previously no `ORDER BY` was specified at all, meaning Postgres/PostgREST
+carried no ordering guarantee whatsoever between two calls.
+
+### Validation
+
+19 new/updated tests in `exportHandler.test.ts` (per-table, cumulative-rows,
+cumulative-bytes via one deliberately oversized field value, the
+independent zip-bytes check, the manifest recording the real limit
+values, and a mid-export thrown error propagating rather than ever
+returning a partial `200`), 12 new tests in
+`exportEdgeFunctionParity.test.ts`, 2 new tests in `csv.test.ts`
+(multiline field values, mixed null/undefined values, both verified to
+never desynchronize the CSV column grid). The full repository suite (154
+files / 1480 tests, 3 pre-existing skips) and the real local-Postgres
+pgTAP suite (`supabase test db`, 457 assertions across 19 files, including
+the unchanged `household_export_rls.test.sql`) were both re-run green
+after these changes — RLS isolation itself required no change and is
+unaffected by this hardening pass, confirmed by re-running its own proof
+rather than assuming it still holds.
+
+### Zero remote/deploy
+
+Local Supabase (Docker) was started for pgTAP re-validation and stopped
+immediately after (`supabase stop`) — no state left running. No Supabase
+remote project was touched, no Lemon Squeezy contact, no deploy, no DNS
+change, no `npm install`/`update`/`fix` (zero new dependency — the
+hardening is pure application logic).
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, signed URL, real household
+id, or local-environment value appears anywhere in the changed files or
+this entry.

@@ -458,6 +458,19 @@ count — grouped by what evidence in § 4–5 actually supports.
   zero Lemon Squeezy; zero deploy.
 - **Rezultat**: one commit, `feat(data): add secure household export`.
 
+**Etapa 7C.1a — pre-deploy hardening — EXECUTED.** A dedicated audit before
+any real deploy found and closed two real gaps: only a per-table row limit
+existed (no cumulative rows/bytes/archive-size bound), and the
+owner-household lookup used a `service_role` client where the underlying
+RLS policies made that unnecessary — now removed entirely, this Edge
+Function constructs exactly one (anon-keyed, caller-JWT-forwarded) Supabase
+client. Deterministic row ordering (`created_at`, `id`) was also added.
+Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.1 entry and
+`docs/security.md` § 5S.10b. One commit,
+`fix(data): bound household export resources`. Zero remote/deploy;
+457 pgTAP assertions and the full repo suite (154 files / 1480 tests)
+re-confirmed green.
+
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives
 - **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
   a `household_members` DELETE path (doesn't exist today) and a narrowly
