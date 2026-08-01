@@ -234,7 +234,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | # | Item | Evidence |
 |---|---|---|
 | 1 | No Privacy Policy / Terms of Service / Refund Policy anywhere | § 3, § 4.B — zero routes, zero files |
-| 2 | No account/household deletion capability | § 4.C, § 4.A — exhaustive grep, zero matches |
+| 2 | No account/household deletion capability — **architecture defined in Etapa 7C.0** (`docs/data-lifecycle.md`), not yet implemented | § 4.C, § 4.A — exhaustive grep, zero matches; `docs/data-lifecycle.md` § 4 |
 | 3 | ~~No HTTP security headers (CSP at minimum)~~ **RESOLVED in Etapa 7B** | `public/_headers` (Cloudflare Pages), evidence-based CSP + baseline headers; see security.md's 7B entry |
 | 4 | `GHSA-qwww-vcr4-c8h2` — **re-audited in 7B, still an open accepted risk, not resolved**: `npm audit` reconfirms `react-router-dom` 7.18.0 in the vulnerable 7.12.0-8.2.0 range; the only automated fix (`npm audit fix --force`) would install `react-router-dom@7.11.0` — a breaking downgrade, not even the documented real fix (8.3.0) — and is a dependency mutation out of 7B's scope. Formal re-evaluation/decision remains Etapa 11's job. | security.md:64,103-108; 7B npm audit rerun |
 | 5 | F-03 leaked-password gap — **unchanged, not addressed in 7B** (still gated on a Supabase Pro cost decision, Etapa 11) | security.md:3,58-62 |
@@ -281,12 +281,19 @@ stops short of deciding them.
    in Etapa 7B.1**: hidden from navigation and their direct routes redirect
    to Today in any production build; still reachable in development for
    continued implementation.
-3. **Data export**: actually build it, or correct
-   `billing-architecture.md` line 126 to stop claiming it exists?
+3. ~~**Data export**: actually build it, or correct
+   `billing-architecture.md` line 126 to stop claiming it exists?~~
+   **ARCHITECTURE DEFINED in Etapa 7C.0** (`docs/data-lifecycle.md` § 3) —
+   direction is "build it" (Etapa 7C.1); the claim itself was already
+   corrected in Etapa 7B.
 4. **Account/household deletion**: build a real in-app flow before any
    public access to real financial data, or accept a temporary manual
    process (a support inbox that doesn't exist yet either) for deletion
-   requests?
+   requests? **Architecture defined in Etapa 7C.0**
+   (`docs/data-lifecycle.md` § 4), but the flow itself is not yet built,
+   and 7C.2b — the etapa that builds it — cannot start until the new
+   decisions in `docs/data-lifecycle.md` § 8 (especially § 8.2, the
+   billing-block policy) are made.
 5. **Language scope**: ship ro/en only for v1, or invest in additional
    locales (infrastructure already supports it) before launch?
 6. **Supabase Pro upgrade** for native leaked-password protection — a
@@ -398,22 +405,104 @@ count — grouped by what evidence in § 4–5 actually supports.
   browser load would trigger).
 - **Rezultat**: one commit, `fix(launch): hide placeholders and validate camera policy`.
 
-### Etapa 7C — Account lifecycle & data rights
-- **Scop**: implement account/household deletion (§ 5 P0-2) and, per the
-  Decision-log outcome, either a real data-export feature or its removal
-  from the documented feature set; optionally email-change (P2).
-- **Scope**: new UI in Settings + Supabase RPC/migration for deletion,
-  local-only first.
-- **Out-of-scope**: remote deploy of the new migration/Edge changes (folds
-  into Etapa 12's deploy step).
-- **Dependențe**: Decision log item 3–4.
-- **Criterii de acceptare**: a household owner can request deletion and it
-  is honored; exported data (if built) matches what's actually stored.
-- **Teste obligatorii**: RLS/unit tests for the new deletion path, same
-  rigor as existing entitlement tests.
-- **Remote/cost gates**: local Supabase only until Etapa 12.
-- **Rezultat**: one commit per sub-feature, e.g.
-  `feat(settings): add household deletion request flow`.
+### Etapa 7C.0 — Data export & deletion architecture — **EXECUTED**
+- **Scop**: read-only inventory of the entire schema (RLS, FKs, `ON
+  DELETE` behavior, billing, receipts/OCR storage) and a full
+  documentation-only architecture for data export and account/household
+  deletion, since 7C's original single-block scope wasn't enough evidence
+  to design deletion safely (see the risks it surfaced below).
+- **Rezultat**: `docs/data-lifecycle.md` (new) — the authoritative
+  resource inventory, export contract, three deletion contracts
+  (leave/delete-account/delete-household), retention recommendations,
+  threat model, and the 7C.1/7C.2a/7C.2b/7C.2c staging below. No
+  migration, RPC, Edge Function, or UI was implemented — this etapa is
+  documentation only, per its own scope.
+- **Key finding that reshaped the plan**: deleting a household today
+  silently CASCADEs through `billing_customers`/`subscriptions`/
+  `billing_checkout_intents` with zero warning, and no Edge Function ever
+  cancels the real Lemon Squeezy subscription — so a naive "just cascade
+  it" deletion would leave Moneiro with no record of a still-being-charged
+  subscription. This is why 7C.2b (below) explicitly depends on a human
+  billing-policy decision before it can start — see
+  `docs/data-lifecycle.md` § 8.
+- **Teste**: none — read-only audit, no code/config/SQL changed.
+- **Remote/cost gates**: none — zero Supabase remote, zero Lemon Squeezy,
+  zero DB mutation.
+
+### Etapa 7C.1 — Full household data export
+- **Scop**: implement the export contract defined in
+  `docs/data-lifecycle.md` § 3 — owner-only, JWT-protected Edge Function,
+  ZIP + versioned manifest, lossless decimal-string amounts, explicit
+  field allowlist excluding all Lemon Squeezy/system data.
+- **Scope**: one new Edge Function; no new tables expected (reads via the
+  caller's own JWT through existing RLS).
+- **Out-of-scope**: deletion (7C.2*); remote deploy (folds into Etapa 12).
+- **Dependențe**: Decision log item 3 (build vs. correct-the-claim — now
+  resolved toward "build", since this document defines how); export
+  volume-limit threshold (`docs/data-lifecycle.md` § 8.5).
+- **Criterii de acceptare**: an owner downloads a ZIP with every table
+  from the doc's "Included" list, verified against an automated
+  field-allowlist test, not manual review.
+- **Teste obligatorii**: Edge HTTP local (auth/ownership/allowlist/CSV
+  injection/volume-limit), unit tests for CSV/ZIP sanitization and
+  decimal-string formatting.
+- **Remote/cost gates**: local Supabase only.
+- **Rezultat**: commit(s) implementing export.
+
+### Etapa 7C.2a — Leave household & ownership-transfer primitives
+- **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
+  a `household_members` DELETE path (doesn't exist today) and a narrowly
+  scoped co-member-visibility RLS policy, so 7C.2b can assume they exist.
+- **Scope note**: not reachable today (every household has exactly one
+  member, structurally) — could legitimately be deferred until a real
+  invite/multi-member flow is scoped; see `docs/data-lifecycle.md` § 8.4
+  for the sequencing decision this needs.
+- **Dependențe**: § 8.4's sequencing decision.
+- **Criterii de acceptare**: a household can never reach zero owners; a
+  non-owner can remove themselves without touching anyone else's data.
+- **Teste obligatorii**: pgTAP (owner-leaves-with-others blocked without
+  transfer, non-owner leaves cleanly).
+- **Remote/cost gates**: local Supabase only.
+- **Rezultat**: commit(s), local only.
+
+### Etapa 7C.2b — Backend delete account/household
+- **Scop**: contracts B and C from `docs/data-lifecycle.md` § 4 — the
+  billing-block/acknowledge check, the billing-tables pseudonymization
+  migration (not a blind cascade), the RESTRICT-FK preflight, and a
+  service-role Edge Function calling `auth.admin.deleteUser()` /
+  `DELETE FROM households`.
+- **Scope**: new migration(s) + one new service-role Edge Function.
+- **Out-of-scope**: any Lemon Squeezy API write (still zero, unchanged);
+  remote deploy (Etapa 12).
+- **Dependențe — hard blocker**: `docs/data-lifecycle.md` § 8.2 (the
+  billing-block policy) must be decided by a human before this etapa can
+  meaningfully start; § 8.3 (retention duration) and § 8.6 (confirmation
+  UX) should also be settled first.
+- **Criterii de acceptare**: every deletion-related row in
+  `docs/data-lifecycle.md` § 6's threat model has a passing test; no path
+  silently deletes an active-subscription household.
+- **Teste obligatorii**: pgTAP (cascade correctness, RESTRICT-FK
+  preflight, rollback, idempotency, concurrency via advisory lock), Edge
+  HTTP local (auth, re-auth enforcement, billing-block enforcement).
+- **Riscuri**: the highest-risk etapa in this plan — irreversible, touches
+  `auth.users` directly.
+- **Remote/cost gates**: local Supabase only.
+- **Rezultat**: commit(s), local only.
+
+### Etapa 7C.2c — Deletion/export UI and E2E
+- **Scop**: Settings UI for export and both deletion flows (re-auth +
+  confirmation-phrase pattern), plus Playwright E2E coverage.
+- **Dependențe**: 7C.1, 7C.2a, 7C.2b all complete.
+- **Criterii de acceptare**: a real user, in a real browser, completes
+  both flows end-to-end locally; every documented error state is reachable
+  and translated (ro/en).
+- **Teste obligatorii**: component tests per UI state; Playwright E2E for
+  the full export-download and full account-deletion happy paths.
+- **Remote/cost gates**: local Supabase only.
+- **Rezultat**: commit(s), local only.
+
+(Email-change, tracked separately as P2 in § 5, is not part of this
+sequence — it has no dependency on export/deletion architecture.)
 
 ### Etapa 8 — Public website & trust pages
 - **Scop**: build Privacy Policy, Terms of Service, Refund Policy, a
@@ -506,8 +595,20 @@ truthfulness, camera-policy validation, and placeholder-page visibility —
 see § 7's updated entries). Etapa 7B is now fully closed; nothing from its
 original scope remains open.
 
-**Etapa 7C — Account lifecycle & data rights** is next. It is fully
-internal, zero Supabase remote access (local-only first, per its own
-scope), zero Lemon Squeezy contact, and zero cost — the only dependency is
-Decision log items 3–4 (§ 6), which are product decisions, not technical
-blockers, and can be made and executed within the same etapa.
+**Etapa 7C.0 is executed** (`docs/data-lifecycle.md` — the full export and
+deletion architecture, documentation only).
+
+**Etapa 7C.1 — Full household data export** is the next
+implementable gate. It is fully internal, zero Supabase remote access
+(local Supabase only), zero Lemon Squeezy contact, and zero cost. Its only
+open dependency is the export volume-limit threshold
+(`docs/data-lifecycle.md` § 8.5), a narrow, self-contained decision that
+doesn't block starting the work.
+
+**Etapa 7C.2b (backend account/household deletion) is explicitly NOT next**
+despite following 7C.1 numerically — it has a hard dependency on a human
+billing-policy decision (`docs/data-lifecycle.md` § 8.2: block deletion
+while a Lemon Squeezy subscription is active, or allow it with an explicit
+acknowledgment) that has not been made. Starting 7C.2b before that decision
+risks building the wrong contract for the highest-risk, most irreversible
+etapa in this entire roadmap.

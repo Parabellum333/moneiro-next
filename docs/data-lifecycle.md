@@ -1,0 +1,577 @@
+# Moneiro — data export & account/household deletion architecture
+
+Etapa 7C.0 — **documentation and architecture only**. Nothing in this
+document has been implemented; no migration, RPC, Edge Function, or UI
+exists yet for export or deletion beyond what's cited below. Produced by a
+strictly read-only inventory of the current schema (all 36
+`supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
+Functions, and existing test patterns. Every claim is backed by a
+file:line citation gathered during this audit; nothing here asserts legal
+compliance (GDPR/CCPA or otherwise) — retention and legal-sufficiency
+decisions are explicitly left to a human (§ 8).
+
+## 1. Baseline
+
+Commit audited: `c180eaf24f11ccaa75faf3b16e8448a8263b1a2b` (post-Etapa
+7B.1). Cross-referenced against `docs/launch-roadmap.md` §5 P0-2
+(account/household deletion) and §6 Decision log item 3 (data export) —
+this document is the architecture that Etapa 7C.1/7C.2a/7C.2b/7C.2c (§ 7)
+will implement.
+
+## 2. Resource inventory
+
+Legend for **ON DELETE**: the *current, already-deployed* behavior of the
+household-scoping FK unless noted otherwise. Legend for **Class**: `P`
+personal/identity, `F`inancial, `B`illing, `S`ystem/internal.
+
+### 2.1 Identity & household core
+
+| Resource | Purpose | Ownership | Key relations (current `ON DELETE`) | Class | Export | Delete behavior | Risks |
+|---|---|---|---|---|---|---|---|
+| `auth.users` | Supabase-managed identity | self | — | P | Excluded (Supabase-internal; email/id only, not app data) | Deleted only via Auth Admin `deleteUser()`, service-role/server-side only | See § 4.B |
+| `profiles` (`create_profiles.sql:8-41`) | Display name, locale, currency, onboarding state | 1:1 with `auth.users` | `id → auth.users(id) CASCADE` (`:9`) | P | Included | Cascades automatically when the user is deleted | None — clean 1:1 cascade, no RESTRICT anywhere |
+| `households` (`finance_core.sql:9-16`) | The billing/data tenant | `created_by` (creator) **+** exactly one `household_members.role='owner'` row in practice (not DB-enforced) | `created_by → auth.users(id) CASCADE` (`:12`) | P | Included (name only) | Deleting the creator's `auth.users` row cascades the household (today); a direct `DELETE FROM households` also cascades everything under it | No `owner_id` column and no constraint capping owners at one — see § 4 |
+| `household_members` (`finance_core.sql:18-26`) | Membership + role | per-row | `household_id → households CASCADE` (`:20`), `user_id → auth.users CASCADE` (`:21`) | P | Included (role only, own row) | Cascades with either parent | **No DELETE policy/grant exists at all** (only `select, insert` granted, `:235`) — "leave household"/"remove member" needs a brand-new RPC; RLS also restricts each member to seeing **only their own row** (`:292-294`) — no "list my co-members" capability exists today either |
+| `ensure_personal_setup()` (`savings_goals_deposits_emergency.sql:78-149`) | Household bootstrap RPC | n/a | — | S | n/a | n/a | `SECURITY INVOKER`; the only place a household is created — no equivalent "tear down" counterpart exists |
+
+### 2.2 Financial core
+
+All of the following have `household_id → households(id) ON DELETE CASCADE`
+(cited individually below) and are protected by a `..._forbid_household_change`
+immutability trigger **except the three gaps noted**. All monetary columns are
+`numeric(20,4)` unless noted.
+
+| Table | Purpose | Other FKs (`ON DELETE`) | Money cols | Export | Notes |
+|---|---|---|---|---|---|
+| `accounts` (`finance_core.sql:33`) | Financial accounts | — (root entity) | `initial_balance`, `overdraft_limit` (`smart_account_products.sql:24`) | Included | — |
+| `categories` (`:57`) | Income/expense categories | — | — | Included | — |
+| `transactions` (`:89`) | Core financial events | `account_id`/`to_account_id → accounts` **RESTRICT** (`:94,106`); `category_id → categories` **SET NULL** (`:95`) | `amount`,`base_amount`,`to_amount`,`exchange_rate`,`transfer_exchange_rate` | Included | — |
+| `transaction_splits` (`:146-157`) | Prepared/unused split lines | `transaction_id → transactions` **CASCADE** (`:148`); `category_id` **SET NULL** (`:149`) | `amount` | Included if populated | **No `household_id` column at all** — scoped only via `transaction_id`; write-blocked from the API today (`:324-326`) |
+| `recurring_rules` (`planning_recurring_budget_debt.sql:21`) | Recurring templates | `account_id`/`to_account_id` **RESTRICT** (`:23,27`); `category_id` **SET NULL** (`:24`) | `amount`,`to_amount` | Included | — |
+| `recurring_occurrences` (`:74`) | Generated bill instances | `rule_id → recurring_rules` **CASCADE** (`:75`) | — | Included | — |
+| `budget_periods` (`:101`) | Monthly budget container | — | — | Included | — |
+| `budget_allocations` (`:122`) | Per-category budget amount | `period_id → budget_periods` **CASCADE** (`:123`); `category_id` **RESTRICT** (`:124`) | `amount` | Included | — |
+| `debt_details` (`:142`) | Loan/card contract terms | `account_id → accounts` **CASCADE** (`:143`) | `initial_principal`,`min_payment`,+more (`smart_account_products.sql:41-51`, `debt_contracts.sql:26-29`) | Included | — |
+| `debt_payments` (`debt_payments_engine.sql:120`) | Composite payment ledger | `debt_detail_id`,`debt_account_id`,`source_account_id`,`principal/interest/fee_transaction_id` all **RESTRICT** | `total_source_amount`+4 more | Included | RPC-write-only (`:188-190`) |
+| `debt_rate_periods` (`debt_contracts.sql:104`) | Variable-rate history | `debt_detail_id → debt_details` **CASCADE** (`:105`) | `annual_rate` (rate) | Included | — |
+| `savings_details` (`smart_account_products.sql:144`) | Savings/term-deposit terms | `account_id → accounts` **CASCADE** (`:145`) | `goal_amount`,`planned_contribution`,+more | Included | — |
+| `savings_goals` (`savings_goals_deposits_emergency.sql:168`) | Money target/reservation | `linked_account_id → accounts` **SET NULL** (`:178`) | `target_amount` | Included | — |
+| `goal_reserve_events` (`:253`) | Virtual-reserve ledger | `goal_id`,`account_id` **RESTRICT** (`:254-255`) | `amount` | Included | RPC-write-only (`:358-360`) |
+| `savings_rate_periods` (`:284`) | Savings variable-rate history | `savings_detail_id → savings_details` **CASCADE** (`:285`) | `annual_rate` (rate) | Included | **Missing the `forbid_household_change` trigger its siblings have** — pre-existing schema gap, unrelated to deletion safety but worth fixing alongside 7C work |
+| `savings_interest_events` (`:305`) | Real interest-payment ledger | `savings_account_id` **RESTRICT** (`:307`); 3× `..._transaction_id` **RESTRICT** (`:314-316`) | `gross/withholding/fee/net_amount` | Included | RPC-write-only (`:361-363`) |
+| `bank_statement_imports` (`reconciliation_engine.sql:39`) | Staged import metadata | `account_id` **RESTRICT** (`:40`); `imported_by → auth.users` **RESTRICT** (`:50`) | `statement_opening/closing_balance` | Included (metadata only) | **No raw file kept** (`:36`) — only `file_name`,`file_hash` |
+| `bank_statement_lines` (`:71`) | Normalized statement lines | `import_id → bank_statement_imports` **CASCADE** (`:72`); `account_id` **RESTRICT** (`:73`) | `raw_amount`,`balance_delta`,`balance_after` | Included | — |
+| `statement_transaction_matches` (`:137`) | Line↔transaction match | `statement_line_id`,`transaction_id`,`account_id` **RESTRICT**; `confirmed_by → auth.users` **SET NULL** (`:145`) | `allocated_amount` | Included | **Missing the immutability trigger** (only a confirm-guard exists, `:185-186`) |
+| `account_reconciliations` (`:193`) | Reconciliation session | `account_id` **RESTRICT**; `import_id` **SET NULL** (`:203`); `completed_by`/`reopened_by → auth.users` **SET NULL** (`:205-206`) | 4 balance columns | Included | — |
+| `reconciliation_items` (`:222`) | Reconciled-effect snapshot | `reconciliation_id → account_reconciliations` **CASCADE** (`:223`); `transaction_id`/`account_id` **RESTRICT** | `effect_amount` | Included | **Missing the immutability trigger** (RPC-only write guard instead, `:248-249`) |
+| `reconciliation_audit_events` (`:256`) | Append-only audit trail | `reconciliation_id` **CASCADE** (`:257`); `actor_id → auth.users` **SET NULL** (`:260`) | — | Included | Effectively immutable by permission (no update grant) |
+| `statement_import_profiles` (`statement_import_profiles_and_allocations.sql:20`) | Saved CSV mapping | `created_by → auth.users` **RESTRICT** (`:21`); `account_id` **SET NULL** (`:24`) | — | Included | Never stores credentials/account number/file content (`:6-7`) |
+| `receipts` (`receipt_transactions.sql:15`) | Confirmed receipt data | `transaction_id → transactions` **RESTRICT** (`:16`); `receipt_fx_rate_id → fx_rates` **SET NULL** (`:42`); `created_by → auth.users` **RESTRICT** (`:50`) | `receipt_total`+5 more; `receipt_exchange_rate numeric(30,12)` | Included | RPC-write-only (`:136-137`); **never the photo** — see § 2.4 |
+| `receipt_items` (`:79`) | Receipt line items | composite `(receipt_id,household_id) → receipts` **CASCADE** (`:87-88`) | `quantity`,`unit_price`,`line_total` | Included | RPC-write-only |
+| `receipt_audit_events` (`:99`) | Append-only receipt audit | composite → `receipts` **CASCADE** (`:106-107`); `actor → auth.users` **RESTRICT** (`:102`) | — | Included | RPC-write-only, insert-only grant |
+
+**Not independently re-verified in this audit** (present in
+`database.types.ts` but not read in full this session — confirm exact
+FK/`ON DELETE` shape before 7C.1 implementation, don't assume): `fx_rates`,
+`fx_sync_state`. Known from their referencing FK: `fx_rates` is pointed at
+by `receipts.receipt_fx_rate_id` with `ON DELETE SET NULL`, consistent with
+it being **shared market-rate reference data, not household-owned data** —
+tentatively **excluded from export** as system data, but this needs a
+one-line confirmation in 7C.1, not an assumption carried from this doc.
+`fx_provider_rate_limit.user_id → auth.users(id) ON DELETE CASCADE` (noted
+in passing during this audit) is per-user rate-limit bookkeeping —
+**excluded from export** (system data), cascades cleanly with the user.
+
+### 2.3 Billing
+
+| Table | Purpose | FK (`ON DELETE`) | LS-specific columns (export-excluded) | Notes |
+|---|---|---|---|---|
+| `billing_customers` (`billing_entitlements_foundation.sql:46`) | 1 row per household | `household_id → households` **CASCADE** | `ls_customer_id` | — |
+| `subscriptions` (`:85`) | Subscription history (multiple rows/household over time) | `household_id → households` **CASCADE**; composite FK to `billing_customers` has **no `ON DELETE`** (moot, direct FK already cascades) | `ls_customer_id`,`ls_subscription_id`,`variant_id`,`last_effective_payment_invoice_id` | `household_id` is **not unique** — churn/resubscribe history is kept |
+| `billing_checkout_intents` (`billing_checkout_intents.sql:46`) | In-flight checkout attempts | `household_id` **CASCADE**; `requested_by → auth.users` **CASCADE** (`:47`) | `ls_variant_id`,`ls_checkout_id`,`checkout_url` (documented as a "capability secret", `:78-79`) | — |
+| `subscription_webhook_events` (`billing_entitlements_foundation.sql:179`) | Webhook idempotency ledger | **No FK to `households` at all** | `resource_type`,`resource_id` (may hold an LS id depending on event) | Never orphaned by a household delete (it never referenced one) — but also never cleaned up by one |
+
+**Class**: all four are `B` (billing). **Export**: excluded entirely by
+default recommendation (§ 3) except a minimal, LS-id-free summary if a
+future decision wants one — see § 8 decision.
+
+**Deletion risk (the load-bearing finding of this audit)**: today, deleting
+a `households` row **silently cascades** through all four tables above with
+zero blocking and zero warning. That destroys the household's entire
+billing/payment history at the exact moment it matters most for support and
+dispute resolution, and — critically — **none of the three billing Edge
+Functions (`checkout-create`, `portal-link`, `lemon-squeezy-webhook`) ever
+calls the Lemon Squeezy API to cancel or delete anything**. A household or
+account delete that cascades away `subscriptions` while a Lemon Squeezy
+subscription is still `active`/`past_due` leaves Moneiro with **no local
+record that a real subscription is still being charged** — see § 4.B and
+§ 5.
+
+### 2.4 Receipts/OCR — no server-side file storage
+
+Confirmed by two independent read-only passes over `src/` and
+`supabase/`: **zero use of Supabase Storage anywhere in this codebase**
+(no `storage.from(`, `.storage.`, bucket name, or `storage.objects` FK in
+any `.ts`/`.tsx`/`.sql` file). Receipt capture is documented and coded as
+strictly client-only:
+
+- `src/features/receipts/useReceiptImage.ts:9-16` — "Nothing is uploaded,
+  and nothing is written to any storage."
+- `src/features/receipts/components/ReceiptCaptureModal.tsx:11-16` — "never
+  uploaded, transmitted or persisted."
+- `src/features/receipts/txn/receiptTransactionService.ts:112-151` — the
+  actual DB write (`record_receipt_expense` RPC) sends only structured
+  fields (`p_merchant`,`p_receipt_total`,`p_receipt_currency`,
+  `p_image_sha256`,`p_content_fingerprint`,`p_items`) — no blob, base64, or
+  URL.
+
+**Consequence for export**: there is no receipt photo to export — nothing
+was lost by this constraint; `receipts.image_sha256` is a dedup hash
+(64-hex-char, `receipt_transactions.sql:19`), not a retrievable image
+reference. `bank_statement_imports` follows the identical pattern
+(`file_name`,`file_hash` only, "no raw file kept", `reconciliation_engine.sql:36`).
+
+## 3. Export contract
+
+**Who**: household **owner only** (matches the existing billing-management
+convention — `role='owner'`/`'admin'` per `households_update`,
+`finance_core.sql:272-289` — but export is more sensitive than settings, so
+this document recommends **owner-only**, not owner+admin; a human should
+confirm this narrower scope, see § 8).
+
+**Never widens access beyond RLS.** The export mechanism must read through
+the *same* RLS-scoped path every other authenticated read already uses —
+it is not a new privileged data path.
+
+**Recommended mechanism: a JWT-protected Edge Function, not a
+`SECURITY DEFINER` RPC.** The three existing billing Edge Functions already
+establish the pattern: forward the caller's own JWT, let PostgREST/RLS do
+the household-scoping, never elevate privilege. An export Edge Function
+would, per table, `select` with the caller's own session (RLS naturally
+restricts to their household), assemble the results in memory, build the
+manifest + files, zip, and stream the response — **never writing the
+export to Supabase Storage or any disk path**, and never persisting a copy
+server-side. This avoids inventing a new privilege boundary and reuses
+`checkout-create`/`portal-link`'s already-reviewed CORS/auth pattern
+(`docs/security.md` § 5S.9a).
+
+**Format**:
+- A ZIP archive, `Content-Type: application/zip`,
+  `Content-Disposition: attachment; filename="moneiro-export-<household-name-slug>-<UTC-date>.zip"`.
+- A top-level `manifest.json`: export format version, generation timestamp
+  (UTC, ISO 8601), household id is **excluded** (internal id, not
+  user-facing data — the household *name* is fine), row counts per table,
+  and the app/schema version that produced it.
+- One JSON (or CSV, TBD by 7C.1) file per table from § 2.2's "Included"
+  list, UTF-8 encoded.
+- All monetary values exported as **strings**, not floats/JSON numbers —
+  `numeric(20,4)`/`numeric(30,12)` columns must round-trip losslessly;
+  JSON's `number` type cannot guarantee that for arbitrary-precision
+  decimals, so every amount is a decimal string (e.g. `"1234.5678"`), same
+  principle the FX pipeline already applies losslessly to rate strings
+  (`fx/provider.ts`'s own documented lexical-decimal handling).
+- Dates/timestamps: ISO 8601 UTC throughout, consistent with `manifest.json`.
+
+**Explicitly excluded from every export**, regardless of format decision:
+- Every column listed in § 2.3 (`ls_customer_id`, `ls_subscription_id`,
+  `variant_id`, `last_effective_payment_invoice_id`, `ls_variant_id`,
+  `ls_checkout_id`, `checkout_url`, `resource_type`/`resource_id`).
+- `subscription_webhook_events` entirely (system ledger, not user data).
+- Any `service_role`-only table's internal bookkeeping (rate-limit
+  counters, checkout leases, advisory-lock keys).
+- Webhook signatures, raw webhook payloads (never stored anyway, per
+  `docs/billing-architecture.md`'s "Deliberately excluded" note).
+- Any signed/temporary URL (none exist server-side today, per § 2.4, but
+  the rule stands for any future addition).
+- `auth.users` internal columns (password hash, provider tokens, etc.) —
+  only `profiles` (already app-owned data) is included.
+
+**Volume limits**: not a legal requirement, a UX/reliability one — this
+document recommends a practical row-count or byte-size cap per export
+request (exact threshold is a 7C.1 implementation decision, not fixed
+here) with a clear "your household's data is very large — contact support"
+fallback rather than a function that times out or OOMs. No background-job/
+email-delivery escape hatch is assumed to exist yet; if the cap is hit
+often in practice, that becomes its own follow-up, not something to
+pre-build speculatively now.
+
+**CSV injection**: if any file in the ZIP is CSV, every cell must be
+checked for a leading `=`, `+`, `-`, or `@` (the four characters spreadsheet
+software treats as formula triggers) and prefixed with a `'` or otherwise
+neutralized before being written — this app already stores free-text
+fields (merchant names, transaction notes) that a user fully controls, so
+this is a real, not theoretical, risk.
+
+**Path traversal**: every ZIP entry name is a fixed, code-controlled
+string (`transactions.json`, `receipts.csv`, etc.) — never built from
+user-supplied text (household name, category name, etc.). The household
+name may appear in the *outer* ZIP filename (already scoped/slugified
+above) but never as an internal archive entry path.
+
+**Not persisted server-side**: the Edge Function streams the response
+directly; it must not write to Supabase Storage, a temp table, or any
+other durable location. If generation fails partway, the client simply
+retries — there is no partial artifact left behind to clean up.
+
+**UI states**: idle → requesting → generating (with a progress affordance
+if the response is streamed) → ready/downloaded, and a distinct error
+state for: not the owner (`403`), household too large (the volume-limit
+case above), and a generic transient-failure retry state. Rate-limited the
+same way other sensitive owner actions already are in this codebase (the
+existing FX/billing rate-limit pattern, `docs/security.md`), to prevent an
+export-as-DoS or export-as-exfiltration-loop vector.
+
+## 4. Delete contracts
+
+All three below share these non-negotiable baseline rules, restated from
+this etapa's own constraints:
+
+- **Never claim that deleting local data cancels a Lemon Squeezy
+  subscription.** No Edge Function in this codebase has ever called Lemon
+  Squeezy to cancel/delete anything (§ 2.3) — this document does not
+  propose changing that in 7C; if that's ever desired, it needs its own
+  explicit, separately-authorized etapa (matching this project's standing
+  Live Mode/remote-mutation rule).
+- **`auth.admin.deleteUser()` is service-role only, callable exclusively
+  from a server-side Edge Function** — never from the browser, matching
+  the project's existing "no service_role in the client bundle" rule
+  (`.env.example`, `src/lib/env.ts`).
+- Every irreversible action requires **recent re-authentication** and a
+  **typed confirmation phrase** (the household name, or the literal word
+  "DELETE" — exact UX is a 7C.2c decision), not just a click-through
+  modal — stricter than the existing archive-flow confirmations, because
+  this is not reversible the way un-archiving is.
+
+### A. Leave household
+
+**Scope note**: today, every household has exactly one member (the owner)
+— no invite/member-add flow exists anywhere in this codebase (confirmed:
+zero `delete_household`/`leave_household`/`remove_member`/
+`transfer_ownership` RPCs exist, § 2.1). "Leave household" is therefore a
+**forward-looking contract** for whenever multi-member households ship, not
+something exercisable today. It is scoped here so 7C.2a's primitives are
+ready, not because it's urgent.
+
+- **Non-owner member leaves**: removes their own `household_members` row.
+  Needs a **new RPC** — today there is no DELETE grant/policy on
+  `household_members` at all (§ 2.1). Straightforward once that RPC exists;
+  no cascading financial-data concern (the household and its data are
+  untouched).
+- **Owner leaves, other members remain**: must require an explicit
+  **ownership transfer** first (promote another member to `owner`) — a
+  household must never end up with zero owners. This also needs a new RPC,
+  and a **new RLS policy** letting a member see co-members
+  (`household_members_select` today restricts each caller to their own row
+  only, § 2.1) — without that, there is no way to even present a "transfer
+  to whom?" picker.
+- **Sole member (today's only real case) "leaves"**: equivalent to
+  deleting the household entirely — falls into contract C, not A.
+
+### B. Delete my user account
+
+**Permissions**: any authenticated user, for their own account only (no
+admin-initiated deletion exists or is proposed).
+
+**Two structurally different cases** (only the first is reachable today):
+
+1. **Sole owner of their own personal household** (universal case today):
+   deleting the user should delete their household and all its data too —
+   there is no one else who depends on it. This subsumes contract C for
+   that household as one step of contract B.
+2. **(Future) non-owner member of a household they don't own**: their
+   `household_members` row is removed (same as contract A's non-owner
+   case); the household and its other members' data must be completely
+   untouched.
+3. **(Future) owner of a household with other members**: must not be
+   allowed to silently delete a shared household as a side effect of
+   deleting their own account — block with a clear error directing them to
+   transfer ownership (contract A) or remove other members first, exactly
+   like leaving.
+
+**The RESTRICT-FK risk this audit surfaced** (not reachable today, will be
+the moment multi-member households exist): several FKs point at
+`auth.users(id)` with `ON DELETE RESTRICT` —
+`bank_statement_imports.imported_by`, `receipts.created_by`,
+`receipt_audit_events.actor`, `statement_import_profiles.created_by`
+(§ 2.2). Deleting a user's own household cascades those rows away cleanly
+(they're deleted via the `household_id` cascade path before the
+`auth.users` RESTRICT check ever runs, since Postgres evaluates the FK
+after cascaded rows are already gone). But if that same user is
+`created_by`/`imported_by`/`actor` on a row inside a **different**
+household (a household they're a mere member of, not owner) — a case that
+cannot exist yet, since no invite flow exists — that row survives the
+cascade and **Postgres would refuse the entire `auth.users` DELETE**
+outright (a hard FK-violation error, not a partial/silent failure). This
+document recommends the delete-account Edge Function defensively check for
+and handle this case now (reassign the actor reference or refuse with a
+clear message) rather than retrofitting it under time pressure once
+multi-household sharing ships.
+
+**Billing must be resolved before or as part of deletion — not silently
+cascaded away.** Recommended flow (§ 8 flags the exact policy as a human
+decision, this is the shape):
+1. Server-side check: does this household's current `subscriptions` row
+   (per `docs/billing-architecture.md`'s status-mapping table) have plan
+   `pro` with status `active`/`on_trial`/`past_due`/a `cancelled` grace
+   period still running? If so, **block deletion** and direct the user to
+   the Customer Portal (`portal-link`) to cancel first — OR require an
+   explicit, separate "I understand my subscription will continue billing"
+   acknowledgment before proceeding. Which of these two is the actual
+   policy is a human product decision (§ 8), not something this
+   architecture doc picks.
+2. **Do not let `billing_customers`/`subscriptions`/
+   `billing_checkout_intents` cascade-delete silently.** Recommend
+   pseudonymizing and retaining them for a defined period (§ 5) instead of
+   relying on the existing `ON DELETE CASCADE` — this is a deliberate
+   departure from today's schema default and needs its own migration in
+   7C.2b, not just an application-level check.
+3. Preflight the RESTRICT-FK case above.
+4. Call `auth.admin.deleteUser()` from the Edge Function — this single
+   call, once preflight passes, triggers the entire remaining CASCADE
+   chain atomically (it's one Postgres statement's cascade graph, so it's
+   inherently transactional — no manual multi-step rollback logic is
+   needed for the CASCADE portion itself).
+
+**Idempotency**: re-invoking delete on an already-deleted user is a
+no-op — the Auth Admin API returns 404 for an unknown user id; treat that
+as success, not an error, at the Edge Function layer.
+
+**Concurrency**: reuse the existing `pg_advisory_xact_lock` pattern already
+established for billing (keyed by `household_id`) to prevent a concurrent
+checkout/webhook from racing with an in-flight deletion — the deletion
+transaction should acquire the same lock class before its preflight checks.
+
+**No immediate-provider-processing path**: if the billing block (step 1)
+can't be resolved instantly (e.g. portal is externally unavailable, per
+the still-open 6B.3e/6C.2 external retest — `docs/billing-architecture.md`),
+this document recommends **not** inventing a silent bypass. Two honest
+options exist — hard-block until resolved, or a time-boxed
+"marked-for-deletion" grace hold that a background process re-checks —
+and the choice between them is a human decision (§ 8), not a default this
+document sets.
+
+### C. Delete household and all financial data
+
+- Initiator: the sole owner (today's only real case) — or, once
+  multi-member households exist, an owner who has confirmed there are no
+  other members (or who has already had them leave/been removed via
+  contract A).
+- Same billing-block-or-acknowledge policy as B step 1.
+- Same pseudonymize-don't-cascade recommendation for billing tables as B
+  step 2 (this is a schema-level change, so it applies to contract C too,
+  not just B).
+- Does **not** touch `auth.users`/`profiles` — the user's account and
+  login continue to exist; only this one household and its financial data
+  are gone. A user with only one household who deletes it would then need
+  a path to either create a new one or delete their account entirely —
+  out of scope for this document to design further.
+- Transactionally simpler than B: a single `DELETE FROM households WHERE
+  id = ...` (after preflight) lets the existing `household_id` CASCADE
+  chain do the rest atomically, with no `auth.users` RESTRICT-FK
+  interaction at all.
+
+## 5. Retention & pseudonymization
+
+**Recommendation, not a decision**: billing/subscription history
+(`billing_customers`, `subscriptions`, `billing_checkout_intents`) should
+**not** be blindly hard-deleted by the existing `ON DELETE CASCADE` the
+moment a household is deleted. The reasoning is entirely evidenced by
+§ 2.3/§ 4: local deletion never cancels the real Lemon Squeezy
+subscription, so wiping the local record of it existing removes Moneiro's
+only way to ever notice or reconcile a subscription that's still being
+charged after the household is gone. This document recommends retaining a
+**pseudonymized** record (household name/id replaced with a tombstone
+value, no financial-account data attached, just enough to reconcile a
+stray Lemon Squeezy webhook against) for a period a human must set — this
+document does not propose a specific duration, since that's a genuine
+legal/business retention-policy decision, not an engineering one.
+
+Everything else (accounts, transactions, receipts, reconciliation, etc.)
+is recommended for **hard delete** via the existing CASCADE once a user has
+completed the confirmation flow in § 4 — this is a deliberate erasure
+request, not the same thing as this app's existing soft-archive pattern for
+individual records (archiving preserves history for Free/Pro limit
+purposes; a delete-my-data request is categorically different and this
+document does not recommend blending the two).
+
+`profiles` hard-deletes cleanly via its existing `CASCADE` from
+`auth.users` — it contains only preference/identity data with no
+downstream retention concern identified in this audit.
+
+**This document makes no claim about GDPR/CCPA sufficiency.** "Hard
+delete" and "a defined retention period" here are engineering
+recommendations grounded in the schema evidence above, not a legal
+conclusion — a human with the relevant legal context must set the actual
+retention duration and confirm the overall approach meets whatever
+obligations actually apply (§ 8).
+
+## 6. Threat model & required tests
+
+| Threat | Test layer(s) | Notes |
+|---|---|---|
+| Cross-household export/deletion (IDOR) | pgTAP + RLS | Attempt export/delete as a user with no membership in the target household; must fail via RLS, not application-layer checks alone |
+| Unauthorized member (non-owner) triggers export or account/household deletion | pgTAP + RLS + Edge HTTP local | Export/delete RPCs and Edge Functions must independently re-check `role='owner'` — never trust a client-supplied role |
+| Export leaks billing/LS/system data | Unit (manifest/field-allowlist test) | Assert the export's field list is an explicit allowlist, not a "select *" minus a blocklist — an allowlist can't accidentally leak a newly-added column |
+| CSV/ZIP injection | Unit | Feed a merchant/category name starting with `=`/`+`/`-`/`@`, or containing `../`, through the export path and assert it's neutralized |
+| Export of an extremely large household | Unit + manual | Assert the volume-limit path returns the documented fallback, not a timeout/OOM |
+| Replay / double-click of delete or export | Idempotency unit test + concurrency test | Second identical request must be a safe no-op or a clean "already in progress" response, never a duplicate side effect |
+| Deletion racing a concurrent webhook/checkout write | Concurrency (pgTAP, advisory-lock pattern already used for billing) | Simulate a webhook delivery arriving mid-deletion; assert the advisory lock serializes them correctly rather than corrupting state |
+| Owner deletion with other members still present | pgTAP | Must be blocked with a clear error, never silently reassign or silently proceed |
+| Orphaned `auth.users`/`profiles`/`households`/billing rows after a partial failure | pgTAP (transaction-rollback assertions) | Force an error mid-flow (e.g. inject a failure after the billing check but before `deleteUser()`) and assert nothing was partially committed |
+| Partial deletion / rollback correctness | pgTAP | Same as above, from the other direction — assert a full rollback leaves 100% of the original data intact, not "mostly" intact |
+| PII in logs | Manual/code-review + the existing "no console.log with PII" pattern (`docs/security.md` § 5S.9a) | The export/delete Edge Functions must follow the same logging discipline already established for checkout/portal/webhook |
+| Unit | domain logic (field allowlist, CSV sanitization, decimal-string formatting) | |
+| pgTAP | RLS boundaries, cascade/RESTRICT behavior, idempotency, concurrency (advisory locks) | Follow the established pattern: seed `auth.users`, `set local role authenticated`, `set_config('request.jwt.claims', ...)`, wrap in `begin`/rollback (per `supabase/tests/receipt_transactions.test.sql:9-30`, already used project-wide) |
+| RLS | Every new table/policy touched by export or deletion | |
+| Edge HTTP local | New Edge Function(s), following the existing `security-tests-billing/checkoutPortalEdgeLocal.test.ts` pattern | |
+| Concurrency | Advisory-lock races (deletion vs. webhook, deletion vs. checkout) | |
+| UI | Confirmation flow, re-auth gate, error states | |
+| E2E | Full export download and full account-deletion happy path, in a real browser, against local Supabase — matching this project's existing Playwright conventions | |
+| Error injection | Forced mid-transaction failures, forced Lemon Squeezy portal-unavailable state | |
+
+A parallel **static shape-guard** test (matching `src/lib/supabase/migration.test.ts`'s
+existing pattern — reading raw migration SQL and regex-asserting RLS/grant
+shape without a live DB) should also cover the new export/delete migrations,
+for the same reason the codebase already does this for every other
+sensitive table: it catches an accidental grant/policy regression at
+review time, before a live pgTAP run is even needed.
+
+## 7. Etapizare
+
+### Etapa 7C.1 — Full household data export
+- **Scop**: implement the export contract from § 3 — new Edge Function,
+  the field-allowlist manifest, ZIP assembly, CSV sanitization.
+- **Migrații probabile**: none required if the Edge Function reads
+  directly via RLS with the caller's JWT (§ 3's recommendation) — no new
+  tables. If a manifest-versioning table is later wanted, that's a
+  separate, justified addition, not assumed here.
+- **Edge Functions probabile**: one new function, e.g. `export-household`.
+- **Teste**: Edge HTTP local (auth, ownership, allowlist, CSV injection,
+  volume limit), unit tests for CSV/ZIP sanitization and decimal-string
+  formatting.
+- **Criterii de acceptare**: an owner can download a ZIP containing every
+  table from § 2.2's "Included" list, with correct manifest, no LS/system
+  data present, verified against the field allowlist by an automated test
+  (not manual review).
+- **Riscuri**: volume-limit threshold is a real design decision, not
+  fixed by this document (§ 8).
+- **Rezultat**: commit(s) building the export path; no remote deploy
+  (local Supabase only, per this project's standing rule) until a future
+  deploy-gated etapa.
+- **Dependențe externe**: none.
+
+### Etapa 7C.2a — Leave household & ownership-transfer primitives
+- **Scop**: build the RPC(s) and RLS policy changes from § 4.A, even
+  though the "other member" scenario isn't reachable yet — lays the
+  groundwork so account/household deletion (7C.2b) can safely assume these
+  primitives exist rather than special-casing "what if a member flow
+  ships later" inline.
+- **Scope note for the human**: this etapa could also be **deferred**
+  until a real invite/multi-member flow exists, since nothing exercises it
+  today — § 8 flags this explicitly as a sequencing decision, not something
+  this document decides.
+- **Migrații probabile**: new `household_members` DELETE policy/RPC; new
+  `household_members_select`-widening policy (member can see co-members of
+  their own household) — narrowly scoped, not a general relaxation.
+- **Teste**: pgTAP (owner-leaves-with-others blocked without transfer,
+  non-owner leaves cleanly, zero-owner state is unreachable).
+- **Criterii de acceptare**: a household can never end up with zero
+  owners; a non-owner can remove themselves without touching anyone else's
+  data.
+- **Riscuri**: low — this is additive and narrowly scoped.
+- **Rezultat**: commit(s), local only.
+- **Dependențe externe**: none.
+
+### Etapa 7C.2b — Backend delete account/household
+- **Scop**: implement contracts B and C from § 4 — the billing-block/
+  acknowledge policy (§ 8 decision needed first), the pseudonymization
+  migration for billing tables (§ 5), the RESTRICT-FK preflight, the
+  service-role Edge Function calling `auth.admin.deleteUser()` /
+  `DELETE FROM households`.
+- **Migrații probabile**: a migration changing `billing_customers`/
+  `subscriptions`/`billing_checkout_intents`'s household FK behavior (or
+  adding a pre-delete pseudonymization RPC instead of changing the FK
+  itself — an implementation choice for 7C.2b, not fixed here); a new
+  `delete_household`/preflight RPC.
+- **Edge Functions probabile**: one new function, e.g. `delete-account`
+  (service-role, calls `auth.admin.deleteUser()`), plus a `delete-household`
+  path (may be the same function or a sibling).
+- **Teste**: pgTAP (cascade correctness, RESTRICT-FK preflight, rollback,
+  idempotency, concurrency via advisory lock), Edge HTTP local (auth,
+  re-auth/confirmation enforcement, billing-block enforcement).
+- **Criterii de acceptare**: every threat-model row in § 6 that applies to
+  deletion has a passing test; no path exists that silently deletes an
+  active-subscription household without the § 8-decided policy being
+  enforced.
+- **Riscuri**: this is the highest-risk etapa in this plan — irreversible,
+  touches `auth.users`, and depends on a human billing-policy decision
+  before it can start (§ 8).
+- **Rezultat**: commit(s), local only.
+- **Dependențe externe**: the billing-block policy decision (§ 8); no
+  Lemon Squeezy API access is needed by this etapa itself (confirmed no
+  Edge Function calls it today, and this document doesn't propose adding
+  one).
+
+### Etapa 7C.2c — UI and E2E
+- **Scop**: Settings UI for export (§ 3's UI states) and for both
+  deletion flows (§ 4's re-auth + confirmation-phrase pattern), plus the
+  E2E coverage from § 6.
+- **Migrații/Edge Functions**: none new — consumes 7C.1/7C.2a/7C.2b.
+- **Teste**: component tests for every UI state, Playwright E2E for the
+  full export-download and full account-deletion happy paths against
+  local Supabase.
+- **Criterii de acceptare**: a real user, in a real browser, can complete
+  both flows end-to-end locally; every error state from § 3/§ 4 is
+  reachable and shows a correct, translated (ro/en) message.
+- **Riscuri**: low, contingent entirely on 7C.1/7C.2a/7C.2b already being
+  correct.
+- **Rezultat**: commit(s), local only.
+- **Dependențe externe**: none.
+
+No further subdivision is proposed — four stages already separate
+low-risk/additive work (7C.1, 7C.2a) from the genuinely high-risk
+irreversible-action work (7C.2b) and the user-facing surface (7C.2c),
+which is the right granularity given the evidence above.
+
+## 8. Human decisions required before implementation
+
+1. **Export scope**: owner-only (recommended, § 3) or owner+admin?
+2. **Billing block policy** (§ 4.B/C): hard-block deletion while a
+   subscription is `active`/`past_due`/in a cancelled grace period, or
+   allow deletion with an explicit acknowledgment that Lemon Squeezy will
+   keep billing separately? This is the single highest-impact decision in
+   this document — 7C.2b cannot meaningfully start without it.
+3. **Billing retention duration** (§ 5): how long to retain a
+   pseudonymized billing record after a household/account deletion, and
+   who (support? a scheduled job?) is responsible for eventually purging
+   it?
+4. **7C.2a sequencing**: build the leave-household/ownership-transfer
+   primitives now (proactively, before any multi-member feature exists),
+   or defer them until a real invite flow is scoped? Either is defensible;
+   this document does not pick.
+5. **Export volume-limit threshold**: an exact row-count/byte-size cap and
+   what the fallback experience is when it's hit.
+6. **Confirmation-phrase exact UX** (§ 4): household name vs. a fixed
+   word like "DELETE", and how "recent" re-authentication needs to be.
+7. **Grace-hold vs. immediate delete**: if the billing block can't resolve
+   instantly (external portal unavailability, mirroring the still-open
+   6B.3e/6C.2 external retest), does the account go into a time-boxed
+   "marked for deletion" state, or does it simply hard-block until the
+   user resolves billing themselves?
+8. **Whether to also fix, alongside 7C**, the three pre-existing schema
+   gaps this audit surfaced incidentally** (§ 2.2: `savings_rate_periods`,
+   `statement_transaction_matches`, `reconciliation_items` each missing
+   the `forbid_household_change`/immutability trigger their siblings have)
+   — unrelated to export/deletion safety, but discovered during this
+   audit and worth a deliberate yes/no rather than silent carry-forward.
+
+## Cross-references
+
+- `docs/launch-roadmap.md` § 5 (P0-2, account/household deletion), § 6
+  (Decision log items 3-4), § 7 (Etapa 7C.1/7C.2a/7C.2b/7C.2c, superseding
+  the single "Etapa 7C" placeholder written during Etapa 7A).
+- `docs/billing-architecture.md` — subscription status-mapping table (§ 4.B
+  step 1's reference point) and the "no Live Mode/no LS API write beyond
+  checkout/portal" constraint this document does not relax.
+- `docs/security.md` § 5S.9a — the CSP/Edge-Function-header conventions any
+  new export/delete Edge Function should follow.
