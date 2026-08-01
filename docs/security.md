@@ -1851,3 +1851,117 @@ or credentials used or displayed, no secret value or digest recorded in this
 document. `moneiro-dev` (`ulfiviabgadeeusmyovx`) was the only remote system
 touched, and only for the two named migrations and the single named function
 deploy described above.
+
+## 5S.8a — Lemon Squeezy billing hardening: remote Test Mode activation and end-to-end validation — CHECKOUT/WEBHOOK CLOSED; PORTAL & REFUND EXTERNAL RETEST PENDING
+
+**Status: `lemon-squeezy-webhook`, `checkout-create`, and `portal-link` are
+deployed and hardened on `moneiro-dev`. Checkout (Monthly and Annual) and
+the downgrade lifecycle are verified end-to-end with real Lemon Squeezy Test
+Mode traffic. Customer Portal and the refund lifecycle could not be
+retested past a Lemon Squeezy-side store-activation gate — tracked as an
+external blocker, never presented as verified. Live Mode was never
+touched.**
+
+Target project throughout: `moneiro-dev` (ref `ulfiviabgadeeusmyovx`),
+re-confirmed as the sole linked project before every remote-affecting step;
+`saveflow` and every other project were untouched.
+
+### `lemon-squeezy-webhook` — server-to-server, HMAC-only
+
+The raw request body is read exactly once and the `X-Signature`
+HMAC-SHA256 header is verified against those exact bytes via Web Crypto
+(`crypto.subtle.verify`) **before `JSON.parse` ever runs** — an invalid or
+missing signature never reaches any parsing or business logic. Once
+verified, the store id, variant id allowlist, and `test_mode` flag are all
+checked against server-configured allowlists, fail-closed on any mismatch.
+The internal RPC (`process_lemon_squeezy_webhook()`) claims idempotency via
+a `UNIQUE` ledger constraint as its very first statement, runs as one
+atomic transaction, and rolls back completely — including that ledger
+claim — on any later failure, so a legitimate retry is reprocessed from
+scratch rather than short-circuited. A structural composite foreign key and
+explicit anti-remap checks prevent a Lemon Squeezy customer or subscription
+id from ever being claimed by a second household. Every subscription-object
+and invoice-object event orders strictly on the provider's own
+`updated_at`, never on delivery time — proven against a real, deliberately
+stale "Simulate event" delivery during 6C.1, which was correctly ignored as
+out-of-order with zero state change. `verify_jwt = false` is justified
+exclusively by this HMAC verification — there is no Supabase session for a
+server-to-server caller to present, and no other authentication path exists
+for this function.
+
+### `checkout-create` — owner-only, server-resolved everything
+
+Authenticates via the Supabase JWT (`admin.auth.getUser`), then resolves
+the caller's role in `household_members` server-side; only `role = 'owner'`
+proceeds, and a non-owner member gets the identical response as a caller
+who is not a member at all (never reveals household existence). The Lemon
+Squeezy variant is resolved entirely server-side from the client's
+`billingPeriod` choice — price, variant, store, customer id, and redirect
+url are never read from the request body. Every checkout is backed by an
+atomic, advisory-lock-serialized `billing_checkout_intents` row with a
+server-owned expiry, consumable by the webhook exactly once; a
+DB-level partial unique index independently guarantees at most one live
+intent per household even under real concurrency. CORS is a real,
+server-configured origin allowlist — never a wildcard. `verify_jwt = true`
+(the platform-managed default) — this function is called directly from an
+authenticated browser session.
+
+### `portal-link` — owner-only, database-resolved subscription
+
+Same JWT + owner-only authorization model as `checkout-create`. The Lemon
+Squeezy subscription id is resolved exclusively from Moneiro's own
+`subscriptions` table — never from the caller — and a household with no
+subscription on record gets a plain `404` without ever contacting Lemon
+Squeezy. The returned portal url is validated (host, `https`, no embedded
+credentials, JSON:API structure) before being trusted, then returned to the
+client exactly once as the sole field of a successful response — **never
+persisted to any table, never cached, and never logged** (the handler's own
+tests assert zero `console.*` calls across a full successful run).
+`verify_jwt = true`, same justification as `checkout-create`.
+
+### Database / RLS / grants
+
+All three billing RPC families (`process_lemon_squeezy_webhook`,
+`reserve_checkout_intent`/`finalize_checkout_intent`/`fail_checkout_intent`/
+`get_ready_checkout_intent`) are `SECURITY INVOKER`, `search_path = ''`, and
+executable only by `service_role` — confirmed directly against deployed
+catalog privileges, not assumed from source. `billing_customers`,
+`subscriptions`, `subscription_webhook_events`, and
+`billing_checkout_intents` all carry RLS with a deny-all policy for
+`authenticated` on top of a full `REVOKE ALL` — the client never reads
+these tables directly, only through `get_household_entitlements()` (the
+one pre-existing, already-documented `SECURITY DEFINER` exception in this
+schema). The only new grant this stage required was `service_role SELECT`
+on `household_members`, needed so `checkout-create`/`portal-link` can
+resolve ownership server-side — confirmed to remain read-only and to not
+broaden what `anon`/`authenticated` can reach.
+
+### Runtime remote — what was actually proven, and what was not
+
+Proven, against real deployed infrastructure and, where applicable, real
+Lemon Squeezy Test Mode traffic: unauthenticated/unsigned probes against
+all three functions fail closed with zero database effect (6B.3b); a
+genuinely HMAC-signed webhook is accepted and applied (6B.3c); a full
+Monthly checkout and a fully household-isolated Annual checkout both
+complete end-to-end with real Test Mode payment, correct entitlement
+grants, and no cross-household contamination (6B.3c, 6B.3e); the complete
+downgrade lifecycle — grace-period cancellation, correct rejection of a
+stale simulated event, real expiration, Free-tier enforcement, and full
+preservation of existing financial data — is verified against real webhook
+deliveries (6C.1).
+
+**Explicitly not presented as verified**: the Customer Portal's hosted page
+and the refund webhook lifecycle. Both are blocked by the same class of
+issue — a Lemon Squeezy Test Mode store-activation gate external to
+Moneiro — confirmed, in both cases, to have produced **zero** local
+database mutation before failing (6B.3e, 6C.2). These remain open until
+Lemon Squeezy Support/store activation resolves the blocker; see the
+external retest checklist in `docs/billing-architecture.md`.
+
+### Confidentiality
+
+No secret value or digest, no email, no customer name, no card detail, no
+Lemon Squeezy id (customer/subscription/order), no household id, no project
+ref beyond the already-public `moneiro-dev`/`ulfiviabgadeeusmyovx` pairing
+already used throughout this document, no webhook payload, and no
+checkout/portal URL is recorded anywhere in this entry.

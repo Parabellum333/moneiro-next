@@ -3,17 +3,21 @@
 Etapa 6A.1 (architecture audit) / 6A.2 (local schema) / 6A.3a (server-side
 limit enforcement) / 6A.3b (UI gates and limit handling) / 6B.1 (local Lemon
 Squeezy webhook sync) / 6B.2 (local checkout-create and portal-link Edge
-Functions). Household-scoped, Lemon Squeezy as Merchant of Record. Six
+Functions) / 6B.3 (remote Test Mode activation and end-to-end validation on
+`moneiro-dev`) / 6C.1 (downgrade lifecycle, verified) / 6C.2 (payment/refund
+lifecycle, local contract verified — remote retest pending an external Lemon
+Squeezy blocker). Household-scoped, Lemon Squeezy as Merchant of Record. Six
 existing features (accounts, budgets, recurring rules, goals, statement
 imports, receipt OCR) have their commercial limits enforced at the
 authoritative data boundary (6A.3a) and surfaced in the UI (6A.3b). As of
 6B.1, a local-only Edge Function keeps `billing_customers`/`subscriptions`
 in sync with Lemon Squeezy webhook deliveries. As of 6B.2, two more
 local-only Edge Functions let a household owner start a checkout and open
-the Lemon Squeezy customer portal — **still no real Lemon Squeezy account
-has been accessed, and nothing is deployed**: remote deployment remains
-6B.3. See [security.md](./security.md) once the webhook/checkout Edge
-Functions deploy for their own hardening record.
+the Lemon Squeezy customer portal. As of 6B.3, all three Edge Functions are
+deployed and activated against **Test Mode only** on the `moneiro-dev`
+Supabase project, with a real Test Mode Lemon Squeezy store — **Live Mode
+has never been touched, and no real charge has ever occurred**. See
+[security.md](./security.md) § 5S.8a for the hardening record.
 
 ## Ownership model (6A.1 decision, approved)
 
@@ -628,3 +632,211 @@ side. The Free/Pro status-mapping matrix, `household_plan_snapshot()`, and
 the six entitlement-enforcement triggers (6A.3a) are completely unchanged.
 Remote deployment, real product/variant configuration, and registering the
 real webhook in the Lemon Squeezy dashboard all remain 6B.3.
+
+## Etapa 6B.3a — remote Test Mode activation on `moneiro-dev`
+
+The 6 billing migrations (6A.2 through 6B.2, from
+`20260730082335_billing_entitlements_foundation.sql` through
+`20260730142000_household_members_service_role_grant.sql`) were applied to
+the linked remote project via the standard `supabase db push` workflow, in
+order, with no drift — `supabase migration list --linked` confirms local and
+remote migration history stay byte-for-byte aligned. All three billing Edge
+Functions (`lemon-squeezy-webhook`, `checkout-create`, `portal-link`) are
+deployed and `ACTIVE`, alongside the pre-existing `fx-rates` (verified
+unchanged — same code hash, same `verify_jwt`, throughout every subsequent
+check in this stage).
+
+`verify_jwt` matches the reviewed contract exactly, confirmed against the
+deployed function configuration (never assumed from `supabase/config.toml`
+alone): **`false`** only for `lemon-squeezy-webhook` — the one function
+authenticated exclusively by the Lemon Squeezy HMAC-SHA256 signature, never
+by a Supabase session — and **`true`** (the platform-managed default) for
+`checkout-create` and `portal-link`, both of which are called directly by an
+authenticated household owner and additionally enforce their own
+server-side owner check.
+
+Every one of the ten billing-related environment variables the source code
+actually reads (`LEMON_SQUEEZY_API_KEY`, `LEMON_SQUEEZY_WEBHOOK_SECRET`,
+`LEMON_SQUEEZY_STORE_ID`, `LEMON_SQUEEZY_PRO_VARIANT_IDS`,
+`LEMON_SQUEEZY_PRO_MONTHLY_VARIANT_ID`, `LEMON_SQUEEZY_PRO_ANNUAL_VARIANT_ID`,
+`LEMON_SQUEEZY_EXPECT_TEST_MODE`, `LEMON_SQUEEZY_CHECKOUT_HOST`,
+`MONEIRO_APP_URL`, `MONEIRO_ALLOWED_ORIGINS`) was configured as a remote
+Supabase secret before any of the three functions was ever exercised for
+real — never a repository file, never a committed `.env`, never displayed or
+logged anywhere, including in this document. Configuration is fail-closed
+throughout: every handler checks its own full set of required values before
+doing anything else, and returns a generic `500` (never a hint about which
+value is missing) if any one of them is absent or malformed.
+
+## Etapa 6B.3b — runtime verification (fail-closed, before any real traffic)
+
+Before any authenticated request was ever sent, all three functions were
+confirmed to fail closed correctly against unauthenticated/unsigned probes,
+with zero database effect:
+
+- `checkout-create`/`portal-link` without an `Authorization` header: rejected
+  at the platform gateway (`401`, generic body) before the function's own
+  code ever runs — `verify_jwt = true` doing exactly its job.
+- `lemon-squeezy-webhook` without a valid `X-Signature`: rejected by the
+  function's own handler (`401`, generic body) once its required secret was
+  configured — confirmed to be genuinely fail-closed on the *signature*
+  specifically (as opposed to the earlier, weaker "secret entirely missing"
+  state, which fails closed even sooner, at config-validation time, with the
+  same generic response).
+- `subscription_webhook_events` row count, checked immediately before and
+  after every probe: unchanged in every case — no probe, successful or
+  rejected, ever leaves a trace.
+
+Test Mode is enforced as a hard requirement, not a convenience: every
+handler compares the payload's/environment's own test-mode signal against
+`LEMON_SQUEEZY_EXPECT_TEST_MODE` and fails closed on any mismatch — a Live
+Mode delivery to this deployment would be rejected outright, and vice versa.
+
+## Etapa 6B.3c — first real end-to-end checkout (Monthly, Test Mode)
+
+Full path proven with a genuine Lemon Squeezy Test Mode payment: household
+owner, authenticated in the real deployed app → `checkout-create` → a real
+Lemon Squeezy-hosted Test Mode checkout page (correct host, correct product,
+correct price and interval, Test Mode banner visible, no trial at the time
+of this run) → the official Lemon Squeezy test card → a genuinely
+HMAC-signed `subscription_created` webhook delivery → the checkout intent
+transitioned from `ready` to `consumed` (its `checkout_url` nulled) in the
+same transaction as the new `billing_customers`/`subscriptions` rows →
+`get_household_entitlements()` (called through the same authenticated path
+the app itself uses, not a service-role shortcut) returned Pro with all six
+limits unlimited.
+
+**Operational issue encountered and resolved**: the first delivery attempts
+were rejected with `401` — the webhook signing secret configured on the
+Lemon Squeezy side did not match the one configured as the
+`LEMON_SQUEEZY_WEBHOOK_SECRET` Supabase secret (a manual entry mismatch, not
+a code defect). Corrected manually in both places; a subsequent delivery of
+the same event succeeded (`200`, applied) with zero duplicate side effects —
+idempotency held throughout the failed attempts, which left no partial
+ledger row (exactly the documented fail-closed contract for a missing/wrong
+secret). No project reference, customer id, subscription id, household id,
+email, or checkout/portal URL is recorded anywhere in this account.
+
+## Etapa 6B.3d — Pro plan title fix and no-trial policy
+
+The Settings → Plan section's limits title stayed hardcoded to "Free plan
+limits" even once a household was Pro — fixed to show "Pro plan benefits"
+(and the Romanian equivalent) instead, through the existing i18n namespace,
+with the Free title unchanged. See "No provider trial (Etapa 6B.3d
+decision)" above (under 6B.2) for the accompanying product decision — Free
+is Moneiro's own permanent evaluation tier, Pro checkouts never carry a
+provider-side trial, and `on_trial` stays fully supported defensively at
+every layer without ever being the commercial offer shown in the UI.
+Committed as `0c0e54f` (`fix(billing): clarify Pro plan benefits and
+no-trial policy`).
+
+## Etapa 6B.3e — Annual checkout (Test Mode) and Customer Portal
+
+A second, fully independent household (separate account, separate
+`billing_customers` row, separate `subscriptions` row — zero shared
+identifiers with the Monthly household from 6B.3c) ran the identical
+end-to-end path on the **Annual** variant: real Test Mode checkout, no
+trial, correct base price and interval, a genuinely signed
+`subscription_created` **and** `subscription_payment_success` webhook, both
+applied, `status = active` (not `on_trial`), Pro with all six limits
+unlimited. Tenant isolation was verified explicitly — nothing about the
+Annual household's checkout intent, customer, or subscription ever
+referenced the Monthly household, and vice versa.
+
+`portal-link` was then exercised as the Annual household's owner: the
+function itself returned `200` with a URL that passed every one of its own
+server-side checks (host, `https`, no embedded credentials, JSON:API
+structure from the provider) — proven indirectly but conclusively, since
+`PlanSection.tsx` only ever navigates the browser on that exact success
+path, never on an error. The browser correctly opened the approved host.
+**External blocker, not a Moneiro defect**: Lemon Squeezy's own hosted
+Customer Portal page then refused with a store-activation-style message
+("This store has not been activated" / "forbidden") — a gate on the
+Customer Portal *feature* specifically inside Lemon Squeezy Test Mode,
+distinct from Checkout (which works end-to-end).
+
+**Status**: checkout — Monthly and Annual — **COMPLETE**. Customer Portal —
+**RETEST PENDING STORE ACTIVATION** (external, Lemon Squeezy-side; no
+Moneiro code or configuration change is implicated).
+
+## Etapa 6C.1 — downgrade lifecycle (verified end-to-end, real remote data)
+
+Using the Monthly household from 6B.3c, exercised entirely through real
+Lemon Squeezy Test Mode actions (never a synthetic/local webhook) and the
+real deployed app UI:
+
+- **Cancel at period end** (Lemon Squeezy's own "Cancel subscription",
+  *without* "Cancel immediately"): the real `subscription_cancelled` webhook
+  applied; the household stayed **Pro** through its grace period
+  (`status = cancelled`, `ends_at` in the future, `access_revoked_at` still
+  `null`) — exactly the documented status-mapping matrix behavior, verified
+  against the real `get_household_entitlements()` call, not inferred.
+- **A stale simulated `subscription_expired`** (sent via Lemon Squeezy's own
+  "Simulate event" feature, before the real expiry) was **correctly ignored
+  as out-of-order** — its own `updated_at` was not newer than the subscription's
+  already-stored `provider_updated_at`, so `process_lemon_squeezy_webhook()`
+  took the documented `ignored_out_of_order` branch: the ledger claim
+  persisted (idempotency), but the subscription's status/plan were left
+  completely untouched. This is the out-of-order guard (already documented
+  above under 6B.1) proven against a real provider delivery, not just the
+  pgTAP suite.
+- **Real expiration** (subscription resumed, then genuinely cancelled
+  immediately in Lemon Squeezy, producing a fresh, current
+  `provider_updated_at`): the real `subscription_expired` webhook applied,
+  and the household genuinely transitioned to **Free** —
+  `get_household_entitlements()` confirmed `plan: "free"` with all six
+  limits at their exact documented Free values.
+- **Data preservation and enforcement, all proven against real data, not
+  assumption**: every pre-existing financial account survived the downgrade
+  untouched (none deleted, none auto-archived); creating a new account past
+  the Free limit was correctly blocked by the existing 6A.3a enforcement
+  trigger, surfacing the same `PlanLimitDialog` UI Free users already see;
+  editing and archiving an already-active account remained fully permitted
+  post-downgrade, per the documented downgrade rule (6A.1); a second,
+  fully separate household (the Annual one from 6B.3e) was confirmed
+  untouched by every single one of the above operations, at every step.
+
+No QA account name, email, or ephemeral test timestamp is recorded in this
+document — only the verified behavioral contract.
+
+## Etapa 6C.2 — payment/refund lifecycle
+
+**Local contract — implemented and fully tested** (unchanged since 6B.1; see
+"Refund invariant" above): a partial refund never revokes access; a full
+refund revokes access (`access_revoked_at`/`access_revoked_reason='refund'`)
+only when its own invoice timestamp is not older than the most recently
+accepted payment; an out-of-order (stale) refund of an already-superseded
+invoice can never re-revoke a newer accepted payment; any subsequent
+accepted payment always clears a standing revocation. Covered by
+`supabase/tests/billing_webhook.test.sql` and
+`src/features/billing/webhookHandler.test.ts`.
+
+**Remote retest — blocked externally before reaching Moneiro at all**: a
+real Partial Refund attempt (Lemon Squeezy Test Mode, against the Annual
+household's own invoice) was rejected directly by the Lemon Squeezy
+dashboard itself ("There was a problem refunding this payment. Please
+contact support.") — confirmed, read-only, that **zero webhook delivery and
+zero local database mutation of any kind** resulted from the attempt; the
+Annual subscription and its Pro entitlement were verified unchanged
+afterward. Full Refund was deliberately never attempted, since Partial
+Refund itself never reached a state where retrying it would be meaningful.
+
+**Status: RETEST PENDING LEMON SQUEEZY SUPPORT/STORE ACTIVATION.** The
+remote refund lifecycle is **not** presented as verified — only the local
+contract is. This is tracked as an external blocker, not a code gap.
+
+## External retest checklist (execute only after Lemon Squeezy confirms store/portal activation)
+
+1. Retest Customer Portal (6B.3e) — confirm the hosted portal actually
+   renders instead of the store-activation gate.
+2. Retest Partial Refund (6C.2) — confirm it now reaches Moneiro as a real
+   webhook delivery.
+3. Verify the household stays Pro/unlimited, unchanged, after the partial
+   refund (per the documented "partial refund never revokes" contract).
+4. **Only after separate, explicit human approval**, retest Full Refund.
+5. Verify `access_revoked_at`/`access_revoked_reason` are set correctly and
+   that the household genuinely downgrades to Free, with all prior financial
+   data still intact and editable/archivable exactly as in 6C.1.
+6. Every one of the above stays in **Test Mode** — Live Mode requires its
+   own separate, explicit authorization and is not covered by this
+   checklist.
