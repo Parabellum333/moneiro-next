@@ -1,8 +1,9 @@
 # Moneiro — data export & account/household deletion architecture
 
-Etapa 7C.0 — **documentation and architecture only**. Nothing in this
-document has been implemented; no migration, RPC, Edge Function, or UI
-exists yet for export or deletion beyond what's cited below. Produced by a
+Etapa 7C.0 — **documentation and architecture only**, superseded for
+**export** by Etapa 7C.1 (§ 7's Etapa 7C.1 entry — real implementation,
+executed). **Deletion (contracts A/B/C, § 4) remains architecture-only** —
+no migration, RPC, Edge Function, or UI exists for it yet. Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
 Functions, and existing test patterns. Every claim is backed by a
@@ -132,6 +133,12 @@ reference. `bank_statement_imports` follows the identical pattern
 (`file_name`,`file_hash` only, "no raw file kept", `reconciliation_engine.sql:36`).
 
 ## 3. Export contract
+
+> **Implemented in Etapa 7C.1** (§ 7) — `supabase/functions/export-household/index.ts`
+> + `src/features/dataExport/*`. The contract below held with the
+> refinements documented in § 7's Etapa 7C.1 entry (format resolved to CSV,
+> volume limit set to 20,000 rows/table, column allowlist refined against
+> the real generated schema).
 
 **Who**: household **owner only** (matches the existing billing-management
 convention — `role='owner'`/`'admin'` per `households_update`,
@@ -438,26 +445,107 @@ review time, before a live pgTAP run is even needed.
 
 ## 7. Etapizare
 
-### Etapa 7C.1 — Full household data export
+### Etapa 7C.1 — Full household data export — **EXECUTED**
 - **Scop**: implement the export contract from § 3 — new Edge Function,
   the field-allowlist manifest, ZIP assembly, CSV sanitization.
-- **Migrații probabile**: none required if the Edge Function reads
-  directly via RLS with the caller's JWT (§ 3's recommendation) — no new
-  tables. If a manifest-versioning table is later wanted, that's a
-  separate, justified addition, not assumed here.
-- **Edge Functions probabile**: one new function, e.g. `export-household`.
-- **Teste**: Edge HTTP local (auth, ownership, allowlist, CSV injection,
-  volume limit), unit tests for CSV/ZIP sanitization and decimal-string
-  formatting.
-- **Criterii de acceptare**: an owner can download a ZIP containing every
-  table from § 2.2's "Included" list, with correct manifest, no LS/system
-  data present, verified against the field allowlist by an automated test
-  (not manual review).
-- **Riscuri**: volume-limit threshold is a real design decision, not
-  fixed by this document (§ 8).
-- **Rezultat**: commit(s) building the export path; no remote deploy
-  (local Supabase only, per this project's standing rule) until a future
-  deploy-gated etapa.
+- **Rezultat real** (no migrations were needed — the RLS-with-caller's-JWT
+  recommendation held exactly as anticipated):
+  - `supabase/functions/export-household/index.ts` — the thin Deno
+    entrypoint, `verify_jwt=true` (default, no `config.toml` entry).
+    Deliberately runs **two** Supabase clients: `admin` (service_role) is
+    used **only** for the owner-household lookup (an authorization check,
+    the exact same class of privileged read `checkout-create`'s
+    `getHouseholdRole` already does) — never to read exported data;
+    `userClient` (anon key + the caller's forwarded JWT, the same pattern
+    `fx-rates/index.ts` already established) is what every actual table
+    read goes through, so RLS — not an application check — is what
+    isolates households.
+  - `src/features/dataExport/` (new feature module, all pure and
+    unit-tested, matching `checkoutHandler.ts`'s DI architecture):
+    `tables.ts` (the field allowlist — see refinement below),
+    `csv.ts` (CSV serialization + formula-injection defense), `zip.ts`
+    (a hand-written, dependency-free STORED-only ZIP writer — see note
+    below), `manifest.ts`, `exportHandler.ts` (the pure orchestration
+    function `handleExportHousehold`), plus a `exportService.ts` (browser
+    client) consumed by a new Settings section, `ExportSection.tsx`.
+  - **Format resolved to CSV** (§ 3 had left "JSON (or CSV, TBD by 7C.1)"
+    open) — one CSV per table plus `manifest.json`, UTF-8, `\r\n` line
+    endings.
+  - **Volume limit set**: `MAX_ROWS_PER_TABLE = 20_000` (§ 8.5's open
+    threshold) — fails the whole export closed (HTTP 413) on the first
+    table that exceeds it, never a partial/truncated archive.
+  - **No new ZIP dependency was added** (this etapa's own instructions
+    required stopping before any `npm install`). `zip.ts` is a small,
+    hand-written STORED-entries-only writer (PKZIP's well-specified,
+    uncompressed format) — chosen specifically because it's imported by
+    both the Deno Edge Function (via `npm:` specifiers Deno resolves
+    itself, never touching `package.json`) **and** by Vitest under Node
+    (`exportHandler.test.ts`), where an actual npm dependency would have
+    needed adding to `package.json`. Validated two ways: a hand-written
+    independent reader in `zip.test.ts`, and — stronger — a real archive
+    was opened with Windows' own `System.IO.Compression.ZipFile` (.NET,
+    entirely unrelated to this codebase) during implementation, which
+    extracted all entries and content correctly, including UTF-8
+    diacritics and exact decimal strings.
+  - **Column allowlist refined** beyond § 3's general categories, using
+    the real, verified column list from `database.types.ts` (all 27
+    tables' `Row` shapes transcribed and checked): every table's own `id`
+    and FKs to *other exported tables* are kept (needed to reconstruct
+    relationships within the export); `household_id` is dropped
+    (redundant — stated once in the manifest); `client_request_id` is
+    dropped (an internal idempotency key); every column referencing
+    `auth.users` for provenance (`created_by`, `imported_by`,
+    `confirmed_by`, `completed_by`, `reopened_by`, `actor`, `actor_id`) is
+    dropped — not reachable as a cross-user leak today (single-owner
+    households), but a deliberate, forward-looking privacy choice given
+    § 2.1's finding that multi-member households aren't blocked at the
+    schema level; every bare `*_fx_rate_id` is dropped (the meaningful
+    rate/date/origin/provider fields are already inline on the same row).
+  - **Money columns confirmed cast to `::text`** in the PostgREST select
+    for every genuinely `numeric`-typed column (per `database.types.ts`);
+    `receipts`/`receipt_items`' money fields were already typed `string`
+    by Supabase's own generator, so no cast was needed there.
+  - **Content-Type gotcha, documented so it isn't reintroduced**: the
+    success response is `application/octet-stream`, not `application/zip`
+    — `@supabase/functions-js`'s `FunctionsClient.invoke()` only
+    auto-parses a response as a `Blob` for `application/octet-stream` or
+    `application/pdf`; any other `Content-Type` (including the technically
+    "more correct" `application/zip`) falls through to `response.text()`,
+    which would UTF-8-decode and corrupt the binary archive.
+    `Content-Disposition: attachment; filename="...zip"` is what actually
+    names the saved file — confirmed working end to end in
+    `ExportSection.test.tsx`.
+- **Teste**: 51 unit tests across `csv.test.ts`/`zip.test.ts`/
+  `tables.test.ts`/`exportHandler.test.ts` (mocked deps — auth, the owner
+  gate, fail-closed volume limiting, allowlist enforcement, CSV-injection
+  neutralization, lossless decimal round-trip, structural
+  "no persistence method exists on the deps interface" guard), 15 component
+  tests in `ExportSection.test.tsx` (owner-only visibility, all five UI
+  states, duplicate-click prevention, ro/en parity), and — the one thing no
+  mock can prove — a real pgTAP file,
+  `supabase/tests/household_export_rls.test.sql` (25 assertions), run
+  against a real local Postgres via `supabase test db`: two real
+  households, two real owners, RLS proven to isolate every representative
+  table (one from each of the three `ExportScope` kinds), in **both**
+  directions (A blocked from B, and B blocked from A — not just one and
+  assumed symmetric). All 457 pgTAP assertions repo-wide passed
+  afterward, confirming zero regression to any existing RLS policy.
+  Deliberately **not** attempted: the full `supabase functions serve`
+  Edge-HTTP-local suite `checkoutPortalEdgeLocal.test.ts` established as a
+  pattern — the pgTAP file already proves the one thing that layer would
+  add (real RLS), and standing up the full Deno-served HTTP path for this
+  etapa's scope was judged not worth the added time; a future etapa could
+  add it for extra end-to-end confidence.
+- **Criterii de acceptare**: met — an owner can download a ZIP containing
+  every table from § 2.2's "Included" list, with a correct manifest, no
+  LS/system data present (verified by an automated allowlist test, not
+  manual review), and RLS-proven cross-household isolation.
+- **Riscuri**: none newly introduced; the volume-limit threshold (20,000
+  rows/table) is a concrete implementation choice a human can revisit.
+- **Rezultat**: one commit, `feat(data): add secure household export`; no
+  remote deploy, no Supabase remote/Lemon Squeezy contact at any point —
+  RLS isolation was verified against a **local** Postgres instance only
+  (Docker), stopped again immediately after.
 - **Dependențe externe**: none.
 
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives

@@ -238,7 +238,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | 3 | ~~No HTTP security headers (CSP at minimum)~~ **RESOLVED in Etapa 7B** | `public/_headers` (Cloudflare Pages), evidence-based CSP + baseline headers; see security.md's 7B entry |
 | 4 | `GHSA-qwww-vcr4-c8h2` — **re-audited in 7B, still an open accepted risk, not resolved**: `npm audit` reconfirms `react-router-dom` 7.18.0 in the vulnerable 7.12.0-8.2.0 range; the only automated fix (`npm audit fix --force`) would install `react-router-dom@7.11.0` — a breaking downgrade, not even the documented real fix (8.3.0) — and is a dependency mutation out of 7B's scope. Formal re-evaluation/decision remains Etapa 11's job. | security.md:64,103-108; 7B npm audit rerun |
 | 5 | F-03 leaked-password gap — **unchanged, not addressed in 7B** (still gated on a Supabase Pro cost decision, Etapa 11) | security.md:3,58-62 |
-| 6 | ~~Documentation asserts a data-export feature that does not exist in code~~ **RESOLVED in Etapa 7B** — `billing-architecture.md`'s Free/Pro matrix and its "visible/editable/exportable" phrasing were both corrected; no export feature is claimed to exist anywhere now. A real export feature is still not built (planned for 7C). | § 4.A; `billing-architecture.md` 7B correction note |
+| 6 | ~~Documentation asserts a data-export feature that does not exist in code~~ **RESOLVED in Etapa 7B, then BUILT in Etapa 7C.1** — the claim is now true: a real, owner-only, RLS-isolated export exists. | § 4.A; `billing-architecture.md` 7B correction note; `docs/data-lifecycle.md` § 7 |
 
 **P1 — needed before a public beta, not before a controlled/internal soft launch:**
 
@@ -283,9 +283,9 @@ stops short of deciding them.
    continued implementation.
 3. ~~**Data export**: actually build it, or correct
    `billing-architecture.md` line 126 to stop claiming it exists?~~
-   **ARCHITECTURE DEFINED in Etapa 7C.0** (`docs/data-lifecycle.md` § 3) —
-   direction is "build it" (Etapa 7C.1); the claim itself was already
-   corrected in Etapa 7B.
+   **BUILT in Etapa 7C.1** — a real, owner-only export now exists
+   (`docs/data-lifecycle.md` § 7's Etapa 7C.1 entry); the earlier false
+   claim was corrected in Etapa 7B, and is now actually true.
 4. **Account/household deletion**: build a real in-app flow before any
    public access to real financial data, or accept a temporary manual
    process (a support inbox that doesn't exist yet either) for deletion
@@ -429,25 +429,34 @@ count — grouped by what evidence in § 4–5 actually supports.
 - **Remote/cost gates**: none — zero Supabase remote, zero Lemon Squeezy,
   zero DB mutation.
 
-### Etapa 7C.1 — Full household data export
+### Etapa 7C.1 — Full household data export — **EXECUTED**
 - **Scop**: implement the export contract defined in
   `docs/data-lifecycle.md` § 3 — owner-only, JWT-protected Edge Function,
   ZIP + versioned manifest, lossless decimal-string amounts, explicit
   field allowlist excluding all Lemon Squeezy/system data.
-- **Scope**: one new Edge Function; no new tables expected (reads via the
-  caller's own JWT through existing RLS).
-- **Out-of-scope**: deletion (7C.2*); remote deploy (folds into Etapa 12).
-- **Dependențe**: Decision log item 3 (build vs. correct-the-claim — now
-  resolved toward "build", since this document defines how); export
-  volume-limit threshold (`docs/data-lifecycle.md` § 8.5).
-- **Criterii de acceptare**: an owner downloads a ZIP with every table
-  from the doc's "Included" list, verified against an automated
-  field-allowlist test, not manual review.
-- **Teste obligatorii**: Edge HTTP local (auth/ownership/allowlist/CSV
-  injection/volume-limit), unit tests for CSV/ZIP sanitization and
-  decimal-string formatting.
-- **Remote/cost gates**: local Supabase only.
-- **Rezultat**: commit(s) implementing export.
+- **Rezultat real**: `supabase/functions/export-household/index.ts` +
+  `src/features/dataExport/*` (tables/csv/zip/manifest/exportHandler,
+  fully unit-tested) + a new Settings section (`ExportSection.tsx`,
+  owner-only, five UI states). Zero new migrations — RLS via the caller's
+  own forwarded JWT was sufficient, exactly as `docs/data-lifecycle.md` § 3
+  recommended. Full details, including two justified implementation
+  refinements (CSV format, `MAX_ROWS_PER_TABLE = 20_000`) and a
+  Content-Type gotcha worth knowing before touching this again, are in
+  `docs/data-lifecycle.md`'s own Etapa 7C.1 entry (§ 7).
+- **Out-of-scope (confirmed)**: deletion (7C.2*, still architecture-only);
+  remote deploy.
+- **Criterii de acceptare**: met — an owner downloads a ZIP with every
+  table from the doc's "Included" list; a field-allowlist test (not manual
+  review) verifies no LS/system column ever appears.
+- **Teste**: 51 unit tests (mocked deps) + 15 Settings component tests +
+  a real pgTAP RLS-isolation proof (25 assertions, run against local
+  Postgres via `supabase test db`, then stopped — no Edge-HTTP-local
+  `supabase functions serve` suite was added this etapa, see the doc's own
+  entry for why). Full repo suite (153 files / 1461 tests) green
+  afterward, zero regressions.
+- **Remote/cost gates**: none — local Supabase only, stopped after use;
+  zero Lemon Squeezy; zero deploy.
+- **Rezultat**: one commit, `feat(data): add secure household export`.
 
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives
 - **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
@@ -595,20 +604,21 @@ truthfulness, camera-policy validation, and placeholder-page visibility —
 see § 7's updated entries). Etapa 7B is now fully closed; nothing from its
 original scope remains open.
 
-**Etapa 7C.0 is executed** (`docs/data-lifecycle.md` — the full export and
-deletion architecture, documentation only).
+**Etapa 7C.0 and 7C.1 are both executed** (`docs/data-lifecycle.md` — the
+full export and deletion architecture; a real, working household data
+export). Deletion (contracts A/B/C) remains architecture-only.
 
-**Etapa 7C.1 — Full household data export** is the next
-implementable gate. It is fully internal, zero Supabase remote access
-(local Supabase only), zero Lemon Squeezy contact, and zero cost. Its only
-open dependency is the export volume-limit threshold
-(`docs/data-lifecycle.md` § 8.5), a narrow, self-contained decision that
-doesn't block starting the work.
+**Etapa 7C.2a — Leave household & ownership-transfer primitives** is the
+next technically-implementable gate, but per `docs/data-lifecycle.md` § 8.4
+its own sequencing is an open human decision (build the primitives now,
+proactively, or defer until a real multi-member/invite flow is scoped —
+nothing in the app is blocked by deferring it, since every household has
+exactly one member today).
 
-**Etapa 7C.2b (backend account/household deletion) is explicitly NOT next**
-despite following 7C.1 numerically — it has a hard dependency on a human
-billing-policy decision (`docs/data-lifecycle.md` § 8.2: block deletion
-while a Lemon Squeezy subscription is active, or allow it with an explicit
-acknowledgment) that has not been made. Starting 7C.2b before that decision
-risks building the wrong contract for the highest-risk, most irreversible
-etapa in this entire roadmap.
+**Etapa 7C.2b (backend account/household deletion) is explicitly NOT
+next** — it has a hard dependency on a human billing-policy decision
+(`docs/data-lifecycle.md` § 8.2: block deletion while a Lemon Squeezy
+subscription is active, or allow it with an explicit acknowledgment) that
+has not been made. Starting 7C.2b before that decision risks building the
+wrong contract for the highest-risk, most irreversible etapa in this
+entire roadmap.

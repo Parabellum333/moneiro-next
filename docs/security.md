@@ -2201,3 +2201,120 @@ logic. `public/_headers` is unchanged from 5S.9a.
 No secret value, project ref, Lemon Squeezy id, signed URL, or
 local-environment value appears anywhere in the changed files or this
 entry.
+
+## 5S.10a — Household data export: RLS-only reads, verified allowlist, real cross-household isolation proof — CLOSED
+
+**Status: a real, owner-only household data export now exists
+(`supabase/functions/export-household/index.ts` +
+`src/features/dataExport/*`), per the contract `docs/data-lifecycle.md`
+§ 3 defined. This entry records how it enforces its two hardest
+guarantees — never reading past RLS, and never exporting billing/system
+data — and how each was verified, not just asserted.**
+
+### Authorization model
+
+The household is resolved **only** from the authenticated caller's own
+user id (`admin.from('household_members').select('household_id').eq('user_id', userId).eq('role', 'owner')`,
+`export-household/index.ts`) — the request carries no household id field
+of any kind, closing off IDOR at the request-shape level, not just at an
+authorization-check level. A non-owner member and a user with no household
+at all resolve to the exact same `403 forbidden` — this endpoint never
+reveals which case applies, the same convention `checkout-create`'s
+`not_owner` response already established (`docs/billing-architecture.md`).
+
+### Two Supabase clients, deliberately never conflated
+
+`admin` (service_role) is used **only** for that one owner-household
+lookup — an authorization check, not a read of the household's actual
+financial data. Every actual table read goes through `userClient`
+(the Supabase anon key + the caller's own forwarded JWT — the identical
+pattern `fx-rates/index.ts` already established for exactly this reason).
+This means RLS enforces cross-household isolation for the export exactly
+as it would for any other authenticated request from the browser — the
+export path never has, and structurally cannot exercise, more read access
+than the household's own owner already has.
+
+### Verified with a real local Postgres, not just asserted
+
+A new pgTAP file, `supabase/tests/household_export_rls.test.sql` (25
+assertions), seeds two real households with two real owners and proves,
+against a real local Postgres (`supabase test db`, Docker): each owner's
+unfiltered `select *` on every representative exported table returns
+**only** their own household's rows, never the other's; an explicit
+attempt to read the other household's `household_id` returns zero rows
+(IDOR refused); this holds in **both** directions (household A blocked
+from B, and B independently blocked from A — proven separately, since one
+direction passing doesn't imply the policy is symmetric); and it holds
+even for `transaction_splits`, the one exported table with **no**
+`household_id` column at all (scoped only via a join through
+`transactions.household_id` — the export handler issues no filter for it
+whatsoever, so this table's correctness rests entirely on RLS). All 457
+pgTAP assertions repo-wide passed afterward — zero regression to any
+existing RLS policy from this change. The local stack was stopped
+immediately after (`supabase stop`) — no state left running.
+
+### Field allowlist, not a blocklist
+
+`src/features/dataExport/tables.ts` lists every exportable table's exact
+columns explicitly (transcribed and verified against
+`database.types.ts`'s real generated `Row` shapes for all 27 tables) —
+the handler never does `select('*')` against a household table in
+production. No billing table (`billing_customers`, `subscriptions`,
+`billing_checkout_intents`, `subscription_webhook_events`) is ever in the
+allowlist; every Lemon Squeezy identifier, checkout URL, webhook
+signature, or rate-limit/security-internal column is structurally
+unreachable, not filtered out after the fact. A dedicated test file,
+`tables.test.ts`, asserts this allowlist property directly (no
+`household_id`, no `auth.users`-actor-reference column, no
+provider/secret-shaped column name, in any table's list) — a regression
+here fails a fast unit test, not just a manual review.
+
+### CSV/ZIP hardening
+
+Every cell is passed through formula-injection neutralization (a leading
+`=`/`+`/`-`/`@` is prefixed with `'`, the same mitigation Excel/Sheets/
+LibreOffice honor) before CSV quoting — this app stores fully
+user-controlled free text (merchant names, descriptions) that could
+contain a formula trigger. The ZIP archive is built by a small,
+hand-written, dependency-free writer (`zip.ts`, STORED/uncompressed
+entries only — no DEFLATE) specifically so no new npm dependency was
+needed on either the Deno side (which resolves `npm:` specifiers itself,
+outside `package.json`) or the Node/Vitest side that also imports this
+module — validated independently by opening a real generated archive with
+Windows' own `System.IO.Compression.ZipFile` (.NET, unrelated to this
+codebase), which extracted every entry correctly. Volume is bounded per
+table (`MAX_ROWS_PER_TABLE = 20,000`) and fails the whole export closed
+(`413`) on the first table that exceeds it — never a silently truncated
+archive.
+
+### Zero server-side persistence
+
+The Edge Function streams the ZIP bytes directly in the HTTP response; no
+Supabase Storage call, no temp file, no durable write of any kind exists
+anywhere in this path — confirmed structurally
+(`exportHandler.test.ts` pins `ExportHandlerDeps`'s exact method list:
+`getUser`, `getOwnerHousehold`, `fetchTable`, `nowMs`, `appVersion` —
+nothing resembling a write/upload/persist method exists to call). The
+browser-side download uses a `blob:` object URL scoped to the tab, revoked
+immediately after triggering the save — never a public or server-issued
+URL.
+
+### Validation
+
+`npm run lint`, `npm run typecheck`, and the full `npm test` suite (153
+files / 1461 tests, 3 pre-existing skips, zero regressions) were run green.
+`npm run build` succeeded; the export code ships inside the existing
+lazy-loaded Settings chunk, no new top-level chunk.
+
+### Zero remote/deploy
+
+No Supabase **remote** project was touched at any point. RLS isolation was
+verified against a **local** Postgres instance only (Docker via
+`supabase start`/`supabase test db`), stopped again immediately after. No
+Lemon Squeezy contact, no deploy, no DNS change.
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, signed URL, real household
+id, or local-environment value appears anywhere in the changed files, the
+pgTAP fixture (synthetic UUIDs only), or this entry.

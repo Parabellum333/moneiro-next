@@ -46,4 +46,19 @@ export default {
     portalErrorGeneric: 'Nu am putut deschide portalul de facturare. Te rugăm să încerci din nou.',
     sessionExpired: 'Sesiunea ta a expirat. Te rugăm să te autentifici din nou.',
   },
+  // Etapa 7C.1 — secțiunea „Exportă datele” din Settings (numai owner).
+  export: {
+    title: 'Exportă datele',
+    description:
+      'Descarcă o copie a datelor financiare ale gospodăriei tale ca arhivă ZIP (fișiere CSV plus un manifest). Aceasta nu șterge și nu modifică nimic.',
+    action: 'Exportă datele',
+    generating: 'Se pregătește exportul…',
+    downloading: 'Se descarcă…',
+    success: 'Exportul tău a fost descărcat.',
+    errorNotOwner: 'Numai proprietarul gospodăriei poate exporta datele.',
+    errorUnauthorized: 'Sesiunea ta a expirat. Te rugăm să te autentifici din nou.',
+    errorTooLarge:
+      'Datele gospodăriei tale sunt prea mari pentru a fi exportate acum. Te rugăm să contactezi suportul.',
+    errorGeneric: 'Nu am putut genera exportul. Te rugăm să încerci din nou.',
+  },
 } as const

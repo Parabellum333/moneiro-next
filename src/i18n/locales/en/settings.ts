@@ -46,4 +46,19 @@ export default {
     portalErrorGeneric: 'We could not open the billing portal. Please try again.',
     sessionExpired: 'Your session has expired. Please sign in again.',
   },
+  // Etapa 7C.1 — the Settings "Export your data" section (owner-only).
+  export: {
+    title: 'Export your data',
+    description:
+      'Download a copy of your household’s financial data as a ZIP file (CSV files plus a manifest). This does not delete or change anything.',
+    action: 'Export your data',
+    generating: 'Preparing your export…',
+    downloading: 'Downloading…',
+    success: 'Your export has been downloaded.',
+    errorNotOwner: 'Only the household owner can export data.',
+    errorUnauthorized: 'Your session has expired. Please sign in again.',
+    errorTooLarge:
+      'Your household’s data is too large to export right now. Please contact support.',
+    errorGeneric: 'We could not generate your export. Please try again.',
+  },
 } as const
