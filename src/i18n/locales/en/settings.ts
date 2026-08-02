@@ -61,4 +61,28 @@ export default {
       'Your household’s data is too large to export right now. Please contact support.',
     errorGeneric: 'We could not generate your export. Please try again.',
   },
+  // Etapa 7C.2a — the Settings "Delete account" section. This is an
+  // ELIGIBILITY GATE only — no delete button here is ever functional yet
+  // (docs/data-lifecycle.md § 7's Etapa 7C.2a entry).
+  deleteAccount: {
+    title: 'Delete account',
+    description:
+      'Deleting your account permanently removes your personal and financial data. This cannot be undone.',
+    exportFirst: 'Download a copy of your data before deleting your account.',
+    exportLink: 'Export your data',
+    loadError: 'We could not check whether your account is eligible for deletion. Please try again.',
+    eligibleMessage:
+      'Your account is currently eligible for deletion. This feature is not available yet — it will be added in an upcoming update.',
+    eligibleAction: 'Delete account (coming soon)',
+    activeSubscriptionMessage: 'You have an active Pro subscription. Please cancel it before deleting your account.',
+    manageSubscription: 'Manage subscription',
+    supportFallback: 'If you cannot access the subscription portal, please contact support for help.',
+    gracePeriodMessage: 'Your Pro access continues until {{date}}. Account deletion remains blocked until then.',
+    multipleMembersMessage:
+      'Your household has more than one member. Ownership must be transferred before the household can be deleted. This is not yet available.',
+    notOwnerMessage: 'Only the household owner can delete the household.',
+    inconsistentBillingMessage: 'We could not verify your billing status. Please contact support for help.',
+    entitlementUnavailableMessage:
+      'We could not check your account status right now. Please try again later, or contact support.',
+  },
 } as const

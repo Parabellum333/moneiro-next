@@ -61,4 +61,31 @@ export default {
       'Datele gospodăriei tale sunt prea mari pentru a fi exportate acum. Te rugăm să contactezi suportul.',
     errorGeneric: 'Nu am putut genera exportul. Te rugăm să încerci din nou.',
   },
+  // Etapa 7C.2a — secțiunea „Ștergerea contului” din Settings. Este DOAR o
+  // poartă de eligibilitate — niciun buton de ștergere de aici nu este încă
+  // funcțional (docs/data-lifecycle.md § 7, intrarea Etapa 7C.2a).
+  deleteAccount: {
+    title: 'Ștergerea contului',
+    description:
+      'Ștergerea contului elimină definitiv datele tale personale și financiare. Această acțiune nu poate fi anulată.',
+    exportFirst: 'Descarcă o copie a datelor tale înainte de a-ți șterge contul.',
+    exportLink: 'Exportă datele',
+    loadError: 'Nu am putut verifica dacă contul tău este eligibil pentru ștergere. Te rugăm să încerci din nou.',
+    eligibleMessage:
+      'Contul tău este în prezent eligibil pentru ștergere. Această funcție nu este încă disponibilă — va fi adăugată într-o actualizare viitoare.',
+    eligibleAction: 'Șterge contul (în curând)',
+    activeSubscriptionMessage:
+      'Ai un abonament Pro activ. Te rugăm să îl anulezi înainte de a-ți șterge contul.',
+    manageSubscription: 'Gestionează abonamentul',
+    supportFallback: 'Dacă nu poți accesa portalul de abonament, te rugăm să contactezi suportul.',
+    gracePeriodMessage:
+      'Accesul tău Pro continuă până la {{date}}. Ștergerea contului rămâne blocată până atunci.',
+    multipleMembersMessage:
+      'Gospodăria ta are mai mult de un membru. Proprietatea trebuie transferată înainte ca gospodăria să poată fi ștearsă. Aceasta nu este încă disponibilă.',
+    notOwnerMessage: 'Numai proprietarul gospodăriei poate șterge gospodăria.',
+    inconsistentBillingMessage:
+      'Nu am putut verifica statusul de facturare. Te rugăm să contactezi suportul.',
+    entitlementUnavailableMessage:
+      'Nu am putut verifica statusul contului tău acum. Te rugăm să încerci din nou mai târziu, sau contactează suportul.',
+  },
 } as const

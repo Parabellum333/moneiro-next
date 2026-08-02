@@ -517,21 +517,87 @@ dev/test; account/household deletion (7C.2a/7C.2b/7C.2c below) is a
 separate, still-unimplemented capability — 7C as a whole is not
 complete.**
 
-### Etapa 7C.2a — Leave household & ownership-transfer primitives
+### Etapa 7C.2a — Account-deletion eligibility gate — **EXECUTED (eligibility only, not deletion)**
+> **Naming note**: this doc originally sketched "7C.2a" as the
+> leave-household/ownership-transfer primitives — that work is **still not
+> started** and is kept, unnumbered, right after this entry so nothing is
+> lost. The etapa that actually ran under the "7C.2a" label took a
+> different, more urgent scope: a strictly read-only eligibility check.
+
+- **Scop**: given the approved policy below, tell an owner whether their
+  household currently qualifies for account deletion — no deletion of any
+  kind is implemented. `auth.admin.deleteUser()`, any row deletion, and
+  any tombstone (real or otherwise) are explicitly out of scope.
+- **Politica aprobată** (resolves `docs/data-lifecycle.md` § 8 decision
+  items 2 and 7 — **hard-block, always**, never an "acknowledge and
+  proceed anyway" path, never a grace-hold intermediate state): Free plan
+  or an expired/unpaid/no-subscription household that the entitlements RPC
+  resolves to Free → eligible; any currently-Pro-granting status
+  (`active`/`on_trial`/`past_due`/Pro-`paused`) → blocked; `cancelled`
+  still inside its grace period → blocked until that date; more than one
+  household member → blocked (ownership transfer doesn't exist yet); a
+  non-owner caller → blocked. A future real tombstone (7C.2b) is capped at
+  90 days, PII-free, technical-only — not a legal-compliance claim.
+- **Rezultat real**: a new read-only Edge Function
+  (`account-deletion-status`, `verify_jwt=true`) backed by a pure DI
+  handler (`src/features/accountDeletion/deletionEligibilityHandler.ts`,
+  same architecture as `exportHandler.ts`), consuming the existing
+  `get_household_entitlements()` RPC as its only source of billing truth
+  (never a locally re-derived status matrix). Deliberately uses TWO
+  Supabase clients — `userClient` for everything RLS/the RPC already scope
+  correctly, and a narrowly-scoped `service_role` client for exactly one
+  query (a household's member COUNT, never row content) — because
+  `household_members_select`'s RLS restricts every caller to their own row
+  only, even the household's own owner, so no client-authenticated read
+  can answer "how many members does this household have" (the same
+  structural reason `checkout-create`/`portal-link` already need
+  service_role for a `household_members` read). A new Settings section,
+  `DeleteAccountSection.tsx`, renders for every authenticated user
+  (unlike Export/Plan's owner-only-hide pattern) — a non-owner needs to be
+  told why they can't act, not have the section vanish. Its "eligible"
+  state's own button is rendered disabled with no click handler at all —
+  nothing here simulates or half-implements a delete.
+- **Contract pentru o viitoare reautentificare** (documentat, neimplementat):
+  a future destructive endpoint must require a fresh `signInWithPassword()`
+  session, check `amr` for a recent (≤10 min recommended) `password`
+  method — never `iat` alone, since a token refresh produces a new `iat`
+  without re-authentication — and validate the JWT's `session_id` against
+  `auth.sessions`, closing the window where a JWT can remain technically
+  valid past a real deletion until its own `exp`. Nothing in this
+  codebase reads `amr`/`session_id`/`auth.sessions` today — confirmed by
+  this etapa's own repo-wide audit; this is new work for a future etapa.
+- **Teste obligatorii**: 25 unit tests (every policy branch, fail-closed
+  paths, a reason-code contract-stability test, zero-PII-in-response,
+  zero-mutation-in-deps), 14 structural Edge Function tests (exactly two
+  Supabase clients, service_role scoped to only the count query, zero
+  request-body reads, zero mutation calls), 16 Settings component tests
+  (every reason state, en/ro parity, the disabled delete control), and 11
+  real local-Postgres pgTAP assertions proving `get_household_entitlements()`
+  itself rejects a cross-household call and that RLS genuinely hides a
+  second real household member's row from the owner (not just from a
+  mock). Full repo suite (157 files / 1551 tests) and full local pgTAP
+  (468 assertions / 20 files) both green afterward.
+- **Remote/cost gates**: none — local Supabase (Docker) only, stopped
+  after use; zero Lemon Squeezy; zero deploy.
+- **Rezultat**: one commit, `feat(data): add account deletion eligibility
+  gate`.
+
+**Leave household & ownership-transfer primitives** (the ORIGINAL 7C.2a
+scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
   a `household_members` DELETE path (doesn't exist today) and a narrowly
   scoped co-member-visibility RLS policy, so 7C.2b can assume they exist.
 - **Scope note**: not reachable today (every household has exactly one
   member, structurally) — could legitimately be deferred until a real
   invite/multi-member flow is scoped; see `docs/data-lifecycle.md` § 8.4
-  for the sequencing decision this needs.
+  for the sequencing decision this needs (still open).
 - **Dependențe**: § 8.4's sequencing decision.
 - **Criterii de acceptare**: a household can never reach zero owners; a
   non-owner can remove themselves without touching anyone else's data.
 - **Teste obligatorii**: pgTAP (owner-leaves-with-others blocked without
   transfer, non-owner leaves cleanly).
 - **Remote/cost gates**: local Supabase only.
-- **Rezultat**: commit(s), local only.
+- **Rezultat**: not started.
 
 ### Etapa 7C.2b — Backend delete account/household
 - **Scop**: contracts B and C from `docs/data-lifecycle.md` § 4 — the
@@ -543,9 +609,12 @@ complete.**
 - **Out-of-scope**: any Lemon Squeezy API write (still zero, unchanged);
   remote deploy (Etapa 12).
 - **Dependențe — hard blocker**: `docs/data-lifecycle.md` § 8.2 (the
-  billing-block policy) must be decided by a human before this etapa can
-  meaningfully start; § 8.3 (retention duration) and § 8.6 (confirmation
-  UX) should also be settled first.
+  billing-block policy) is now **resolved** by Etapa 7C.2a's approved
+  policy (hard-block, always); § 8.3 (billing-record retention duration —
+  distinct from 7C.2a's own 90-day PII-free tombstone) and § 8.6
+  (confirmation-phrase UX) are still open and should be settled before
+  this etapa starts. This etapa also needs the re-authentication/
+  `session_id` contract Etapa 7C.2a documented but did not build.
 - **Criterii de acceptare**: every deletion-related row in
   `docs/data-lifecycle.md` § 6's threat model has a passing test; no path
   silently deletes an active-subscription household.
@@ -560,7 +629,9 @@ complete.**
 ### Etapa 7C.2c — Deletion/export UI and E2E
 - **Scop**: Settings UI for export and both deletion flows (re-auth +
   confirmation-phrase pattern), plus Playwright E2E coverage.
-- **Dependențe**: 7C.1, 7C.2a, 7C.2b all complete.
+- **Dependențe**: 7C.1 (complete), 7C.2b (not started), and the
+  still-unstarted leave-household/ownership-transfer primitives — the
+  eligibility-gate half of 7C.2a alone is not sufficient for this etapa.
 - **Criterii de acceptare**: a real user, in a real browser, completes
   both flows end-to-end locally; every documented error state is reachable
   and translated (ro/en).
@@ -667,20 +738,25 @@ original scope remains open.
 full export and deletion architecture; a real, working household data
 export, hardened for hosted runtime limits, and now activated + remote
 owner-call-verified on `moneiro-dev`, dev/test only — no production
-project is linked to this repo). Deletion (contracts A/B/C) remains
-architecture-only; **7C as a whole is not complete.**
+project is linked to this repo). **Etapa 7C.2a's eligibility-gate half is
+also now complete** (strictly read-only — no deletion of any kind exists
+yet). Real deletion (contracts A/B/C) remains architecture-only; **7C as a
+whole is not complete.**
 
-**Etapa 7C.2a — Leave household & ownership-transfer primitives** is the
-next technically-implementable gate, but per `docs/data-lifecycle.md` § 8.4
-its own sequencing is an open human decision (build the primitives now,
-proactively, or defer until a real multi-member/invite flow is scoped —
-nothing in the app is blocked by deferring it, since every household has
-exactly one member today).
+**Leave household & ownership-transfer primitives** (the original 7C.2a
+scope this doc first sketched) remain **not started** — per
+`docs/data-lifecycle.md` § 8.4 its sequencing is still an open human
+decision (build them now, proactively, or defer until a real
+multi-member/invite flow is scoped — nothing in the app is blocked by
+deferring it, since every household has exactly one member today).
 
 **Etapa 7C.2b (backend account/household deletion) is explicitly NOT
-next** — it has a hard dependency on a human billing-policy decision
-(`docs/data-lifecycle.md` § 8.2: block deletion while a Lemon Squeezy
-subscription is active, or allow it with an explicit acknowledgment) that
-has not been made. Starting 7C.2b before that decision risks building the
-wrong contract for the highest-risk, most irreversible etapa in this
-entire roadmap.
+next** — its billing-block-policy blocker is now **resolved** (Etapa
+7C.2a's approved policy: hard-block, always), but it still needs (a) the
+leave-household/ownership-transfer primitives above (not started), (b)
+the re-authentication/`session_id` contract 7C.2a documented but
+deliberately did not build, and (c) the still-open billing-retention-
+duration and confirmation-phrase-UX decisions (`docs/data-lifecycle.md`
+§ 8 items 3 and 6). Starting 7C.2b before those risks building the wrong
+contract for the highest-risk, most irreversible etapa in this entire
+roadmap.

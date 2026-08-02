@@ -2675,3 +2675,187 @@ response body, ZIP content, financial value, secret value, or full
 project/function URL appears anywhere in this entry or was displayed
 during this etapa's execution — only HTTP methods, status codes,
 approximate UTC timestamps, and aggregate/digest-form row counts.
+
+## 5S.11a — Account-deletion eligibility gate: read-only, JWT-protected, fail-closed — CLOSED
+
+**Status: a new Edge Function, `account-deletion-status`, tells an owner
+whether their household currently qualifies for account deletion. It is
+strictly read-only — no code path in this gate deletes, disables, or
+mutates anything. Real account/household deletion (`auth.admin.deleteUser()`,
+any tombstone) does not exist yet; this is the eligibility check that a
+future destructive etapa (7C.2b) will sit behind.**
+
+### Authorization
+
+`verify_jwt=true` (the project default — no `[functions.account-deletion-status]`
+override in `config.toml`, matching `export-household`/`checkout-create`/
+`portal-link`). The caller is verified through Supabase Auth
+(`userClient.auth.getUser(jwt)`), never a bare JWT decode. The household is
+derived **entirely server-side** from the caller's own `household_members`
+row — the function accepts no request body at all (confirmed by a
+structural test: no `req.json()`/`req.text()` call exists anywhere in the
+file), so no `user_id`/`household_id` can be supplied by the client under
+any circumstance. `user_metadata` is never read for authorization.
+
+### The one deliberate service_role read, and why it's unavoidable
+
+Every other read in this function goes through `userClient` (anon key +
+the caller's own forwarded JWT), relying on RLS or a SECURITY DEFINER
+RPC's own membership check — the same discipline `export-household`
+already established (5S.10a/b). This function is the first to also need a
+**narrowly-scoped `service_role` client**, for exactly one query: counting
+a household's total members (`select('id', { count: 'exact', head: true })`
+— a bare integer, never row content).
+
+This is structural, not a convenience shortcut:
+`household_members_select`'s RLS policy is `user_id = (select auth.uid())`
+(`finance_core.sql:292-294`) — it restricts **every** caller, including a
+household's own owner, to their own single row. There is no RLS-scoped
+query that can answer "how many members does this household have" for
+anyone. This is the identical reason `checkout-create`/`portal-link`
+already needed a service_role `household_members` read
+(`20260730142000_household_members_service_role_grant.sql`) — no new grant
+was required. A dedicated real local-Postgres pgTAP proof
+(`account_deletion_eligibility_rls.test.sql`) seeds a genuine second
+member into a household and confirms the owner's own unfiltered
+`household_members` select still returns only their own row (count 1, not
+2) — proving this isn't a theoretical justification but the actual,
+verified RLS behavior. A structural test
+(`accountDeletionEdgeFunctionParity.test.ts`) independently confirms
+`SUPABASE_SERVICE_ROLE_KEY` is read in exactly one place in the source
+file, and that the admin client is never used inside `getUser`/
+`getOwnMembership`/`getEntitlements`.
+
+### Single source of truth for billing state
+
+The eligibility policy never re-derives the Free/Pro/grace-period status
+matrix. It consumes `get_household_entitlements()` — the same
+SECURITY DEFINER RPC every other gate in this app already reads from —
+and interprets only its resolved `plan`/`status`/`effective_until`
+output. `get_household_entitlements()` itself independently re-verifies
+the caller's membership in the household id it's given (raises `P0001`
+otherwise) — proven directly by pgTAP (a household-A caller attempting
+`get_household_entitlements(household-B-id)` is rejected by the RPC
+itself, not merely prevented by this handler always passing the caller's
+own id).
+
+### Approved policy (docs/data-lifecycle.md § 8 items 2 and 7, now resolved)
+
+Hard-block, always — never an "acknowledge and proceed" path, never a
+time-boxed grace-hold state:
+- Free plan, or a subscription the RPC resolves to Free (expired, unpaid,
+  no subscription at all, or `cancelled` past its own grace period) →
+  eligible.
+- A status the RPC resolves to Pro (`active`/`on_trial`/`past_due`/Pro-
+  `paused`) → blocked, `active_subscription`.
+- `cancelled` still inside its grace period (RPC still resolves `plan='pro'`,
+  with a real `effective_until`) → blocked, `grace_period`, until that date.
+- More than one household member → blocked, `multiple_members` (real,
+  service_role-counted — never assumed to always be 1).
+- A non-owner caller → blocked, `not_owner`, before any member-count or
+  billing read even runs.
+
+### Fail-closed on any ambiguity — a deliberate divergence from the display-only entitlements client
+
+`entitlementsService.ts`'s own `fromRow()` fails an unrecognized `plan`
+value closed to `'free'` — safe for what it does, a read-only UI badge.
+This gate's handler (`deletionEligibilityHandler.ts`) makes the opposite
+choice on purpose: an unrecognized plan/status value, a failed
+entitlements read, or a failed member-count read all resolve to
+`eligible: false` (`inconsistent_billing`/`entitlement_unavailable`,
+`requiresSupport: true`), never to a silent "eligible" default. A
+destructive gate defaulting toward permissiveness on ambiguous input would
+be the wrong direction to fail in.
+
+### Response contract — zero PII, seven stable reason codes
+
+`eligible` (boolean), `reason` (one of exactly seven stable codes:
+`eligible`, `active_subscription`, `grace_period`, `multiple_members`,
+`not_owner`, `inconsistent_billing`, `entitlement_unavailable` — locked by
+a dedicated contract-stability unit test), `plan`, `subscriptionStatus`/
+`effectiveUntil` (present only when meaningful — e.g. never for
+`not_owner`), `memberCount` (present only when actually computed — never
+for a non-owner, who structurally cannot have triggered the service_role
+read), `requiresSupport`. Never a user id, household id, email, IP, or
+Lemon Squeezy/provider customer/subscription id — verified both by a
+dedicated unit test asserting no forbidden key name appears in any
+returned result across every policy branch, and by a structural test
+confirming the Edge Function's own success response is built entirely
+from the imported handler's typed result (no independently-written
+literal response object exists in the Deno entrypoint for the 200 case).
+
+### Re-authentication contract — documented, deliberately NOT implemented
+
+A future destructive endpoint (7C.2b) must not rely on the JWT already in
+hand: the user re-enters their password, the endpoint uses the JWT from
+the **resulting** `signInWithPassword()` call, checks `amr` for a recent
+(≤10 minutes recommended) `password` method — never `iat` alone, since a
+background token refresh produces a new `iat` without the user having
+re-authenticated — and validates the JWT's `session_id` against
+`auth.sessions`, rejecting any token missing one or whose session no
+longer exists. This closes the window where, after a real deletion,
+refresh tokens/sessions are revoked but an already-issued JWT can remain
+valid until its own `exp`. Confirmed via a repo-wide grep as part of this
+etapa's own audit: nothing in this codebase reads `amr`, `session_id`, or
+queries `auth.sessions` today — this is new work for a future etapa, not
+an extension of an existing pattern. No password is requested or stored
+by this etapa.
+
+### Frontend
+
+`DeleteAccountSection.tsx` (Settings) — unlike `ExportSection`/`PlanSection`'s
+owner-only-hide pattern, this renders for **every** authenticated user,
+since a non-owner needs to be told why they can't act. Always shows a
+reminder + link to the existing export section first. The "eligible"
+state's own button is rendered `disabled`, with **no `onClick` handler
+wired at all** — not merely visually disabled, structurally inert. The
+"active_subscription" state reuses the exact same `getPortalLink()`
+service call `PlanSection`'s own "Manage subscription" button already
+uses (no second implementation), falling back to a generic
+contact-support message if the portal call itself fails — no fabricated
+support email/link is introduced anywhere, since none exists in this
+codebase yet.
+
+### Teste
+
+25 unit tests (`deletionEligibilityHandler.test.ts`, mocked deps — every
+policy branch from the approved decision table, both `throws_ok`-style
+fail-closed paths, the reason-code contract-stability test, the
+zero-PII-in-response sweep across every branch, a check that the deps
+interface itself exposes no write/delete/mutate method by name), 14
+structural tests (`accountDeletionEdgeFunctionParity.test.ts` — exactly
+two `createClient` calls, `SUPABASE_SERVICE_ROLE_KEY` read in exactly one
+place and never inside the three userClient-only deps methods, the
+service_role read scoped to a `head:true` count query only, zero
+`req.json()`/`req.text()`, zero `user_metadata`, zero insert/update/
+upsert/delete/`auth.admin.deleteUser`, `verify_jwt` default preserved),
+16 component tests (`DeleteAccountSection.test.tsx` — every reason state,
+the export-link reminder, the non-clickable eligible-state button, the
+real portal-link reuse and its failure fallback, en/ro parity), and 11
+real local-Postgres pgTAP assertions
+(`account_deletion_eligibility_rls.test.sql`, run via `supabase test db`):
+`get_household_entitlements()` itself rejects a cross-household call for
+both directions (household A ↔ B), and `household_members_select`'s RLS
+genuinely restricts a caller (owner or non-owner member alike) to only
+their own row even when a real second member row exists in their own
+household. Full repository suite (157 files / 1551 tests, 1 pre-existing
+skip) and the full local pgTAP suite (468 assertions / 20 files,
+including the unaffected `household_export_rls.test.sql` and the new file
+above) both re-run green.
+
+### Zero remote/deploy
+
+Local Supabase (Docker) was started for pgTAP re-validation and the
+existing `checkoutPortalEdgeLocal.test.ts` regression check (confirming
+this etapa's read of the shared `household_members` table caused no
+regression to functions that already depend on it), then stopped
+(`supabase stop`) — no state left running. No Supabase remote project was
+touched, no Lemon Squeezy contact, no deploy, no DNS change, no
+`npm install`/`update`/`fix` (zero new dependency).
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, real household/user id,
+email, or local-environment credential value appears anywhere in the
+changed files or this entry — every fixture (pgTAP and unit-test) uses
+synthetic, clearly-marked-test data.

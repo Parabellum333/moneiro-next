@@ -15,6 +15,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useProfile, useUpdateProfile } from '@/features/profile/useProfile'
 import { PlanSection } from './PlanSection'
 import { ExportSection } from './ExportSection'
+import { DeleteAccountSection } from './DeleteAccountSection'
 import type { ProfileRow } from '@/lib/supabase/database.types'
 import { getCountry } from '@/lib/regions/countries'
 import {
@@ -200,6 +201,8 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
           {t('common:save')}
         </Button>
       </div>
+
+      <DeleteAccountSection />
     </div>
   )
 }
