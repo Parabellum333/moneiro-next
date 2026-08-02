@@ -599,39 +599,87 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Remote/cost gates**: local Supabase only.
 - **Rezultat**: not started.
 
-### Etapa 7C.2b — Backend delete account/household
-- **Scop**: contracts B and C from `docs/data-lifecycle.md` § 4 — the
-  billing-block/acknowledge check, the billing-tables pseudonymization
-  migration (not a blind cascade), the RESTRICT-FK preflight, and a
-  service-role Edge Function calling `auth.admin.deleteUser()` /
-  `DELETE FROM households`.
-- **Scope**: new migration(s) + one new service-role Edge Function.
-- **Out-of-scope**: any Lemon Squeezy API write (still zero, unchanged);
-  remote deploy (Etapa 12).
-- **Dependențe — hard blocker**: `docs/data-lifecycle.md` § 8.2 (the
-  billing-block policy) is now **resolved** by Etapa 7C.2a's approved
-  policy (hard-block, always); § 8.3 (billing-record retention duration —
-  distinct from 7C.2a's own 90-day PII-free tombstone) and § 8.6
-  (confirmation-phrase UX) are still open and should be settled before
-  this etapa starts. This etapa also needs the re-authentication/
-  `session_id` contract Etapa 7C.2a documented but did not build.
-- **Criterii de acceptare**: every deletion-related row in
-  `docs/data-lifecycle.md` § 6's threat model has a passing test; no path
-  silently deletes an active-subscription household.
-- **Teste obligatorii**: pgTAP (cascade correctness, RESTRICT-FK
-  preflight, rollback, idempotency, concurrency via advisory lock), Edge
-  HTTP local (auth, re-auth enforcement, billing-block enforcement).
-- **Riscuri**: the highest-risk etapa in this plan — irreversible, touches
-  `auth.users` directly.
-- **Remote/cost gates**: local Supabase only.
-- **Rezultat**: commit(s), local only.
+### Etapa 7C.2b — Backend delete account/household — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+- **Scop**: the real destructive backend — a new `delete-account` Edge
+  Function, an idempotent two-phase deletion saga, the AMR/`session_id`
+  re-authentication contract, and a PII-free 90-day HMAC tombstone
+  mechanism (plus the tombstone-aware `lemon-squeezy-webhook` update it
+  needs). Out of scope, correctly: the actual delete-confirmation UI
+  (7C.2c) and anything remote/deployed.
+- **Mandatory pre-code audit, empirically proven (not just reasoned)**:
+  (1) a single `auth.admin.deleteUser()` call, relying only on
+  `households.created_by`'s CASCADE, was tested against a real household
+  seeded with rows in all four `auth.users`-RESTRICT tables — it **failed**
+  with a real FK violation; deleting the household FIRST, then calling
+  `auth.admin.deleteUser()`, **succeeded cleanly** — this specific order
+  is the only one proven safe, and is what the implementation does. (2) A
+  real `signInWithPassword()` + `getClaims()` round trip confirmed `amr`/
+  `session_id` are genuinely populated in this project's JWTs; separately
+  confirmed that `getClaims()`/`getUser()` alone do NOT catch a
+  signed-out-or-deleted-user's still-cryptographically-valid JWT, but a
+  direct `auth.sessions` check does (its row is deleted immediately in
+  both cases) — this is why the destructive endpoint validates
+  `session_id` against `auth.sessions` itself, not just JWT validity.
+  (3) `pg_cron` was confirmed genuinely installable and schedulable on
+  this project's local Postgres image before being relied on for
+  tombstone cleanup. None of the three forced a hard-stop.
+- **Atomicity**: an idempotent two-phase saga, not a fabricated
+  cross-system transaction. Phase 1 (`finalize_account_deletion()`, one
+  real advisory-lock-serialized Postgres transaction: recheck owner/
+  member-count/Free-plan, record tombstones, delete the household —
+  cascading every household-scoped table) either fully applies or fully
+  doesn't. Phase 2 (the real `auth.admin.deleteUser()` call) happens
+  strictly afterward and is naturally idempotent (an already-deleted user
+  is treated as success). The durable "Phase 1 done" signal is the
+  schema's own state — the caller's `household_members` row being gone —
+  not a new tracking table; a retry after a Phase-2-only failure detects
+  this and skips straight back to Phase 2. Real concurrent double-requests
+  for the same household were tested and converge to exactly one clean
+  deletion.
+- **Rezultat real**: migration `20260802093606_add_account_deletion_backend.sql`
+  (`account_deletion_tombstones` table; `verify_active_session()`,
+  `finalize_account_deletion()`, `purge_expired_deletion_tombstones()`
+  functions; a daily `pg_cron` job; the tombstone-aware `CREATE OR REPLACE`
+  of `process_lemon_squeezy_webhook()`), `supabase/functions/delete-account/index.ts`,
+  `src/features/accountDeletion/deleteAccountHandler.ts` (pure DI
+  handler), and the `webhookHandler.ts`/`lemon-squeezy-webhook/index.ts`
+  tombstone-HMAC wiring.
+- **Teste obligatorii**: 31 unit tests (mocked deps — every auth/re-auth/
+  billing/idempotency/failure-injection branch), 18 structural tests
+  (client/privilege shape, Phase 1/2 ordering), 5 new webhook-tombstone-
+  HMAC tests, and 9 REAL local-HTTP tests
+  (`npm run test:security:delete-account-edge-local`): the full real
+  deletion (every seeded table incl. all four RESTRICT-toward-`auth.users`
+  tables, profile/household/membership, local billing, real `auth.users`/
+  `auth.sessions`, a fully untouched control household, real tombstones,
+  a real tombstone-aware webhook resolving `ignored_deleted_subject`, a
+  badly-signed request for that same subject still 401ing),
+  `active_subscription`/`grace_period`/`multiple_members`/`not_owner`
+  blocks, a wrong confirmation body, and real concurrency — all passed.
+  11 pgTAP assertions from 7C.2a re-ran unaffected. Full repo suite
+  (159 files / 1605 tests) and full local pgTAP (468 assertions / 20
+  files) both green; `supabase db advisors --local` reported zero issues.
+- **Criterii de acceptare**: met — every required scenario proven against
+  a real local stack, not only mocked deps.
+- **Riscuri**: real and destructive, but **local only** — zero remote
+  risk. A JWT issued before deletion can remain cryptographically valid
+  until its own `exp` (proven directly) — accepted and documented, not
+  eliminated; RLS still denies real data access regardless, since the
+  household/rows are gone. 7C.2c (the actual UI) is still required before
+  any real user could ever reach this endpoint.
+- **Remote/cost gates**: local Supabase only, stopped after use; zero
+  Lemon Squeezy; zero deploy.
+- **Rezultat**: one commit, `feat(data): add secure account deletion
+  backend`.
 
 ### Etapa 7C.2c — Deletion/export UI and E2E
 - **Scop**: Settings UI for export and both deletion flows (re-auth +
   confirmation-phrase pattern), plus Playwright E2E coverage.
-- **Dependențe**: 7C.1 (complete), 7C.2b (not started), and the
-  still-unstarted leave-household/ownership-transfer primitives — the
-  eligibility-gate half of 7C.2a alone is not sufficient for this etapa.
+- **Dependențe**: 7C.1 (complete), 7C.2b (complete, backend only — no UI
+  yet), and the still-unstarted leave-household/ownership-transfer
+  primitives — the eligibility-gate half of 7C.2a alone is not sufficient
+  for this etapa on its own, but 7C.2b now provides the real endpoint this
+  UI would call.
 - **Criterii de acceptare**: a real user, in a real browser, completes
   both flows end-to-end locally; every documented error state is reachable
   and translated (ro/en).
@@ -738,25 +786,29 @@ original scope remains open.
 full export and deletion architecture; a real, working household data
 export, hardened for hosted runtime limits, and now activated + remote
 owner-call-verified on `moneiro-dev`, dev/test only — no production
-project is linked to this repo). **Etapa 7C.2a's eligibility-gate half is
-also now complete** (strictly read-only — no deletion of any kind exists
-yet). Real deletion (contracts A/B/C) remains architecture-only; **7C as a
-whole is not complete.**
+project is linked to this repo). **Etapa 7C.2a (eligibility gate) and
+Etapa 7C.2b (the real destructive backend) are both now complete, local
+only, not deployed.** Real deletion is no longer purely architecture — it
+is real, working, and real-local-HTTP-tested — but **no UI exists yet
+that a real user could use to reach it** (7C.2c). **7C as a whole is
+still not complete.**
 
 **Leave household & ownership-transfer primitives** (the original 7C.2a
 scope this doc first sketched) remain **not started** — per
 `docs/data-lifecycle.md` § 8.4 its sequencing is still an open human
-decision (build them now, proactively, or defer until a real
-multi-member/invite flow is scoped — nothing in the app is blocked by
-deferring it, since every household has exactly one member today).
+decision. **This turned out not to block 7C.2b**: the destructive backend
+enforces "exactly one household member" as a real, re-checked-at-deletion-
+time precondition (`multiple_members` blocks deletion) rather than
+requiring the transfer flow to exist first — every household still has
+exactly one member structurally today, so this precondition is currently
+always satisfied, and the primitives remain purely future work for
+whenever a real invite/multi-member flow ships.
 
-**Etapa 7C.2b (backend account/household deletion) is explicitly NOT
-next** — its billing-block-policy blocker is now **resolved** (Etapa
-7C.2a's approved policy: hard-block, always), but it still needs (a) the
-leave-household/ownership-transfer primitives above (not started), (b)
-the re-authentication/`session_id` contract 7C.2a documented but
-deliberately did not build, and (c) the still-open billing-retention-
-duration and confirmation-phrase-UX decisions (`docs/data-lifecycle.md`
-§ 8 items 3 and 6). Starting 7C.2b before those risks building the wrong
-contract for the highest-risk, most irreversible etapa in this entire
-roadmap.
+**Etapa 7C.2c (the delete-confirmation UI) is next** for the deletion
+side of 7C — `delete-account` is real and callable, but
+`DeleteAccountSection.tsx` (7C.2a) still renders its "eligible" state
+with a disabled, handler-less button by design. The still-open
+billing-retention-duration decision (`docs/data-lifecycle.md` § 8 item 3
+— distinct from 7C.2b's own 90-day PII-free tombstone) and the
+confirmation-phrase-UX decision (§ 8 item 6) should be settled before or
+during 7C.2c, since that etapa is what actually surfaces them to a user.

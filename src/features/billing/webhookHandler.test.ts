@@ -10,6 +10,7 @@ import type { WebhookConfig, WebhookHandlerDeps } from './webhookHandler'
  */
 
 const TEST_SECRET = 'synthetic-test-secret-do-not-use-in-production'
+const TEST_TOMBSTONE_SECRET = 'synthetic-test-tombstone-secret-do-not-use-in-production'
 const STORE_ID = '10101'
 const VARIANT_ID = '20202'
 const HOUSEHOLD_ID = '11111111-2222-3333-4444-555555555555'
@@ -19,12 +20,18 @@ function sign(body: string, secret = TEST_SECRET): string {
   return createHmac('sha256', secret).update(body, 'utf8').digest('hex')
 }
 
+/** Node's own HMAC, matching webhookHandler.ts's Web Crypto computeHmac() byte-for-byte — used to independently verify the tombstone hashes it produces. */
+function expectedHmac(value: string, secret = TEST_TOMBSTONE_SECRET): string {
+  return createHmac('sha256', secret).update(value, 'utf8').digest('hex')
+}
+
 function baseConfig(overrides: Partial<WebhookConfig> = {}): WebhookConfig {
   return {
     secret: TEST_SECRET,
     storeId: STORE_ID,
     allowedVariantIds: new Set([VARIANT_ID]),
     expectTestMode: true,
+    tombstoneSecret: TEST_TOMBSTONE_SECRET,
     ...overrides,
   }
 }
@@ -424,5 +431,59 @@ describe('handleLemonSqueezyWebhook — RPC/DB failure', () => {
     const deps: WebhookHandlerDeps = { processWebhook: vi.fn().mockRejectedValue(new Error('db exploded')) }
     const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
     expect(result).toEqual({ httpStatus: 500, reason: 'processing_failed' })
+  })
+})
+
+describe('handleLemonSqueezyWebhook — Etapa 7C.2b tombstone-lookup HMACs', () => {
+  it('computes customer_id_hmac and subscription_id_hmac matching an independent HMAC implementation, for a subscription-object event', async () => {
+    const body = subscriptionBody()
+    const { deps, processWebhook } = stubDeps('applied')
+    await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig(), deps)
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.customer_id_hmac).toBe(expectedHmac('555'))
+    expect(call.payload.subscription_id_hmac).toBe(expectedHmac('999'))
+  })
+
+  it('computes only subscription_id_hmac for an invoice event (no customer id in that payload shape)', async () => {
+    const body = invoiceBody('subscription_payment_success')
+    const { deps, processWebhook } = stubDeps('applied')
+    await handleLemonSqueezyWebhook(body, sign(body), 'subscription_payment_success', baseConfig(), deps)
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.customer_id_hmac).toBeNull()
+    expect(call.payload.subscription_id_hmac).toBe(expectedHmac('999'))
+  })
+
+  it('a DIFFERENT tombstone secret produces a DIFFERENT hash for the identical id', async () => {
+    const body = subscriptionBody()
+    const { deps: depsA, processWebhook: processA } = stubDeps('applied')
+    await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig({ tombstoneSecret: 'secret-a' }), depsA)
+    const { deps: depsB, processWebhook: processB } = stubDeps('applied')
+    await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig({ tombstoneSecret: 'secret-b' }), depsB)
+    const hmacA = processA.mock.calls[0]![0].payload.subscription_id_hmac
+    const hmacB = processB.mock.calls[0]![0].payload.subscription_id_hmac
+    expect(hmacA).not.toBe(hmacB)
+  })
+
+  it('a missing tombstone secret does NOT fail the webhook — hashes are simply null (fail-open for this secondary safety net, never the primary signature check)', async () => {
+    const body = subscriptionBody()
+    const { deps, processWebhook } = stubDeps('applied')
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'subscription_created', baseConfig({ tombstoneSecret: undefined }), deps)
+    expect(result).toEqual({ httpStatus: 200, outcome: 'applied' })
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.customer_id_hmac).toBeNull()
+    expect(call.payload.subscription_id_hmac).toBeNull()
+  })
+
+  it('an unsupported event (empty payload) never throws computing hashes — both are null', async () => {
+    const body = JSON.stringify({
+      meta: { event_name: 'order_created', custom_data: null, test_mode: true },
+      data: { type: 'orders', id: '1', attributes: { store_id: Number(STORE_ID), test_mode: true } },
+    })
+    const { deps, processWebhook } = stubDeps('ignored_unsupported')
+    const result = await handleLemonSqueezyWebhook(body, sign(body), 'order_created', baseConfig(), deps)
+    expect(result).toEqual({ httpStatus: 200, outcome: 'ignored_unsupported' })
+    const call = processWebhook.mock.calls[0]![0]
+    expect(call.payload.customer_id_hmac).toBeNull()
+    expect(call.payload.subscription_id_hmac).toBeNull()
   })
 })

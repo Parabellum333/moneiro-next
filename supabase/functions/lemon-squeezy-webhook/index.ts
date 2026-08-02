@@ -45,6 +45,11 @@ function readConfig(): WebhookConfig {
     storeId: Deno.env.get('LEMON_SQUEEZY_STORE_ID') || undefined,
     allowedVariantIds: parseVariantIds(Deno.env.get('LEMON_SQUEEZY_PRO_VARIANT_IDS')),
     expectTestMode: parseExpectTestMode(Deno.env.get('LEMON_SQUEEZY_EXPECT_TEST_MODE')),
+    // Etapa 7C.2b — a DIFFERENT secret from LEMON_SQUEEZY_WEBHOOK_SECRET
+    // above, never reused. Missing is not fail-closed for this webhook (see
+    // WebhookConfig's own doc comment) — it only disables the tombstone
+    // lookup, not signature verification.
+    tombstoneSecret: Deno.env.get('MONEIRO_DELETION_TOMBSTONE_SECRET') || undefined,
   }
 }
 

@@ -48,6 +48,18 @@ export interface WebhookConfig {
   allowedVariantIds: ReadonlySet<string> | undefined
   /** LEMON_SQUEEZY_EXPECT_TEST_MODE ('true' | 'false'). Missing/invalid -> every request fails closed. */
   expectTestMode: boolean | undefined
+  /**
+   * Etapa 7C.2b — MONEIRO_DELETION_TOMBSTONE_SECRET, a DIFFERENT secret from
+   * `secret` above (never reused from LEMON_SQUEEZY_WEBHOOK_SECRET). Used
+   * only to compute the tombstone-lookup HMACs below — never to verify the
+   * webhook's own signature. Missing is NOT a fail-closed condition for the
+   * whole webhook (this is a secondary safety net, not the primary auth
+   * control): the customer/subscription id HMACs are simply omitted, so a
+   * tombstone (if any exists for this event's subject) is never matched —
+   * the exact same behavior this webhook already had before Etapa 7C.2b,
+   * not a new failure mode.
+   */
+  tombstoneSecret: string | undefined
 }
 
 /** The already-validated, already-sanitized shape handed to the internal RPC — never the raw body, never unverified values. */
@@ -100,6 +112,23 @@ async function verifySignature(rawBody: string, signatureHex: string, secret: st
   const enc = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
   return crypto.subtle.verify('HMAC', key, hexToBytes(signatureHex), enc.encode(rawBody))
+}
+
+/**
+ * Etapa 7C.2b — the sign-side counterpart of `verifySignature` above (same
+ * Web Crypto primitive, opposite key usage). Produces the lowercase hex
+ * HMAC-SHA256 stored in `account_deletion_tombstones.resource_id_hmac` and
+ * checked here against a live Lemon Squeezy id — the tombstone secret never
+ * leaves this Edge Function, and the raw provider id is never stored
+ * anywhere, only this one-way hash of it.
+ */
+async function computeHmac(value: string, secret: string): Promise<string> {
+  const enc = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = await crypto.subtle.sign('HMAC', key, enc.encode(value))
+  return Array.from(new Uint8Array(signature))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 function isNonEmptyString(v: unknown, maxLen: number): v is string {
@@ -377,6 +406,26 @@ export async function handleLemonSqueezyWebhook(
     payload = {}
   }
 
+  // Etapa 7C.2b — tombstone-lookup HMACs, computed over whatever raw
+  // provider id(s) this event's own payload already carries (never a new
+  // network/DB read). Both are independently optional: an event missing
+  // one of the two ids (e.g. a follow-up subscription event has no
+  // ls_customer_id in its own payload) simply gets a null hash for that
+  // one, and process_lemon_squeezy_webhook only ever matches against a
+  // non-null hash — this can never produce a false tombstone match.
+  let customerIdHmac: string | null = null
+  let subscriptionIdHmac: string | null = null
+  if (config.tombstoneSecret) {
+    const rawCustomerId = payload.ls_customer_id
+    const rawSubscriptionId = payload.ls_subscription_id
+    if (typeof rawCustomerId === 'string' && rawCustomerId.length > 0) {
+      customerIdHmac = await computeHmac(rawCustomerId, config.tombstoneSecret)
+    }
+    if (typeof rawSubscriptionId === 'string' && rawSubscriptionId.length > 0) {
+      subscriptionIdHmac = await computeHmac(rawSubscriptionId, config.tombstoneSecret)
+    }
+  }
+
   let outcome: string
   try {
     outcome = await deps.processWebhook({
@@ -385,7 +434,7 @@ export async function handleLemonSqueezyWebhook(
       resourceType,
       resourceId: envelope.resourceId,
       testMode,
-      payload,
+      payload: { ...payload, customer_id_hmac: customerIdHmac, subscription_id_hmac: subscriptionIdHmac },
     })
   } catch {
     // A DB/RPC error must never be reported as 200 — the provider needs to

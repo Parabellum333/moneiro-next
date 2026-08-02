@@ -5,10 +5,10 @@ Etapa 7C.0 — **documentation and architecture only**, superseded for
 hardening), Etapa 7C.1b (hosted-runtime pagination and budget
 re-sizing), and Etapa 7C.1c (remote activation on `moneiro-dev`,
 dev/test only, real owner call verified) — see § 7 for each. **Deletion
-(contracts A/B/C, § 4) remains architecture-only, except for the
-strictly-read-only eligibility gate added by Etapa 7C.2a** (§ 7) — no
-migration, RPC-that-mutates, Edge Function, or UI that actually deletes
-anything exists yet. Produced by a
+(contracts A/B/C, § 4)**: the eligibility gate (Etapa 7C.2a) and the real
+destructive backend (Etapa 7C.2b) are both now built and real-local-HTTP-
+tested — but **exist only locally, are not deployed anywhere, and have no
+UI a real user can reach yet** (7C.2c, not started). Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
 Functions, and existing test patterns. Every claim is backed by a
@@ -973,36 +973,256 @@ executed etapa above until a human explicitly sequences it):
 - **Rezultat**: not started.
 - **Dependențe externe**: none.
 
-### Etapa 7C.2b — Backend delete account/household
-- **Scop**: implement contracts B and C from § 4 — the billing-block/
-  acknowledge policy (**now resolved by 7C.2a above: hard-block**, per the
-  approved policy), the pseudonymization migration for billing tables
-  (§ 5), the RESTRICT-FK preflight, the re-authentication/`session_id`
-  contract 7C.2a documented but did not build, the service-role Edge
-  Function calling `auth.admin.deleteUser()` / `DELETE FROM households`.
-- **Migrații probabile**: a migration changing `billing_customers`/
-  `subscriptions`/`billing_checkout_intents`'s household FK behavior (or
-  adding a pre-delete pseudonymization RPC instead of changing the FK
-  itself — an implementation choice for 7C.2b, not fixed here); a new
-  `delete_household`/preflight RPC.
-- **Edge Functions probabile**: one new function, e.g. `delete-account`
-  (service-role, calls `auth.admin.deleteUser()`), plus a `delete-household`
-  path (may be the same function or a sibling).
-- **Teste**: pgTAP (cascade correctness, RESTRICT-FK preflight, rollback,
-  idempotency, concurrency via advisory lock), Edge HTTP local (auth,
-  re-auth/confirmation enforcement, billing-block enforcement).
-- **Criterii de acceptare**: every threat-model row in § 6 that applies to
-  deletion has a passing test; no path exists that silently deletes an
-  active-subscription household without the § 8-decided policy being
-  enforced.
-- **Riscuri**: this is the highest-risk etapa in this plan — irreversible,
-  touches `auth.users`, and depends on a human billing-policy decision
-  before it can start (§ 8).
-- **Rezultat**: commit(s), local only.
-- **Dependențe externe**: the billing-block policy decision (§ 8); no
-  Lemon Squeezy API access is needed by this etapa itself (confirmed no
-  Edge Function calls it today, and this document doesn't propose adding
-  one).
+### Etapa 7C.2b — Backend delete account/household — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+- **Scop**: the real, destructive account-deletion backend — `delete-account`
+  (Edge Function), the two-phase deletion saga, the AMR/`session_id`
+  re-authentication contract 7C.2a documented but did not build, and the
+  PII-free, 90-day, HMAC-based tombstone mechanism (with the
+  tombstone-aware `lemon-squeezy-webhook` update it requires). Explicitly
+  NOT in scope: the final delete-confirmation UI/password form (7C.2c),
+  any remote/deploy activity, any Lemon Squeezy API call.
+
+#### Mandatory pre-code audit — what was empirically proven, not just reasoned
+
+Before any destructive code was written, this etapa's own gate required
+proving three specific things against a real local Postgres/Auth stack,
+not just by reading migration SQL:
+
+1. **Safe delete order.** The FK graph alone does not settle this: four
+   tables (`bank_statement_imports.imported_by`, `receipts.created_by`,
+   `receipt_audit_events.actor`, `statement_import_profiles.created_by`)
+   have a direct, non-deferrable `RESTRICT` FK to `auth.users`, while ALSO
+   cascading from `households` via `household_id`. A real household was
+   seeded with a row in all four tables, then `auth.admin.deleteUser()`
+   was called ALONE (no prior household delete) — **it failed with a real
+   foreign-key violation** (confirmed twice, reproducibly). The identical
+   fixture, with `DELETE FROM households` issued FIRST and
+   `auth.admin.deleteUser()` called only afterward, **succeeded cleanly**,
+   with zero rows left anywhere. This is why `finalize_account_deletion()`
+   (below) deletes only the household, and the Edge Function calls the
+   real Auth Admin API as a strictly later, separate step — this order is
+   not optional, it is the only one proven to work.
+2. **The AMR/`session_id` re-authentication contract is real, not
+   theoretical.** A real `signInWithPassword()` against local Supabase,
+   followed by a real `getClaims()` call, returned a populated `amr`
+   (`[{method:'password', timestamp:...}]`) and `session_id` — both
+   genuinely present in this project's JWTs, not merely typed in the SDK.
+   Separately confirmed: `getClaims()`/`getUser()` on that same JWT still
+   succeed AFTER `signOut()` **and** after a real `auth.admin.deleteUser()`
+   — a JWT is not invalidated by either event alone. What DOES correctly
+   catch both cases: `auth.sessions` itself. The session's row is deleted
+   immediately on sign-out and cascades away on user deletion — confirmed
+   directly. This is why the destructive backend validates `session_id`
+   against `auth.sessions` itself (`verify_active_session()`, below),
+   never trusting `getClaims()`/`getUser()` success alone as proof of a
+   still-live session.
+3. **`pg_cron` is genuinely available locally.** `CREATE EXTENSION
+   pg_cron`, a real `cron.schedule()`/`cron.job`/`cron.unschedule()` round
+   trip all succeeded against this project's local Postgres 17 image —
+   confirmed before writing the migration, not assumed.
+
+None of the three forced a hard-stop, but all three changed the actual
+implementation from what a purely textual read of the schema would have
+suggested — the safe-order finding in particular is the load-bearing one.
+
+#### Atomicity model — an idempotent two-phase saga, not a fabricated transaction
+
+No single Postgres transaction can span a SQL statement and an external
+Auth Admin HTTP call — this document does not claim one does.
+- **Phase 1** (`public.finalize_account_deletion()`, migration
+  `20260802093606_add_account_deletion_backend.sql`): one real Postgres
+  transaction, advisory-lock-serialized
+  (`pg_advisory_xact_lock(hashtext(household_id::text),
+  hashtext('account_deletion'))`, the exact existing lock-key convention
+  `reserve_checkout_intent()`/the webhook RPC already use). Inside the
+  same transaction: re-verify owner, re-verify exactly one member,
+  re-verify Free plan (via `household_plan_snapshot()` directly — see
+  below for why not `get_household_entitlements()`), record the
+  caller-supplied, already-HMAC-computed tombstones, then
+  `DELETE FROM households` (cascading every household-scoped table).
+  Either all of this happens, or — any failed recheck, any error — none
+  of it does.
+- **Phase 2** (`auth.admin.deleteUser()`, called by the Edge Function):
+  strictly AFTER Phase 1 has committed, never before or concurrently.
+  GoTrue's own Admin API treats deleting an already-deleted user as a 404,
+  which `delete-account`'s own `deleteAuthUser` deps method treats as
+  success — this is what makes Phase 2 naturally idempotent under retry.
+- **The durable "Phase 1 already done" signal is not a new tracking
+  table** — it is the schema's own existing state: the ABSENCE of a
+  `household_members` row for the caller (only reachable once the
+  household is actually gone). If Phase 2 fails after Phase 1 committed,
+  a retry of the whole request detects "no household for this user, but a
+  valid re-authenticated JWT for an account that therefore still exists"
+  and skips straight to Phase 2 again — proven directly by an integration
+  test that forces a Phase-2 failure on the first call and confirms the
+  second call succeeds without ever re-invoking Phase 1
+  (`deleteAccountHandler.test.ts`).
+- **Concurrency**: two simultaneous real HTTP delete requests for the
+  same real, eligible household were sent together — exactly one
+  household deletion occurred, the auth user ended up deleted exactly
+  once, and neither request produced a 500 or a partial state (real test,
+  `security-tests-data/deleteAccountEdgeLocal.test.ts`).
+
+`finalize_account_deletion()` is `SECURITY DEFINER` (unlike
+`reserve_checkout_intent()`'s `SECURITY INVOKER`) specifically because it
+calls `household_plan_snapshot()` directly rather than
+`get_household_entitlements()` — that public RPC's own membership check
+reads `auth.uid()`, which is not meaningfully set for a service_role-
+invoked call and would always fail here; calling the lower-level function
+directly is safe precisely because this function has ALREADY, explicitly,
+verified the caller owns the household, above.
+
+#### Re-authentication and session validation
+
+Before any mutation: `getUser(jwt)` (validity), then `getClaims(jwt)`
+(wrapped in try/catch — proven empirically that a malformed token can
+make `getClaims()` throw synchronously rather than return a graceful
+error), checking `amr` for a `password`-method entry with a timestamp
+within the last 10 minutes (never `iat` alone, per the original contract
+— a token refresh produces a new `iat` without re-authentication), then
+`session_id` validated against `auth.sessions` via the new SECURITY
+DEFINER function `public.verify_active_session(session_id, user_id)`
+(`auth.sessions` is GoTrue's own schema, not PostgREST-exposed and not
+reachable by `service_role` through the Data API — this function is the
+narrow, single-purpose, service_role-only bridge, exposing nothing beyond
+a boolean).
+
+#### Recheck at the moment of deletion — never trusts an earlier read
+
+`finalize_account_deletion()` independently re-verifies owner/member-count/
+Free-plan inside its own transaction, immediately before the delete —
+never relies on 7C.2a's own eligibility-gate response, which could be
+stale by the time this call happens. Any concurrent change (a webhook
+granting Pro mid-request, another member joining) is caught here and
+blocks the deletion with zero mutation, using the same reason codes as
+7C.2a where applicable (`not_owner`, `multiple_members`,
+`active_subscription`, `grace_period`, and a defensive `inconsistent_billing`
+for a plan value `household_plan_snapshot()` should structurally never
+return).
+
+#### The tombstone
+
+`public.account_deletion_tombstones` — `resource_type`
+(`'ls_customer'|'ls_subscription'`), `resource_id_hmac` (64-hex-char
+HMAC-SHA256), `hash_version`, `test_mode`, `created_at`, `expires_at`
+(`CHECK (expires_at <= created_at + interval '90 days')`). RLS enabled,
+all client privileges revoked, `service_role`-only select/insert. The
+HMAC is computed **only** in Edge Function code
+(`webhookHandler.ts`'s/`delete-account/index.ts`'s own `computeHmac`/
+`hmacHex`, Web Crypto `crypto.subtle`), keyed by
+`MONEIRO_DELETION_TOMBSTONE_SECRET` — a secret that exists only as an
+Edge Function environment variable, never reused from
+`LEMON_SQUEEZY_WEBHOOK_SECRET`, never stored in this database (only the
+one-way hash output is). No user id, household id, email, name, or raw
+provider id is ever stored. Physical cleanup is a real, tested `pg_cron`
+job (`purge-expired-deletion-tombstones`, daily at 03:00 UTC, calling
+`public.purge_expired_deletion_tombstones()`) — `cron.schedule()` with an
+existing job name updates it in place, so re-running the migration (e.g.
+via `supabase db reset`) is idempotent.
+
+`lemon-squeezy-webhook`'s `process_lemon_squeezy_webhook()` RPC gained
+exactly one new check, placed immediately after its existing idempotency-
+ledger claim and before ANY event-name routing: if the event's own
+`customer_id_hmac`/`subscription_id_hmac` (computed by
+`webhookHandler.ts` for whichever raw id the event's payload actually
+carries — proven to cover every currently-handled event type, since all
+of them carry `ls_subscription_id`) matches a live, unexpired tombstone,
+return `'ignored_deleted_subject'` immediately — 200, zero mutation, never
+the "unknown ls_subscription_id" exception a genuinely-deleted
+subscription would otherwise hit (which would otherwise mean a permanent
+500/retry loop from Lemon Squeezy's side). Signature verification is
+completely unaffected and unweakened — proven directly: a badly-signed
+request for an already-tombstoned subject still gets 401, before the
+tombstone check (or any payload parsing) ever runs. A missing
+`MONEIRO_DELETION_TOMBSTONE_SECRET` degrades the webhook's tombstone
+check to a no-op (hashes are `null`, so nothing ever matches) rather than
+failing the whole webhook closed — a deliberate difference from
+`delete-account`'s own `computeHmac`, which fails the WHOLE deletion
+request if that secret is missing, since writing an under-keyed or
+missing tombstone is the wrong direction to fail in for an outbound
+write, unlike an inbound safety net that can safely degrade to "not
+applied yet."
+
+#### What this etapa does NOT claim
+
+- **No Lemon Squeezy API call of any kind** — deletion never cancels a
+  subscription at the provider; this remains exactly as documented at
+  § 2.3/§ 4's own baseline rules.
+- **No legal-compliance claim.** The 90-day tombstone retention is an
+  engineering choice to keep the webhook ledger's own idempotency
+  guarantee intact after a deletion — it is not, and this document does
+  not assert it to be, a GDPR/CCPA/other legal-sufficiency statement.
+- **A JWT issued before deletion can remain cryptographically valid until
+  its own `exp`** — proven directly (`getClaims()`/`getUser()` still
+  "succeed" on such a token in isolation). This is why `delete-account`
+  itself never relies on JWT validity alone for its OWN authorization
+  (the `session_id`-vs-`auth.sessions` check closes this specific gap for
+  the destructive endpoint itself), but a already-issued JWT for a
+  now-deleted user could still pass signature verification at OTHER
+  endpoints until it naturally expires — those endpoints' own RLS
+  ultimately still denies any real data access (the household/rows are
+  gone), but this residual window is a known, accepted, time-boxed
+  characteristic of JWT-based auth, not a new gap this etapa introduces.
+- **No UI exists for triggering any of this yet.** `DeleteAccountSection.tsx`
+  (7C.2a) is unchanged — still read-only eligibility display, its
+  "eligible" button still rendered disabled with no click handler. The
+  password-confirmation form and the actual "click to delete" UI are
+  7C.2c, not built here.
+- **Nothing here is deployed.** `delete-account` does not exist on
+  `moneiro-dev` or anywhere remote — every test in this etapa ran against
+  local Docker only, stopped again immediately after.
+- **Nothing here changed `docs/data-lifecycle.md` § 8 item 3** (billing-
+  record pseudonymization/retention duration, distinct from this etapa's
+  own 90-day PII-free tombstone) — still open, still needed before
+  `billing_customers`/`subscriptions`/`billing_checkout_intents` can be
+  retained (rather than hard-cascade-deleted, which is what actually
+  happens today) past a real deletion.
+- **Migrația nu inventează un timestamp manual** — `created_at`/
+  `expires_at` on `account_deletion_tombstones` use real `now()`/
+  `now() + interval '90 days'` defaults, and the migration file itself
+  was created only via `supabase migration new`, per this etapa's own
+  requirement.
+- **Teste**: 31 unit tests (`deleteAccountHandler.test.ts` — every auth/
+  re-auth/billing/idempotency/failure-injection branch, mocked deps), 18
+  structural tests (`deleteAccountEdgeFunctionParity.test.ts` — exactly
+  two Supabase clients, `getClaims()` wrapped in try/catch, Phase 1/Phase
+  2 ordering, zero client-supplied ids, zero direct Lemon Squeezy call),
+  5 new webhook-handler tests for the tombstone HMACs (independently
+  verified against Node's own `createHmac`), and — the real proof no mock
+  can substitute for — 9 real local-HTTP tests
+  (`security-tests-data/deleteAccountEdgeLocal.test.ts`, run via
+  `npm run test:security:delete-account-edge-local`): the full real
+  deletion (every seeded table across both CASCADE-only and the four
+  RESTRICT-toward-`auth.users` tables, profile/household/membership,
+  local billing rows, the real `auth.users`/`auth.sessions` rows, a fully
+  untouched control household, real tombstone rows with independently-
+  verified HMACs, a real tombstone-aware webhook call resolving
+  `ignored_deleted_subject`, and a badly-signed request for that same
+  subject still 401ing), `active_subscription`/`grace_period` blocks,
+  `multiple_members`/`not_owner` blocks, a wrong confirmation body, and
+  real concurrency. All passed. 11 pgTAP assertions from 7C.2a re-ran
+  unaffected (this etapa touched no RLS policy). Full repository suite
+  (159 files / 1605 tests) and the full local pgTAP suite (468 assertions
+  / 20 files) both green afterward; `supabase db advisors --local`
+  reported zero issues.
+- **Criterii de acceptare**: met — every scenario in this etapa's own
+  required test list was proven against a real local stack, not only
+  against mocked deps; the safe-delete-order and re-authentication
+  assumptions were proven empirically rather than merely reasoned from
+  schema text; zero orphaned/partial state was observed under real
+  concurrency.
+- **Riscuri**: `delete-account` is real and destructive but **exists only
+  locally** — no risk to any remote data. The residual JWT-validity-until-
+  `exp` window (documented above) is accepted, not eliminated, and should
+  be weighed by a human before any future remote activation. 7C.2c (the
+  actual delete-confirmation UI) still needs building before an end user
+  could ever reach this endpoint at all.
+- **Rezultat**: one commit, `feat(data): add secure account deletion
+  backend`; zero Supabase remote contact, zero deploy, zero Lemon Squeezy
+  contact, zero real user/data deleted — every deleted account in every
+  test was a synthetic `@example.test` fixture created fresh for that
+  test run.
+- **Dependențe externe**: none.
 
 ### Etapa 7C.2c — UI and E2E
 - **Scop**: Settings UI for export (§ 3's UI states) and for both
