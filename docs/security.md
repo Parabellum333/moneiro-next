@@ -2567,3 +2567,111 @@ No secret value, project ref, Lemon Squeezy id, signed URL, or
 local-environment value appears anywhere in the changed files, the new
 local-only test fixture (synthetic emails/passwords, never committed
 anywhere real), or this entry.
+
+## 5S.10d — Household export activated on moneiro-dev, owner call verified remote — CLOSED
+
+**Status: `export-household` (5S.10a/b/c) is now deployed to the
+`moneiro-dev` project (dev/test tier, never production). Deployment and
+verification were both strictly scoped: exactly one function
+(`supabase functions deploy export-household`, no other function
+touched), read-only pre/post checks, and a single real owner call —
+no code, schema, or other function changed as part of this activation.**
+
+### Deployment scope
+
+`supabase functions deploy export-household` was the only mutating
+command run. Before and after, `fx-rates`, `checkout-create`,
+`portal-link`, and `lemon-squeezy-webhook` were confirmed to have an
+identical content hash and `updated_at` to their pre-deploy baseline —
+zero accidental redeploy. `export-household` itself: `status: ACTIVE`,
+`verify_jwt: true` (the project default — no `[functions.export-household]`
+override in `config.toml`), version 1 throughout (no redeploy occurred
+during this etapa). No new secret was required: the function reads only
+the platform's built-in `SUPABASE_URL`/`SUPABASE_ANON_KEY` plus the
+already-existing `MONEIRO_ALLOWED_ORIGINS` secret (shared with
+`checkout-create`/`portal-link`); `MONEIRO_APP_VERSION` is absent remotely
+but the code falls back to a literal default, so its absence is not a
+gap. No `service_role` client exists in the deployed code (unchanged from
+5S.10b/c — re-confirmed by reading the deployed source, not re-asserted
+from memory).
+
+### Unauthenticated remote probes
+
+Before any real credential was used, three requests were made directly
+against the deployed function with no account and no valid session:
+an `OPTIONS` preflight from `Origin: http://localhost:5173` returned
+`204` with `Access-Control-Allow-Origin: http://localhost:5173` (the
+existing origin-allowlist mechanism, unchanged) — confirming CORS is
+correctly scoped to an approved origin, not `*`; a `POST` with no
+`Authorization` header returned `401`; a `POST` with a syntactically
+JWT-shaped but invalid token returned `401`. No 5xx of any kind. DB row
+counts (see below) were re-verified byte-identical immediately after
+these three probes.
+
+### Real owner call — remote evidence
+
+The repo owner authenticated manually (their own real session — never a
+QA/service credential provided to or used by this process) into the
+`moneiro-dev` project's QA Monthly household, opened Settings, and
+clicked "Export your data" exactly once; the browser downloaded a ZIP.
+This process never triggered that call, never read the Authorization
+header/JWT/response body/ZIP contents, and never opened the downloaded
+file — the archive itself was not inspected as part of this entry.
+What **was** verified, read-only, via the project's edge-function logs:
+exactly one `OPTIONS 204` immediately followed (~1.2s later, matching a
+genuine multi-page export's execution time) by exactly one `POST 200` —
+no duplicate call, no retry, no other request in that window. This is
+the first genuinely remote, real-HTTP, real-JWT proof this function has
+had; everything in 5S.10a/b/c was local-Docker or fully mocked.
+
+**What this does and does not prove**: the log evidence proves the
+deployed function was reached over real HTTP by a real authenticated
+request and returned `200` with no server-side error. It does **not**
+re-verify archive contents, CRC integrity, or cross-household isolation
+under remote conditions — those remain proven only by the local evidence
+in 5S.10c (real 1,501-row/3-page pagination, real cross-household
+isolation, an independent `.NET` ZIP-reader check), which this entry
+does not re-run and does not claim to have re-run against production
+data.
+
+### Database integrity
+
+Before deploy, before the owner call, and after the owner call, the same
+read-only query was run against `moneiro-dev`: total row counts for
+`households`, `profiles`, `billing_customers`, `subscriptions`,
+`billing_checkout_intents`, `subscription_webhook_events`, plus, for
+every one of the 27 exportable tables, a per-household row count summed
+into a table-level total and a non-reversible digest (never a raw
+`household_id` or row). All three captures were identical — the export
+call inserted, updated, archived, or deleted zero rows anywhere,
+including in the two pre-existing households (QA Monthly, which
+performed the export, and QA Annual, which did not) and in every billing
+table. No temporary table, background job, Storage object, or persistent
+URL was created — the function's code path returns the ZIP bytes
+directly in the HTTP response and never calls any Storage/persistence
+API, confirmed by reading the deployed source rather than inferred.
+
+### Scope explicitly not covered by this entry
+
+This activation is **export only**, on the **dev/test project**. It does
+not deploy anything to a production project (none is linked to this
+repo), does not deploy any frontend/DNS change, and does not implement
+or activate account/household deletion (7C.2a/7C.2b/7C.2c, still
+architecture-only per `docs/data-lifecycle.md` § 4) — deletion still
+needs a human decision on active-subscription/billing-retention handling
+before any implementation begins.
+
+### Zero remote mutation beyond the one authorized deploy
+
+No `db push`, no migration, no `secrets set`/`unset`, no Lemon Squeezy
+contact, no other function deploy, no `npm install`/`update`/`fix`, no
+Git push. The local Supabase Docker stack was not started for this
+entry (no code, SQL, or test changed — only documentation).
+
+### Confidentiality
+
+No Authorization header, JWT, email, user id, household id, IP address,
+response body, ZIP content, financial value, secret value, or full
+project/function URL appears anywhere in this entry or was displayed
+during this etapa's execution — only HTTP methods, status codes,
+approximate UTC timestamps, and aggregate/digest-form row counts.

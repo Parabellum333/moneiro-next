@@ -2,9 +2,10 @@
 
 Etapa 7C.0 — **documentation and architecture only**, superseded for
 **export** by Etapa 7C.1 (real implementation), Etapa 7C.1a (pre-deploy
-hardening), and Etapa 7C.1b (hosted-runtime pagination and budget
-re-sizing) — see § 7 for each. **Deletion (contracts A/B/C, § 4) remains
-architecture-only** —
+hardening), Etapa 7C.1b (hosted-runtime pagination and budget
+re-sizing), and Etapa 7C.1c (remote activation on `moneiro-dev`,
+dev/test only, real owner call verified) — see § 7 for each. **Deletion
+(contracts A/B/C, § 4) remains architecture-only** —
 no migration, RPC, Edge Function, or UI exists for it yet. Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
@@ -700,6 +701,87 @@ review time, before a live pgTAP run is even needed.
   limits`; zero Supabase remote contact, zero deploy, zero Lemon Squeezy
   contact — all real-HTTP proof ran against local Docker only, stopped
   again immediately after.
+- **Dependențe externe**: none.
+
+### Etapa 7C.1c — Remote activation on moneiro-dev, real owner call verified — **EXECUTED, REMOTE VERIFIED**
+- **Scop**: activate `export-household` (built and hardened entirely
+  locally through 7C.1/7C.1a/7C.1b) on the linked Supabase project
+  (`moneiro-dev`, dev/test tier — **not** production; no production
+  project is linked to this repo), and obtain the one piece of evidence
+  no local test can produce: a real request, over real HTTP, with a real
+  JWT, against the real hosted Edge Function runtime.
+- **Rezultat real**:
+  - **Deployment scope was exactly one function**: `supabase functions
+    deploy export-household`, nothing else. Verified before and after
+    that `fx-rates`, `checkout-create`, `portal-link`, and
+    `lemon-squeezy-webhook` kept an identical content hash and
+    `updated_at` — zero accidental redeploy of any other function.
+    `export-household` itself came up `ACTIVE`, `verify_jwt: true` (the
+    project default — no config override), and stayed at version 1
+    throughout (this etapa never redeployed it a second time). No new
+    secret was needed: only the platform's built-in `SUPABASE_URL`/
+    `SUPABASE_ANON_KEY` plus the already-existing `MONEIRO_ALLOWED_ORIGINS`
+    secret are read; `MONEIRO_APP_VERSION` is absent remotely but the
+    code has a literal fallback, so nothing broke.
+  - **Unauthenticated probes, before any real credential touched the
+    function**: an `OPTIONS` preflight from `localhost:5173` → `204`
+    with the origin correctly echoed back (never `*`); a `POST` with no
+    `Authorization` → `401`; a `POST` with an invalid JWT → `401`. Zero
+    5xx anywhere.
+  - **Real owner call**: the repo owner authenticated manually with
+    their own real session (never a QA/service credential handled by
+    this process) into the QA Monthly household, opened Settings, and
+    clicked "Export your data" once; the browser downloaded a ZIP. This
+    process never triggered that call, never read the response body or
+    ZIP contents, and never opened the downloaded file. What it verified
+    instead, read-only, from the project's own edge-function logs: one
+    `OPTIONS 204` immediately followed by one `POST 200` (~1.2s
+    execution time, consistent with a genuine multi-page export) — no
+    duplicate, no retry, no other call in that window.
+  - **Evidence boundary, stated explicitly**: this remote proof
+    demonstrates the function is reachable, JWT-gated, CORS-correct, and
+    returns `200` under real conditions. It does **not** re-verify
+    archive contents, CRC integrity, or cross-household isolation under
+    remote conditions — that remains proven only by 7C.1b's local
+    evidence (real 1,501-row/3-page pagination test, real cross-household
+    isolation test, an independent `.NET` ZIP-reader check of a
+    synthetic archive), which this etapa does not re-run against
+    production-shaped remote data and does not claim to have re-run.
+  - **Database integrity, checked read-only three times** (before
+    deploy, after deploy/before the owner call, after the owner call):
+    total counts for `households`, `profiles`, `billing_customers`,
+    `subscriptions`, `billing_checkout_intents`,
+    `subscription_webhook_events`, plus a per-household row count/digest
+    (never a raw `household_id`) for every one of the 27 exportable
+    tables. All three captures were identical — zero rows inserted,
+    updated, archived, or deleted anywhere, in either pre-existing
+    household (QA Monthly, which exported, and QA Annual, which did
+    not), or in any billing table. No temporary table, background job,
+    Storage object, or persistent URL was created — confirmed both by
+    the unchanged counts and by reading the deployed source, which never
+    calls any Storage/persistence API.
+- **Teste**: none new (no code, SQL, or test file changed in this
+  etapa — activation and verification only). The full local validation
+  suite (lint/typecheck/`npm test`/build) was re-run clean as part of
+  this etapa's own gate before documenting it, confirming the working
+  tree matches exactly what 7C.1b already proved.
+- **Criterii de acceptare**: met — the function is live on `moneiro-dev`,
+  JWT-protected, CORS-scoped to the dev origin, produced a real `200` for
+  a real owner, and zero other function or database row was touched in
+  the process.
+- **Riscuri**: this activation is scoped to `moneiro-dev` only; nothing
+  here authorizes or implies a production deploy, which would need its
+  own separate, explicit authorization. Account/household deletion
+  (7C.2a/7C.2b/7C.2c) remains architecture-only — export completeness
+  does not substitute for a deletion capability, and 7C.2b in particular
+  still needs a human decision on how an active subscription/billing
+  history should be handled before an account can actually be deleted
+  (§ 8).
+- **Rezultat**: one commit, `docs(data): record remote export
+  validation` (documentation only — no code/SQL/test file changed); one
+  function deploy (`export-household`, `moneiro-dev`); zero other
+  function redeployed; zero Lemon Squeezy contact; zero `db push`/
+  migration; zero new secret; zero frontend/DNS deploy; zero Git push.
 - **Dependențe externe**: none.
 
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives

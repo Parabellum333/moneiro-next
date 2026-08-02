@@ -429,7 +429,7 @@ count — grouped by what evidence in § 4–5 actually supports.
 - **Remote/cost gates**: none — zero Supabase remote, zero Lemon Squeezy,
   zero DB mutation.
 
-### Etapa 7C.1 — Full household data export — **EXECUTED**
+### Etapa 7C.1 — Full household data export — **COMPLETE, REMOTE VERIFIED**
 - **Scop**: implement the export contract defined in
   `docs/data-lifecycle.md` § 3 — owner-only, JWT-protected Edge Function,
   ZIP + versioned manifest, lossless decimal-string amounts, explicit
@@ -491,6 +491,31 @@ unchanged (still exactly one anon-keyed, caller-JWT-forwarded client, zero
 entry and `docs/security.md` § 5S.10c. One commit,
 `fix(data): align export with hosted runtime limits`. Zero remote/deploy;
 zero Lemon Squeezy.
+
+**Etapa 7C.1c — remote activation on `moneiro-dev`, real owner call
+verified — EXECUTED, REMOTE VERIFIED.** `export-household` deployed to
+the linked dev/test project (`moneiro-dev` — **no production project is
+linked to this repo**; this is not a production activation) via exactly
+one command, `supabase functions deploy export-household`; every other
+function (`fx-rates`, `checkout-create`, `portal-link`,
+`lemon-squeezy-webhook`) re-confirmed hash-identical and un-redeployed.
+Unauthenticated probes first: CORS preflight from `localhost:5173` → 204
+with the origin correctly echoed; missing/invalid JWT → 401 both times;
+zero 5xx. The repo owner then authenticated with their own real session
+into the QA Monthly household and downloaded a real export from
+Settings — the one thing no local test could produce. This process never
+triggered that call and never read its response, JWT, or ZIP contents;
+edge-function logs alone confirmed exactly one `OPTIONS 204` + one
+`POST 200`, no duplicate/retry. Read-only DB counts (households,
+profiles, all 4 billing tables, all 27 exportable tables aggregated
+per-household) were identical before deploy, after deploy, and after the
+owner's call — zero row touched anywhere. Full detail:
+`docs/data-lifecycle.md` § 7's Etapa 7C.1c entry and `docs/security.md`
+§ 5S.10d. One commit, `docs(data): record remote export validation`
+(documentation only). **Export is now complete and remote-verified on
+dev/test; account/household deletion (7C.2a/7C.2b/7C.2c below) is a
+separate, still-unimplemented capability — 7C as a whole is not
+complete.**
 
 ### Etapa 7C.2a — Leave household & ownership-transfer primitives
 - **Scop**: the RPCs and RLS changes in `docs/data-lifecycle.md` § 4.A —
@@ -638,9 +663,12 @@ truthfulness, camera-policy validation, and placeholder-page visibility —
 see § 7's updated entries). Etapa 7B is now fully closed; nothing from its
 original scope remains open.
 
-**Etapa 7C.0 and 7C.1 are both executed** (`docs/data-lifecycle.md` — the
+**Etapa 7C.0 and 7C.1 are both complete** (`docs/data-lifecycle.md` — the
 full export and deletion architecture; a real, working household data
-export). Deletion (contracts A/B/C) remains architecture-only.
+export, hardened for hosted runtime limits, and now activated + remote
+owner-call-verified on `moneiro-dev`, dev/test only — no production
+project is linked to this repo). Deletion (contracts A/B/C) remains
+architecture-only; **7C as a whole is not complete.**
 
 **Etapa 7C.2a — Leave household & ownership-transfer primitives** is the
 next technically-implementable gate, but per `docs/data-lifecycle.md` § 8.4
