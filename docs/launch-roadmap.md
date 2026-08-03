@@ -899,12 +899,43 @@ sequence — it has no dependency on export/deletion architecture.)
   Supabase/Lemon Squeezy contact.
 - **Rezultat**: one commit, `feat(launch): add public site foundation`.
 
-**Etapa 8C (content finalization) is next**, per
-`docs/public-site-and-legal.md` § 7 — it needs § 6's human decisions
-(legal entity, jurisdiction, support/privacy emails, refund window,
-effective dates, etc.) before `/privacy`/`/terms`/`/refund` can be
-finalized, and before `/contact` gets a real support address. Publishing
-publicly stays gated behind Etapa 12 regardless of how soon 8C finishes.
+#### Etapa 8C — Legal content (Privacy/Terms/Refund, full drafts) — **EXECUTED**
+- **Scop**: apply the § 6 human decisions (now all recorded) to write
+  complete, factually-grounded Privacy/Terms/Refund drafts and update
+  Contact accordingly — content only, still explicitly pre-launch.
+- **Rezultat**: `/privacy` (15 sections), `/terms` (27 sections), and
+  `/refund` (12 sections) now carry full EN/RO content — operator
+  identity (Andrei Teleaga, Republic of Moldova), one unified contact
+  address (`moneiro@moneiro.app`), 18+ minimum age, Moldova governing
+  law, a 14-day refund window covering both initial payment and
+  renewals, English as the authoritative legal language, and an
+  accurate description of what the app's own runtime actually does
+  (data categories, on-device receipt OCR, HIBP's hash-prefix-only
+  check, Lemon Squeezy as merchant of record, the real export/deletion
+  flow, the 90-day PII-free deletion tombstone). Every page still shows
+  a single, honest pre-launch banner and an unset effective date —
+  `src/features/public/legalConfig.ts` centralizes both, flipped only
+  at a real Etapa 12 launch. Pro prices ($5.99/mo, $49.99/yr) are
+  interpolated from the same `PRO_PRICE_USD` constant `PricingPage.tsx`
+  reads, deliberately never conflated with the SQL-sourced Free-plan
+  limits. Full detail: `docs/public-site-and-legal.md` § 9.
+- **Criterii de acceptare**: met — every § 6 decision is applied and
+  traceable to a runtime fact or an approved value (§ 9.1's claim→
+  evidence matrix); no invented postal address, effective date, or
+  compliance certification anywhere; 81 tests in `publicSite.test.tsx`
+  (up from 44) plus full i18n parity, all passing.
+- **Teste obligatorii**: done — see § 9.3/9.4 of
+  `docs/public-site-and-legal.md`.
+- **Remote/cost gates**: none — zero deploy, zero DNS, zero remote
+  Supabase/Lemon Squeezy contact.
+- **Rezultat**: one commit, `feat(launch): add public legal policies`.
+
+**Etapa 8 is now complete internally.** What remains before public
+launch — professional legal review of the final text, the still-open
+postal-address decision, the real effective date, and reconfirming
+`PRO_PRICE_USD` against Lemon Squeezy's actual configured prices — are
+all Etapa 12 gates (`docs/public-site-and-legal.md` § 9.5), not
+additional Etapa 8 work.
 
 ### Etapa 9 — PWA & installability
 - **Scop**: `manifest.json`, service worker (cache strategy + update
@@ -1045,8 +1076,19 @@ menu/footer layout, factual content (never presenting Reports/AI/
 Documents as active), and full EN/RO i18n parity; Pricing's values are
 read from the same source the in-app upgrade flow already uses; `/app/*`
 and auth/onboarding are unchanged. Full detail: `docs/public-site-and-legal.md`
-§ 8. **Etapa 8C (legal content finalization) is the next
-immediately-implementable gate** — it needs the § 6 human decisions to
-finish `/privacy`/`/terms`/`/refund`'s actual content and `/contact`'s
-real support address. Publishing publicly remains gated behind Etapa 12
-regardless of how soon 8C finishes.
+§ 8.
+
+**Etapa 8C (legal content) is executed** — every § 6 human decision is
+now recorded and applied: operator identity (Andrei Teleaga, Republic of
+Moldova), the unified `moneiro@moneiro.app` contact address, 18+ minimum
+age, Moldova governing law, a 14-day refund window, and English as the
+authoritative legal language. `/privacy`, `/terms`, and `/refund` are
+complete, factually-grounded drafts — still explicitly pre-launch (a
+single centralized banner, no effective date set) until a qualified
+legal professional reviews them and Etapa 12's real launch date is
+known. **Etapa 8 is complete internally.** Full detail:
+`docs/public-site-and-legal.md` § 9. Publishing publicly remains gated
+behind Etapa 12 regardless — legal review, the still-open postal-address
+decision, the real effective date, and reconfirming Pro's prices against
+Lemon Squeezy's actual configuration are all Etapa 12 gates, not
+additional Etapa 8 work (§ 9.5).

@@ -29,6 +29,7 @@ import { TermsPage } from './TermsPage'
 import { RefundPage } from './RefundPage'
 import { router } from '@/app/routes'
 import { ProtectedRoute } from '@/components/routing/guards'
+import { legalConfig } from './legalConfig'
 
 beforeEach(async () => {
   state.auth = { status: 'unauthenticated' }
@@ -275,30 +276,265 @@ describe('the landing page never presents Reports, AI, or Documents as active fe
   })
 })
 
-// --- 11. Privacy/Terms/Refund contain no invented legal facts ---------------
-describe('Privacy/Terms/Refund — structural drafts only, no invented legal facts', () => {
-  const LEGAL_PAGES: Array<{ name: string; Page: () => ReactElement; pendingCount: number }> = [
-    { name: 'PrivacyPage', Page: PrivacyPage, pendingCount: 6 },
-    { name: 'TermsPage', Page: TermsPage, pendingCount: 5 },
-    { name: 'RefundPage', Page: RefundPage, pendingCount: 1 },
+// --- Etapa 8C — Contact page now carries the real, approved operator/contact facts.
+describe('ContactPage — real operator identity and the single unified contact address', () => {
+  it('states the real operator name and country', () => {
+    renderWithProviders(<ContactPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(legalConfig.operatorName)
+    expect(text).toContain(legalConfig.operatorCountry)
+  })
+
+  it('shows the one real contact email as a working mailto link, with the response-time target worded as a target, not a guarantee', () => {
+    renderWithProviders(<ContactPage />)
+    const mailLinks = screen.getAllByRole('link', { name: legalConfig.contactEmail })
+    expect(mailLinks.length).toBeGreaterThan(0)
+    for (const link of mailLinks) {
+      expect(link.getAttribute('href')).toBe(`mailto:${legalConfig.contactEmail}`)
+    }
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(String(legalConfig.supportResponseTarget.businessDays))
+    expect(text).toMatch(/target, not a guaranteed response time/i)
+  })
+
+  it('never mentions a postal/mailing address', () => {
+    renderWithProviders(<ContactPage />)
+    const text = document.body.textContent ?? ''
+    expect(text.toLowerCase()).not.toMatch(/postal address|mailing address/)
+  })
+
+  it('never claims a compliance certification', () => {
+    renderWithProviders(<ContactPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/GDPR[- ]compliant|CCPA[- ]compliant|certified/i)
+  })
+
+  it('links to Privacy, Terms, and Refund', () => {
+    renderWithProviders(<ContactPage />)
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: /terms of service/i })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('link', { name: /refund policy/i })).toHaveAttribute('href', '/refund')
+  })
+})
+
+// --- 11 (Etapa 8C). Privacy/Terms/Refund are complete, launch-ready drafts,
+//        still explicitly pre-launch, with every fact traceable to
+//        `legalConfig`/`legalVars`/`pricing.ts` — never an invented one. ----
+describe('Privacy/Terms/Refund — Etapa 8C content, still an explicit pre-launch draft', () => {
+  const LEGAL_PAGES: Array<{ name: string; Page: () => ReactElement }> = [
+    { name: 'PrivacyPage', Page: PrivacyPage },
+    { name: 'TermsPage', Page: TermsPage },
+    { name: 'RefundPage', Page: RefundPage },
   ]
 
-  it.each(LEGAL_PAGES)('$name shows the visible "not final" banner', ({ Page }) => {
+  it.each(LEGAL_PAGES)('$name shows exactly one pre-launch banner, worded honestly (draft, not yet effective, not yet legally reviewed)', ({ Page }) => {
     renderWithProviders(<Page />)
-    expect(screen.getByRole('status')).toHaveTextContent(/draft structure, not the final/i)
+    const statuses = screen.getAllByRole('status')
+    expect(statuses).toHaveLength(1)
+    expect(statuses[0]).toHaveTextContent(/pre-launch draft/i)
+    expect(statuses[0]).toHaveTextContent(/not yet taken effect/i)
+    expect(statuses[0]).toHaveTextContent(/not yet been reviewed by a qualified legal professional/i)
   })
 
-  it.each(LEGAL_PAGES)('$name renders exactly the expected number of decision-pending sections, with no invented value in their place', ({ Page, pendingCount }) => {
+  // Refund's own content is Lemon-Squeezy-process-focused and never needs to
+  // restate operator identity — Privacy's "who we are" and Terms' "who
+  // you're contracting with" sections already carry it.
+  it.each(LEGAL_PAGES.filter((p) => p.name !== 'RefundPage'))('$name states the real operator identity (name and country) — a real, approved fact, not a placeholder', ({ Page }) => {
     renderWithProviders(<Page />)
-    expect(screen.getAllByText(/pending a business\/legal decision/i)).toHaveLength(pendingCount)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(legalConfig.operatorName)
+    expect(text).toContain(legalConfig.operatorCountry)
   })
 
-  it.each(LEGAL_PAGES)('$name never mentions a jurisdiction, a specific age, or an effective date', ({ Page }) => {
+  it.each(LEGAL_PAGES)('$name never mentions a postal/mailing address — that decision is still open (§ 6 item 14), never a placeholder', ({ Page }) => {
+    renderWithProviders(<Page />)
+    const text = document.body.textContent ?? ''
+    expect(text.toLowerCase()).not.toMatch(/postal address|mailing address/)
+    // A street-shaped address (number + street/avenue/road word) would be an invented one.
+    expect(text).not.toMatch(/\d+\s+\w+\s+(street|st\.|avenue|ave\.|road|blvd)/i)
+  })
+
+  it.each(LEGAL_PAGES)('$name shows no invented effective date — the real one is unset until Etapa 12', ({ Page }) => {
+    renderWithProviders(<Page />)
+    expect(legalConfig.effectiveDate).toBeNull()
+    expect(screen.getByText(/effective date: not yet set/i)).toBeInTheDocument()
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/effective (as of|date:?)\s+\w+ \d{1,2},? \d{4}/i)
+  })
+
+  it.each(LEGAL_PAGES)('$name never mentions an invented jurisdiction other than the one actually decided', ({ Page }) => {
     renderWithProviders(<Page />)
     const text = document.body.textContent ?? ''
     expect(text).not.toMatch(/\b(Delaware|California|New York|Ireland|United Kingdom)\b/)
-    expect(text).not.toMatch(/\b1[3-8] years old\b/)
-    expect(text).not.toMatch(/effective (as of|date:?)\s+\w+ \d{1,2},? \d{4}/i)
+  })
+
+  it.each(LEGAL_PAGES)('$name has no leftover generic "pending decision" placeholder or visible TODO/FIXME', ({ Page }) => {
+    renderWithProviders(<Page />)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/pending a business\/legal decision/i)
+    expect(text).not.toMatch(/\bTODO\b|\bFIXME\b/)
+  })
+
+  it.each(LEGAL_PAGES)('$name never claims GDPR/CCPA compliance, absolute security, bank-grade security, or guaranteed uptime', ({ Page }) => {
+    renderWithProviders(<Page />)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/GDPR[- ]compliant|CCPA[- ]compliant|fully compliant/i)
+    expect(text).not.toMatch(/completely secure|100% secure|bank-grade/i)
+    // A positive uptime/availability promise, not the honest negated
+    // disclaimer ("we don't guarantee uninterrupted access") every page
+    // actually carries — the negation itself is the required, honest claim.
+    expect(text).not.toMatch(/\bwe guarantee\b|100% uptime|always available|never (goes )?down\b/i)
+  })
+
+  it.each(LEGAL_PAGES)('$name has a table of contents whose links match every rendered section heading, under a single h1', ({ Page }) => {
+    renderWithProviders(<Page />)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    const h2s = screen.getAllByRole('heading', { level: 2 })
+    const tocLinks = screen.getByRole('navigation', { name: 'On this page' })
+    const tocHrefs = within(tocLinks)
+      .getAllByRole('link')
+      .map((el) => el.getAttribute('href'))
+    expect(tocHrefs).toHaveLength(h2s.length)
+    for (const h2 of h2s) {
+      expect(tocHrefs).toContain(`#${h2.id}`)
+    }
+  })
+})
+
+// --- Etapa 8C — the real data-handling facts each policy relies on are
+//     accurate, per the runtime audit (docs/public-site-and-legal.md § 8). --
+describe('Privacy Policy — factual accuracy against the real runtime', () => {
+  it('lists the real data categories Moneiro actually collects', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    for (const term of ['accounts', 'transactions', 'budgets', 'household', 'receipt']) {
+      expect(text.toLowerCase()).toContain(term)
+    }
+  })
+
+  it('states receipt photos are never uploaded — only true because the OCR pipeline is on-device (docs/data-lifecycle.md § 2.4)', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/never (receive or store the photo|upload)/i)
+  })
+
+  it('states card/payment details are handled by Lemon Squeezy, never seen by Moneiro', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/never receive your card number/i)
+  })
+
+  it('names the real third-party processors: Supabase, Cloudflare Turnstile, Have I Been Pwned, Lemon Squeezy', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    for (const name of ['Supabase', 'Cloudflare Turnstile', 'Have I Been Pwned', 'Lemon Squeezy']) {
+      expect(text).toContain(name)
+    }
+  })
+
+  it('describes the HIBP check accurately — only a hash-prefix is sent, never the password itself', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/first five characters/i)
+    expect(text).not.toMatch(/sends? your password/i)
+  })
+
+  it('states no cookies and no analytics/advertising tracker are used', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/does not use cookies/i)
+    expect(text).toMatch(/does not use any analytics or advertising tracker/i)
+  })
+
+  it('describes the deletion tombstone as time-boxed and PII-free, matching the real 90-day backend limit', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(String(legalConfig.deletionTombstoneMaxDays))
+    expect(text).toMatch(/no personal information/i)
+  })
+
+  it('describes export and deletion as real, self-service Settings actions', () => {
+    renderWithProviders(<PrivacyPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/from Settings/)
+  })
+})
+
+describe('Terms of Service — pricing, merchant-of-record framing, and language', () => {
+  // The Free-plan LIMITS (3 accounts / 5 budgets / …) come from
+  // `get_household_entitlements()` (SQL) and are never referenced by Terms.
+  // The Pro PRICES ($5.99/$49.99) are a separate frontend/Lemon-Squeezy
+  // constant (`PRO_PRICE_USD`) — this test checks Terms against that price
+  // constant only, deliberately never against `FREE_PLAN_LIMITS`, so the
+  // two sources of truth stay visibly distinct.
+  it('states the real Pro prices from PRO_PRICE_USD, the same constant PricingPage reads — never re-typed', () => {
+    renderWithProviders(<TermsPage />)
+    expect(screen.getByText(new RegExp(`\\$${PRO_PRICE_USD.monthly.toFixed(2)}`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`\\$${PRO_PRICE_USD.annual.toFixed(2)}`))).toBeInTheDocument()
+  })
+
+  it('describes Lemon Squeezy as merchant of record, and the operator as the one who runs the app', () => {
+    renderWithProviders(<TermsPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/merchant of record/i)
+    expect(text).toContain(legalConfig.operatorName)
+  })
+
+  it('describes cancellation as distinct from a refund', () => {
+    renderWithProviders(<TermsPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/not the same as a refund/i)
+  })
+
+  it('states mandatory consumer-protection rights are never limited by the governing-law/liability sections', () => {
+    renderWithProviders(<TermsPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/mandatory consumer-protection/i)
+  })
+
+  it('states English is the authoritative language and Romanian is an informative translation', () => {
+    renderWithProviders(<TermsPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/English.*authoritative/i)
+    expect(text).toMatch(/Romanian.*informative translation/i)
+  })
+
+  it('describes export and deletion as real, self-service Settings actions', () => {
+    renderWithProviders(<TermsPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/from Settings/)
+  })
+})
+
+describe('Refund Policy — window, cancellation, and mandatory rights', () => {
+  it('states the refund window covers both the initial payment and any renewal charge', () => {
+    renderWithProviders(<RefundPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(String(legalConfig.refund.windowDays))
+    expect(text).toMatch(/initial payment/i)
+    expect(text).toMatch(/renewal/i)
+  })
+
+  it('states cancelling is not the same as a refund, and access continues to the paid period’s end', () => {
+    renderWithProviders(<RefundPage />)
+    const text = document.body.textContent ?? ''
+    expect(text).toMatch(/not.*same as a refund/i)
+  })
+
+  it('has a dedicated section stating mandatory consumer rights are unaffected', () => {
+    renderWithProviders(<RefundPage />)
+    expect(screen.getByRole('heading', { name: /mandatory rights are unaffected/i })).toBeInTheDocument()
+  })
+})
+
+// --- Etapa 8C — the pre-launch state is centrally configured; flipping it
+//     to 'final' is a single, deliberate edit, not something a page can
+//     drift out of sync with independently. --------------------------------
+describe('legalConfig — single source for the draft/final state', () => {
+  it('is currently draft, with no effective date or version set (documents present state — a real Etapa 12 launch updates this deliberately)', () => {
+    expect(legalConfig.docStatus).toBe('draft')
+    expect(legalConfig.effectiveDate).toBeNull()
+    expect(legalConfig.docVersion).toBeNull()
   })
 })
 

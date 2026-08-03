@@ -465,48 +465,136 @@ data that already exists in code without waiting on these. Etapa 8C
 (content finalization) cannot finish `/privacy`, `/terms`, `/refund`, or
 parts of `/contact`/`/security` until they're answered.
 
+**Etapa 8C status**: items 1–9, 11 (partially), 12, and 14 are now
+**RESOLVED** — the approved decision is recorded inline below and applied
+in `src/features/public/legalConfig.ts` (single source, never re-typed
+per page). Items 10 and 13 remain resolved-by-policy but not yet
+resolved-by-value (see their own notes). Item 15 (billing retention) is
+unaffected by this etapa and stays open. Nothing below was reopened or
+changed from what was approved — this etapa recorded and applied the
+decisions exactly as given, it did not make them.
+
 1. **Legal entity/operator name** — who is "Moneiro" as a legal party
    (a registered company, a sole proprietorship, an individual)?
+   **RESOLVED (Etapa 8C)**: Andrei Teleaga, an individual (natural
+   person), not a registered company.
 2. **Country and registered/legal address** for that entity.
+   **RESOLVED (Etapa 8C), country only**: Republic of Moldova. A
+   registered/postal address was explicitly NOT approved — § 6 item 14
+   (renumbered from this etapa's own instruction) stays open, and no
+   page shows a placeholder or invented one.
 3. **Support email address**.
+   **RESOLVED (Etapa 8C)**: `moneiro@moneiro.app` — one unified address,
+   not support-specific (see item 4).
 4. **Privacy/data-rights contact email** (same as support, or separate —
    affects both `/contact` and `/privacy`'s own rights section, and is
    directly relevant to the GDPR Art. 13 controller-contact element, §
    3.3).
+   **RESOLVED (Etapa 8C)**: the same address as item 3 —
+   `moneiro@moneiro.app` handles support, privacy/data-rights requests,
+   export, and deletion questions alike; not a separate address.
 5. **Minimum age to use Moneiro** (13, 16, 18, or another figure — varies
    by jurisdiction and product judgment; affects `/terms`).
+   **RESOLVED (Etapa 8C)**: 18 years.
 6. **Countries/regions Moneiro is offered in** (affects both `/terms`'
    eligibility section and which privacy-law frameworks are even
    plausibly relevant to mention).
+   **RESOLVED (Etapa 8C)**: international, wherever the service and its
+   payment processing are legally and technically permitted — not
+   restricted to a named list of countries.
 7. **Governing law and dispute-resolution venue** for `/terms`.
+   **RESOLVED (Etapa 8C)**: the law of the Republic of Moldova, without
+   limiting any mandatory consumer-protection right the user has under
+   the law of their own country of residence.
 8. **Exact refund policy**: window (e.g. 14/30 days, or none beyond
    Lemon Squeezy's own 60-day chargeback right), conditions, and whether
    partial-period refunds are ever offered for annual plans.
+   **RESOLVED (Etapa 8C)**: a 14-calendar-day window from the initial
+   payment OR from any renewal charge (each charge starts its own
+   window); requests outside the window may still be sent and are
+   reviewed individually, with no guaranteed outcome; mandatory
+   consumer rights are unaffected; actual processing is by Lemon Squeezy
+   as merchant of record. No separate partial-period-refund carve-out
+   for annual plans was approved — the same 14-day rule applies.
 9. **Support response-time commitment** (e.g. "within 2 business days",
    or none stated).
+   **RESOLVED (Etapa 8C)**: a target of 5 business days, explicitly
+   worded everywhere as a target, never a guaranteed SLA.
 10. **Whether to add analytics/cookies at all** — today there are zero;
     if Etapa 8B/8C introduces any (even a privacy-respecting one), it
     needs its own CSP update (§ 1.6), its own cookie-notice content, and
     a deliberate yes/no here rather than an implementation-time surprise.
+    **RESOLVED (Etapa 8C)**: no — zero analytics, zero advertising
+    trackers, zero optional cookies at launch. Only strictly-necessary
+    technical storage is used (Supabase's own browser `localStorage`
+    session token, the UI-language preference, and — only if the
+    bank-statement import feature is used — the user's own CSV
+    column-mapping presets, all local-device-only, never a cookie, never
+    shared/sold/used for advertising). Re-verified directly against
+    `package.json` (no analytics dependency) and a repo-wide
+    `document.cookie` grep (zero matches) as part of this etapa's own
+    audit — not merely restated from § 1.3.
 11. **Hosting/DNS provider** for the public site — already an open item
     in `docs/launch-roadmap.md`'s decision log (item 8); this etapa does
     not resolve it, only re-confirms it's still open and now also blocks
     § 4's own SPA-fallback/rewrite-rule question (§ 1.7).
+    **PARTIALLY RESOLVED (Etapa 8C)**: the domain is decided —
+    `moneiro.app` — but the hosting/DNS *provider* and the SPA-fallback/
+    rewrite-rule mechanics remain open, unchanged from Etapa 8A/8B.
 12. **Exact Merchant-of-Record framing for `/terms`/`/refund`** — how
     explicitly to state "Lemon Squeezy is the seller of record for your
     payment; Moneiro is a licensor of the software" (or whatever framing
     is legally accurate) — a legal-drafting decision informed by § 3.1
     but not resolved by it.
+    **RESOLVED (Etapa 8C)**: Lemon Squeezy is stated as merchant of
+    record — the legal seller of the subscription, handling applicable
+    sales tax/VAT, invoices, refunds, and chargebacks; Andrei Teleaga is
+    stated as the operator of the Moneiro application, responsible for
+    the service and its data, but not the payment processor. This
+    framing is applied verbatim in `terms.sectionMorTitle`/`sectionMorBody`
+    and is still, like everything else in this section, pending the
+    professional legal review flagged in § 6 item 15/§ 9.
 13. **Effective date** to print on `/privacy`/`/terms`/`/refund` once
     each is actually finalized and published (not today's date —
     whatever date they actually go live).
+    **RESOLVED-BY-POLICY, NOT YET BY VALUE**: the approved instruction is
+    explicit — do not invent a date; it will be the real Etapa 12 public-
+    launch date. `legalConfig.effectiveDate` stays `null` and
+    `docStatus` stays `'draft'` until that real date is known; every
+    page states this honestly ("Effective date: not yet set...").
 14. **Authoritative legal language**: if RO and EN legal text ever
     disagree in a dispute, which one governs? (Product UI can be
     bilingual with equal footing; a legal document conventionally needs
     one designated authoritative version.)
+    **RESOLVED (Etapa 8C)**: English is authoritative; Romanian is an
+    informative translation. Mandatory local-language rights a user may
+    have are explicitly stated as unaffected (`terms.sectionLanguageBody`).
 15. *(Carried forward, not new)* **Billing retention duration**
     (`docs/data-lifecycle.md` § 8 item 3) — still open, and now also
     directly blocks `/privacy`'s retention-period disclosure.
+    **STILL OPEN, UNCHANGED BY ETAPA 8C.** Not the same thing as the
+    account-deletion tombstone (which IS resolved and implemented — a
+    real, PII-free, max-90-day technical marker, `docs/data-lifecycle.md`
+    § "The tombstone"). This item is specifically about whether Lemon
+    Squeezy-derived billing rows (`billing_customers`/`subscriptions`/
+    `billing_checkout_intents`) should be pseudonymized-and-retained
+    instead of hard-cascade-deleted with the rest of a deleted
+    household's data — as of this etapa's own runtime audit, the actual
+    backend still hard-cascade-deletes them (the retention
+    recommendation in `docs/data-lifecycle.md` § 5 was never
+    implemented). Etapa 8C's Privacy Policy describes this accurately:
+    it never claims Moneiro's own database retains billing/invoice
+    records after deletion, only that Lemon Squeezy independently
+    retains its own transaction records under its own rules.
+16. **Postal/registered mailing address** — deliberately renumbered here
+    (this etapa's own instruction called it item 14 in isolation; it is
+    tracked as its own line so it is never conflated with item 2's
+    country-only resolution above). **STILL OPEN.** No page shows a
+    placeholder or an invented address. Whether Moneiro's specific legal
+    form (an individual operating internationally) requires a published
+    postal address under any applicable law is exactly the kind of
+    question the mandatory legal review (§ 9) needs to answer before
+    publication — this document does not answer it.
 
 ## 7. Plan for Etapa 8B / 8C
 
@@ -642,7 +730,142 @@ HEAD started at `a43cb58` (Etapa 8A's own commit).
   zero DNS action, zero `git push`, `.claude/` untouched, single commit
   only (`feat(launch): add public site foundation`).
 
-## 9. Acceptance criteria for Etapa 8A (this etapa)
+## 9. Etapa 8C — legal content results
+
+**Executed. Content only — no deploy, no DNS, no remote Supabase/Lemon
+Squeezy contact, no push.** HEAD started at `0d3e7a3` (Etapa 8B's own
+commit). Every § 6 human decision above is now recorded and applied;
+none was reopened or reinterpreted.
+
+**Not legal advice, and not yet final.** Every claim below is either a
+direct fact about this codebase's own runtime (cited to the file/doc that
+proves it) or an approved business/product decision — never independent
+legal analysis. `/privacy`, `/terms`, and `/refund` are complete,
+launch-ready **drafts**: `legalConfig.docStatus` stays `'draft'` and
+`legalConfig.effectiveDate` stays `null` until a qualified legal
+professional has reviewed them AND Etapa 12's real public-launch date is
+known — both conditions, not either alone.
+
+### 9.1 Claim → runtime evidence matrix
+
+Every factual (non-decision) sentence in the new Privacy/Terms/Refund
+content traces to one of these, re-verified directly against the current
+runtime during this etapa's own audit, not assumed from the Etapa 8A
+inventory:
+
+| Claim | Evidence |
+|---|---|
+| Receipt photos are never uploaded/stored | `docs/data-lifecycle.md` § 2.4 — zero Supabase Storage usage anywhere in `src/`/`supabase/`, confirmed by two independent greps; `record_receipt_expense` sends only structured fields |
+| Card/billing details never reach Moneiro | `docs/public-site-and-legal.md` § 1.3/1.4 (this document, prior etapa) — Lemon Squeezy's own hosted checkout collects them; `billing_customers`/`subscriptions` store only Lemon Squeezy ids |
+| HIBP receives only a 5-character hash prefix | `docs/security.md` line ~34 — `src/features/auth/pwnedPasswords.ts` computes a client-side SHA-1 and sends only the first 5 hex characters (k-anonymity range query) |
+| Turnstile never uses cookies/localStorage/sessionStorage for its token | `docs/security.md` line ~221 — enforced by a dedicated spy-based test, `TurnstileWidget.test.tsx` |
+| Session persistence mechanism | `src/lib/supabase/client.ts` — `persistSession: true` with the Supabase JS SDK's own default storage, browser `localStorage` (not a cookie) |
+| Zero cookies, zero analytics | Repo-wide `document.cookie` grep (zero matches) + `package.json` grep for known analytics/tracking package names (zero matches), both re-run during this etapa |
+| Other `localStorage` usage: UI language (`moneiro.language`) and reconciliation CSV-mapping presets | `src/i18n/index.ts` (`lookupLocalStorage`), `src/features/reconciliation/mappingProfiles.ts` — both local-device-only, never transmitted |
+| Export is real, self-service, owner-only, not persisted server-side | `docs/data-lifecycle.md` § 3, § 7 (Etapa 7C.1/7C.1a/7C.1b/7C.1c, all EXECUTED and remote-verified on `moneiro-dev`) |
+| Deletion is real, requires re-authentication, hard-deletes financial/household data | `docs/data-lifecycle.md` § 4, § 7 (Etapa 7C.2a/7C.2b/7C.2b.1/7C.2c/7C.2d, all EXECUTED) |
+| Deletion tombstone: max 90 days, PII-free, HMAC-only | `docs/data-lifecycle.md` § "The tombstone" — `account_deletion_tombstones` table, `CHECK (expires_at <= created_at + interval '90 days')`, `resource_id_hmac` only, RLS `service_role`-only |
+| Billing rows (`billing_customers`/`subscriptions`/`billing_checkout_intents`) are NOT retained after deletion today | `docs/data-lifecycle.md` § 8 item 3, still open — the pseudonymize-and-retain recommendation was never implemented; the actual schema still hard-cascade-deletes these tables with the household. Privacy Policy states this accurately: no claim that Moneiro's own database keeps billing history post-deletion |
+| Full refund revokes Pro access; partial refund does not | `docs/billing-architecture.md` "Refund invariant" |
+| Cancellation stops renewal but access continues to `ends_at` (grace period) | `docs/billing-architecture.md` § "Status mapping" — `cancelled`, `now() < ends_at` → still Pro |
+| Lemon Squeezy is merchant of record: tax/VAT, invoices, refunds, chargebacks | `docs/public-site-and-legal.md` § 3.1 (official Lemon Squeezy documentation, linked there) |
+| Pro prices: $5.99/month, $49.99/year, no trial | `src/features/billing/pricing.ts`'s `PRO_PRICE_USD` — the same constant `PlanSection.tsx`/`PricingPage.tsx` already read |
+| Free-plan limits (3/5/5/3/1/10) | `src/features/billing/pricing.ts`'s `FREE_PLAN_LIMITS`, sourced from `get_household_entitlements()` (SQL) — **never referenced by Terms**, deliberately, to keep the two sources of truth visibly distinct (see 9.2) |
+
+### 9.2 SQL limits vs. frontend prices — kept deliberately distinct
+
+`FREE_PLAN_LIMITS` (the six Free-plan numbers) is derived from
+`get_household_entitlements()`, a SQL function — the database is the
+source of truth for what Free actually enforces. `PRO_PRICE_USD` (the
+two Pro prices) is a frontend/commercial constant that must also match
+whatever Lemon Squeezy is separately configured to charge — SQL has no
+opinion on price. `TermsPage.tsx` interpolates `terms.sectionPricingBody`
+from `PRO_PRICE_USD` only and never imports `FREE_PLAN_LIMITS`; a
+dedicated test (`publicSite.test.tsx`, "SQL limits vs frontend prices"
+comment) documents and enforces this separation. Terms' own pricing
+section additionally says prices "may change on notice" and must be
+reconfirmed against Lemon Squeezy's actual configured variant prices
+before Etapa 12's Live Mode activation — this document does not claim
+that reconfirmation has already happened.
+
+### 9.3 What changed structurally
+
+- `src/features/public/legalConfig.ts` (new) — the single source for
+  operator identity, the unified contact email, the response-time
+  target, minimum age, governing law, the refund window, the tombstone
+  day count, the domain, the primary legal language, and the
+  draft/final + effective-date state. Every legal-fact interpolation
+  (`{{operatorName}}`, `{{contactEmail}}`, etc.) reads from here via
+  `src/features/public/legalVars.ts` — no page hand-types a fact this
+  config already holds.
+- `src/features/public/LegalDraftPage.tsx` — reworked: sections now
+  carry a stable anchor `id`; a table-of-contents nav lists every
+  section as an anchor link; the pre-launch banner and an
+  effective-date line are driven by `legalConfig.docStatus`/
+  `effectiveDate` rather than being unconditional; `bodyKey` is no
+  longer optional (the generic "pending a decision" placeholder is
+  gone — every section now has real content, since every fact it could
+  have been blocked on is resolved except the ones § 6 documents as
+  still genuinely open, which get their own honest sentence, not a
+  generic placeholder).
+- `src/i18n/locales/{en,ro}/public.ts` — `privacy`/`terms`/`refund`
+  rewritten in full (15/27/12 sections respectively, matching this
+  etapa's own instruction's section lists exactly), `legalDraft` updated
+  for the new banner/TOC/effective-date strings, `contact` rewritten for
+  the single real contact channel.
+- `src/features/public/{PrivacyPage,TermsPage,RefundPage}.tsx` — each
+  now declares its section list with a stable `id` per section (for the
+  TOC and heading anchors) and passes `legalVars` (plus, for Terms'
+  pricing section only, live-formatted `PRO_PRICE_USD` values) as
+  interpolation options.
+- `src/features/public/ContactPage.tsx` — rewritten around the single
+  real contact email and links to Privacy/Terms/Refund; still shows no
+  postal address.
+- `src/features/public/publicSite.test.tsx` — the Etapa 8B "structural
+  draft" describe block was replaced with Etapa 8C's own suite (operator
+  identity, no invented address, no invented effective date, no
+  leftover generic placeholder, no forbidden compliance/security-
+  absolute/guaranteed-uptime claims, TOC/heading-hierarchy structure,
+  factual accuracy against the runtime evidence in 9.1, pricing/limit
+  source distinction, refund-window/cancellation/mandatory-rights
+  content, and the new Contact page's real content) — 45 new/rewritten
+  test cases, full file now 81 tests, all passing.
+
+### 9.4 Validation
+
+`git diff --check`, `npm run lint`, `npm run typecheck`, `npm test`
+(full suite, 1754 tests / 162 files), and `npm run build` all pass
+clean. `dist/_headers` re-verified byte-identical to `public/_headers`;
+a full external-origin scan of every `dist/assets/*.js` file found
+nothing beyond the CSP's existing 6 allow-listed origins (plus the
+project's own `*.supabase.co` URL and a handful of React/React-Router's
+own doc-link URLs embedded in their error messages — not new network
+calls); zero analytics/tracker string found; exactly one email address
+(`moneiro@moneiro.app`) found anywhere in the built output; the
+pre-launch banner text is present in the built `public` chunk.
+
+### 9.5 Gates still remaining before public launch (Etapa 12)
+
+1. **Professional legal review** of the final Privacy/Terms/Refund text
+   — this etapa produced complete, factually-grounded drafts, not a
+   substitute for that review (§ 6 item 15 context, and every page's own
+   banner says so).
+2. **Postal/registered mailing address** decision (§ 6 item 16) — still
+   open; whether one is legally required for Moneiro's specific
+   operating form is part of the legal review above.
+3. **Real effective date** — set only at the actual Etapa 12 public
+   launch, in `legalConfig.ts`, alongside flipping `docStatus` to
+   `'final'`.
+4. **Price reconfirmation with Lemon Squeezy** — `PRO_PRICE_USD` must be
+   checked against Lemon Squeezy's actually-configured Monthly/Annual
+   variant prices before Live Mode; this etapa did not contact Lemon
+   Squeezy (explicitly forbidden by this etapa's own instructions).
+5. **Billing-retention duration** (§ 6 item 15/`docs/data-lifecycle.md`
+   § 8 item 3) — still open, unrelated to this etapa's own scope.
+6. **Hosting/DNS provider and SPA-fallback rule** (§ 6 item 11) — still
+   open.
+
+## 10. Acceptance criteria for Etapa 8A (this etapa)
 
 - [x] Full audit of `docs/launch-roadmap.md`, `docs/data-lifecycle.md`,
       `docs/security.md`, `docs/billing-architecture.md`, `README.md`,
