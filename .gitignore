@@ -29,6 +29,7 @@ playwright-report
 playwright-report-captcha
 playwright-report-captcha-local
 playwright-report-dev-auth
+playwright-report-account-deletion-local
 blob-report
 test-results
 playwright/.cache

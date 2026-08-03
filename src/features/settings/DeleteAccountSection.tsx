@@ -6,16 +6,18 @@ import { useHousehold } from '@/features/finance/useFinance'
 import { getPortalLink } from '@/features/billing/checkoutService'
 import type { DeletionEligibility } from '@/features/accountDeletion/deletionEligibilityService'
 import { formatDate } from '@/i18n/format'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 
 /**
- * Etapa 7C.2a — Settings "Delete account" section (docs/data-lifecycle.md
- * § 7). Unlike ExportSection/PlanSection's owner-only-hide pattern, this
- * section renders for EVERY authenticated user — a non-owner needs to be
- * told why they can't delete the household, not have the section vanish.
+ * Etapa 7C.2a/7C.2c — Settings "Delete account" section
+ * (docs/data-lifecycle.md § 7). Unlike ExportSection/PlanSection's
+ * owner-only-hide pattern, this section renders for EVERY authenticated
+ * user — a non-owner needs to be told why they can't delete the household,
+ * not have the section vanish.
  *
- * This is an ELIGIBILITY GATE ONLY. No control in this section ever
- * deletes anything: the "eligible" state's own button is rendered
- * disabled, with no click handler at all, never a simulated success.
+ * The "eligible" state's own button opens `DeleteAccountDialog` — the real,
+ * destructive confirmation flow (7C.2c). Every other state still renders no
+ * delete affordance at all, exactly as 7C.2a originally established.
  */
 export function DeleteAccountSection() {
   const { t, i18n } = useTranslation(['common', 'settings'])
@@ -24,6 +26,7 @@ export function DeleteAccountSection() {
   const householdId = household.data
   const [openingPortal, setOpeningPortal] = useState(false)
   const [portalError, setPortalError] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   const openPortal = async () => {
     if (openingPortal || !householdId) return
@@ -74,8 +77,15 @@ export function DeleteAccountSection() {
           onManageSubscription={() => void openPortal()}
           portalPending={openingPortal}
           portalError={portalError}
+          onOpenDeleteDialog={() => setDeleteDialogOpen(true)}
         />
       )}
+
+      <DeleteAccountDialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        onBlocked={() => void eligibility.refetch()}
+      />
     </Card>
   )
 }
@@ -86,12 +96,14 @@ function DeletionEligibilityContent({
   onManageSubscription,
   portalPending,
   portalError,
+  onOpenDeleteDialog,
 }: {
   result: DeletionEligibility
   locale: string
   onManageSubscription: () => void
   portalPending: boolean
   portalError: boolean
+  onOpenDeleteDialog: () => void
 }) {
   const { t } = useTranslation(['common', 'settings'])
 
@@ -101,7 +113,7 @@ function DeletionEligibilityContent({
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <p className="text-sm text-ink">{t('settings:deleteAccount.eligibleMessage')}</p>
           <div>
-            <Button variant="danger" disabled>
+            <Button variant="danger" onClick={onOpenDeleteDialog}>
               {t('settings:deleteAccount.eligibleAction')}
             </Button>
           </div>

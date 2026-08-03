@@ -61,9 +61,8 @@ export default {
       'Your household’s data is too large to export right now. Please contact support.',
     errorGeneric: 'We could not generate your export. Please try again.',
   },
-  // Etapa 7C.2a — the Settings "Delete account" section. This is an
-  // ELIGIBILITY GATE only — no delete button here is ever functional yet
-  // (docs/data-lifecycle.md § 7's Etapa 7C.2a entry).
+  // Etapa 7C.2a/7C.2c — the Settings "Delete account" section, plus the
+  // real destructive confirmation dialog (7C.2c).
   deleteAccount: {
     title: 'Delete account',
     description:
@@ -71,9 +70,8 @@ export default {
     exportFirst: 'Download a copy of your data before deleting your account.',
     exportLink: 'Export your data',
     loadError: 'We could not check whether your account is eligible for deletion. Please try again.',
-    eligibleMessage:
-      'Your account is currently eligible for deletion. This feature is not available yet — it will be added in an upcoming update.',
-    eligibleAction: 'Delete account (coming soon)',
+    eligibleMessage: 'Your account is currently eligible for deletion.',
+    eligibleAction: 'Delete account',
     activeSubscriptionMessage: 'You have an active Pro subscription. Please cancel it before deleting your account.',
     manageSubscription: 'Manage subscription',
     supportFallback: 'If you cannot access the subscription portal, please contact support for help.',
@@ -84,5 +82,20 @@ export default {
     inconsistentBillingMessage: 'We could not verify your billing status. Please contact support for help.',
     entitlementUnavailableMessage:
       'We could not check your account status right now. Please try again later, or contact support.',
+    dialog: {
+      title: 'Delete your account',
+      warning:
+        'This will permanently delete your household and all its data — accounts, transactions, receipts, everything. This cannot be undone.',
+      confirmLabel: 'Type DELETE to confirm',
+      confirmHint: 'Type the word DELETE, exactly as shown, in capital letters.',
+      submit: 'Permanently delete my account',
+      submitting: 'Deleting…',
+      successMessage: 'Your account has been permanently deleted.',
+      errorInvalidConfirmation: 'Type DELETE exactly as shown to confirm.',
+      errorSessionInvalid: 'We could not verify your session. Please close this dialog and try again.',
+      errorGracePeriod: 'Your Pro access is still active. Account deletion remains blocked until it ends.',
+      errorInconsistentState: 'We could not verify your account state. Please contact support for help.',
+      errorGeneric: 'Something went wrong. Please try again, or contact support if the problem continues.',
+    },
   },
 } as const

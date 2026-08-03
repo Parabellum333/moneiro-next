@@ -729,21 +729,36 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Rezultat**: one commit, `fix(data): harden deletion saga and
   tombstone handling`.
 
-### Etapa 7C.2c — Deletion/export UI and E2E
-- **Scop**: Settings UI for export and both deletion flows (re-auth +
-  confirmation-phrase pattern), plus Playwright E2E coverage.
-- **Dependențe**: 7C.1 (complete), 7C.2b/7C.2b.1 (complete, backend only —
-  no UI yet), and the still-unstarted leave-household/ownership-transfer
-  primitives — the eligibility-gate half of 7C.2a alone is not sufficient
-  for this etapa on its own, but 7C.2b/7C.2b.1 now provide the real
-  endpoint this UI would call.
+### Etapa 7C.2c — Deletion/export UI and E2E — **EXECUTED, LOCAL ONLY, NOT DEPLOYED (Docker-dependent live runs pending)**
+- **Scop**: Settings UI for the real destructive confirmation dialog
+  (re-auth + case-sensitive `DELETE` confirmation-phrase pattern), plus
+  unit/component coverage and a local-only Playwright E2E suite.
+- **Dependențe**: 7C.1 (complete), 7C.2b/7C.2b.1 (complete) — satisfied;
+  the leave-household/ownership-transfer primitives remain not started
+  but, as already noted in 7C.2b's own entry, do not block this etapa
+  (`multiple_members` is a real, re-checked-at-deletion-time backend
+  precondition, not a UI-level assumption).
 - **Criterii de acceptare**: a real user, in a real browser, completes
-  both flows end-to-end locally; every documented error state is reachable
-  and translated (ro/en).
-- **Teste obligatorii**: component tests per UI state; Playwright E2E for
-  the full export-download and full account-deletion happy paths.
+  both flows end-to-end locally, *once Docker is available to run the new
+  suite* — the UI, its unit/component tests, lint, typecheck, and the
+  production build are all complete and green. **Not yet independently
+  proven**: the new Playwright suite's own live run and the pre-existing
+  Docker-dependent suites (pgTAP, Edge-HTTP, webhook regression, DB
+  advisors) — this authoring environment's Docker daemon would not start,
+  so `npm run test:e2e:account-deletion-local` was authored and
+  statically verified (parses, lists all 10 tests, lint-clean) but not
+  executed live.
+- **Teste obligatorii**: `deleteAccountService.test.ts` (21), 
+  `DeleteAccountDialog.test.tsx` (32), `DeleteAccountSection.test.tsx`
+  (21, rewritten) — all green. Playwright E2E
+  (`e2e-account-deletion-local/`, `npm run
+  test:e2e:account-deletion-local`) covering export, the eligible happy
+  path, all four reachable blocking states, cross-household isolation,
+  and a real UI-driven Phase-2-only retry — authored, not yet run live.
 - **Remote/cost gates**: local Supabase only.
-- **Rezultat**: commit(s), local only.
+- **Rezultat**: one commit, `feat(data): add account deletion
+  confirmation flow`, local only. Full detail:
+  `docs/data-lifecycle.md` § 7's Etapa 7C.2c entry.
 
 (Email-change, tracked separately as P2 in § 5, is not part of this
 sequence — it has no dependency on export/deletion architecture.)
@@ -848,9 +863,19 @@ project is linked to this repo). **Etapa 7C.2a (eligibility gate), Etapa
 fixing the tombstone-before-ledger ordering and replacing the
 membership-absence retry signal with a durable marker) are all now
 complete, local only, not deployed.** Real deletion is no longer purely
-architecture — it is real, working, and real-local-HTTP-tested — but **no
-UI exists yet that a real user could use to reach it** (7C.2c). **7C as a
-whole is still not complete.**
+architecture — it is real, working, and real-local-HTTP-tested. **Etapa
+7C.2c (the delete-confirmation UI) is now also executed, local only, not
+deployed**: `DeleteAccountSection.tsx`'s "eligible" button opens a real
+`DeleteAccountDialog`, backed by real re-authentication and a real call to
+`delete-account`. Its own unit/component tests, lint, typecheck, and build
+are all green; its new local-only Playwright suite
+(`npm run test:e2e:account-deletion-local`) was authored and statically
+verified but **could not be run live in the authoring environment** (no
+working Docker there) — it must be run on a machine with Docker before
+this etapa's local coverage is considered independently proven. **7C as a
+whole is still not complete**: nothing in 7C.2b/7C.2b.1/7C.2c has been
+deployed to any remote project, and the leave-household/ownership-transfer
+primitives remain not started.
 
 **Leave household & ownership-transfer primitives** (the original 7C.2a
 scope this doc first sketched) remain **not started** — per
@@ -863,11 +888,16 @@ exactly one member structurally today, so this precondition is currently
 always satisfied, and the primitives remain purely future work for
 whenever a real invite/multi-member flow ships.
 
-**Etapa 7C.2c (the delete-confirmation UI) is next** for the deletion
-side of 7C — `delete-account` is real and callable, but
-`DeleteAccountSection.tsx` (7C.2a) still renders its "eligible" state
-with a disabled, handler-less button by design. The still-open
-billing-retention-duration decision (`docs/data-lifecycle.md` § 8 item 3
-— distinct from 7C.2b's own 90-day PII-free tombstone) and the
-confirmation-phrase-UX decision (§ 8 item 6) should be settled before or
-during 7C.2c, since that etapa is what actually surfaces them to a user.
+**Etapa 7C.2c is executed**: `delete-account` is real, callable, and now
+reachable — `DeleteAccountSection.tsx`'s "eligible" state opens a real
+confirmation dialog rather than a disabled, handler-less button.
+**Remaining before remote activation**: run
+`npm run test:e2e:account-deletion-local` (and the pre-existing
+Docker-dependent suites) on a machine with a working Docker install — the
+authoring environment's Docker daemon would not start, so this etapa's
+new local Playwright suite has not yet been executed live, only authored
+and statically verified. The still-open billing-retention-duration
+decision (`docs/data-lifecycle.md` § 8 item 3 — distinct from 7C.2b's own
+90-day PII-free tombstone) remains open and unaffected by this etapa; the
+confirmation-phrase-UX decision (§ 8 item 6) is now resolved by
+implementation (the literal, case-sensitive phrase `DELETE`).

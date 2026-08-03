@@ -61,9 +61,8 @@ export default {
       'Datele gospodăriei tale sunt prea mari pentru a fi exportate acum. Te rugăm să contactezi suportul.',
     errorGeneric: 'Nu am putut genera exportul. Te rugăm să încerci din nou.',
   },
-  // Etapa 7C.2a — secțiunea „Ștergerea contului” din Settings. Este DOAR o
-  // poartă de eligibilitate — niciun buton de ștergere de aici nu este încă
-  // funcțional (docs/data-lifecycle.md § 7, intrarea Etapa 7C.2a).
+  // Etapa 7C.2a/7C.2c — secțiunea „Ștergerea contului” din Settings, plus
+  // dialogul real de confirmare distructivă (7C.2c).
   deleteAccount: {
     title: 'Ștergerea contului',
     description:
@@ -71,9 +70,8 @@ export default {
     exportFirst: 'Descarcă o copie a datelor tale înainte de a-ți șterge contul.',
     exportLink: 'Exportă datele',
     loadError: 'Nu am putut verifica dacă contul tău este eligibil pentru ștergere. Te rugăm să încerci din nou.',
-    eligibleMessage:
-      'Contul tău este în prezent eligibil pentru ștergere. Această funcție nu este încă disponibilă — va fi adăugată într-o actualizare viitoare.',
-    eligibleAction: 'Șterge contul (în curând)',
+    eligibleMessage: 'Contul tău este în prezent eligibil pentru ștergere.',
+    eligibleAction: 'Șterge contul',
     activeSubscriptionMessage:
       'Ai un abonament Pro activ. Te rugăm să îl anulezi înainte de a-ți șterge contul.',
     manageSubscription: 'Gestionează abonamentul',
@@ -87,5 +85,20 @@ export default {
       'Nu am putut verifica statusul de facturare. Te rugăm să contactezi suportul.',
     entitlementUnavailableMessage:
       'Nu am putut verifica statusul contului tău acum. Te rugăm să încerci din nou mai târziu, sau contactează suportul.',
+    dialog: {
+      title: 'Șterge-ți contul',
+      warning:
+        'Această acțiune îți va șterge definitiv gospodăria și toate datele ei — conturi, tranzacții, chitanțe, tot. Nu poate fi anulată.',
+      confirmLabel: 'Scrie DELETE pentru a confirma',
+      confirmHint: 'Scrie cuvântul DELETE, exact cum apare, cu majuscule.',
+      submit: 'Șterge definitiv contul meu',
+      submitting: 'Se șterge…',
+      successMessage: 'Contul tău a fost șters definitiv.',
+      errorInvalidConfirmation: 'Scrie DELETE exact cum apare pentru a confirma.',
+      errorSessionInvalid: 'Nu am putut verifica sesiunea ta. Închide acest dialog și încearcă din nou.',
+      errorGracePeriod: 'Accesul tău Pro este încă activ. Ștergerea contului rămâne blocată până se încheie.',
+      errorInconsistentState: 'Nu am putut verifica starea contului tău. Te rugăm să contactezi suportul.',
+      errorGeneric: 'A apărut o eroare. Te rugăm să încerci din nou, sau contactează suportul dacă problema persistă.',
+    },
   },
 } as const

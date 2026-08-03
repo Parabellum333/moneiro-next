@@ -26,7 +26,8 @@
     "test:e2e": "playwright test",
     "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
     "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs",
-    "test:e2e:dev-auth": "node scripts/run-dev-auth-e2e.mjs"
+    "test:e2e:dev-auth": "node scripts/run-dev-auth-e2e.mjs",
+    "test:e2e:account-deletion-local": "node scripts/run-account-deletion-local-e2e.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

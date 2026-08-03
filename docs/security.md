@@ -3253,3 +3253,141 @@ before the stack was stopped.
 No secret value, project ref, Lemon Squeezy id, real household/user id,
 email, or local-environment credential value appears anywhere in the
 changed files or this entry.
+
+## 5S.11d — Deletion confirmation UI: real re-authentication, explicit fresh-token header, session cleanup — CLOSED, LOCAL ONLY (Docker-dependent live E2E not yet run)
+
+**Status: `DeleteAccountSection.tsx`'s "eligible" button now opens a real,
+destructive confirmation dialog wired to 5S.11b/5S.11c's own backend.
+Nothing here is deployed. Unit/component tests, lint, typecheck, and the
+production build all passed. The new local-only Playwright suite was
+authored and statically verified but could not be executed live in the
+authoring environment — its Docker daemon would not start.**
+
+### The password never reaches `delete-account`
+
+`DeleteAccountDialog.tsx` collects a password and the confirmation phrase
+in local component state only. Submitting calls
+`deleteAccountService.ts`'s `reauthenticate(email, password,
+captchaToken?)` — a genuinely fresh `getSupabaseClient().auth
+.signInWithPassword()` call, never a reuse of the already-authenticated
+session — and the password is never referenced again afterward: it is
+cleared from state on the very next line, before the result is even
+inspected, and on every exit path (close, error, success, unmount).
+`deleteAccount(accessToken)` — the actual call to the destructive
+`delete-account` Edge Function — takes only the resulting access token as
+its argument; nothing that reaches it can carry a password. Proven
+directly (`deleteAccountService.test.ts`, `DeleteAccountDialog.test.tsx`):
+the password appears in the `signInWithPassword` call and nowhere in any
+`functions.invoke('delete-account', ...)` call, in any form, across every
+success/error/CAPTCHA/double-click branch tested.
+
+### The fresh token, not the ambient session, is what `delete-account` sees
+
+`reauthenticate()`'s resulting `access_token` is passed to
+`deleteAccount()`, which calls `functions.invoke('delete-account',
+{headers: {Authorization: \`Bearer ${accessToken}\`}, body:
+{confirmation: 'DELETE'}})`. This matters because 5S.11b's own backend
+requires the JWT it verifies to carry a `password`-method `amr` entry
+timestamped within the last 10 minutes (`hasRecentPasswordReauth`) —
+the shared Supabase client's own ambient session (still the one from
+whenever the user originally signed in, possibly hours earlier) would
+fail that check. Confirmed against the installed
+`@supabase/functions-js`'s own `invoke()` implementation
+(`FunctionsClient.js`): header precedence is
+`Object.assign({}, _headers, this.headers, headers)` — the invoke-level
+`headers` argument is applied LAST and always wins over whatever
+Authorization header the client's own `this.headers` would otherwise
+attach from its ambient session. The explicit header is not a
+convenience — it is the only way this call can ever satisfy the
+backend's own re-authentication contract.
+
+### Session cleanup on success — no new cache-clearing mechanism
+
+On success, the dialog calls the *existing* `authService.signOut()` (via
+`useAuth`), which is the identical call every other sign-out path in this
+app already uses. `AuthProvider`'s own pre-existing `SIGNED_OUT` listener
+(Security Gate 5S.5a) already runs `queryClient.clear()` on that event —
+this etapa introduces no second, parallel cache-clearing mechanism.
+`navigate('/auth/sign-in', {replace: true})` runs only after `signOut()`
+resolves, and only as a `replace` (not a `push`), so browser Back can
+never return to a since-deleted, now-unauthenticated `/app/*` page;
+`ProtectedRoute` independently redirects away the moment `status` flips
+to `unauthenticated` regardless.
+
+### CAPTCHA follows the exact existing contract, adds no new gate
+
+`captchaEnabled`/`TurnstileWidget` are reused exactly as `SignInPage.tsx`
+already wires them: when enabled, `reauthenticate()` is not called at all
+until a token is present, and the widget resets after every attempt
+(success or failure) via its existing `reset()` handle. Consistent with
+5S.3a/5S.3b: CAPTCHA is not yet enabled on any remote Supabase project,
+so this dialog's CAPTCHA branch is currently always the disabled path in
+practice, exercised only in tests and the (not yet enabled) local
+Turnstile config.
+
+### Reason-code mapping — no raw backend string ever reaches the UI
+
+Every one of `delete-account`'s eleven documented client-visible reason
+codes maps to a distinct, translated (ro/en) message
+(`BLOCKING_REASON_KEY` plus explicit branches for
+`invalid_confirmation`/`reauth_required`/`session_invalid`/
+`missing_token`/`invalid_token`); anything else — including the
+backend's own internal `generic_failure`, which this dialog never
+special-cases — falls back to a generic message. A "blocking" subset
+(`not_owner`, `multiple_members`, `active_subscription`,
+`inconsistent_billing`, `grace_period`, `inconsistent_deletion_state`)
+re-fetches the Settings page's own eligibility query (`onBlocked`) so a
+account whose real state changed between page-load and the delete attempt
+(e.g. a subscription that just renewed) reflects that immediately — never
+a stale "eligible" button left showing after a real backend rejection.
+
+### Teste
+
+- `deleteAccountService.test.ts` — 21 unit tests.
+- `DeleteAccountDialog.test.tsx` — 32 component tests.
+- `DeleteAccountSection.test.tsx` — 21 component tests (rewritten to mock
+  `useAuth`, per this repo's own established pattern in `guards.test.tsx`,
+  now that the section renders a component that calls it).
+- Full repository suite: 161 files / 1672 tests, all green. `npm run
+  lint`, `npm run typecheck`, `npm run build`, and `git diff --check` all
+  passed.
+- **New, local-only, not yet executed live**:
+  `e2e-account-deletion-local/accountDeletion.spec.ts` (10 tests, via
+  `npm run test:e2e:account-deletion-local` →
+  `scripts/run-account-deletion-local-e2e.mjs` →
+  `playwright.account-deletion-local.config.ts`) — real local Supabase,
+  real Auth, real `delete-account`/`account-deletion-status`/
+  `export-household` Edge Functions served via `supabase functions serve
+  --env-file` (never the CLI's own default edge runtime, which lacks
+  `MONEIRO_ALLOWED_ORIGINS`/`MONEIRO_DELETION_TOMBSTONE_SECRET`). Covers
+  export (one ZIP, zero mutation), the eligible happy path (wrong
+  password/phrase both block; the correct pair deletes everything and
+  Back/direct-nav never restores the session), all four reachable
+  blocking states, cross-household isolation, and a real UI-driven
+  Phase-2-only retry after a simulated prepared-Phase-1 state.
+  `inconsistent_deletion_state` is deliberately not exercised through the
+  UI (no client-reachable path produces it; already proven at the HTTP
+  layer by `security-tests-data/deleteAccountEdgeLocal.test.ts`).
+  **This suite did not run in the authoring environment — Docker Desktop's
+  daemon would not start there.** `npx playwright test --config
+  playwright.account-deletion-local.config.ts --list` confirms all 10
+  tests parse and are collected correctly, and `eslint` is clean on every
+  new file, but neither substitutes for an actual live run. It must be
+  run via `npm run test:e2e:account-deletion-local` on a machine with a
+  working Docker install before this entry's local coverage is considered
+  independently proven, not just written.
+
+### Zero remote/deploy
+
+No Supabase remote project was touched, no Lemon Squeezy contact, no
+deploy, no DNS change, no `npm install`/`update`/`fix`, no `git push`.
+`.claude/` (pre-existing, untracked) was not read or modified.
+
+### Confidentiality
+
+No secret value, project ref, Lemon Squeezy id, real household/user id,
+email, or local-environment credential value appears anywhere in the
+changed files or this entry. The Playwright suite's own local tombstone
+secret (`account-deletion-e2e-local-tombstone-secret-do-not-reuse`) is a
+clearly-labeled, non-secret, local-only placeholder — same convention
+`security-tests-data/deleteAccountEdgeLocal.test.ts` already uses.

@@ -1359,21 +1359,141 @@ either `200` or a clean `401` — never a `500` or a duplicated attempt.
   Lemon Squeezy contact, zero real user/data deleted.
 - **Dependențe externe**: none.
 
-### Etapa 7C.2c — UI and E2E
-- **Scop**: Settings UI for export (§ 3's UI states) and for both
-  deletion flows (§ 4's re-auth + confirmation-phrase pattern), plus the
-  E2E coverage from § 6.
-- **Migrații/Edge Functions**: none new — consumes 7C.1/7C.2a/7C.2b.
-- **Teste**: component tests for every UI state, Playwright E2E for the
-  full export-download and full account-deletion happy paths against
-  local Supabase.
-- **Criterii de acceptare**: a real user, in a real browser, can complete
-  both flows end-to-end locally; every error state from § 3/§ 4 is
-  reachable and shows a correct, translated (ro/en) message.
-- **Riscuri**: low, contingent entirely on 7C.1/7C.2a/7C.2b already being
-  correct.
-- **Rezultat**: commit(s), local only.
-- **Dependențe externe**: none.
+### Etapa 7C.2c — UI and E2E — **EXECUTED, LOCAL ONLY, NOT DEPLOYED (Docker-dependent live runs pending)**
+- **Scop**: Settings UI for the real, destructive confirmation dialog on
+  top of 7C.2a's eligibility gate and 7C.2b/7C.2b.1's real backend, plus
+  unit/component coverage and a local-only Playwright E2E suite.
+
+#### UI — `DeleteAccountDialog`
+
+`DeleteAccountSection.tsx`'s own `eligible`-reason button (previously
+rendered disabled, "coming soon") now opens `DeleteAccountDialog` — a
+Modal asking for the caller's current password and the literal,
+case-sensitive phrase `DELETE`. Every other eligibility reason
+(`active_subscription`, `grace_period`, `multiple_members`, `not_owner`,
+`inconsistent_billing`, `entitlement_unavailable`) still renders no
+delete affordance at all, exactly as 7C.2a originally established — there
+is deliberately no client-reachable path to even attempt a delete outside
+the `eligible` state.
+
+Submitting calls two existing/new pieces in strict sequence
+(`deleteAccountService.ts`, new): (1) `reauthenticate()` — a genuinely
+fresh `signInWithPassword()` call (never reusing the already-signed-in
+session), gated on the same `captchaEnabled`/`TurnstileWidget` pattern
+`SignInPage.tsx` already uses; its resulting access token is (2) passed
+EXPLICITLY to `deleteAccount()`'s `functions.invoke('delete-account',
+{headers: {Authorization: ...}})` call — confirmed against the installed
+`@supabase/functions-js`'s own `invoke()` header-merge order
+(`Object.assign({}, _headers, this.headers, headers)`), the invoke-level
+header always wins over whatever the shared client's own ambient session
+would otherwise attach. The password itself lives only in the dialog's
+own local state, is sent to exactly one place
+(`signInWithPassword`), is cleared on every exit path (close, error,
+success, unmount), and never reaches `deleteAccount()`, logs, or storage.
+
+On success: a toast, then the *existing* `authService.signOut()` (via
+`useAuth`) — reused as-is so `AuthProvider`'s own already-existing
+`SIGNED_OUT` listener clears the whole React Query cache (Security Gate
+5S.5a); no second cache-clearing mechanism was added. `navigate('/auth/
+sign-in', {replace: true})` runs after `signOut()` resolves, so `Back` (or
+a direct hit on any `/app/*` route) can never re-show the now-deleted
+account's data — `ProtectedRoute` also independently redirects away once
+`status` flips to `unauthenticated`.
+
+Every one of the eleven client-visible reason codes `delete-account` can
+return (`reauth_required`, `session_invalid`, `missing_token`,
+`invalid_token`, `invalid_confirmation`, `not_owner`, `multiple_members`,
+`active_subscription`, `grace_period`, `inconsistent_billing`,
+`inconsistent_deletion_state`) maps to a distinct, translated (ro/en)
+message; a reason the backend contract never documents (e.g. its own
+internal `generic_failure`) falls back to a generic message rather than
+ever surfacing a raw backend string. A "blocking" subset (`not_owner`,
+`multiple_members`, `active_subscription`, `inconsistent_billing`,
+`grace_period`, `inconsistent_deletion_state`) fires `onBlocked`, which
+re-fetches the Settings page's own eligibility query so the section
+reflects the real, current reason immediately — `invalid_confirmation`
+does not (it is a client-side mistake, not a change in the account's
+actual eligibility).
+
+#### Teste
+
+- **Unit** (`deleteAccountService.test.ts`, 21 tests): the fresh-session
+  contract, the explicit-header override, the full eleven-reason mapping
+  (plus the `generic` fallback), and — the security-critical core — that
+  the password is never passed to `functions.invoke` in any form.
+- **Component** (`DeleteAccountDialog.test.tsx`, 32 tests): accessibility
+  (role/title/labels/focus/close), the case-sensitive `DELETE` phrase and
+  non-empty-password gating, double-click producing at most one
+  `reauthenticate()` call, CAPTCHA on/off/solved, every reason-code
+  message (ro/en), `onBlocked` firing only for blocking reasons, the
+  password being cleared on every error/close path, and the
+  success → toast → signOut → navigate ordering.
+- **Component** (`DeleteAccountSection.test.tsx`, 21 tests, rewritten):
+  every eligibility reason still renders correctly (the pre-existing
+  7C.2a coverage), plus the new integration surface — the `eligible`
+  button now opens the real dialog (mocking `useAuth`/CAPTCHA/router,
+  same established pattern as `guards.test.tsx`/`SignInPage.test.tsx`),
+  a real reauthenticate+delete round trip through the section, and a
+  blocking response triggering `eligibility.refetch()`.
+- **Playwright E2E, local-only** (`e2e-account-deletion-local/`, new
+  config `playwright.account-deletion-local.config.ts`, new wrapper
+  `scripts/run-account-deletion-local-e2e.mjs` / `npm run
+  test:e2e:account-deletion-local` — same shape as
+  `playwright.dev-auth.config.ts`/`playwright.captcha-local.config.ts`):
+  10 tests against a real local Supabase stack (real Postgres, real Auth,
+  real `delete-account`/`account-deletion-status`/`export-household` Edge
+  Functions served via `supabase functions serve --env-file`, never a
+  mock) — export (exactly one ZIP download, zero mutation), the eligible
+  happy path (wrong password/wrong phrase both block; the correct pair
+  really deletes household/profile/membership/auth.users/auth.sessions,
+  signs out, and neither Back nor a direct `/app/*` hit restores the
+  session), all four reachable blocking states (each shows its own
+  message with zero delete affordance and intact data), cross-household
+  isolation (a control household stays byte-for-byte untouched), and a
+  real UI-driven retry after a simulated Phase-1-committed/Phase-2-not-
+  yet-run state (proves the retry completes only Phase 2, per
+  7C.2b.1's own marker contract). `inconsistent_deletion_state` is
+  deliberately not exercised here — no membership and no marker is not a
+  state the real UI/onboarding flow can produce, and reaching it would
+  mean bypassing the very gate this suite tests; it is already proven
+  directly at the HTTP layer by `security-tests-data/
+  deleteAccountEdgeLocal.test.ts`.
+
+  **This suite was authored and statically verified (`npx playwright test
+  --config playwright.account-deletion-local.config.ts --list` correctly
+  lists all 10 tests; `eslint` clean) but could NOT be executed live in
+  the authoring environment — Docker Desktop's daemon would not start
+  there, and the local Supabase stack requires it.** It must be run via
+  `npm run test:e2e:account-deletion-local` on a machine with a working
+  Docker install before this etapa's local-only destructive coverage can
+  be considered proven, not just written.
+
+- **Full repository suite**: 161 files / 1672 tests, `npm run lint`,
+  `npm run typecheck`, and `npm run build` all passed. `git diff --check`
+  clean. The pre-existing `security-tests-data/
+  deleteAccountEdgeLocal.test.ts` (26 real local-HTTP tests) and
+  `deleteAccountHandler.test.ts` were not modified and were not re-run in
+  this pass (same Docker constraint as above, for the former) — they are
+  unaffected by this etapa's UI-only changes.
+- **Criterii de acceptare**: partially met. Met: a real user, in a real
+  browser, can complete both flows end-to-end *locally, once Docker is
+  available to run the suite* — the code and its non-Docker-dependent
+  tests are complete and green. **Not yet independently proven in this
+  pass**: the Playwright suite's own live run, `npx supabase test db`,
+  the Edge-HTTP/webhook regression, and `supabase db advisors --local`
+  all require the local Supabase stack and could not run here.
+- **Riscuri**: low for the UI/unit-tested surface (contingent on
+  7C.1/7C.2a/7C.2b/7C.2b.1 already being correct, which they are). The
+  open risk is purely one of *unverified-in-this-pass*, not a known
+  defect — the next session with a working Docker install must run `npm
+  run test:e2e:account-deletion-local` (and the pre-existing
+  Docker-dependent suites) before remote activation.
+- **Rezultat**: one commit, `feat(data): add account deletion
+  confirmation flow`; zero Supabase remote contact, zero deploy, zero
+  Lemon Squeezy contact, zero push, zero real user/data deleted.
+- **Dependențe externe**: a working local Docker install, to actually
+  execute the Playwright suite and the pre-existing pgTAP/Edge-HTTP/
+  webhook suites this etapa did not modify.
 
 No further subdivision is proposed — four stages already separate
 low-risk/additive work (7C.1, the eligibility-gate half of 7C.2a) from the
@@ -1407,11 +1527,14 @@ surface (7C.2c), which is the right granularity given the evidence above.
    still entirely unstarted.
 5. **Export volume-limit threshold**: an exact row-count/byte-size cap and
    what the fallback experience is when it's hit.
-6. **Confirmation-phrase exact UX** (§ 4): household name vs. a fixed
-   word like "DELETE", and how "recent" re-authentication needs to be.
-   **Partially narrowed** by 7C.2a's documented (not yet implemented)
-   re-authentication contract: a 10-minute `amr`-timestamp ceiling is
-   recommended, but the confirmation-phrase choice itself is still open.
+6. ~~**Confirmation-phrase exact UX** (§ 4): household name vs. a fixed
+   word like "DELETE", and how "recent" re-authentication needs to be.~~
+   **RESOLVED by Etapa 7C.2b's implemented re-authentication contract and
+   Etapa 7C.2c's implemented UI**: a 10-minute `amr`-timestamp ceiling
+   (`deleteAccountHandler.ts`'s `REAUTH_MAX_AGE_MS`), and a fixed,
+   case-sensitive phrase — `DELETE` — never the household name (avoids
+   requiring the caller to recall/retype an arbitrary string they didn't
+   choose).
 7. ~~**Grace-hold vs. immediate delete**: if the billing block can't
    resolve instantly, does the account go into a time-boxed "marked for
    deletion" state, or does it simply hard-block until the user resolves

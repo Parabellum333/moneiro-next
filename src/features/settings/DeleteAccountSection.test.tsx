@@ -1,17 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '@/components/ui'
 import { DeleteAccountSection } from './DeleteAccountSection'
 import i18n from '@/i18n'
 import type { DeletionEligibility, DeletionEligibilityOutcome } from '@/features/accountDeletion/deletionEligibilityService'
 import type { PortalOutcome } from '@/features/billing/checkoutService'
+import type { DeleteAccountOutcome, ReauthOutcome } from '@/features/accountDeletion/deleteAccountService'
 
 /**
- * Etapa 7C.2a — component tests for the Settings "Delete account" section.
- * Same mocking shape as ExportSection.test.tsx/PlanSection.test.tsx: the
- * eligibility hook and the portal-link service are mocked directly, never a
- * real fetch/Edge Function. Nothing in this file ever calls a real delete —
- * there is no delete service to call yet.
+ * Etapa 7C.2a/7C.2c — component tests for the Settings "Delete account"
+ * section. Same mocking shape as ExportSection.test.tsx/PlanSection.test.tsx:
+ * the eligibility hook and the portal-link service are mocked directly,
+ * never a real fetch/Edge Function.
+ *
+ * 7C.2c update: the section now renders the real `DeleteAccountDialog`,
+ * which itself calls `useAuth()` — so this file must mock
+ * `@/features/auth/AuthProvider` too (this codebase's own established
+ * pattern, see guards.test.tsx). The dialog's own internal behavior
+ * (password handling, CAPTCHA, error mapping, success flow) is exhaustively
+ * covered in DeleteAccountDialog.test.tsx — this file only proves the
+ * *integration*: the eligible button opens the real dialog, and every other
+ * state renders no delete affordance at all.
  */
 
 const mockUseDeletionEligibility = vi.fn()
@@ -29,8 +39,33 @@ vi.mock('@/features/billing/checkoutService', () => ({
   getPortalLink: (householdId: string) => mockGetPortalLink(householdId),
 }))
 
+const mockSignOut = vi.fn().mockResolvedValue(undefined)
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: { id: 'user-1', email: 'owner@example.test' }, signOut: mockSignOut }),
+}))
+
+vi.mock('@/lib/env', () => ({ captchaEnabled: false, turnstileSiteKey: 'test-site-key' }))
+
+const navigateSpy = vi.fn()
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return { ...actual, useNavigate: () => navigateSpy }
+})
+
+const mockReauthenticate = vi.fn<(email: string, password: string, captchaToken?: string) => Promise<ReauthOutcome>>()
+const mockDeleteAccount = vi.fn<(accessToken: string) => Promise<DeleteAccountOutcome>>()
+vi.mock('@/features/accountDeletion/deleteAccountService', () => ({
+  reauthenticate: (email: string, password: string, captchaToken?: string) =>
+    mockReauthenticate(email, password, captchaToken),
+  deleteAccount: (accessToken: string) => mockDeleteAccount(accessToken),
+}))
+
 function renderSection() {
-  return render(<DeleteAccountSection />)
+  return render(
+    <ToastProvider dismissLabel="Dismiss">
+      <DeleteAccountSection />
+    </ToastProvider>,
+  )
 }
 
 function queryState(outcome: DeletionEligibilityOutcome | undefined, opts: { loading?: boolean; error?: boolean } = {}) {
@@ -39,6 +74,7 @@ function queryState(outcome: DeletionEligibilityOutcome | undefined, opts: { loa
     isLoading: opts.loading ?? false,
     isPending: opts.loading ?? false,
     isError: opts.error ?? false,
+    refetch: vi.fn(),
   }
 }
 
@@ -51,6 +87,10 @@ beforeEach(async () => {
   mockUseHousehold.mockReset()
   mockUseHousehold.mockReturnValue({ data: 'household-1' })
   mockGetPortalLink.mockReset()
+  mockSignOut.mockClear()
+  navigateSpy.mockReset()
+  mockReauthenticate.mockReset()
+  mockDeleteAccount.mockReset()
   await i18n.changeLanguage('en')
 })
 
@@ -90,18 +130,62 @@ describe('DeleteAccountSection — export-first reminder', () => {
 })
 
 describe('DeleteAccountSection — eligible state', () => {
-  it('shows the eligible message and a disabled, non-clickable delete button — never a working delete', async () => {
+  it('shows the eligible message and an enabled delete button', () => {
     mockUseDeletionEligibility.mockReturnValue(queryState({ status: 'ok', result: eligible() }))
     renderSection()
     expect(screen.getByText(/your account is currently eligible for deletion/i)).toBeInTheDocument()
-    const button = screen.getByRole('button', { name: /delete account \(coming soon\)/i })
-    expect(button).toBeDisabled()
-    // Belt-and-suspenders: even a forced click on a disabled button does
-    // nothing, and no delete-triggering mock exists anywhere in this file
-    // for it to have called.
+    const button = screen.getByRole('button', { name: 'Delete account' })
+    expect(button).toBeEnabled()
+  })
+
+  it('clicking the eligible button opens the real DeleteAccountDialog', async () => {
     const user = userEvent.setup()
-    await user.click(button).catch(() => {})
-    expect(mockGetPortalLink).not.toHaveBeenCalled()
+    mockUseDeletionEligibility.mockReturnValue(queryState({ status: 'ok', result: eligible() }))
+    renderSection()
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveAccessibleName('Delete your account')
+  })
+
+  it('the dialog opened from the section performs a real reauthenticate + delete round trip', async () => {
+    mockReauthenticate.mockResolvedValue({ status: 'ok', accessToken: 'fresh-token' })
+    mockDeleteAccount.mockResolvedValue({ status: 'ok' })
+    const user = userEvent.setup()
+    mockUseDeletionEligibility.mockReturnValue(queryState({ status: 'ok', result: eligible() }))
+    renderSection()
+
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    await screen.findByRole('dialog')
+
+    const passwordInput = document.querySelector('input[type="password"]') as HTMLInputElement
+    const confirmInput = screen.getByPlaceholderText('DELETE')
+    await user.type(passwordInput, 'CorrectHorseBattery1')
+    await user.type(confirmInput, 'DELETE')
+    await user.click(screen.getByRole('button', { name: 'Permanently delete my account' }))
+
+    await waitFor(() => expect(mockDeleteAccount).toHaveBeenCalledWith('fresh-token'))
+    expect(mockReauthenticate).toHaveBeenCalledWith('owner@example.test', 'CorrectHorseBattery1', undefined)
+  })
+
+  it('a blocking response from the dialog triggers eligibility.refetch()', async () => {
+    mockReauthenticate.mockResolvedValue({ status: 'ok', accessToken: 'fresh-token' })
+    mockDeleteAccount.mockResolvedValue({ status: 'error', reason: 'active_subscription' })
+    const user = userEvent.setup()
+    const state = queryState({ status: 'ok', result: eligible() })
+    mockUseDeletionEligibility.mockReturnValue(state)
+    renderSection()
+
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    await screen.findByRole('dialog')
+    const passwordInput = document.querySelector('input[type="password"]') as HTMLInputElement
+    await user.type(passwordInput, 'CorrectHorseBattery1')
+    await user.type(screen.getByPlaceholderText('DELETE'), 'DELETE')
+    await user.click(screen.getByRole('button', { name: 'Permanently delete my account' }))
+
+    await waitFor(() => expect(state.refetch).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -203,10 +287,9 @@ describe('DeleteAccountSection — inconsistent_billing / entitlement_unavailabl
   })
 })
 
-describe('DeleteAccountSection — never triggers a delete', () => {
-  it('renders no functional delete/confirm control across every reason', () => {
+describe('DeleteAccountSection — the destructive button is available only for "eligible"', () => {
+  it('every non-eligible reason renders no enabled destructive/confirm control', () => {
     const reasons: DeletionEligibility['reason'][] = [
-      'eligible',
       'active_subscription',
       'grace_period',
       'multiple_members',
@@ -216,7 +299,7 @@ describe('DeleteAccountSection — never triggers a delete', () => {
     ]
     for (const reason of reasons) {
       mockUseDeletionEligibility.mockReturnValue(
-        queryState({ status: 'ok', result: eligible({ eligible: reason === 'eligible', reason }) }),
+        queryState({ status: 'ok', result: eligible({ eligible: false, reason }) }),
       )
       const { unmount } = renderSection()
       // Every button present must be either disabled or a non-destructive
@@ -227,6 +310,12 @@ describe('DeleteAccountSection — never triggers a delete', () => {
       }
       unmount()
     }
+  })
+
+  it('the eligible reason is the only one with a real, enabled delete affordance', () => {
+    mockUseDeletionEligibility.mockReturnValue(queryState({ status: 'ok', result: eligible() }))
+    renderSection()
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeEnabled()
   })
 })
 
@@ -246,5 +335,15 @@ describe('DeleteAccountSection — i18n EN/RO parity', () => {
     await i18n.changeLanguage('ro')
     renderSection()
     expect(screen.getByText(/numai proprietarul gospodăriei poate șterge gospodăria/i)).toBeInTheDocument()
+  })
+
+  it('the ro eligible action button opens the real dialog, in Romanian', async () => {
+    const user = userEvent.setup()
+    mockUseDeletionEligibility.mockReturnValue(queryState({ status: 'ok', result: eligible() }))
+    await i18n.changeLanguage('ro')
+    renderSection()
+    await user.click(screen.getByRole('button', { name: 'Șterge contul' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveAccessibleName('Șterge-ți contul')
   })
 })
