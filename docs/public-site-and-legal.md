@@ -538,7 +538,111 @@ Actual publishing to a real domain remains gated behind Etapa 12
 Etapa 8C produces final, reviewed, deployable content; it does not itself
 deploy.
 
-## 8. Acceptance criteria for Etapa 8A (this etapa)
+## 8. Etapa 8B — implementation results
+
+**Executed. Code/UI/routing/i18n only — no legal content finalized, no
+deploy, no DNS, no remote Supabase/Lemon Squeezy contact, no push.**
+HEAD started at `a43cb58` (Etapa 8A's own commit).
+
+- **Routes** (`src/app/routes.tsx`): `/`, `/pricing`, `/security`,
+  `/contact`, `/privacy`, `/terms`, `/refund` added as new top-level
+  routes, all lazy-loaded the same way every other feature route already
+  is (`named(() => import(...))` + the existing `nsGate` Suspense
+  wrapper). `/` no longer unconditionally redirects: `HomeRoute`
+  (`src/features/public/HomePage.tsx`) mirrors `PublicOnlyRoute`'s own
+  `status`-branch pattern exactly — `loading` shows the existing
+  `FullScreenLoader`, `authenticated` redirects to `/app/today` (`replace`,
+  no flash, no loop), anything else renders the real landing page.
+  `/app/*`, the auth routes, onboarding, and every `/dev/*` harness route
+  are untouched — confirmed by a dedicated router-structure test (§
+  "tests" below) walking the real exported `router` object, not a
+  re-implementation.
+- **Layout** (`src/features/public/PublicLayout.tsx`): one shared shell
+  for all seven pages — skip-to-content link (`#main-content`, matching
+  `/app/*`'s own convention), header (logo → `/`, nav to Pricing/
+  Security/Contact, language toggle mirroring `AuthLayout.tsx`'s own
+  pattern, Sign in, a primary CTA), an accessible mobile menu (`Portal`,
+  `useFocusTrap`/`useScrollLock` — the exact same hooks `Modal.tsx`
+  already uses, `role="dialog"`/`aria-modal`, closes on Escape/backdrop/
+  nav-click), and a footer linking all seven routes plus a copyright
+  line. Both the desktop nav and the mobile trigger render unconditionally
+  (CSS `md:` breakpoints decide visibility, not JS) — no separate mobile/
+  desktop code paths to drift. `AuthProvider` continues to wrap the whole
+  app in `App.tsx` (its `getSession()` bootstrap is unchanged for every
+  route, public or not) — restructuring that was evaluated and judged
+  higher-risk than this etapa's scope justifies; documented inline in
+  `PublicLayout.tsx`'s own doc comment, consistent with this document's
+  own conditional wording in § 7 ("without waiting on" the human
+  decisions, not "must eliminate the existing bootstrap").
+- **Pages**: `HomePage`/`PricingPage`/`SecurityPage`/`ContactPage` carry
+  real, factual, already-shipped content only (accounts/transactions,
+  budgets, recurring rules, savings goals, debt payoff, bank-statement
+  reconciliation, on-device receipt scanning, multi-currency — never
+  Reports/AI/Documents, which stay placeholder-gated in the app itself).
+  `PrivacyPage`/`TermsPage`/`RefundPage` share one `LegalDraftPage` shell:
+  every render shows a visible "draft — not the final, legally-reviewed
+  version" banner (`role="status"`), and every section either has real,
+  decision-independent structural copy (e.g. "export/delete your data
+  from Settings today") or an explicit "pending a business/legal
+  decision" placeholder — never an invented entity name, address, age,
+  jurisdiction, refund window, or effective date. `publicConfig.ts`
+  (`supportEmail`/`privacyEmail`/`supportResponseTime`) stays `null` by
+  design until § 6 items 3/4/9 are answered; `ContactPage` renders an
+  honest "being finalized" state instead.
+- **Pricing centralization**: `src/features/billing/pricing.ts` (new) now
+  holds `PRO_PRICE_USD` (moved out of `PlanSection.tsx`, which previously
+  defined it locally) and the new `FREE_PLAN_LIMITS` constant, its six
+  values taken directly from `get_household_entitlements()`'s own SQL
+  body (`supabase/migrations/20260730082335_billing_entitlements_foundation.sql`),
+  not re-typed from this document. `PlanSection.tsx` and `PricingPage.tsx`
+  both import from this single source — they cannot independently drift.
+- **i18n**: new `public` namespace (`src/i18n/locales/{en,ro}/public.ts`),
+  registered in `LAZY_NAMESPACES` and in `i18next.d.ts`'s type map, full
+  EN/RO key parity (`src/i18n/dictionaries.test.ts`, auto-discovered, no
+  hand-maintained namespace list to forget). **A real bug was found and
+  fixed during this etapa**: `src/i18n/lazyBackend.ts`'s on-demand loader
+  glob-matches an explicit, hand-maintained list of namespace names —
+  `public` had been added to `LAZY_NAMESPACES` but not to this list, so
+  the namespace silently failed to load at runtime (every string would
+  have rendered as a raw `nav.pricing`-style key to a real visitor). Fixed
+  by adding `public` to the glob pattern; a regression test now loads it
+  on demand and asserts a real, resolved string (`src/i18n/namespaceLoading.test.ts`).
+  `src/i18n/pseudo.test.ts`'s hardcoded namespace count was updated
+  18→19 to match.
+- **CSP/headers**: no change to `public/_headers` — verified both by the
+  existing `src/test/securityHeaders.test.ts` (`connect-src` still
+  exactly 6 origins) and by a byte-for-byte diff of `dist/_headers`
+  against the source file after a real production build.
+- **Tests** (`src/features/public/publicSite.test.tsx`, 44 cases, plus
+  the i18n regression tests above): every public route reachable
+  unauthenticated (and while the session is still `loading`); `/`
+  renders the real landing page for an unauthenticated visitor and
+  redirects an authenticated one, with no flash/loop; the real
+  `router` object's `/app` chain is still `ProtectedRoute`-wrapped;
+  header/mobile-menu/skip-link/footer/landmark behavior; EN↔RO switch
+  renders real translated text; Pricing renders the exact Free-limit
+  values and Pro prices from `pricing.ts`, in order; every marketing CTA
+  resolves only to an auth route or `/pricing`, never a checkout action;
+  no file under `src/features/public` imports the Supabase client or the
+  checkout service; the landing page contains no whole-word mention of
+  Reports/AI/Documents; Privacy/Terms/Refund show the "not final" banner
+  and exactly the expected count of decision-pending sections, with no
+  jurisdiction/age/effective-date ever present.
+- **Validation**: `git diff --check`, `npm run lint`, `npm run typecheck`,
+  `npm test` (full suite, 1717 tests), and `npm run build` all pass
+  clean. A separate, real TypeScript compiler crash (`Debug Failure: No
+  error for last overload signature`) was hit and root-caused twice
+  during implementation — both were runtime-key `t()` call patterns
+  (a template-literal cast to a literal type, and an overloaded
+  `TFunction` passed where a plain function type was expected) that this
+  TypeScript version cannot resolve; both were rewritten to avoid the
+  pattern rather than worked around, and are now ordinary, statically-
+  typed key lookups.
+- **Confirmed**: zero remote Supabase/Lemon Squeezy contact, zero deploy,
+  zero DNS action, zero `git push`, `.claude/` untouched, single commit
+  only (`feat(launch): add public site foundation`).
+
+## 9. Acceptance criteria for Etapa 8A (this etapa)
 
 - [x] Full audit of `docs/launch-roadmap.md`, `docs/data-lifecycle.md`,
       `docs/security.md`, `docs/billing-architecture.md`, `README.md`,

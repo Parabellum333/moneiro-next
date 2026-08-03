@@ -36,6 +36,7 @@ import {
 } from '@/components/routing/guards'
 import { TodayPage } from '@/features/today/TodayPage'
 import { NotFoundPage } from '@/features/common/NotFoundPage'
+import { HomeRoute } from '@/features/public/HomePage'
 
 // Heavy feature routes are split into their own chunks and loaded on demand,
 // keeping the initial bundle small. A named export is adapted to lazy()'s
@@ -100,6 +101,16 @@ const ReportsPage = named(
   'ReportsPage',
 )
 const AiPage = named(() => import('@/features/ai/AiPage'), 'AiPage')
+
+// Etapa 8B — public (unauthenticated) marketing/legal pages. Lazy, same as
+// every other feature route above — never bundled into the app's initial
+// chunk just because they happen to be reachable pre-auth.
+const PricingPage = named(() => import('@/features/public/PricingPage'), 'PricingPage')
+const SecurityPage = named(() => import('@/features/public/SecurityPage'), 'SecurityPage')
+const ContactPage = named(() => import('@/features/public/ContactPage'), 'ContactPage')
+const PrivacyPage = named(() => import('@/features/public/PrivacyPage'), 'PrivacyPage')
+const TermsPage = named(() => import('@/features/public/TermsPage'), 'TermsPage')
+const RefundPage = named(() => import('@/features/public/RefundPage'), 'RefundPage')
 import { SignInPage } from '@/features/auth/pages/SignInPage'
 import { SignUpPage } from '@/features/auth/pages/SignUpPage'
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
@@ -129,7 +140,18 @@ const appChildren: RouteObject[] = [
 ]
 
 const routes: RouteObject[] = [
-  { path: '/', element: <Navigate to="/app/today" replace /> },
+  // Etapa 8B — `/` is now the real, public landing page (never an
+  // unconditional bounce into the app) — `HomeRoute` itself sends an
+  // already-authenticated visitor on to `/app/today`, mirroring
+  // `PublicOnlyRoute`'s own status-branch pattern exactly (no flash, no
+  // loop: `/app/today` never redirects back here).
+  { path: '/', element: nsGate(<HomeRoute />) },
+  { path: '/pricing', element: nsGate(<PricingPage />) },
+  { path: '/security', element: nsGate(<SecurityPage />) },
+  { path: '/contact', element: nsGate(<ContactPage />) },
+  { path: '/privacy', element: nsGate(<PrivacyPage />) },
+  { path: '/terms', element: nsGate(<TermsPage />) },
+  { path: '/refund', element: nsGate(<RefundPage />) },
 
   // Entry auth pages — hidden from already-authenticated users.
   {

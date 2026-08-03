@@ -48,7 +48,7 @@ describe('legacy `translation` namespace is gone (5A.1d)', () => {
 })
 
 describe('namespace loading', () => {
-  const LAZY = ['auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings', 'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help']
+  const LAZY = ['auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings', 'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help', 'public']
 
   it('has every feature namespace configured lazy (not core)', () => {
     for (const ns of LAZY) {
@@ -84,6 +84,7 @@ describe('namespace loading', () => {
       reports: 'reports:title',
       ai: 'ai:title',
       help: 'help:title',
+      public: 'public:nav.home',
     }
     for (const [ns, key] of Object.entries(checks)) {
       expect(i18n.hasResourceBundle('en', ns)).toBe(false)

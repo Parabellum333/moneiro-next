@@ -867,11 +867,44 @@ sequence — it has no dependency on export/deletion architecture.)
 - **Rezultat**: one commit, `docs(launch): define public site and legal
   requirements`. Full detail: `docs/public-site-and-legal.md`.
 
-**Etapa 8B (implementation) and 8C (content finalization) are next**,
-per `docs/public-site-and-legal.md` § 7 — 8B can build every page's
-structure/routing/i18n scaffolding without waiting on the § 6 human
-decisions; 8C needs them before `/privacy`/`/terms`/`/refund` can be
-finalized. Publishing publicly stays gated behind Etapa 12 regardless.
+#### Etapa 8B — Implementation (routing/UI/i18n, no legal content) — **EXECUTED**
+- **Scop**: build the seven public routes/pages, shared header/footer
+  layout, and `public` i18n namespace defined in `docs/public-site-and-legal.md`
+  §§ 4–5, without inventing any legal/business fact still open in § 6.
+- **Rezultat**: `/`, `/pricing`, `/security`, `/contact`, `/privacy`,
+  `/terms`, `/refund` are real, unauthenticated-reachable routes;
+  `/` is a real landing page (redirects only an already-authenticated
+  visitor into `/app/today`, matching the pre-existing `PublicOnlyRoute`
+  pattern); Pricing reads its Free-limit values and Pro prices from a
+  single new shared source (`src/features/billing/pricing.ts`) also used
+  by the existing in-app `PlanSection.tsx`, so the two can never drift;
+  Privacy/Terms/Refund are visibly marked draft/not-final with no
+  invented entity/address/age/jurisdiction/refund-window/effective-date;
+  full EN/RO i18n parity for the new `public` namespace. A real runtime
+  bug was found and fixed in the process: `src/i18n/lazyBackend.ts`'s
+  namespace loader used a hand-maintained list that didn't yet include
+  `public`, so the namespace would have silently failed to load in
+  production; now fixed with a regression test. `/app/*`, auth routes,
+  onboarding, and `/dev/*` are unchanged (verified against the real
+  router object, not re-implemented). Full detail:
+  `docs/public-site-and-legal.md` § 8.
+- **Criterii de acceptare**: met — an unauthenticated visitor at `/` sees
+  a real page, not an auth-gate bounce; all seven pages are reachable and
+  cross-linked (header/footer); route + i18n-parity tests added (44 new
+  cases plus i18n regression tests) — see § 8 above.
+- **Teste obligatorii**: route tests for the new public pages (done);
+  i18n parity ro/en for all new copy (done, `dictionaries.test.ts`
+  auto-discovers the new namespace).
+- **Remote/cost gates**: none — zero deploy, zero DNS, zero remote
+  Supabase/Lemon Squeezy contact.
+- **Rezultat**: one commit, `feat(launch): add public site foundation`.
+
+**Etapa 8C (content finalization) is next**, per
+`docs/public-site-and-legal.md` § 7 — it needs § 6's human decisions
+(legal entity, jurisdiction, support/privacy emails, refund window,
+effective dates, etc.) before `/privacy`/`/terms`/`/refund` can be
+finalized, and before `/contact` gets a real support address. Publishing
+publicly stays gated behind Etapa 12 regardless of how soon 8C finishes.
 
 ### Etapa 9 — PWA & installability
 - **Scop**: `manifest.json`, service worker (cache strategy + update
@@ -1003,10 +1036,17 @@ authoritative source for the public-site route map, page contracts, data/
 processor inventory, official-source references, and the 15 human
 decisions (legal entity, jurisdiction, support/privacy emails, refund
 window, hosting/DNS, and the still-carried-forward billing-retention
-duration) that block legal content specifically. Zero code/route/UI
-changed — `/` is still a hard redirect into the app until Etapa 8B
-implements the new routes. **Etapa 8B (page/route implementation) is the
-next immediately-implementable gate** — it does not need the § 6 human
-decisions to start, only to finish `/privacy`/`/terms`/`/refund`'s actual
-content (Etapa 8C). Publishing publicly remains gated behind Etapa 12
-regardless of how soon 8B/8C finish.
+duration) that block legal content specifically.
+
+**Etapa 8B (page/route/i18n implementation) is executed** — `/`,
+`/pricing`, `/security`, `/contact`, `/privacy`, `/terms`, `/refund` are
+now real, unauthenticated-reachable routes with a shared header/mobile-
+menu/footer layout, factual content (never presenting Reports/AI/
+Documents as active), and full EN/RO i18n parity; Pricing's values are
+read from the same source the in-app upgrade flow already uses; `/app/*`
+and auth/onboarding are unchanged. Full detail: `docs/public-site-and-legal.md`
+§ 8. **Etapa 8C (legal content finalization) is the next
+immediately-implementable gate** — it needs the § 6 human decisions to
+finish `/privacy`/`/terms`/`/refund`'s actual content and `/contact`'s
+real support address. Publishing publicly remains gated behind Etapa 12
+regardless of how soon 8C finishes.

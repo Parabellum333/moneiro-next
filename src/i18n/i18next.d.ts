@@ -17,6 +17,7 @@ import reportsEn from './locales/en/reports'
 import aiEn from './locales/en/ai'
 import helpEn from './locales/en/help'
 import devEn from './locales/en/dev'
+import publicEn from './locales/en/public'
 
 /**
  * Full key type-safety for `t()`. There is no `translation` namespace anymore
@@ -49,6 +50,7 @@ declare module 'i18next' {
       ai: typeof aiEn
       help: typeof helpEn
       dev: typeof devEn
+      public: typeof publicEn
     }
   }
 }

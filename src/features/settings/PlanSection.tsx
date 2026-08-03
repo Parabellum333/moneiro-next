@@ -7,17 +7,9 @@ import { useEntitlements } from '@/features/billing/useEntitlements'
 import { useHousehold, useHouseholdRole } from '@/features/finance/useFinance'
 import { createCheckout, getPortalLink } from '@/features/billing/checkoutService'
 import type { BillingPeriod, CheckoutErrorReason, PortalErrorReason } from '@/features/billing/checkoutService'
+import { PRO_PRICE_USD } from '@/features/billing/pricing'
 import { formatCurrency, formatDate } from '@/i18n/format'
 import { tk } from '@/i18n/tk'
-
-/**
- * Lemon Squeezy Test Mode Pro variant prices (Etapa 6B.3a Phase 1, manually
- * verified against the dashboard: monthly variant 1928791 = $5.99/month,
- * annual variant 1928758 = $49.99/year). Displayed only as a courtesy label
- * on the button — the server resolves the real variant/price from
- * billingPeriod alone; nothing here is ever sent to checkout-create.
- */
-const PRO_PRICE_USD: Record<BillingPeriod, number> = { monthly: 5.99, annual: 49.99 }
 
 const CHECKOUT_ERROR_KEY: Record<CheckoutErrorReason, string> = {
   existing_subscription: 'settings:plan.checkoutErrorExistingSubscription',

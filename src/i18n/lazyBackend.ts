@@ -7,7 +7,7 @@ import { isPseudoLanguage, pseudoBundle, pseudoEnabled } from './pseudo'
 // `dev` is deliberately excluded: it is bundled only into the dev-only UI gallery
 // (which registers it via addResourceBundle), so it never ships to production.
 const lazyModules = import.meta.glob(
-  './locales/*/{auth,onboarding,settings,money,planning,debts,savings,receipts,reconciliation,documents,reports,ai,help}.ts',
+  './locales/*/{auth,onboarding,settings,money,planning,debts,savings,receipts,reconciliation,documents,reports,ai,help,public}.ts',
   { import: 'default' },
 )
 

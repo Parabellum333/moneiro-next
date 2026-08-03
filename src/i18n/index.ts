@@ -54,6 +54,7 @@ export const LAZY_NAMESPACES = [
   'auth', 'onboarding', 'settings',
   'money', 'planning', 'debts', 'savings',
   'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help',
+  'public',
 ] as const
 
 // Vite splits each lazy namespace/locale into its own chunk; only the requested

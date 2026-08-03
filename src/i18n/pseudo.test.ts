@@ -16,7 +16,7 @@ import { enabledLocales, resolveLocale } from './localeRegistry'
  * These tests pin the contract they must honour: real expansion, accented but
  * readable text, and absolute preservation of everything that is not prose —
  * interpolation, plural keys, markup, URLs, numbers, amounts and technical
- * tokens. They run against every one of the 18 physical namespaces.
+ * tokens. They run against every one of the 19 physical namespaces.
  */
 const enModules = import.meta.glob('./locales/en/*.ts', { eager: true, import: 'default' }) as Record<string, unknown>
 const nsOf = (path: string) => path.replace(/.*\//, '').replace(/\.ts$/, '')
@@ -112,9 +112,9 @@ describe('pseudo-locale text transform', () => {
 })
 
 describe('pseudo-locale bundles', () => {
-  it('covers all 18 physical namespaces with identical key paths', () => {
+  it('covers all 19 physical namespaces with identical key paths', () => {
     const namespaces = Object.keys(EN_BY_NS)
-    expect(namespaces.length).toBe(18)
+    expect(namespaces.length).toBe(19)
     for (const [ns, bundle] of Object.entries(EN_BY_NS)) {
       for (const tag of PSEUDO_LANGUAGES) {
         const pseudo = pseudoBundle(bundle, tag)
