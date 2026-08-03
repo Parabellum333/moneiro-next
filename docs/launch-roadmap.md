@@ -949,6 +949,39 @@ additional Etapa 8 work.
 - **Remote/cost gates**: none.
 - **Rezultat**: one commit, e.g. `feat(pwa): add manifest, service worker, and icons`.
 
+#### Etapa 9A — Secure PWA audit and architecture — **EXECUTED, DOCUMENTATION ONLY**
+- **Scop**: audit the full request/data surface a service worker would
+  intercept (Supabase Auth/REST/RPC/Edge Functions, HIBP, Turnstile,
+  Lemon Squeezy, Tesseract OCR CDN assets), build a threat model, and
+  define a binding manifest/caching/offline/update/install contract —
+  before any service worker, manifest, icon asset, or dependency is
+  added. Zero code/UI/config change; zero `npm install`; zero remote/
+  deploy contact.
+- **Rezultat**: confirmed zero pre-existing PWA infrastructure; a full
+  20-item threat model (financial-data-after-logout, cross-user cache
+  leakage, stale-SW-after-deploy, cache poisoning, POST replay, export-
+  ZIP caching, and 14 more); an evidence-based technology decision
+  (`vite-plugin-pwa` in `generateSW` mode over a hand-written service
+  worker, § 4 of the doc); the exact manifest fields, an icon contract
+  confirming the existing `favicon.svg` is a sufficient master asset
+  (no new brand asset needed), a runtime-caching allowlist limited to
+  the two static Tesseract CDN origins, and an explicit, binding
+  never-cache rule for every Supabase/HIBP/Turnstile/Lemon Squeezy
+  request. Full detail: `docs/pwa-architecture.md`. A parallel
+  `docs/security.md` § 5S.12a entry records the audit's existence and
+  its binding policy — explicitly `AUDITED, NOT YET IMPLEMENTED`, never
+  `CLOSED`, since no runtime control exists yet.
+- **Criterii de acceptare**: met — see `docs/pwa-architecture.md` § 9
+  for the full checklist.
+- **Rezultat**: one commit, `docs(pwa): define secure installability
+  architecture`.
+
+**Etapa 9B (manifest/icons/service worker/safe caching) and 9C
+(install/update/offline UX + Playwright, closing Etapa 9) are next**,
+per `docs/pwa-architecture.md` § 7 — 9B is the only phase that adds the
+one new dependency (`vite-plugin-pwa`) this whole etapa introduces; 9C
+cannot start until 9B's real service worker exists to test against.
+
 ### Etapa 10 — CI pipeline
 - **Scop**: `.github/workflows/` running lint, typecheck, unit tests (and
   security-suite scripts already defined in `package.json`) on every PR
@@ -1107,3 +1140,18 @@ directly against their FKs), distinct from the separate, already-real
 original pseudonymize-and-retain recommendation is marked superseded,
 not deleted. Zero backend/runtime change — documentation-only
 reconciliation.
+
+**Etapa 9A (secure PWA audit and architecture) is executed**,
+documentation only — `docs/pwa-architecture.md` is now the authoritative
+source for the PWA request/cache matrix, a 20-item threat model, the
+evidence-based technology decision (`vite-plugin-pwa`, `generateSW`
+mode), and the full manifest/icon/caching/offline/update/install
+contract Etapa 9B/9C must implement against. Zero code/manifest/service-
+worker/dependency change — confirmed no pre-existing PWA infrastructure
+of any kind. `docs/security.md` § 5S.12a records the audit and its
+binding never-cache policy, explicitly `AUDITED, NOT YET IMPLEMENTED`.
+**Etapa 9B (manifest/icons/service worker/safe caching) is the next
+immediately-implementable gate** — it is the one phase that adds the
+single new dependency this etapa's architecture calls for
+(`vite-plugin-pwa`); 9C (install/update/offline UX + Playwright) follows
+once a real service worker exists to test against.

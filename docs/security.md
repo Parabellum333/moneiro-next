@@ -3533,3 +3533,57 @@ files, command history, or this entry — every one was generated into or
 read from a temp file, used, and deleted, never printed. The QA account's
 email is a clearly-labeled, `.test`-TLD, single-use synthetic fixture
 (deleted by the test itself), never a real address.
+
+## 5S.12a — PWA installability: secure architecture defined — AUDITED, NOT YET IMPLEMENTED
+
+**Status: audit and architecture only. No service worker, manifest, or
+caching code exists yet — nothing here is a runtime control, and this
+entry does not claim one. Do not read this as "PWA security: done."**
+
+### Why this needed its own audit before any code
+
+Moneiro processes financial data through Supabase Auth/REST/RPC/Edge
+Functions and redirects to Lemon Squeezy for payment. A service worker
+is a same-origin, long-lived network intermediary that can — if
+misconfigured — cache an authenticated response, leak data across users
+on a shared device, or let a stale bundle keep talking to a changed
+backend. Etapa 9A audited the full request surface (every real network
+origin this app calls), built a 20-item threat model, and defined a
+binding contract before any of that code is written.
+
+### What the audit found
+
+Zero pre-existing PWA infrastructure of any kind (confirmed by a
+repo-wide search for `serviceWorker`, `manifest`, `workbox`,
+`CacheStorage`, `IndexedDB`, and related APIs — none present). Full
+inventory, request/cache matrix, threat model, technology decision
+(`vite-plugin-pwa` in `generateSW` mode, evidence-based, § 4 of the doc
+below), and the exact manifest/caching/offline/update/install contract:
+`docs/pwa-architecture.md`.
+
+### The binding policy this etapa commits Etapa 9B/9C to
+
+- Every `*.supabase.co` request (Auth/REST/RPC/Edge Functions) stays
+  network-only — no caching rule targets that origin, ever, not even a
+  narrow one.
+- POST requests are never intercepted for caching (the Cache API itself
+  rejects `cache.put()` for non-GET requests, spec-enforced — this
+  policy is a second, explicit layer on top of that platform guarantee,
+  not a substitute for auditing it).
+- The account-export ZIP, HIBP, Turnstile, and Lemon Squeezy responses
+  are all explicitly on the never-cache list.
+- No offline mechanism may queue or replay a financial mutation; zero
+  Background Sync for data operations; zero Push Notifications this
+  etapa.
+- An old service worker is never silently kept in control after a
+  deploy, and an update is never auto-applied mid-session — detect,
+  notify, user-driven reload only.
+
+### What closes this
+
+Etapa 9B (manifest/icons/service worker/safe caching) and Etapa 9C
+(install/update/offline UX + Playwright) — each gets its own entry here
+once real, tested runtime controls exist. This entry stays
+`AUDITED, NOT YET IMPLEMENTED` until then; it must not be edited to say
+`CLOSED` before a real service worker with a real, tested never-cache
+guarantee actually ships.
