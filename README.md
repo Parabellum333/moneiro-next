@@ -156,7 +156,10 @@ Before shipping to production:
 
 See [docs/launch-roadmap.md](./docs/launch-roadmap.md) for the full,
 evidence-based launch-readiness audit and the remaining staged plan to a
-public launch.
+public launch, and [docs/public-site-and-legal.md](./docs/public-site-and-legal.md)
+for the public website's route map, page contracts, and the human legal
+decisions required before its Privacy/Terms/Refund content can be
+finalized.
 
 ## Testing
 
