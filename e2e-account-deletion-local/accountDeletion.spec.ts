@@ -337,11 +337,12 @@ test.describe('Account deletion — blocking states (C)', () => {
     expect(householdExists(householdId)).toBe(true)
   })
 
-  // `not_owner` is deliberately NOT exercised through the browser here —
-  // confirmed by direct investigation (Etapa 7C.2c.1), not assumed. Every
-  // component that calls `useHousehold()` (DeleteAccountSection included)
-  // triggers `ensure_personal_setup()` on mount, which looks up a household
-  // by `created_by = auth.uid()` — NOT by membership — and creates one if
+  // `not_owner` — STRUCTURALLY UNREACHABLE via this real browser E2E, by
+  // design of the current product, not a test gap. Confirmed by direct
+  // investigation (Etapa 7C.2c.1), not assumed: every component that calls
+  // `useHousehold()` (DeleteAccountSection included) triggers
+  // `ensure_personal_setup()` on mount, which looks up a household by
+  // `created_by = auth.uid()` — NOT by membership — and creates one if
   // none exists. A synthetic "member added to someone else's household via
   // raw SQL, but with no household of their own" fixture therefore cannot
   // survive a real Settings page visit: the instant the page loads,
@@ -349,16 +350,36 @@ test.describe('Account deletion — blocking states (C)', () => {
   // and `getOwnMembership`'s `.maybeSingle()` (account-deletion-status/
   // index.ts) then correctly rejects the now-ambiguous multiple-membership
   // state with a generic load error — proven directly, twice, against the
-  // real local stack (test-results/…not-owner…/error-context.md). This is
-  // not a bug: this product has no invite/multi-household flow yet (see
-  // docs/data-lifecycle.md's own "every household has exactly one member
-  // today" note), so a real user genuinely cannot reach the `not_owner`
-  // state today — only a raw-SQL fixture can construct it, and only by
-  // bypassing the exact UI this suite means to test. The real backend path
-  // (403 not_owner, household untouched) is already proven directly via
-  // real HTTP, bypassing the browser/`ensure_personal_setup()` entirely, in
-  // `security-tests-data/deleteAccountEdgeLocal.test.ts`'s own
-  // "a non-owner member gets 403 not_owner, household untouched" test.
+  // real local stack (test-results/…not-owner…/error-context.md).
+  //
+  // This is not an app defect to fix, and the `not_owner` reason code is
+  // NOT being removed from the backend or the UI — it stays exactly as
+  // implemented (DeleteAccountSection.tsx's own `not_owner` branch, and
+  // both handlers' `not_owner` reason). It is unreachable today for a
+  // structural reason: this product has no invite/multi-household flow
+  // yet (see docs/data-lifecycle.md's "Leave household & ownership-
+  // transfer primitives... remain not started" note) — every real
+  // household has exactly one member, always, so no real user can ever be
+  // a non-owner member of anything today. Only a raw-SQL fixture can
+  // construct the state at all, and only by bypassing the exact UI
+  // bootstrap this suite means to test through. When leave/transfer
+  // ships, this UI E2E gap should be revisited — it may become reachable
+  // then.
+  //
+  // `not_owner` IS still covered, at the two layers that do not depend on
+  // the browser's own `ensure_personal_setup()` bootstrap:
+  //   - Unit (mocked deps, no bootstrap involved at all):
+  //     `deletionEligibilityHandler.test.ts` ("non-owner (member role) →
+  //     blocked, not_owner" / "non-owner (viewer role) → blocked,
+  //     not_owner") and `deleteAccountHandler.test.ts`'s own `not_owner`
+  //     branch.
+  //   - Real local Edge HTTP (real Postgres, real HTTP, real 403) via
+  //     `security-tests-data/deleteAccountEdgeLocal.test.ts`'s "a
+  //     non-owner member gets 403 not_owner, household untouched" test —
+  //     its own fixture user is created via `createRealUser()`, which
+  //     deliberately never calls `ensure_personal_setup()`, so it reaches
+  //     the real backend in the exact "member with no household of their
+  //     own" shape this UI E2E cannot construct.
 })
 
 test.describe('Account deletion — household isolation (D)', () => {

@@ -23,6 +23,7 @@
     "test:security:checkout-portal-edge-local": "vitest run --config vitest.security.billing.config.ts security-tests-billing/checkoutPortalEdgeLocal.test.ts",
     "test:security:export-edge-local": "vitest run --config vitest.security.data.config.ts security-tests-data/exportHouseholdEdgeLocal.test.ts",
     "test:security:delete-account-edge-local": "vitest run --config vitest.security.data.config.ts security-tests-data/deleteAccountEdgeLocal.test.ts",
+    "test:scripts": "vitest run --config vitest.scripts.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
     "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs",
