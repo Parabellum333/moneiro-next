@@ -44,6 +44,43 @@ const APP_ORIGIN = 'http://localhost:4176'
 // security-tests-data/deleteAccountEdgeLocal.test.ts already uses.
 const TOMBSTONE_SECRET = 'account-deletion-e2e-local-tombstone-secret-do-not-reuse'
 
+// Etapa 7C.2c.1 hardening — a hard ceiling on the ENTIRE orchestrator run.
+// Root-caused incident: `supabase functions serve` was spawned with
+// `shell: true` (required on Windows so `npx` itself resolves); killing that
+// handle with `child.kill()` only terminates the immediate `cmd.exe`
+// wrapper, never the real `supabase.js functions serve` process tree
+// underneath it. The orchestrator's own logic (Playwright run + cleanup())
+// completed correctly and printed "cleanup complete." within ~3.5 minutes,
+// but the Node process itself never exited afterward — a leftover open
+// stdio handle from the un-killed grandchild process kept the event loop
+// alive, and the script sat there for hours until manually killed. Two
+// independent fixes, both required: (1) killProcessTree() below actually
+// tears down the whole tree via `taskkill /t /f` on Windows (falling back to
+// a plain `.kill()` elsewhere); (2) this watchdog is a last-resort ceiling
+// that force-exits if anything — this class of bug or a genuinely new one —
+// ever keeps the process alive past a generous bound again. `.unref()` so a
+// normal, fully-resolved run is never gated on this timer.
+const GLOBAL_TIMEOUT_MS = 20 * 60 * 1000
+
+/**
+ * Kills the process and its full descendant tree. `child_process.kill()`
+ * alone is NOT sufficient here — see this file's own GLOBAL_TIMEOUT_MS
+ * comment above for the exact incident this fixes. Best-effort: failures
+ * are swallowed (the process may have already exited on its own).
+ */
+function killProcessTree(child) {
+  if (!child || child.pid == null) return
+  try {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { shell: true, stdio: 'ignore' })
+    } else {
+      child.kill('SIGKILL')
+    }
+  } catch {
+    // best-effort — the process may already be gone
+  }
+}
+
 function fail(message) {
   console.error(`\n[account-deletion-local-e2e] FATAL: ${message}\n`)
   process.exitCode = 1
@@ -108,15 +145,22 @@ function startFunctionsServe(envFilePath, readyTimeoutMs = 30_000) {
 let functionsProcess = null
 let envDir = null
 let cleaned = false
+let watchdog = null
 function cleanup() {
   if (cleaned) return
   cleaned = true
-  console.log('[account-deletion-local-e2e] cleaning up (stopping functions serve, removing the container)...')
-  try {
-    functionsProcess?.kill()
-  } catch {
-    // best-effort
+  if (watchdog) {
+    clearTimeout(watchdog)
+    watchdog = null
   }
+  console.log('[account-deletion-local-e2e] cleaning up (stopping functions serve, removing the container)...')
+  // Order matters: kill the functions-serve process TREE first, fully, and
+  // only then remove the container. Removing the container out from under a
+  // still-attached `supabase functions serve` process (the original bug
+  // this fixes, before the tree-kill above existed) leaves that CLI process
+  // waiting on a now-broken log/attach stream, sometimes indefinitely.
+  killProcessTree(functionsProcess)
+  functionsProcess = null
   removeStaleContainer()
   if (envDir) {
     try {
@@ -138,6 +182,20 @@ process.on('SIGTERM', () => {
 })
 
 async function main() {
+  // Armed for the whole run, unref'd so it never blocks a normal exit on its
+  // own — only fires if something (this bug or a future one) keeps the
+  // process alive well past any real run's expected duration.
+  watchdog = setTimeout(() => {
+    console.error(
+      `\n[account-deletion-local-e2e] FATAL: global ${GLOBAL_TIMEOUT_MS / 60000}-minute timeout exceeded — force exiting. ` +
+        'This means something hung past cleanup(); check for a leftover `supabase functions serve` process.\n',
+    )
+    process.exitCode = 1
+    cleanup()
+    process.exit(1)
+  }, GLOBAL_TIMEOUT_MS)
+  watchdog.unref()
+
   const docker = spawnSync('docker', ['info'], { shell: true, stdio: 'ignore' })
   if (docker.status !== 0) {
     fail('Docker is not running. This suite requires the real local Supabase stack — it must not silently skip.')
@@ -195,4 +253,16 @@ async function main() {
 }
 
 if (!existsSync(resolve(ROOT, 'supabase/config.toml'))) fail('supabase/config.toml not found')
-main()
+main().then(
+  () => {
+    // Belt-and-suspenders on top of killProcessTree(): explicitly exit with
+    // the real code rather than trusting the event loop to drain on its own
+    // — exactly the assumption that caused the original multi-hour hang.
+    process.exit(process.exitCode ?? 0)
+  },
+  (err) => {
+    console.error('[account-deletion-local-e2e] FATAL (unhandled):', err instanceof Error ? err.message : err)
+    cleanup()
+    process.exit(1)
+  },
+)
