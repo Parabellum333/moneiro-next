@@ -121,6 +121,20 @@ Deno.serve(async (req: Request) => {
         if (error) throw error
         return data === true
       },
+      async getPreparedOperation(userId) {
+        // Etapa 7C.2b.1 — the durable "Phase 1 already committed" marker
+        // (account_deletion_operations, service_role-only). Presence is
+        // real proof, inserted inside finalize_account_deletion's own
+        // transaction — never inferred from membership's absence.
+        const { data, error } = await admin
+          .from('account_deletion_operations')
+          .select('operation_id')
+          .eq('user_id', userId)
+          .maybeSingle()
+        if (error) throw error
+        if (!data) return null
+        return { operationId: data.operation_id as string }
+      },
       async getOwnMembership(userId): Promise<OwnMembership | null> {
         // household_members_select restricts every row to user_id =
         // auth.uid() — same pattern as account-deletion-status/
@@ -202,6 +216,20 @@ Deno.serve(async (req: Request) => {
         // idempotent-retry-safe: this is success, not failure (see this
         // handler's own doc comment on why Phase 2 must tolerate this).
         if (error && error.status !== 404) throw error
+      },
+      async recordDeletionAttemptFailure(userId, errorCode) {
+        // Best-effort observability only — must never throw (the pure
+        // handler already returns 500 regardless of this call's outcome).
+        // A short, fixed code only, never a raw exception message.
+        try {
+          await admin.rpc('record_deletion_attempt_failure', {
+            p_user_id: userId,
+            p_error_code: errorCode,
+          })
+        } catch {
+          // Swallowed deliberately — see this deps method's own doc
+          // comment in deleteAccountHandler.ts.
+        }
       },
       nowMs: () => Date.now(),
     }

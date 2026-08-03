@@ -1,34 +1,52 @@
 /**
- * Etapa 7C.2b — the pure account-deletion request handler. Same
+ * Etapa 7C.2b/7C.2b.1 — the pure account-deletion request handler. Same
  * architecture as `exportHandler.ts`/`deletionEligibilityHandler.ts`: all
- * I/O (JWT verification, AMR/session checks, the household read, the
- * tombstone HMACs, the actual destructive RPC, and the Auth Admin API
- * call) is injected, so the whole orchestration is unit-testable with fake
- * deps and no real network, real Supabase project, or real user data.
- * `supabase/functions/delete-account/index.ts` imports and calls
- * `handleDeleteAccount` directly — production and
- * `deleteAccountHandler.test.ts` run the identical function.
+ * I/O (JWT verification, AMR/session checks, the prepared-operation
+ * marker, the household read, the tombstone HMACs, the actual destructive
+ * RPC, and the Auth Admin API call) is injected, so the whole
+ * orchestration is unit-testable with fake deps and no real network, real
+ * Supabase project, or real user data. `supabase/functions/delete-account/
+ * index.ts` imports and calls `handleDeleteAccount` directly — production
+ * and `deleteAccountHandler.test.ts` run the identical function.
  *
  * ATOMICITY MODEL (see the migration's own header comment for the full,
  * empirically-proven reasoning): an idempotent TWO-PHASE saga, never a
  * single cross-system transaction (impossible — one phase is a Postgres
  * transaction, the other an external Auth Admin HTTP call).
  *   Phase 1 (`deps.finalizeAccountDeletion`): one real Postgres
- *   transaction — rechecks owner/member-count/Free-plan atomically, then
- *   deletes the household (cascading every household-scoped table).
- *   Either all of it happens, or (any failed check, any error) none of it
- *   does.
+ *   transaction — rechecks owner/member-count/Free-plan atomically,
+ *   inserts a durable `account_deletion_operations` marker, then deletes
+ *   the household (cascading every household-scoped table). Either all of
+ *   it happens, or (any failed check, any error) none of it does.
  *   Phase 2 (`deps.deleteAuthUser`): the real Auth Admin API call,
  *   strictly AFTER phase 1 has already committed — never before (see the
  *   migration's own header comment for the empirical proof of why the
  *   order matters).
- * The durable "phase 1 already done" signal is NOT a new tracking row —
- * it is the ABSENCE of a household for this user (`deps.getOwnMembership`
- * returning null while the caller still holds a valid, freshly
- * re-authenticated JWT for an account that therefore still exists). A
- * retry after a phase-2 failure detects this and skips straight to phase
- * 2 again, converging to a fully-deleted state without ever re-attempting
- * phase 1 against an already-gone household.
+ *
+ * Etapa 7C.2b.1 — the durable "phase 1 already done" signal is now a real,
+ * explicit, unambiguous marker (`deps.getPreparedOperation`), NOT the mere
+ * absence of a household for this user. The original 7C.2b design treated
+ * "no household_members row" as proof of a Phase-2-only retry — but that
+ * is indistinguishable from a genuinely inconsistent account that never
+ * went through Phase 1 at all. The marker can only exist if Phase 1's own
+ * transaction committed (it is inserted inside that same transaction, in
+ * `finalize_account_deletion()`), so its presence is real proof, never a
+ * guess:
+ *   - Marker present -> this is a legitimate retry. Skip Phase 1 entirely
+ *     (never re-run the recheck, never create duplicate tombstones).
+ *     Attempt only Phase 2.
+ *   - Marker absent AND no household membership either -> a genuinely
+ *     inconsistent state this handler cannot safely interpret. Fail
+ *     closed (`inconsistent_deletion_state`), zero mutation — never
+ *     silently assumed to be a retry.
+ *   - Marker absent, household membership present -> a fresh delete
+ *     request. Normal Phase 1 then Phase 2.
+ * Re-authentication (AMR + session) is required identically for EVERY
+ * call, fresh delete or retry alike — deliberately the smallest-attack-
+ * surface choice: one uniform authorization bar for this entire endpoint,
+ * never a second "is this retry legitimate enough to skip re-auth" trust
+ * decision. The marker's only job is to tell Phase 1 whether to run again
+ * — it never weakens who is allowed to call this endpoint at all.
  */
 
 export const DELETE_ACCOUNT_REASONS = [
@@ -42,6 +60,7 @@ export const DELETE_ACCOUNT_REASONS = [
   'active_subscription',
   'grace_period',
   'inconsistent_billing',
+  'inconsistent_deletion_state',
   'generic_failure',
 ] as const
 
@@ -51,7 +70,10 @@ export type DeleteAccountResult =
   | { httpStatus: 401; reason: 'missing_token' | 'invalid_token' | 'session_invalid' }
   | { httpStatus: 403; reason: 'reauth_required' | 'not_owner' }
   | { httpStatus: 400; reason: 'invalid_confirmation' }
-  | { httpStatus: 409; reason: 'multiple_members' | 'active_subscription' | 'grace_period' | 'inconsistent_billing' }
+  | {
+      httpStatus: 409
+      reason: 'multiple_members' | 'active_subscription' | 'grace_period' | 'inconsistent_billing' | 'inconsistent_deletion_state'
+    }
   | { httpStatus: 500; reason: 'generic_failure' }
   | { httpStatus: 200 }
 
@@ -118,14 +140,29 @@ export interface DeleteAccountHandlerDeps {
   verifyActiveSession(sessionId: string, userId: string): Promise<boolean>
   /** Same contract as deletionEligibilityHandler.ts's own getOwnMembership — RLS-scoped, never service_role for this specific read. */
   getOwnMembership(userId: string): Promise<OwnMembership | null>
+  /**
+   * Etapa 7C.2b.1 — the durable "Phase 1 already committed" marker
+   * (`account_deletion_operations`, service_role-only). Non-null means
+   * Phase 1 genuinely ran and committed for this exact user id — never a
+   * guess from other data's absence. See this module's own doc comment.
+   */
+  getPreparedOperation(userId: string): Promise<{ operationId: string } | null>
   /** The household's own historical Lemon Squeezy customer/subscription ids (RAW, service_role-read) — used only to compute tombstone HMACs, never returned to the client. */
   getTombstoneSources(householdId: string): Promise<TombstoneSource[]>
   /** HMAC-SHA256 over a raw provider id, using MONEIRO_DELETION_TOMBSTONE_SECRET — the secret itself never leaves this function. */
   computeHmac(rawResourceId: string): Promise<string>
-  /** PHASE 1 — see this module's own doc comment. Throws FinalizeDeletionError on a failed recheck, or a generic Error on any other failure. */
+  /** PHASE 1 — see this module's own doc comment. Throws FinalizeDeletionError on a failed recheck, or a generic Error on any other failure. Also inserts the durable marker atomically, inside its own transaction. */
   finalizeAccountDeletion(householdId: string, userId: string, tombstones: Tombstone[]): Promise<void>
   /** PHASE 2 — the real Auth Admin API call. Must treat "user already deleted" (a 404-shaped outcome) as success, never an error — see this module's own doc comment on idempotent retry. */
   deleteAuthUser(userId: string): Promise<void>
+  /**
+   * Best-effort observability only — records a Phase 2 failure against the
+   * marker (attempt_count/last_error_code). Must never throw (the Deno
+   * entrypoint's own implementation is responsible for swallowing any
+   * error from this call) — a failure to record telemetry must never mask
+   * or change the outer 500 this handler already returns.
+   */
+  recordDeletionAttemptFailure(userId: string, errorCode: string): Promise<void>
   nowMs(): number
 }
 
@@ -186,12 +223,21 @@ export async function handleDeleteAccount(
   }
   if (!isValidConfirmationBody(parsedBody)) return { httpStatus: 400, reason: 'invalid_confirmation' }
 
-  const membership = await deps.getOwnMembership(user.id)
-  if (membership) {
+  // Etapa 7C.2b.1 — the durable marker, checked BEFORE membership, is the
+  // real signal for "has Phase 1 already committed for this user?" — never
+  // inferred from membership's absence.
+  const preparedOp = await deps.getPreparedOperation(user.id)
+  if (!preparedOp) {
+    const membership = await deps.getOwnMembership(user.id)
+    if (!membership) {
+      // No marker AND no household membership: this handler cannot tell a
+      // legitimate (but never-started) account apart from a genuinely
+      // inconsistent one. Fail closed rather than assume either.
+      return { httpStatus: 409, reason: 'inconsistent_deletion_state' }
+    }
     if (membership.role !== 'owner') return { httpStatus: 403, reason: 'not_owner' }
 
-    // PHASE 1 — a fresh delete request (not a post-phase-2-failure retry,
-    // which would have found no membership above).
+    // PHASE 1 — a fresh delete request (no marker exists yet).
     const sources = await deps.getTombstoneSources(membership.householdId)
     const tombstones: Tombstone[] = await Promise.all(
       sources.map(async (s) => ({
@@ -210,16 +256,18 @@ export async function handleDeleteAccount(
       return { httpStatus: 500, reason: 'generic_failure' }
     }
   }
-  // else: no household for this user — either a genuinely inconsistent
-  // state (defensively treated the same as below) or, far more likely, a
-  // retry after Phase 1 already succeeded but Phase 2 previously failed.
-  // Either way, Phase 1 has nothing left to do, so proceed straight to
-  // Phase 2 — idempotent by construction (deleteAuthUser must itself treat
-  // an already-deleted user as success).
+  // else: a marker already exists — this is a legitimate retry after an
+  // earlier Phase 2 failure. Phase 1 already committed; never re-run it,
+  // never create duplicate tombstones. Proceed straight to Phase 2 —
+  // idempotent by construction (deleteAuthUser must itself treat an
+  // already-deleted user as success).
 
   try {
     await deps.deleteAuthUser(user.id)
   } catch {
+    // Best-effort telemetry only — must never throw (see this handler's
+    // own deps doc comment) and must never change the 500 below.
+    await deps.recordDeletionAttemptFailure(user.id, 'auth_admin_api_error')
     return { httpStatus: 500, reason: 'generic_failure' }
   }
 

@@ -63,6 +63,32 @@ describe('delete-account Edge Function — exactly two clients, privilege scoped
   })
 })
 
+describe('delete-account Edge Function — Etapa 7C.2b.1: durable marker, not membership-absence', () => {
+  it('getPreparedOperation reads account_deletion_operations via admin (service_role), never userClient', () => {
+    const block = codeOnly.match(/async getPreparedOperation\(userId\)[\s\S]*?\n {6}\},/)
+    expect(block, 'getPreparedOperation block not found').not.toBeNull()
+    expect(block![0]).toMatch(/admin\s*\n?\s*\.from\(\s*['"]account_deletion_operations['"]/)
+    expect(block![0]).not.toMatch(/userClient/)
+  })
+
+  it('getPreparedOperation is scoped by the authenticated user id, not any client-suppliable value', () => {
+    const block = codeOnly.match(/async getPreparedOperation\(userId\)[\s\S]*?\n {6}\},/)
+    expect(block![0]).toMatch(/\.eq\(\s*['"]user_id['"]\s*,\s*userId\s*\)/)
+  })
+
+  it('recordDeletionAttemptFailure is wrapped in try/catch — must never throw, per its own deps contract', () => {
+    const block = codeOnly.match(/async recordDeletionAttemptFailure\([\s\S]*?\n {6}\},/)
+    expect(block, 'recordDeletionAttemptFailure block not found').not.toBeNull()
+    expect(block![0]).toMatch(/try\s*\{/)
+    expect(block![0]).toMatch(/catch\s*\{/)
+  })
+
+  it('recordDeletionAttemptFailure calls the dedicated RPC, never a raw table UPDATE (atomic increment requires it)', () => {
+    const block = codeOnly.match(/async recordDeletionAttemptFailure\([\s\S]*?\n {6}\},/)
+    expect(block![0]).toMatch(/rpc\(\s*['"]record_deletion_attempt_failure['"]/)
+  })
+})
+
 describe('delete-account Edge Function — getClaims() failure handling', () => {
   it('wraps getClaims() in try/catch — proven empirically that it can throw synchronously on a malformed token', () => {
     const block = codeOnly.match(/async getClaims\(jwt\)[\s\S]*?\n {6}\},/)

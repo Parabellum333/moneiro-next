@@ -630,12 +630,12 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
   cascading every household-scoped table) either fully applies or fully
   doesn't. Phase 2 (the real `auth.admin.deleteUser()` call) happens
   strictly afterward and is naturally idempotent (an already-deleted user
-  is treated as success). The durable "Phase 1 done" signal is the
-  schema's own state — the caller's `household_members` row being gone —
-  not a new tracking table; a retry after a Phase-2-only failure detects
-  this and skips straight back to Phase 2. Real concurrent double-requests
-  for the same household were tested and converge to exactly one clean
-  deletion.
+  is treated as success). The durable "Phase 1 done" signal was originally
+  the schema's own state — the caller's `household_members` row being
+  gone — ***superseded by Etapa 7C.2b.1 below*** (that same absence is
+  also what a user who never started deletion looks like; a real, durable
+  marker table replaces it). Real concurrent double-requests for the same
+  household were tested and converge to exactly one clean deletion.
 - **Rezultat real**: migration `20260802093606_add_account_deletion_backend.sql`
   (`account_deletion_tombstones` table; `verify_active_session()`,
   `finalize_account_deletion()`, `purge_expired_deletion_tombstones()`
@@ -672,14 +672,71 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Rezultat**: one commit, `feat(data): add secure account deletion
   backend`.
 
+### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+- **Scop**: fix two safety gaps in 7C.2b's own design before any UI is
+  built on top of it. Out of scope, correctly: any UI, anything
+  remote/deployed, any Lemon Squeezy call.
+- **Gap 1 — tombstone lookup ran after the ledger claim**: a tombstoned
+  webhook event correctly no-opped but still left the raw `resource_id`
+  and `ls_signature` in `subscription_webhook_events` before being
+  ignored. Fixed by reordering `process_lemon_squeezy_webhook()` so the
+  tombstone lookup runs immediately after the null-argument guard,
+  strictly before the ledger insert. Proven directly: zero ledger rows by
+  signature or raw resource id after a tombstoned delivery, including a
+  duplicate delivery of the identical event; signature verification is
+  unaffected (a badly-signed request for a tombstoned subject still 401s
+  before the lookup runs).
+- **Gap 2 — Phase 2 retry inferred from `household_members` absence**:
+  ambiguous with "never started deletion." Fixed by adding
+  `public.account_deletion_operations` — a durable marker (`user_id`
+  primary key referencing `auth.users` `ON DELETE CASCADE`,
+  `operation_id`, `state='prepared'`, `prepared_at`, `attempt_count`,
+  `last_error_code`; RLS, service_role-only, zero PII/financial data)
+  inserted inside `finalize_account_deletion()`'s own transaction —
+  present only if Phase 1 truly committed. Marker absent + membership also
+  absent → new fail-closed 409 `inconsistent_deletion_state`, zero
+  mutation — replacing the old ambiguous inference entirely. Marker
+  present → Phase 1 skipped, Phase 2 only. A new
+  `record_deletion_attempt_failure()` RPC records best-effort failure
+  telemetry (atomic `attempt_count` increment, short fixed error code)
+  without ever masking the handler's own error response.
+- **Reauth policy (smallest attack surface, by explicit choice)**: every
+  call — fresh delete or marker-present retry alike — requires the
+  identical fresh AMR (`password`, ≤10 min) + active `session_id` check;
+  no separate "retry trust" path. Proven: a retry with expired/missing AMR
+  still gets `403 reauth_required`, `deleteAuthUser` never called.
+- **Migrații**: `20260803114552_harden_account_deletion_saga.sql` (new
+  table, new RPC, `CREATE OR REPLACE` of both `finalize_account_deletion()`
+  and `process_lemon_squeezy_webhook()`).
+- **Teste obligatorii**: `deleteAccountHandler.test.ts` 31→36 unit tests;
+  `deleteAccountEdgeFunctionParity.test.ts` 18→22 structural tests;
+  `security-tests-data/deleteAccountEdgeLocal.test.ts` 9→13 real
+  local-HTTP tests (ledger-empty-after-tombstone incl. duplicate delivery,
+  expired-tombstone-not-active, `inconsistent_deletion_state`,
+  marker-present-retry-skips-Phase-1, two-simultaneous-retries); all 13
+  pre-existing `security-tests-billing/webhookEdgeLocal.test.ts` tests
+  re-ran green. Full repo suite (159 files / 1614 tests), full local
+  pgTAP (468 assertions / 20 files, re-run after a real `db reset --local`
+  applying the new migration cleanly), `npm run build`, and
+  `supabase db advisors --local` (zero issues) all passed.
+- **Criterii de acceptare**: met — both gaps fixed and proven empirically;
+  zero regression in the 13 pre-existing webhook tests or the 9
+  pre-existing deletion tests.
+- **Riscuri**: same as 7C.2b — real and destructive, local only; these
+  fixes narrow rather than widen the endpoint's own attack surface.
+- **Remote/cost gates**: local Supabase only, stopped after use; zero
+  Lemon Squeezy; zero deploy.
+- **Rezultat**: one commit, `fix(data): harden deletion saga and
+  tombstone handling`.
+
 ### Etapa 7C.2c — Deletion/export UI and E2E
 - **Scop**: Settings UI for export and both deletion flows (re-auth +
   confirmation-phrase pattern), plus Playwright E2E coverage.
-- **Dependențe**: 7C.1 (complete), 7C.2b (complete, backend only — no UI
-  yet), and the still-unstarted leave-household/ownership-transfer
+- **Dependențe**: 7C.1 (complete), 7C.2b/7C.2b.1 (complete, backend only —
+  no UI yet), and the still-unstarted leave-household/ownership-transfer
   primitives — the eligibility-gate half of 7C.2a alone is not sufficient
-  for this etapa on its own, but 7C.2b now provides the real endpoint this
-  UI would call.
+  for this etapa on its own, but 7C.2b/7C.2b.1 now provide the real
+  endpoint this UI would call.
 - **Criterii de acceptare**: a real user, in a real browser, completes
   both flows end-to-end locally; every documented error state is reachable
   and translated (ro/en).
@@ -786,12 +843,14 @@ original scope remains open.
 full export and deletion architecture; a real, working household data
 export, hardened for hosted runtime limits, and now activated + remote
 owner-call-verified on `moneiro-dev`, dev/test only — no production
-project is linked to this repo). **Etapa 7C.2a (eligibility gate) and
-Etapa 7C.2b (the real destructive backend) are both now complete, local
-only, not deployed.** Real deletion is no longer purely architecture — it
-is real, working, and real-local-HTTP-tested — but **no UI exists yet
-that a real user could use to reach it** (7C.2c). **7C as a whole is
-still not complete.**
+project is linked to this repo). **Etapa 7C.2a (eligibility gate), Etapa
+7C.2b (the real destructive backend), and Etapa 7C.2b.1 (a hardening pass
+fixing the tombstone-before-ledger ordering and replacing the
+membership-absence retry signal with a durable marker) are all now
+complete, local only, not deployed.** Real deletion is no longer purely
+architecture — it is real, working, and real-local-HTTP-tested — but **no
+UI exists yet that a real user could use to reach it** (7C.2c). **7C as a
+whole is still not complete.**
 
 **Leave household & ownership-transfer primitives** (the original 7C.2a
 scope this doc first sketched) remain **not started** — per

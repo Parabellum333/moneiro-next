@@ -5,10 +5,11 @@ Etapa 7C.0 — **documentation and architecture only**, superseded for
 hardening), Etapa 7C.1b (hosted-runtime pagination and budget
 re-sizing), and Etapa 7C.1c (remote activation on `moneiro-dev`,
 dev/test only, real owner call verified) — see § 7 for each. **Deletion
-(contracts A/B/C, § 4)**: the eligibility gate (Etapa 7C.2a) and the real
-destructive backend (Etapa 7C.2b) are both now built and real-local-HTTP-
-tested — but **exist only locally, are not deployed anywhere, and have no
-UI a real user can reach yet** (7C.2c, not started). Produced by a
+(contracts A/B/C, § 4)**: the eligibility gate (Etapa 7C.2a), the real
+destructive backend (Etapa 7C.2b), and a hardening pass on that backend's
+own saga/tombstone ordering (Etapa 7C.2b.1) are all now built and
+real-local-HTTP-tested — but **exist only locally, are not deployed
+anywhere, and have no UI a real user can reach yet** (7C.2c, not started). Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
 Functions, and existing test patterns. Every claim is backed by a
@@ -1047,16 +1048,13 @@ Auth Admin HTTP call — this document does not claim one does.
   GoTrue's own Admin API treats deleting an already-deleted user as a 404,
   which `delete-account`'s own `deleteAuthUser` deps method treats as
   success — this is what makes Phase 2 naturally idempotent under retry.
-- **The durable "Phase 1 already done" signal is not a new tracking
-  table** — it is the schema's own existing state: the ABSENCE of a
-  `household_members` row for the caller (only reachable once the
-  household is actually gone). If Phase 2 fails after Phase 1 committed,
-  a retry of the whole request detects "no household for this user, but a
-  valid re-authenticated JWT for an account that therefore still exists"
-  and skips straight to Phase 2 again — proven directly by an integration
-  test that forces a Phase-2 failure on the first call and confirms the
-  second call succeeds without ever re-invoking Phase 1
-  (`deleteAccountHandler.test.ts`).
+- **The durable "Phase 1 already done" signal was originally the schema's
+  own existing state: the ABSENCE of a `household_members` row for the
+  caller.** ***Superseded by Etapa 7C.2b.1 below*** — that same absence is
+  also what a user who never started deletion at all looks like, which is
+  an ambiguous, unsafe signal to authorize a destructive retry on. See the
+  7C.2b.1 entry for the durable `account_deletion_operations` marker that
+  replaces it.
 - **Concurrency**: two simultaneous real HTTP delete requests for the
   same real, eligible household were sent together — exactly one
   household deletion occurred, the auth user ended up deleted exactly
@@ -1222,6 +1220,143 @@ applied yet."
   contact, zero real user/data deleted — every deleted account in every
   test was a synthetic `@example.test` fixture created fresh for that
   test run.
+- **Dependențe externe**: none.
+
+### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+- **Scop**: fix two safety gaps identified in 7C.2b's own design, before
+  any UI is built on top of it. Explicitly not in scope: any UI, any
+  remote/deploy activity, any Lemon Squeezy API call.
+
+#### Gap 1 — the tombstone lookup ran AFTER the ledger claim
+
+7C.2b's own `process_lemon_squeezy_webhook()` inserted the idempotency-
+ledger row (`subscription_webhook_events` — raw `resource_id` and
+`ls_signature`, unhashed) BEFORE checking whether the event's subject was
+tombstoned. A tombstoned event still correctly returned
+`ignored_deleted_subject` and mutated nothing else, but it left the raw
+provider id and the request's own signature sitting in the ledger table —
+a real, if narrow, privacy leak for a subject the system is specifically
+supposed to have forgotten. Fixed by reordering: the tombstone lookup
+(`account_deletion_tombstones`, keyed by the caller-computed
+`customer_id_hmac`/`subscription_id_hmac`) now runs immediately after the
+null-argument guard, strictly before the `insert into
+subscription_webhook_events` claim. A tombstoned event today writes
+*nothing* — proven directly (`security-tests-data/deleteAccountEdgeLocal.test.ts`):
+zero ledger rows by signature, zero by raw `resource_id`, and an identical
+duplicate delivery of the same tombstoned event independently repeats
+`ignored_deleted_subject` (never `duplicate` — there was never a claim to
+deduplicate against). Signature verification is unaffected: it already
+happens in Deno (`webhookHandler.ts`) before this RPC is ever called, so a
+badly-signed request for a tombstoned subject still 401s before the
+tombstone lookup runs at all.
+
+#### Gap 2 — Phase 2 retry inferred from `household_members` absence
+
+7C.2b's retry detection (see the amended paragraph in the 7C.2b entry
+above) used "no `household_members` row for this user" as its only signal
+that Phase 1 had already run. That signal is ambiguous: it is
+indistinguishable from a user who never had a household, or never
+initiated deletion at all, or lost their membership row for some other
+reason. Fixed by adding `public.account_deletion_operations` — a durable,
+explicit marker table:
+
+```
+user_id          uuid primary key references auth.users(id) on delete cascade
+operation_id     uuid not null default gen_random_uuid(), unique
+state            text not null default 'prepared' check (state = 'prepared')
+prepared_at      timestamptz not null default now()
+attempt_count    integer not null default 0
+last_error_code  text  -- short fixed code only, never a raw exception message
+```
+
+RLS enabled, all privileges revoked from `anon`/`authenticated`,
+`service_role`-only access, zero frontend exposure. Zero email,
+household id, Lemon Squeezy id, financial data, payload, password, token,
+or session id is ever stored — only the fact that Phase 1 committed for
+this exact `user_id`. The row is inserted by `finalize_account_deletion()`
+itself, inside the SAME transaction as the advisory lock, the eligibility
+recheck, the tombstone inserts, and `DELETE FROM households` — so the
+marker's mere existence is proof the whole of Phase 1 committed, never an
+inference from something else's absence. Proven directly: a blocked
+attempt (e.g. `active_subscription`) leaves zero marker rows (the
+transaction rolled back); a successful Phase 1 leaves exactly one; after a
+real `auth.admin.deleteUser()` call the marker row is gone automatically,
+via `ON DELETE CASCADE` from `auth.users` — no explicit cleanup code
+needed or written.
+
+`delete-account`'s own orchestration now checks
+`getPreparedOperation(userId)` first. Marker absent → normal path: look up
+the caller's own membership; if that is *also* absent, this is no longer
+treated as an implicit retry signal — it is a distinct, fail-closed 409
+`inconsistent_deletion_state`, zero mutation. Marker present → Phase 1 is
+skipped entirely (never re-run, never a duplicate tombstone) and the
+request proceeds straight to Phase 2 (`auth.admin.deleteUser()`) only. A
+Phase 2 failure calls the new `record_deletion_attempt_failure(user_id,
+error_code)` RPC (atomic `attempt_count` increment + a short fixed error
+code, service_role-only, silently a no-op if the marker is already gone) —
+this call is best-effort observability only and is wrapped so it can never
+mask or change the outer 500 the handler already returns.
+
+**Re-authentication policy on retry** — deliberately the smallest attack
+surface: every call to `delete-account`, fresh delete or marker-present
+retry alike, requires the identical fresh AMR (`password`, ≤10 minutes)
+and active `session_id` check. There is no separate "is this retry
+legitimate enough to skip re-auth" code path — one uniform authorization
+bar for the entire endpoint, so the marker's role is strictly limited to
+"should Phase 1 run again," never "should this caller be trusted without
+fresh proof of identity." Proven directly: a retry request with an
+expired/missing AMR still gets `403 reauth_required`, and
+`deleteAuthUser` is never called — `deleteAccountHandler.test.ts`.
+
+**Concurrency**, proven with real HTTP requests against real households
+(`security-tests-data/deleteAccountEdgeLocal.test.ts`): two simultaneous
+retries against the same pre-existing marker converge to exactly one
+`auth.users` deletion and zero leftover marker rows, with every response
+either `200` or a clean `401` — never a `500` or a duplicated attempt.
+
+- **Migrații/Edge Functions**: one new migration,
+  `supabase/migrations/20260803114552_harden_account_deletion_saga.sql`
+  (created via `supabase migration new`, never a retroactive edit of
+  7C.2b's own migration) — adds `account_deletion_operations`,
+  `record_deletion_attempt_failure()`, and `CREATE OR REPLACE`s both
+  `finalize_account_deletion()` (adds the marker insert) and
+  `process_lemon_squeezy_webhook()` (reorders the tombstone check).
+  `delete-account/index.ts` gained two new deps methods
+  (`getPreparedOperation`, `recordDeletionAttemptFailure`), both via the
+  `service_role` `admin` client, never `userClient`.
+- **Teste**: `deleteAccountHandler.test.ts` grew from 31 to 36 unit tests
+  (marker-based retry branches, the `inconsistent_deletion_state` reason
+  code, the reauth-on-retry contract);
+  `deleteAccountEdgeFunctionParity.test.ts` grew from 18 to 22 structural
+  tests (the two new deps methods use `admin` not `userClient`, are
+  scoped by `user_id`, and `recordDeletionAttemptFailure` is wrapped in
+  try/catch and calls the dedicated RPC rather than a raw table update).
+  `security-tests-data/deleteAccountEdgeLocal.test.ts` grew from 9 to 13
+  real local-HTTP tests: the full-deletion test now also asserts the
+  ledger stays empty (by signature and by raw resource id) across both
+  the original delivery and an identical duplicate; a new expired-
+  tombstone test proves an already-expired tombstone row does NOT
+  short-circuit a still-live subscription's normal processing; three new
+  tests cover `inconsistent_deletion_state`, marker-present-retry-skips-
+  Phase-1, and two-simultaneous-retries. All 13 pre-existing
+  `security-tests-billing/webhookEdgeLocal.test.ts` tests re-ran green,
+  unaffected by the reordering. Full repository suite (159 files / 1614
+  tests), the full local pgTAP suite (468 assertions / 20 files, re-run
+  after a real `supabase db reset --local` applying the new migration
+  cleanly), `npm run build`, and `supabase db advisors --local` (zero
+  issues) all passed afterward.
+- **Criterii de acceptare**: met — both gaps fixed and empirically proven,
+  not just reasoned; zero regression in the 13 pre-existing webhook tests
+  or the 9 pre-existing deletion tests; the marker's atomicity (present
+  only if Phase 1 truly committed) and automatic cleanup (CASCADE, not
+  explicit code) were both proven directly against a real local Postgres
+  instance.
+- **Riscuri**: same as 7C.2b — real and destructive, but exists only
+  locally. No new remote risk introduced; the fixes narrow, rather than
+  widen, this endpoint's own attack surface.
+- **Rezultat**: one commit, `fix(data): harden deletion saga and
+  tombstone handling`; zero Supabase remote contact, zero deploy, zero
+  Lemon Squeezy contact, zero real user/data deleted.
 - **Dependențe externe**: none.
 
 ### Etapa 7C.2c — UI and E2E

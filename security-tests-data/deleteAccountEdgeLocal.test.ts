@@ -320,10 +320,83 @@ describe('delete-account / lemon-squeezy-webhook Edge Functions — real local H
       expect(webhookRes.status, JSON.stringify(webhookRes.body)).toBe(200)
       expect((webhookRes.body as { outcome: string }).outcome).toBe('ignored_deleted_subject')
 
+      // Etapa 7C.2b.1 — the ledger stays completely empty for this subject:
+      // proof the tombstone lookup runs before any claim, never leaving the
+      // raw provider resource_id or the request's own signature persisted.
+      const ledgerBySignature = dbQueryLocal(
+        `select count(*) as n from public.subscription_webhook_events where ls_signature = '${signWebhook(lateWebhookBody)}'`,
+      )
+      expect(Number(ledgerBySignature[0]!.n)).toBe(0)
+      const ledgerByResourceId = dbQueryLocal(
+        `select count(*) as n from public.subscription_webhook_events where resource_id = '${subscriptionId}'`,
+      )
+      expect(Number(ledgerByResourceId[0]!.n)).toBe(0)
+
+      // A duplicate delivery of the identical tombstoned event independently
+      // repeats the same 200/ignored_deleted_subject outcome — never
+      // 'duplicate' (nothing was ever claimed the first time) — and the
+      // ledger is still empty afterward.
+      const dupeRes = await callWebhook(cfg.apiUrl, lateWebhookBody)
+      expect(dupeRes.status, JSON.stringify(dupeRes.body)).toBe(200)
+      expect((dupeRes.body as { outcome: string }).outcome).toBe('ignored_deleted_subject')
+      const ledgerAfterDupe = dbQueryLocal(
+        `select count(*) as n from public.subscription_webhook_events where resource_id = '${subscriptionId}'`,
+      )
+      expect(Number(ledgerAfterDupe[0]!.n)).toBe(0)
+
       // Signature verification is NEVER weakened by the tombstone — a badly-signed request for the same (tombstoned) subject still 401s.
       const badSigRes = await callWebhook(cfg.apiUrl, lateWebhookBody, { signature: 'a'.repeat(64) })
       expect(badSigRes.status).toBe(401)
     }, 300_000)
+  })
+
+  describe('Etapa 7C.2b.1 — expired tombstone is not treated as active', () => {
+    it('an expired tombstone row for a still-real subscription does not short-circuit — normal processing (and existing idempotency) still applies', async () => {
+      const owner = await createRealUser(anon)
+      createdUserIds.push(owner.id)
+      const householdId = createHousehold(owner.id)
+      const { customerId, subscriptionId } = seedActiveSubscription(householdId, 'active')
+
+      // Directly seed an ALREADY-EXPIRED tombstone for this real, still-live
+      // subscription — expires_at in the past, inserted straight into the
+      // table (no household/user was ever actually deleted).
+      const subHmac = createHmac('sha256', TOMBSTONE_SECRET).update(subscriptionId, 'utf8').digest('hex')
+      dbQueryLocal(
+        `insert into public.account_deletion_tombstones (resource_type, resource_id_hmac, test_mode, expires_at) values ('ls_subscription', '${subHmac}', true, now() - interval '1 day')`,
+      )
+
+      const body = JSON.stringify({
+        meta: { event_name: 'subscription_updated', custom_data: null, test_mode: true },
+        data: {
+          type: 'subscriptions',
+          id: subscriptionId,
+          attributes: {
+            store_id: Number(STORE_ID),
+            customer_id: customerId,
+            variant_id: Number(VARIANT_ID),
+            status: 'active',
+            pause: null,
+            renews_at: null,
+            ends_at: null,
+            trial_ends_at: null,
+            updated_at: new Date().toISOString(),
+            test_mode: true,
+          },
+        },
+      })
+      const res = await callWebhook(cfg.apiUrl, body)
+      expect(res.status, JSON.stringify(res.body)).toBe(200)
+      expect((res.body as { outcome: string }).outcome).toBe('applied')
+
+      // A real ledger row was claimed — the expired tombstone never
+      // short-circuited it.
+      const ledgerRow = dbQueryLocal(
+        `select count(*) as n from public.subscription_webhook_events where resource_id = '${subscriptionId}'`,
+      )
+      expect(Number(ledgerRow[0]!.n)).toBe(1)
+
+      dbQueryLocal(`delete from public.households where id = '${householdId}'`)
+    }, 150_000)
   })
 
   describe('billing blocks', () => {
@@ -443,6 +516,91 @@ describe('delete-account / lemon-squeezy-webhook Edge Functions — real local H
       expect(Number(finalHouseholdCount[0]!.n)).toBe(0)
       const finalUserCount = dbQueryLocal(`select count(*) as n from auth.users where id = '${owner.id}'`)
       expect(Number(finalUserCount[0]!.n)).toBe(0)
+    }, 150_000)
+  })
+
+  describe('Etapa 7C.2b.1 — durable marker retry, never inferred from membership absence', () => {
+    it('no membership and no marker -> 409 inconsistent_deletion_state, fail-closed, zero mutation', async () => {
+      const owner = await createRealUser(anon)
+      createdUserIds.push(owner.id)
+      // Deliberately no household/membership created for this user at all.
+
+      const freshToken = await freshReauthToken(anon, owner.email)
+      const res = await callDeleteAccount(cfg.apiUrl, { token: freshToken })
+      expect(res.status).toBe(409)
+      expect((res.body as { error: string }).error).toBe('inconsistent_deletion_state')
+
+      const authUserRow = dbQueryLocal(`select count(*) as n from auth.users where id = '${owner.id}'`)
+      expect(Number(authUserRow[0]!.n)).toBe(1)
+      const markerRow = dbQueryLocal(`select count(*) as n from public.account_deletion_operations where user_id = '${owner.id}'`)
+      expect(Number(markerRow[0]!.n)).toBe(0)
+    }, 150_000)
+
+    it('a retry after Phase 1 already committed (marker present, membership already gone) skips Phase 1 entirely and completes only Phase 2', async () => {
+      const owner = await createRealUser(anon)
+      createdUserIds.push(owner.id)
+      const householdId = createHousehold(owner.id)
+      seedRepresentativeData(householdId, owner.id)
+
+      // Simulate a real prior request whose Phase 1 committed but which
+      // crashed/failed before ever reaching Phase 2 (deleteAuthUser was
+      // never called) — by calling the exact same RPC the endpoint itself
+      // calls, directly, once, as service_role. A real, legitimate Phase 1.
+      const { error: rpcError } = await admin.rpc('finalize_account_deletion', {
+        p_household_id: householdId,
+        p_user_id: owner.id,
+        p_tombstones: [],
+      })
+      expect(rpcError).toBeNull()
+
+      const householdGone = dbQueryLocal(`select count(*) as n from public.households where id = '${householdId}'`)
+      expect(Number(householdGone[0]!.n)).toBe(0)
+      const markerBefore = dbQueryLocal(`select count(*) as n from public.account_deletion_operations where user_id = '${owner.id}'`)
+      expect(Number(markerBefore[0]!.n)).toBe(1)
+
+      // The Auth user is still fully alive — a genuine retry request, with
+      // its own fresh re-authentication (never reusing signUp's session).
+      const freshToken = await freshReauthToken(anon, owner.email)
+      const res = await callDeleteAccount(cfg.apiUrl, { token: freshToken })
+      expect(res.status, JSON.stringify(res.body)).toBe(200)
+
+      const authUserRow = dbQueryLocal(`select count(*) as n from auth.users where id = '${owner.id}'`)
+      expect(Number(authUserRow[0]!.n)).toBe(0)
+      // The marker is gone too — not by explicit deletion, but automatically
+      // via `user_id references auth.users(id) on delete cascade`.
+      const markerAfter = dbQueryLocal(`select count(*) as n from public.account_deletion_operations where user_id = '${owner.id}'`)
+      expect(Number(markerAfter[0]!.n)).toBe(0)
+    }, 150_000)
+
+    it('two simultaneous retries against the same pre-existing marker converge safely — never a corrupted double-attempt', async () => {
+      const owner = await createRealUser(anon)
+      createdUserIds.push(owner.id)
+      const householdId = createHousehold(owner.id)
+
+      const { error: rpcError } = await admin.rpc('finalize_account_deletion', {
+        p_household_id: householdId,
+        p_user_id: owner.id,
+        p_tombstones: [],
+      })
+      expect(rpcError).toBeNull()
+
+      const freshToken = await freshReauthToken(anon, owner.email)
+      const [res1, res2] = await Promise.all([
+        callDeleteAccount(cfg.apiUrl, { token: freshToken }),
+        callDeleteAccount(cfg.apiUrl, { token: freshToken }),
+      ])
+      // Whichever request's deleteAuthUser() lands first destroys
+      // auth.sessions for the other (CASCADE from auth.users, or the
+      // 404-tolerant idempotent retry) — 200 or a clean 401 reauth
+      // rejection are the only acceptable outcomes, never a 500.
+      const statuses = [res1.status, res2.status].sort()
+      expect(statuses.every((s) => s === 200 || s === 401)).toBe(true)
+      expect(statuses).toContain(200)
+
+      const authUserRow = dbQueryLocal(`select count(*) as n from auth.users where id = '${owner.id}'`)
+      expect(Number(authUserRow[0]!.n)).toBe(0)
+      const markerRow = dbQueryLocal(`select count(*) as n from public.account_deletion_operations where user_id = '${owner.id}'`)
+      expect(Number(markerRow[0]!.n)).toBe(0)
     }, 150_000)
   })
 })
