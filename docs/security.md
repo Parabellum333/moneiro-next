@@ -178,8 +178,18 @@ mechanics.
 
 ## Cloudflare Turnstile CAPTCHA — frontend prepared, NOT yet active (5S.3a)
 
-**Status: frontend-only preparation. CAPTCHA is not enabled on Supabase
-remote. No real site key or secret key is configured anywhere yet.**
+**Status (at the time this entry was written): frontend-only preparation.
+CAPTCHA is not enabled on Supabase remote. No real site key or secret key
+is configured anywhere yet.**
+
+**Correction (Etapa 7C.2d)**: this is no longer accurate for
+`moneiro-dev` — discovered during 7C.2d's real remote QA deletion test
+that `signInWithPassword` genuinely requires a Turnstile token there today
+(a real site key/secret are configured, `.env.local` already had a real
+`VITE_TURNSTILE_SITE_KEY` for it). This entry's own historical narrative
+below is left as originally written (append-only); treat any "not enabled
+on remote" statement in it as describing the state at that earlier point
+in time, not the current one.
 
 - **What exists now**: `src/features/auth/components/TurnstileWidget.tsx`
   (direct Cloudflare script + explicit-render API, no wrapper library) is
@@ -3319,11 +3329,16 @@ to `unauthenticated` regardless.
 `captchaEnabled`/`TurnstileWidget` are reused exactly as `SignInPage.tsx`
 already wires them: when enabled, `reauthenticate()` is not called at all
 until a token is present, and the widget resets after every attempt
-(success or failure) via its existing `reset()` handle. Consistent with
-5S.3a/5S.3b: CAPTCHA is not yet enabled on any remote Supabase project,
-so this dialog's CAPTCHA branch is currently always the disabled path in
-practice, exercised only in tests and the (not yet enabled) local
-Turnstile config.
+(success or failure) via its existing `reset()` handle.
+**Correction (Etapa 7C.2d)**: this entry's own earlier text, and
+5S.3a/5S.3b's, both stated CAPTCHA was "not yet enabled on any remote
+Supabase project" — discovered false during 7C.2d's real remote QA test:
+`signInWithPassword` against `moneiro-dev` genuinely requires a Turnstile
+token today (`captcha protection: request disallowed`). The dialog's
+CAPTCHA branch is therefore the REAL, live path on `moneiro-dev`, not a
+disabled one — proven directly: the repo owner solved a real Turnstile
+challenge in the real `DeleteAccountDialog` UI, and the resulting token
+was consumed automatically by `reauthenticate()`, exactly as designed.
 
 ### Reason-code mapping — no raw backend string ever reaches the UI
 
@@ -3391,3 +3406,124 @@ changed files or this entry. The Playwright suite's own local tombstone
 secret (`account-deletion-e2e-local-tombstone-secret-do-not-reuse`) is a
 clearly-labeled, non-secret, local-only placeholder — same convention
 `security-tests-data/deleteAccountEdgeLocal.test.ts` already uses.
+
+## 5S.11e — Account deletion activated on moneiro-dev, real QA deletion verified — CLOSED, DEV/TEST ONLY
+
+**Status: `account-deletion-status` and `delete-account` are now live on
+`moneiro-dev` (dev/test tier — no production project exists), alongside a
+tombstone-aware redeploy of `lemon-squeezy-webhook`. A real, sacrificial
+QA account was created, correctly deleted through the real UI with a
+real solved Cloudflare Turnstile challenge, and independently verified
+gone at every layer this feature touches.**
+
+### Scope discipline
+
+Exactly two migrations applied (`add_account_deletion_backend`,
+`harden_account_deletion_saga` — the same SQL bodies already reviewed in
+5S.11b/5S.11c, applied via `apply_migration`, timestamped at apply time
+rather than preserving the local files' own timestamps — a known, accepted
+cosmetic divergence never reconciled by editing the local migration
+files). Exactly three functions touched, via `supabase functions deploy`
+— the same tool every prior successful deploy on this project used.
+Before and after, `fx-rates`/`checkout-create`/`portal-link`/
+`export-household` were confirmed to keep an identical content hash AND
+`updated_at` — zero accidental redeploy of anything outside this etapa's
+authorized scope. `get_advisors` (security) showed zero new findings.
+
+### The tombstone secret was generated and set without ever being observed
+
+`MONEIRO_DELETION_TOMBSTONE_SECRET` was confirmed absent (`supabase
+secrets list`), generated as 32 cryptographically random bytes directly
+into a temp `.env` file by a Node one-liner (the value never passed
+through any command argument, any tool output, or this document), set via
+`supabase secrets set --env-file`, confirmed present afterward by name
+only (`supabase secrets list` shows a digest, never the real value), and
+the temp file was deleted immediately after use.
+
+### CAPTCHA: discovered genuinely enabled, never bypassed
+
+The real remote QA test attempt hit a real, previously-undocumented fact:
+`signInWithPassword` against `moneiro-dev` requires a Cloudflare Turnstile
+token (`captcha protection: request disallowed (no captcha_token
+found)`). This corrects 5S.3a's and this file's own earlier "not yet
+enabled on remote" statements — see that entry's own added correction
+note. Consistent with this project's own standing rule (never bypass
+CAPTCHA, never fabricate a token, never disable it without explicit
+human authorization): the orchestrating process stopped immediately at
+this exact point, cleaned up the one QA fixture it had already created
+(never touched past `createUser` — no household/data existed for it), and
+asked the repo owner how to proceed. The repo owner chose to solve the
+real challenge themselves: `npm run dev` was started locally with
+`.env.local`'s own already-configured `VITE_CAPTCHA_ENABLED=true` and
+real `VITE_TURNSTILE_SITE_KEY` (both pre-existing, not added by this
+etapa), pointed at `moneiro-dev`, and the repo owner signed in, opened
+Settings → Delete account, re-entered the password, typed `DELETE`, and
+solved the real Turnstile widget directly inside `DeleteAccountDialog`.
+**This process never observed, logged, requested, or stored the CAPTCHA
+token, the password, or the resulting session JWT at any point** — the
+real `reauthenticate()`/`deleteAccount()` code path consumed the token
+automatically, exactly as it does for any real user; verification was
+done entirely afterward and entirely read-only, via service_role queries
+against the database and edge-function logs.
+
+### Real QA deletion — full verification, read-only, after the fact
+
+A synthetic QA account (`qa-deletion-manual-<timestamp>@moneiro-dev-qa.test`,
+service_role-created, Free plan, single owner household, one fictitious
+cash account — no billing history at all) was, after the repo owner's own
+real submission:
+
+- **Gone**: the household, the profile, the `household_members` row, the
+  one account, the `account_deletion_operations` marker (cascade-deleted
+  automatically on `auth.admin.deleteUser()`, never an explicit cleanup
+  step — proving 5S.11c's own marker-lifecycle design works for real, not
+  just in a local fixture), `auth.users`, and `auth.sessions` for that
+  user — all independently confirmed absent.
+- **Correctly nothing tombstoned**: zero `account_deletion_tombstones`
+  rows exist for this account — correct, since a Free account with no
+  Lemon Squeezy customer/subscription history has nothing to tombstone.
+  The "only a PII-free HMAC may remain" requirement is met by there being
+  nothing to hash in the first place, not by an untested code path.
+- **QA Monthly and QA Annual — the two pre-existing real households this
+  repo owner already uses for billing QA — are byte-identical** to a
+  baseline captured before any migration/deploy/test in this etapa: same
+  ids, same `updated_at`, same member/account counts, same subscription
+  and billing-customer `updated_at`. Checked three times (before the
+  migrations, after the deploys, after the real deletion) — identical
+  every time.
+- **Billing/webhook counts unchanged**: `subscriptions`,
+  `billing_customers`, `billing_checkout_intents` (2 each),
+  `subscription_webhook_events` (16) — identical before and after. Zero
+  webhook resend.
+- **`households`/`auth.users` totals both returned to exactly 2** — the
+  same two pre-existing accounts, nothing more, nothing less.
+- **Edge-function logs contain zero PII**: `get_logs('edge-function')`
+  shows only method/status/URL/execution-time for every call in this
+  etapa's window (`account-deletion-status POST 200`, `delete-account
+  POST 200`, plus this etapa's own earlier unauthenticated probes) —
+  never a raw body, token, or email.
+
+### Cleanup
+
+The local dev server was stopped; every temp file that ever held the
+tombstone secret or a remote API key (anon/service_role, fetched via
+`supabase projects api-keys --reveal` specifically to script the
+service_role-side setup/verification steps, since the account-deletion
+flow itself needs no service_role access from the browser at all) was
+deleted immediately after use — confirmed via `git status` showing
+nothing tracked or untracked beyond the pre-existing `.claude/`.
+
+### Zero remote/deploy beyond this etapa's own authorized scope
+
+No production project exists or was touched (none is linked to this
+repo). No Lemon Squeezy contact. No `db push`/migration beyond the two
+authorized ones. No frontend/DNS deploy. No `git push`.
+
+### Confidentiality
+
+No secret value (tombstone secret, service_role/anon/publishable keys,
+QA password, CAPTCHA token, session JWT) appears anywhere in the changed
+files, command history, or this entry — every one was generated into or
+read from a temp file, used, and deleted, never printed. The QA account's
+email is a clearly-labeled, `.test`-TLD, single-use synthetic fixture
+(deleted by the test itself), never a real address.

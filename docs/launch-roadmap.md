@@ -599,7 +599,7 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Remote/cost gates**: local Supabase only.
 - **Rezultat**: not started.
 
-### Etapa 7C.2b — Backend delete account/household — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+### Etapa 7C.2b — Backend delete account/household — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: the real destructive backend — a new `delete-account` Edge
   Function, an idempotent two-phase deletion saga, the AMR/`session_id`
   re-authentication contract, and a PII-free 90-day HMAC tombstone
@@ -672,7 +672,7 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Rezultat**: one commit, `feat(data): add secure account deletion
   backend`.
 
-### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: fix two safety gaps in 7C.2b's own design before any UI is
   built on top of it. Out of scope, correctly: any UI, anything
   remote/deployed, any Lemon Squeezy call.
@@ -729,7 +729,7 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
 - **Rezultat**: one commit, `fix(data): harden deletion saga and
   tombstone handling`.
 
-### Etapa 7C.2c — Deletion/export UI and E2E — **EXECUTED, LOCAL ONLY, NOT DEPLOYED (Docker-dependent live runs pending)**
+### Etapa 7C.2c — Deletion/export UI and E2E — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: Settings UI for the real destructive confirmation dialog
   (re-auth + case-sensitive `DELETE` confirmation-phrase pattern), plus
   unit/component coverage and a local-only Playwright E2E suite.
@@ -738,27 +738,72 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
   but, as already noted in 7C.2b's own entry, do not block this etapa
   (`multiple_members` is a real, re-checked-at-deletion-time backend
   precondition, not a UI-level assumption).
-- **Criterii de acceptare**: a real user, in a real browser, completes
-  both flows end-to-end locally, *once Docker is available to run the new
-  suite* — the UI, its unit/component tests, lint, typecheck, and the
-  production build are all complete and green. **Not yet independently
-  proven**: the new Playwright suite's own live run and the pre-existing
-  Docker-dependent suites (pgTAP, Edge-HTTP, webhook regression, DB
-  advisors) — this authoring environment's Docker daemon would not start,
-  so `npm run test:e2e:account-deletion-local` was authored and
-  statically verified (parses, lists all 10 tests, lint-clean) but not
-  executed live.
-- **Teste obligatorii**: `deleteAccountService.test.ts` (21), 
+- **Criterii de acceptare**: met, fully. A real user, in a real browser,
+  completes both flows end-to-end — proven locally (9/9 Playwright
+  scenarios, `not_owner` excluded as structurally unreachable via the
+  UI — see below) and, as of Etapa 7C.2d, for real on `moneiro-dev`.
+- **Teste obligatorii**: `deleteAccountService.test.ts` (21),
   `DeleteAccountDialog.test.tsx` (32), `DeleteAccountSection.test.tsx`
   (21, rewritten) — all green. Playwright E2E
   (`e2e-account-deletion-local/`, `npm run
-  test:e2e:account-deletion-local`) covering export, the eligible happy
-  path, all four reachable blocking states, cross-household isolation,
-  and a real UI-driven Phase-2-only retry — authored, not yet run live.
-- **Remote/cost gates**: local Supabase only.
-- **Rezultat**: one commit, `feat(data): add account deletion
-  confirmation flow`, local only. Full detail:
-  `docs/data-lifecycle.md` § 7's Etapa 7C.2c entry.
+  test:e2e:account-deletion-local`) — 9/9 real scenarios against the real
+  local Supabase stack (export, the eligible happy path, three of four
+  blocking states reachable via the UI, cross-household isolation, a real
+  UI-driven Phase-2-only retry), ~2m52s, zero leftover processes/
+  containers/users afterward. `not_owner` is deliberately not exercised
+  through the browser — every component using `useHousehold()` triggers
+  `ensure_personal_setup()`, which gives any user without their own
+  household one the instant Settings loads, so a "member with no
+  household of their own" fixture cannot survive a real page visit; it
+  remains covered by `deletionEligibilityHandler.test.ts`/
+  `deleteAccountHandler.test.ts` (unit) and
+  `security-tests-data/deleteAccountEdgeLocal.test.ts` (real local HTTP,
+  403, household untouched). Local regressions re-confirmed clean:
+  delete-account Edge HTTP 13/13, webhook Edge HTTP 13/13, pgTAP 468/468.
+- **Remote/cost gates**: local Supabase for the suite above; real
+  `moneiro-dev` activation is Etapa 7C.2d.
+- **Rezultat**: two commits (`feat(data): add account deletion
+  confirmation flow`, `fix(test): make local deletion e2e deterministic`),
+  local only. Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.2c
+  entry.
+
+### Etapa 7C.2d — Remote activation on moneiro-dev, real QA deletion verified — **EXECUTED, REMOTE VERIFIED**
+- **Scop**: activate 7C.2b/7C.2b.1/7C.2c on `moneiro-dev` and obtain the
+  one proof no local test can produce — a real user, real password, real
+  Turnstile challenge, real household destroyed over real HTTP.
+- **Rezultat real**: two migrations applied (additive only, zero new
+  advisories, zero mutation to the two pre-existing households);
+  `MONEIRO_DELETION_TOMBSTONE_SECRET` configured (never printed);
+  `account-deletion-status`/`delete-account` deployed new,
+  `lemon-squeezy-webhook` redeployed tombstone-aware; `fx-rates`/
+  `checkout-create`/`portal-link`/`export-household` confirmed
+  byte-identical (hash + `updated_at`) before and after; OPTIONS→204, no
+  auth→401, bad JWT→401, zero 5xx, zero mutation. CAPTCHA turned out
+  genuinely enabled on `signInWithPassword` remotely (correcting this
+  doc's and `docs/security.md`'s prior "not yet enabled" note) — honored
+  exactly, never bypassed: the repo owner solved the real Turnstile
+  challenge themselves, in the real UI, against a local dev server
+  pointed at `moneiro-dev`. A real, sacrificial QA account (Free,
+  single household, one fictitious account) was fully and correctly
+  deleted — household/profile/membership/account/marker/`auth.users`/
+  `auth.sessions` all gone, zero tombstone created (nothing to tombstone
+  for a Free account), the two pre-existing QA households byte-identical
+  to their pre-etapa baseline, billing/webhook counts unchanged, edge
+  logs clean of PII, zero webhook resend.
+- **Criterii de acceptare**: met — both new functions live and verified;
+  a real deletion completed correctly end-to-end on `moneiro-dev`; zero
+  other function, migration, or pre-existing row touched.
+- **Riscuri**: scoped to `moneiro-dev` only — no production project
+  exists, and nothing here authorizes one.
+- **Remote/cost gates**: this etapa's entire scope IS the remote/cost
+  gate — done, under the explicit authorization that triggered it.
+- **Rezultat**: one commit, `docs(data): close stage 7 remote deletion
+  validation`. Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.2d
+  entry.
+
+**Etapa 7 is now complete**: export (7C.1c) and account deletion (7C.2d)
+are both real, deployed, and remote-verified on `moneiro-dev`. No
+production project exists or has been touched.
 
 (Email-change, tracked separately as P2 in § 5, is not part of this
 sequence — it has no dependency on export/deletion architecture.)
@@ -862,20 +907,20 @@ project is linked to this repo). **Etapa 7C.2a (eligibility gate), Etapa
 7C.2b (the real destructive backend), and Etapa 7C.2b.1 (a hardening pass
 fixing the tombstone-before-ledger ordering and replacing the
 membership-absence retry signal with a durable marker) are all now
-complete, local only, not deployed.** Real deletion is no longer purely
-architecture — it is real, working, and real-local-HTTP-tested. **Etapa
-7C.2c (the delete-confirmation UI) is now also executed, local only, not
-deployed**: `DeleteAccountSection.tsx`'s "eligible" button opens a real
-`DeleteAccountDialog`, backed by real re-authentication and a real call to
-`delete-account`. Its own unit/component tests, lint, typecheck, and build
-are all green; its new local-only Playwright suite
-(`npm run test:e2e:account-deletion-local`) was authored and statically
-verified but **could not be run live in the authoring environment** (no
-working Docker there) — it must be run on a machine with Docker before
-this etapa's local coverage is considered independently proven. **7C as a
-whole is still not complete**: nothing in 7C.2b/7C.2b.1/7C.2c has been
-deployed to any remote project, and the leave-household/ownership-transfer
-primitives remain not started.
+complete.** Real deletion is no longer purely architecture — it is real,
+working, real-local-HTTP-tested, AND real-remote-verified. **Etapa 7C.2c
+(the delete-confirmation UI) is executed**: `DeleteAccountSection.tsx`'s
+"eligible" button opens a real `DeleteAccountDialog`, backed by real
+re-authentication and a real call to `delete-account`. Its unit/component
+tests, lint, typecheck, and build are all green; its local-only Playwright
+suite ran for real (9/9, ~2m52s). **Etapa 7C.2d (remote activation) is
+executed**: both new Edge Functions, plus the tombstone-aware
+`lemon-squeezy-webhook` redeploy, are live on `moneiro-dev`, and a real
+QA account was created, deleted, and fully verified gone through the real
+UI with a real solved CAPTCHA. **7C as a whole is now complete on
+`moneiro-dev`** — the leave-household/ownership-transfer primitives remain
+not started, but (as already established below) do not block anything 7C
+actually needed.
 
 **Leave household & ownership-transfer primitives** (the original 7C.2a
 scope this doc first sketched) remain **not started** — per
@@ -888,16 +933,13 @@ exactly one member structurally today, so this precondition is currently
 always satisfied, and the primitives remain purely future work for
 whenever a real invite/multi-member flow ships.
 
-**Etapa 7C.2c is executed**: `delete-account` is real, callable, and now
-reachable — `DeleteAccountSection.tsx`'s "eligible" state opens a real
-confirmation dialog rather than a disabled, handler-less button.
-**Remaining before remote activation**: run
-`npm run test:e2e:account-deletion-local` (and the pre-existing
-Docker-dependent suites) on a machine with a working Docker install — the
-authoring environment's Docker daemon would not start, so this etapa's
-new local Playwright suite has not yet been executed live, only authored
-and statically verified. The still-open billing-retention-duration
-decision (`docs/data-lifecycle.md` § 8 item 3 — distinct from 7C.2b's own
-90-day PII-free tombstone) remains open and unaffected by this etapa; the
-confirmation-phrase-UX decision (§ 8 item 6) is now resolved by
-implementation (the literal, case-sensitive phrase `DELETE`).
+**Etapa 7C.2c and 7C.2d are both executed**: `delete-account` is real,
+callable, reachable, deployed, and remote-verified —
+`DeleteAccountSection.tsx`'s "eligible" state opens a real confirmation
+dialog rather than a disabled, handler-less button, and a real QA account
+has actually been deleted through it on `moneiro-dev`. The still-open
+billing-retention-duration decision (`docs/data-lifecycle.md` § 8 item 3
+— distinct from 7C.2b's own 90-day PII-free tombstone) remains open and
+unaffected by this etapa; the confirmation-phrase-UX decision (§ 8 item 6)
+is resolved by implementation (the literal, case-sensitive phrase
+`DELETE`).

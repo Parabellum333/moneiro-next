@@ -6,10 +6,12 @@ hardening), Etapa 7C.1b (hosted-runtime pagination and budget
 re-sizing), and Etapa 7C.1c (remote activation on `moneiro-dev`,
 dev/test only, real owner call verified) — see § 7 for each. **Deletion
 (contracts A/B/C, § 4)**: the eligibility gate (Etapa 7C.2a), the real
-destructive backend (Etapa 7C.2b), and a hardening pass on that backend's
-own saga/tombstone ordering (Etapa 7C.2b.1) are all now built and
-real-local-HTTP-tested — but **exist only locally, are not deployed
-anywhere, and have no UI a real user can reach yet** (7C.2c, not started). Produced by a
+destructive backend (Etapa 7C.2b), a hardening pass on that backend's own
+saga/tombstone ordering (Etapa 7C.2b.1), the real confirmation UI/E2E
+(Etapa 7C.2c), and remote activation with a real verified deletion
+(Etapa 7C.2d) are now all built, tested (local and, for 7C.2d, real
+`moneiro-dev` HTTP), and **live on `moneiro-dev`** — dev/test only, no
+production project exists. Produced by a
 strictly read-only inventory of the current schema (all 36
 `supabase/migrations/*.sql` files as of this audit), RLS policies, Edge
 Functions, and existing test patterns. Every claim is backed by a
@@ -974,7 +976,7 @@ executed etapa above until a human explicitly sequences it):
 - **Rezultat**: not started.
 - **Dependențe externe**: none.
 
-### Etapa 7C.2b — Backend delete account/household — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+### Etapa 7C.2b — Backend delete account/household — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: the real, destructive account-deletion backend — `delete-account`
   (Edge Function), the two-phase deletion saga, the AMR/`session_id`
   re-authentication contract 7C.2a documented but did not build, and the
@@ -1222,7 +1224,7 @@ applied yet."
   test run.
 - **Dependențe externe**: none.
 
-### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, LOCAL ONLY, NOT DEPLOYED**
+### Etapa 7C.2b.1 — Hardening: tombstone-before-ledger, durable retry marker — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: fix two safety gaps identified in 7C.2b's own design, before
   any UI is built on top of it. Explicitly not in scope: any UI, any
   remote/deploy activity, any Lemon Squeezy API call.
@@ -1359,7 +1361,7 @@ either `200` or a clean `401` — never a `500` or a duplicated attempt.
   Lemon Squeezy contact, zero real user/data deleted.
 - **Dependențe externe**: none.
 
-### Etapa 7C.2c — UI and E2E — **EXECUTED, LOCAL ONLY, NOT DEPLOYED (Docker-dependent live runs pending)**
+### Etapa 7C.2c — UI and E2E — **EXECUTED, DEPLOYED TO MONEIRO-DEV (7C.2d)**
 - **Scop**: Settings UI for the real, destructive confirmation dialog on
   top of 7C.2a's eligibility gate and 7C.2b/7C.2b.1's real backend, plus
   unit/component coverage and a local-only Playwright E2E suite.
@@ -1494,6 +1496,145 @@ actual eligibility).
 - **Dependențe externe**: a working local Docker install, to actually
   execute the Playwright suite and the pre-existing pgTAP/Edge-HTTP/
   webhook suites this etapa did not modify.
+
+### Etapa 7C.2d — Remote activation on moneiro-dev, real QA deletion verified — **EXECUTED, REMOTE VERIFIED**
+- **Scop**: activate the account-deletion backend (7C.2b/7C.2b.1, local
+  only until now) and confirmation UI (7C.2c) on the linked Supabase
+  project (`moneiro-dev`, dev/test tier — **not** production), and obtain
+  the one piece of evidence no local test can produce: a real user, a
+  real password, a real Cloudflare Turnstile challenge, and a real
+  household genuinely destroyed over real HTTP against the real hosted
+  runtime.
+- **Preflight**: confirmed the linked project is exclusively
+  `ulfiviabgadeeusmyovx`/`moneiro-dev` (no other project linked; no
+  production project exists in this org at all); exactly two pending
+  migrations, both belonging exclusively to 7C.2b/7C.2b.1 (no drift);
+  `account_deletion_tombstones`/`account_deletion_operations` confirmed
+  absent remotely before applying; a full read-only baseline captured
+  first (2 households — the pre-existing QA Monthly/QA Annual, their
+  exact ids/timestamps/member/account counts — 2 `auth.users`, 1 active
+  session, 2 `subscriptions`, 2 `billing_customers`, 2
+  `billing_checkout_intents`, 16 `subscription_webhook_events`, and the
+  content hash/`updated_at` of all 5 already-deployed Edge Functions).
+- **Migrations applied**: exactly the two authorized ones
+  (`add_account_deletion_backend`, `harden_account_deletion_saga`), both
+  purely additive (two new RLS-locked, service_role-only tables, three
+  new `SECURITY DEFINER`/`SECURITY INVOKER` functions, two
+  `CREATE OR REPLACE`s of already-existing functions that only add new
+  branches, never remove or narrow existing behavior). Verified
+  immediately after: households count unchanged (2), `get_advisors`
+  security scan shows zero new findings (the two pre-existing WARNs —
+  `get_household_entitlements`'s own `SECURITY DEFINER` exposure and
+  leaked-password-protection — predate this etapa and are unrelated).
+  **Known, accepted cosmetic divergence**: applied via the MCP
+  `apply_migration` tool, which timestamps migrations at apply time
+  (`20260803202605`/`20260803202747`) rather than preserving the local
+  files' own timestamps (`20260802093606`/`20260803114552`) — the SQL
+  body is byte-identical; a future `supabase db pull` will show this
+  version-number mismatch for otherwise-identical content, which is
+  expected and does not need reconciling by editing the local migration
+  files (never done — see this project's own "don't modify migrations to
+  make deploys convenient" rule).
+- **Secret configured**: `MONEIRO_DELETION_TOMBSTONE_SECRET` — confirmed
+  absent beforehand (`supabase secrets list`), generated as 32 random
+  bytes directly into a temp env file (never printed to any output,
+  command history, or this document), set via
+  `supabase secrets set --env-file`, confirmed present by name afterward
+  (never by value), temp file deleted immediately.
+- **Deploys**: exactly three functions, via `supabase functions deploy`
+  (the same tool every prior successful deploy on this project used —
+  chosen over hand-assembling the MCP `deploy_edge_function` tool's
+  `files` array, which would have required manually replicating the
+  relative-import bundling these functions' own "pure handler in `src/`"
+  architecture depends on):
+  - `account-deletion-status` — new, `ACTIVE`, `verify_jwt: true`.
+  - `delete-account` — new, `ACTIVE`, `verify_jwt: true`.
+  - `lemon-squeezy-webhook` — redeployed with the tombstone-aware
+    version (the one already live only had the pre-7C.2b behavior),
+    `ACTIVE`, `verify_jwt: false` (unchanged, matches
+    `config.toml`'s own explicit override).
+  Verified immediately after and again at the very end: `fx-rates`,
+  `checkout-create`, `portal-link`, `export-household` all kept an
+  identical content hash AND `updated_at` — zero accidental redeploy of
+  any function outside this etapa's exact authorized scope.
+- **Unauthenticated probes** (`account-deletion-status`, `delete-account`,
+  before any real credential touched either): `OPTIONS` → `204`; `POST`
+  with no `Authorization` → `401 UNAUTHORIZED_NO_AUTH_HEADER`; `POST`
+  with a garbage JWT → `401 UNAUTHORIZED_INVALID_JWT_FORMAT`. Zero 5xx.
+  Household count re-checked afterward: still 2 — zero mutation from any
+  probe.
+- **Real QA deletion test — the actual point of this etapa**: a
+  brand-new, sacrificial QA account was created on `moneiro-dev`
+  (`admin.auth.admin.createUser`, service_role — no CAPTCHA involved,
+  matching how `signUp` itself works), seeded with a Free-plan single
+  household it owns and one fictitious cash account. CAPTCHA on this
+  project turned out to be **genuinely enabled** for `signInWithPassword`
+  (contradicting this document's own and `docs/security.md`'s prior
+  "not yet enabled on remote" note — corrected here) — a real,
+  non-negotiable stop this etapa honored exactly as instructed: it did
+  **not** attempt to bypass, disable, or route around Turnstile. Instead:
+  the real Vite dev server (`npm run dev`, `.env.local` — already
+  pre-configured for `moneiro-dev` with `VITE_CAPTCHA_ENABLED=true` and a
+  real Turnstile site key) was started locally, and the repo owner
+  manually signed in, opened Settings → Delete account, entered the
+  password again, typed `DELETE`, and solved the real Turnstile challenge
+  themselves, directly in the real `DeleteAccountDialog` UI. This process
+  never observed, logged, or handled the CAPTCHA token, the password, or
+  the session JWT at any point — verification was done entirely
+  afterward, read-only, via service_role queries:
+  - the QA household, profile, membership, and its one account are all
+    gone;
+  - `auth.users`/`auth.sessions` for that user are both gone;
+  - the `account_deletion_operations` marker is gone (cascade-deleted
+    automatically on the real `auth.admin.deleteUser()` call, exactly as
+    7C.2b.1 designed — never an explicit cleanup step);
+  - zero `account_deletion_tombstones` rows exist (correct: this QA
+    account had no Lemon Squeezy customer/subscription history at all —
+    nothing to tombstone; the "PII-free HMAC only" guarantee is trivially
+    met by there being nothing to hash);
+  - `households`/`auth.users` totals both back to exactly 2 — proving no
+    other row anywhere was affected;
+  - the pre-existing QA Monthly/QA Annual households are **byte-identical**
+    to the pre-etapa baseline (same ids, same `updated_at`, same
+    member/account counts, same subscription/billing_customer
+    `updated_at`) — confirmed both immediately after the migrations/
+    deploys and again after the real deletion;
+  - `subscription_webhook_events`/`billing_checkout_intents` totals
+    unchanged (16/2) — zero webhook resend, zero checkout-intent side
+    effect;
+  - `get_logs('edge-function')` shows exactly the expected real calls
+    (`account-deletion-status` `POST 200`, `delete-account` `POST 200`,
+    plus this etapa's own earlier probes) — method/status/URL/execution-
+    time only, zero PII, zero raw body, zero token in any log line.
+- **Cleanup**: the dev server was stopped; every temp file that ever held
+  the tombstone secret or the remote service_role/API keys was deleted
+  immediately after use (never committed, confirmed via `git status`
+  showing nothing but the pre-existing untracked `.claude/`).
+- **Teste**: none new (activation/verification only — no code, SQL, or
+  test file changed). The full local validation suite (lint/typecheck/
+  `npm test`/build/`git diff --check`) was re-run clean as part of this
+  etapa's own gate.
+- **Criterii de acceptare**: met — both new functions are live, JWT-
+  protected, CORS-scoped, and a real user, through the real UI, with a
+  real password and a real solved CAPTCHA, genuinely and completely
+  deleted their account on `moneiro-dev`; zero other function, migration,
+  or pre-existing household/row was touched in the process.
+- **Riscuri**: this activation is scoped to `moneiro-dev` only; nothing
+  here authorizes or implies a production deploy, which would need its
+  own separate, explicit authorization. The billing-retention-duration
+  decision (§ 8 item 3) remains open and unaffected by this etapa.
+- **Rezultat**: one commit, `docs(data): close stage 7 remote deletion
+  validation` (documentation only — no code/SQL/test file changed); two
+  migrations applied, three functions deployed/redeployed (exactly as
+  authorized), one secret configured, one real QA account created and
+  fully deleted; zero Lemon Squeezy contact; zero `db push` beyond the
+  two authorized migrations; zero frontend/DNS deploy; zero Git push.
+- **Dependențe externe**: none.
+
+**Etapa 7 as a whole is now complete on `moneiro-dev`**: export (7C.1c)
+and account deletion (7C.2d, this entry) are both real, deployed, and
+remote-verified. Nothing in 7C has been deployed to any production
+project — none exists yet.
 
 No further subdivision is proposed — four stages already separate
 low-risk/additive work (7C.1, the eligibility-gate half of 7C.2a) from the
