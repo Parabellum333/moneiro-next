@@ -1050,12 +1050,14 @@ whenever a real invite/multi-member flow ships.
 callable, reachable, deployed, and remote-verified —
 `DeleteAccountSection.tsx`'s "eligible" state opens a real confirmation
 dialog rather than a disabled, handler-less button, and a real QA account
-has actually been deleted through it on `moneiro-dev`. The still-open
+has actually been deleted through it on `moneiro-dev`. The
 billing-retention-duration decision (`docs/data-lifecycle.md` § 8 item 3
-— distinct from 7C.2b's own 90-day PII-free tombstone) remains open and
-unaffected by this etapa; the confirmation-phrase-UX decision (§ 8 item 6)
-is resolved by implementation (the literal, case-sensitive phrase
-`DELETE`).
+— distinct from 7C.2b's own 90-day PII-free tombstone) was open at the
+time this etapa ran and is now **resolved (Etapa 8C.1)**: no
+pseudonymized billing retention — billing rows hard-delete with the rest
+of the household, same as every other financial table; the
+confirmation-phrase-UX decision (§ 8 item 6) is resolved by
+implementation (the literal, case-sensitive phrase `DELETE`).
 
 **Etapa 7 (7C.1–7C.2e) is fully complete and remote-verified on
 `moneiro-dev`, with a genuinely aligned migration history** — no
@@ -1092,3 +1094,16 @@ behind Etapa 12 regardless — legal review, the still-open postal-address
 decision, the real effective date, and reconfirming Pro's prices against
 Lemon Squeezy's actual configuration are all Etapa 12 gates, not
 additional Etapa 8 work (§ 9.5).
+
+**Etapa 8C.1 (retention-policy reconciliation) is executed** —
+`docs/public-site-and-legal.md` § 6 item 15's original 8C pass had left
+"billing-retention duration" marked open while `/privacy` had already
+described the real (0-day) policy accurately; this etapa resolved the
+inconsistency by recording the actual approved decision explicitly: no
+pseudonymized billing retention, `billing_customers`/`subscriptions`/
+`billing_checkout_intents` hard-delete with the household (confirmed
+directly against their FKs), distinct from the separate, already-real
+90-day PII-free deletion tombstone. `docs/data-lifecycle.md` § 5's
+original pseudonymize-and-retain recommendation is marked superseded,
+not deleted. Zero backend/runtime change — documentation-only
+reconciliation.

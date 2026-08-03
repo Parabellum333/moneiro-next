@@ -387,7 +387,15 @@ document sets.
 
 ## 5. Retention & pseudonymization
 
-**Recommendation, not a decision**: billing/subscription history
+> **Superseded by Etapa 8C.1 — the pseudonymized-billing-retention
+> recommendation below was never implemented, and the approved human
+> decision is that it never will be.** This section is kept verbatim,
+> struck through, as the historical reasoning that was actually
+> considered and explicitly rejected — not deleted, so the "why" behind
+> the final policy stays legible. See the box below the strikethrough for
+> the real, current, approved policy.
+
+~~**Recommendation, not a decision**: billing/subscription history
 (`billing_customers`, `subscriptions`, `billing_checkout_intents`) should
 **not** be blindly hard-deleted by the existing `ON DELETE CASCADE` the
 moment a household is deleted. The reasoning is entirely evidenced by
@@ -399,7 +407,49 @@ charged after the household is gone. This document recommends retaining a
 value, no financial-account data attached, just enough to reconcile a
 stray Lemon Squeezy webhook against) for a period a human must set — this
 document does not propose a specific duration, since that's a genuine
-legal/business retention-policy decision, not an engineering one.
+legal/business retention-policy decision, not an engineering one.~~
+
+> **RESOLVED (Etapa 8C.1) — the approved policy is the opposite of the
+> recommendation above.** Billing rows are NOT pseudonymized or retained
+> separately: `billing_customers`, `subscriptions`, and
+> `billing_checkout_intents` are hard-deleted by the exact same
+> `households` cascade as every other household-scoped table — confirmed
+> directly against their own FKs (`household_id uuid ... references
+> public.households (id) on delete cascade`, all three,
+> `20260730082335_billing_entitlements_foundation.sql`/
+> `20260730140000_billing_checkout_intents.sql`) and against
+> `finalize_account_deletion()`'s own comment ("cascades through every
+> household-scoped table (all 27 financial tables + the 3
+> household-linked billing tables ... all ON DELETE CASCADE toward
+> households, confirmed directly against every migration)",
+> `20260802093606_add_account_deletion_backend.sql`). **Retention for
+> personal billing rows is 0 days.**
+>
+> The concern this section originally raised — losing the ability to
+> safely handle a stray Lemon Squeezy webhook that arrives after a
+> household is gone — is real, but it is solved a different way: the
+> **account-deletion tombstone** (`account_deletion_tombstones`, built in
+> the SAME etapa, 7C.2b), a separate, deliberately minimal, PII-free
+> record — an HMAC-SHA256 of the provider's own resource id only, no
+> household id, no financial data, no billing history — kept for at most
+> 90 days (`CHECK (expires_at <= created_at + interval '90 days')`,
+> purged daily by `pg_cron`). It makes a late webhook a safe no-op
+> (`ignored_deleted_subject`), which is all the original concern actually
+> needed; it was never meant to, and does not, give Moneiro a
+> support-reconciliation trail of a deleted household's billing history.
+> Accepting that tradeoff — no local billing-history trail after
+> deletion, in exchange for zero retained personal/financial data beyond
+> a pseudonymous 90-day technical marker — is the approved decision, not
+> an oversight. Lemon Squeezy separately retains its own transaction and
+> invoicing records under its own, independent retention policy, as
+> merchant of record — Moneiro's own choice not to retain a local copy
+> does not affect that.
+>
+> **Never conflate the tombstone with billing-row retention** — they are
+> two different tables with two different lifecycles: the tombstone
+> exists specifically so nothing about a deleted subject needs to be
+> retained elsewhere; it is not a pseudonymized copy of the billing rows
+> that were deleted.
 
 Everything else (accounts, transactions, receipts, reconciliation, etc.)
 is recommended for **hard delete** via the existing CASCADE once a user has
@@ -416,9 +466,10 @@ downstream retention concern identified in this audit.
 **This document makes no claim about GDPR/CCPA sufficiency.** "Hard
 delete" and "a defined retention period" here are engineering
 recommendations grounded in the schema evidence above, not a legal
-conclusion — a human with the relevant legal context must set the actual
-retention duration and confirm the overall approach meets whatever
-obligations actually apply (§ 8).
+conclusion — a human with the relevant legal context must confirm the
+overall approach meets whatever obligations actually apply (§ 8); the
+retention *duration itself* is no longer an open engineering question as
+of Etapa 8C.1 above.
 
 ## 6. Threat model & required tests
 
@@ -1722,13 +1773,17 @@ surface (7C.2c), which is the right granularity given the evidence above.
    `cancelled` still inside its grace period, all block deletion outright;
    only `free`-resolving plans (including `cancelled` past grace,
    `expired`, `unpaid`, or no subscription at all) are eligible.
-3. **Billing retention duration** (§ 5): how long to retain a
+3. ~~**Billing retention duration** (§ 5): how long to retain a
    pseudonymized billing record after a household/account deletion, and
    who (support? a scheduled job?) is responsible for eventually purging
-   it? **Still open** — 7C.2a's approved policy fixed the SEPARATE
-   PII-free technical tombstone at 90 days (§ 7's Etapa 7C.2a entry), but
-   that is not the same thing as this pseudonymized-billing-record
-   retention question, which remains undecided.
+   it?~~ **RESOLVED (Etapa 8C.1)**: no pseudonymized billing record is
+   retained at all — billing rows (`billing_customers`/`subscriptions`/
+   `billing_checkout_intents`) hard-delete with the rest of the household
+   (0-day retention), same as every other financial table. The SEPARATE
+   PII-free technical tombstone (90 days, § 5) is what actually protects
+   against a late Lemon Squeezy webhook — see § 5's own updated entry for
+   why that already solves the concern this item was raised for, without
+   needing a pseudonymized billing copy.
 4. ~~**7C.2a sequencing**: build the leave-household/ownership-transfer
    primitives now, or defer them until a real invite flow is scoped?~~
    **Still open** — unaffected by Etapa 7C.2a's actual (different) scope;

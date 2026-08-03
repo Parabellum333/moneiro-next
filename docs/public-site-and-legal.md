@@ -346,8 +346,8 @@ app against.
   from § 1.3's table — this document's own inventory is the accurate
   source, not a re-guess); why (purpose per category); who else touches
   it (§ 1.4's processor table, plus Lemon Squeezy as MoR for payment
-  data specifically); retention (blocked on the open billing-retention
-  decision, `docs/data-lifecycle.md` § 8 item 3); your rights (export —
+  data specifically); retention (resolved in Etapa 8C.1 — see § 6 item 15
+  and § 9 — no longer blocked); your rights (export —
   link to the real, shipped Settings → Export feature; deletion — link
   to the real, shipped Settings → Delete account feature; both already
   live on `moneiro-dev`); international transfers if applicable (depends
@@ -465,14 +465,26 @@ data that already exists in code without waiting on these. Etapa 8C
 (content finalization) cannot finish `/privacy`, `/terms`, `/refund`, or
 parts of `/contact`/`/security` until they're answered.
 
-**Etapa 8C status**: items 1–9, 11 (partially), 12, and 14 are now
-**RESOLVED** — the approved decision is recorded inline below and applied
-in `src/features/public/legalConfig.ts` (single source, never re-typed
-per page). Items 10 and 13 remain resolved-by-policy but not yet
-resolved-by-value (see their own notes). Item 15 (billing retention) is
-unaffected by this etapa and stays open. Nothing below was reopened or
-changed from what was approved — this etapa recorded and applied the
-decisions exactly as given, it did not make them.
+**Status, precisely — two different kinds of "open" must not be
+conflated**:
+
+- **Product/legal policy decisions, approved and applied**: items 1–9,
+  10, 12, 14, and 15 (item 15 resolved in Etapa 8C.1, not the original
+  8C pass — see its own note below). Each is recorded inline below and
+  applied in `src/features/public/legalConfig.ts` (single source, never
+  re-typed per page).
+- **Resolved-by-policy, not yet resolved-by-value**: item 13 (the
+  effective date) — the POLICY is decided ("use the real Etapa 12 launch
+  date, never an invented one"), but the actual date does not exist yet.
+- **Publication gates genuinely still pending, not decided by anyone
+  yet**: item 11 (hosting/DNS provider — domain is decided, provider is
+  not) and item 16 (postal address).
+
+Nothing below was reopened or changed from what was approved — this
+etapa recorded and applied the decisions exactly as given, it did not
+make them. **This document does not claim "all decisions are resolved"**
+— items 11, 13, and 16 are real, outstanding launch gates, tracked
+precisely as such in § 9.5.
 
 1. **Legal entity/operator name** — who is "Moneiro" as a legal party
    (a registered company, a sole proprietorship, an individual)?
@@ -569,23 +581,29 @@ decisions exactly as given, it did not make them.
     **RESOLVED (Etapa 8C)**: English is authoritative; Romanian is an
     informative translation. Mandatory local-language rights a user may
     have are explicitly stated as unaffected (`terms.sectionLanguageBody`).
-15. *(Carried forward, not new)* **Billing retention duration**
+15. ~~*(Carried forward, not new)* **Billing retention duration**
     (`docs/data-lifecycle.md` § 8 item 3) — still open, and now also
-    directly blocks `/privacy`'s retention-period disclosure.
-    **STILL OPEN, UNCHANGED BY ETAPA 8C.** Not the same thing as the
-    account-deletion tombstone (which IS resolved and implemented — a
-    real, PII-free, max-90-day technical marker, `docs/data-lifecycle.md`
-    § "The tombstone"). This item is specifically about whether Lemon
-    Squeezy-derived billing rows (`billing_customers`/`subscriptions`/
-    `billing_checkout_intents`) should be pseudonymized-and-retained
-    instead of hard-cascade-deleted with the rest of a deleted
-    household's data — as of this etapa's own runtime audit, the actual
-    backend still hard-cascade-deletes them (the retention
-    recommendation in `docs/data-lifecycle.md` § 5 was never
-    implemented). Etapa 8C's Privacy Policy describes this accurately:
-    it never claims Moneiro's own database retains billing/invoice
-    records after deletion, only that Lemon Squeezy independently
-    retains its own transaction records under its own rules.
+    directly blocks `/privacy`'s retention-period disclosure.~~
+    **RESOLVED (Etapa 8C.1)**: no pseudonymized billing retention —
+    `billing_customers`/`subscriptions`/`billing_checkout_intents`
+    hard-delete with the rest of the household (0-day retention),
+    confirmed directly against their own FKs and against
+    `finalize_account_deletion()`'s own comment
+    (`supabase/migrations/20260802093606_add_account_deletion_backend.sql`).
+    This is a real, approved product decision, not an unresolved gap: the
+    original `docs/data-lifecycle.md` § 5 recommendation to retain a
+    pseudonymized billing record was considered and explicitly rejected
+    — see that section's own updated entry for the reasoning. It is a
+    **different** thing from the account-deletion tombstone (which IS
+    separately implemented — a real, PII-free, max-90-day technical
+    marker, `docs/data-lifecycle.md` § "The tombstone" — and exists
+    specifically so a late Lemon Squeezy webhook for a deleted subject is
+    a safe no-op, not to give Moneiro a local billing-history trail).
+    `/privacy`'s retention section already described this accurately
+    before this reconciliation (it never claimed Moneiro's own database
+    retains billing/invoice records after deletion) — this item's status
+    was the one thing out of sync with the content, not the content
+    itself.
 16. **Postal/registered mailing address** — deliberately renumbered here
     (this etapa's own instruction called it item 14 in isolation; it is
     tracked as its own line so it is never conflated with item 2's
@@ -848,22 +866,24 @@ pre-launch banner text is present in the built `public` chunk.
 
 1. **Professional legal review** of the final Privacy/Terms/Refund text
    — this etapa produced complete, factually-grounded drafts, not a
-   substitute for that review (§ 6 item 15 context, and every page's own
-   banner says so).
+   substitute for that review; every page's own banner says so.
 2. **Postal/registered mailing address** decision (§ 6 item 16) — still
    open; whether one is legally required for Moneiro's specific
    operating form is part of the legal review above.
 3. **Real effective date** — set only at the actual Etapa 12 public
    launch, in `legalConfig.ts`, alongside flipping `docStatus` to
-   `'final'`.
+   `'final'` (§ 6 item 13 — the policy is decided, the value isn't yet).
 4. **Price reconfirmation with Lemon Squeezy** — `PRO_PRICE_USD` must be
    checked against Lemon Squeezy's actually-configured Monthly/Annual
    variant prices before Live Mode; this etapa did not contact Lemon
    Squeezy (explicitly forbidden by this etapa's own instructions).
-5. **Billing-retention duration** (§ 6 item 15/`docs/data-lifecycle.md`
-   § 8 item 3) — still open, unrelated to this etapa's own scope.
-6. **Hosting/DNS provider and SPA-fallback rule** (§ 6 item 11) — still
-   open.
+5. **Hosting/DNS provider and SPA-fallback rule** (§ 6 item 11) — still
+   open; the domain itself (`moneiro.app`) is decided.
+
+**Not a gate**: billing-retention duration (§ 6 item 15) — resolved in
+Etapa 8C.1 (0-day retention for personal billing rows, ≤90-day PII-free
+tombstone). Listed here only so a future reader doesn't wonder why it's
+absent from this list.
 
 ## 10. Acceptance criteria for Etapa 8A (this etapa)
 
