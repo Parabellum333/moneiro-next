@@ -1526,15 +1526,24 @@ actual eligibility).
   security scan shows zero new findings (the two pre-existing WARNs —
   `get_household_entitlements`'s own `SECURITY DEFINER` exposure and
   leaked-password-protection — predate this etapa and are unrelated).
-  **Known, accepted cosmetic divergence**: applied via the MCP
-  `apply_migration` tool, which timestamps migrations at apply time
-  (`20260803202605`/`20260803202747`) rather than preserving the local
-  files' own timestamps (`20260802093606`/`20260803114552`) — the SQL
-  body is byte-identical; a future `supabase db pull` will show this
-  version-number mismatch for otherwise-identical content, which is
-  expected and does not need reconciling by editing the local migration
-  files (never done — see this project's own "don't modify migrations to
-  make deploys convenient" rule).
+  **Migration-history divergence (not cosmetic — actually reconciled,
+  Etapa 7C.2e)**: applied via the MCP `apply_migration` tool, which
+  timestamps migrations at apply time (`20260803202605`/`20260803202747`)
+  rather than preserving the local files' own timestamps
+  (`20260802093606`/`20260803114552`). The SQL body was byte-identical,
+  but `supabase migration list --linked` and `db push --linked --dry-run`
+  both genuinely disagreed with local state as a result — `db push`
+  actively refused with `LegacyDbPushMissingLocalError` (remote versions
+  not found locally, and vice versa), which would have blocked any real
+  `supabase db push` for this project going forward. This was fixed, not
+  waved off, in Etapa 7C.2e: `supabase migration repair` marked the two
+  apply-time versions `reverted` and the two correct local versions
+  `applied` — pure tracking-table edits, zero SQL re-executed, zero
+  schema/data/function touched (see that entry's own full verification).
+  The local migration files themselves were never renamed or edited —
+  this project's own "don't modify migrations to make deploys convenient"
+  rule stayed intact; what changed was only the remote bookkeeping of
+  which version strings correspond to already-applied SQL.
 - **Secret configured**: `MONEIRO_DELETION_TOMBSTONE_SECRET` — confirmed
   absent beforehand (`supabase secrets list`), generated as 32 random
   bytes directly into a temp env file (never printed to any output,
@@ -1631,10 +1640,69 @@ actual eligibility).
   two authorized migrations; zero frontend/DNS deploy; zero Git push.
 - **Dependențe externe**: none.
 
-**Etapa 7 as a whole is now complete on `moneiro-dev`**: export (7C.1c)
-and account deletion (7C.2d, this entry) are both real, deployed, and
-remote-verified. Nothing in 7C has been deployed to any production
-project — none exists yet.
+### Etapa 7C.2e — Migration history reconciliation on moneiro-dev — **EXECUTED, VERIFIED**
+- **Scop**: fix the migration-history tracking divergence 7C.2d's own
+  entry introduced (see its "Migration-history divergence" note above) —
+  bring `supabase migration list --linked` and `db push --linked
+  --dry-run` back into genuine agreement with the local
+  `supabase/migrations/*.sql` files. Explicitly NOT in scope: any schema,
+  data, or function change — the remote schema was already byte-correct;
+  only its version-tracking bookkeeping was wrong.
+- **Audit before touching anything**: `git log`/`git show --stat` over
+  the two commits since the prior HEAD confirmed zero application/schema
+  code in either (one was E2E-orchestrator hardening, the other was
+  docs-only). `supabase migration list --linked` showed exactly two local
+  versions absent from remote (`20260802093606`, `20260803114552`) and
+  exactly two remote versions absent from local
+  (`20260803202605`, `20260803202747`) — the exact apply-time-vs-file-time
+  pair 7C.2d's own entry already predicted, nothing else. `db push
+  --linked --dry-run` failed outright with
+  `LegacyDbPushMissingLocalError`, itself suggesting the exact repair
+  command used below. A read-only schema audit (table/function
+  existence, RLS, `EXECUTE`/`SELECT` grants per role, the tombstone-
+  before-ledger statement ordering inside `process_lemon_squeezy_webhook`
+  via `pg_get_functiondef`, the `pg_cron` job) confirmed the live schema
+  already matched the local migrations' own final intended state exactly
+  — nothing here was ever a schema problem, only a tracking-table one.
+- **Repair executed** — `supabase migration repair --status reverted
+  --linked` on the two apply-time versions, then `--status applied
+  --linked` on the two real local versions. No other command touched the
+  database; `apply_migration` was not used, no SQL was re-executed, no
+  `db push` (non-dry-run) or `db pull` ran.
+- **Verified after**: `migration list --linked` shows all 37 local
+  versions with an identical remote counterpart, zero orphans either
+  direction. `db push --linked --dry-run` now reports
+  `{"upToDate":true,...}` — zero pending. Every count captured before the
+  repair (`households`/`profiles`/`household_members`/`subscriptions`/
+  `billing_customers`/`billing_checkout_intents`/
+  `subscription_webhook_events`/`account_deletion_tombstones`/
+  `account_deletion_operations`/`auth.users`) is identical after. The two
+  pre-existing QA households (QA Monthly, QA Annual) are byte-identical
+  (same ids, `updated_at`, member/account counts, subscription/billing-
+  customer `updated_at`). All 7 Edge Functions kept an identical content
+  hash AND `updated_at` — the repair touched only migration
+  history tracking, confirmed by every other observable being unchanged.
+  `get_advisors` (security) shows the same two pre-existing, unrelated
+  findings — zero new.
+- **Teste**: none new (tracking-only fix, no code/SQL/schema changed).
+  Full local validation suite (lint/typecheck/`npm test`/build/`git diff
+  --check`) re-run clean.
+- **Criterii de acceptare**: met — local and remote migration history are
+  now genuinely, provably aligned (not just "close enough"), `db push`
+  works cleanly for this project going forward, and zero schema/data/
+  function/secret was touched to get there.
+- **Riscuri**: none introduced — `migration repair` only ever edits
+  Supabase's own tracking table, never application schema.
+- **Rezultat**: one commit, `docs(data): reconcile remote migration
+  history` (documentation only). Zero SQL re-executed, zero schema/data
+  mutation, zero deploy, zero Lemon Squeezy contact, zero Git push.
+- **Dependențe externe**: none.
+
+**Etapa 7 as a whole is now complete on `moneiro-dev`**, with a genuinely
+aligned migration history: export (7C.1c) and account deletion (7C.2d)
+are both real, deployed, and remote-verified, and 7C.2e closed the one
+remaining tracking-table loose end. Nothing in 7C has been deployed to
+any production project — none exists yet.
 
 No further subdivision is proposed — four stages already separate
 low-risk/additive work (7C.1, the eligibility-gate half of 7C.2a) from the

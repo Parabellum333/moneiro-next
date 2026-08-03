@@ -801,9 +801,30 @@ scope, unstarted, kept unnumbered to avoid colliding with the entry above):
   validation`. Full detail: `docs/data-lifecycle.md` § 7's Etapa 7C.2d
   entry.
 
-**Etapa 7 is now complete**: export (7C.1c) and account deletion (7C.2d)
-are both real, deployed, and remote-verified on `moneiro-dev`. No
-production project exists or has been touched.
+### Etapa 7C.2e — Migration history reconciliation on moneiro-dev — **EXECUTED, VERIFIED**
+- **Scop**: 7C.2d's own migrations were applied via the MCP
+  `apply_migration` tool, which timestamps at apply time rather than
+  preserving the local files' own timestamps — this genuinely broke
+  `supabase migration list --linked`/`db push --linked --dry-run`
+  agreement (`db push` refused outright with
+  `LegacyDbPushMissingLocalError`), not just a cosmetic mismatch. Fixed
+  via `supabase migration repair` (two apply-time versions marked
+  `reverted`, the two real local versions marked `applied`) — a pure
+  tracking-table edit; zero SQL re-executed, zero schema/data/function
+  touched, confirmed via an identical before/after snapshot of every
+  table count, the two pre-existing QA households, and every Edge
+  Function's content hash.
+- **Rezultat**: `migration list --linked` now shows all 37 local versions
+  with an identical remote counterpart; `db push --linked --dry-run`
+  reports zero pending. One commit, `docs(data): reconcile remote
+  migration history`. Full detail: `docs/data-lifecycle.md` § 7's Etapa
+  7C.2e entry.
+
+**Etapa 7 is now complete, with a genuinely aligned migration history**:
+export (7C.1c) and account deletion (7C.2d) are both real, deployed, and
+remote-verified on `moneiro-dev`, and 7C.2e closed the one remaining
+tracking-table loose end. No production project exists or has been
+touched.
 
 (Email-change, tracked separately as P2 in § 5, is not part of this
 sequence — it has no dependency on export/deletion architecture.)

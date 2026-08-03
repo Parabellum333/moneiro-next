@@ -3421,9 +3421,15 @@ gone at every layer this feature touches.**
 Exactly two migrations applied (`add_account_deletion_backend`,
 `harden_account_deletion_saga` — the same SQL bodies already reviewed in
 5S.11b/5S.11c, applied via `apply_migration`, timestamped at apply time
-rather than preserving the local files' own timestamps — a known, accepted
-cosmetic divergence never reconciled by editing the local migration
-files). Exactly three functions touched, via `supabase functions deploy`
+rather than preserving the local files' own timestamps). This divergence
+was NOT cosmetic — `db push --linked --dry-run` genuinely disagreed with
+local state as a result, refusing outright with
+`LegacyDbPushMissingLocalError`. It was fixed for real in Etapa 7C.2e
+(`docs/data-lifecycle.md` § 7) via `supabase migration repair` — a pure
+tracking-table edit, zero SQL re-executed, zero schema/data/function
+touched, verified against an identical before/after snapshot of every
+count and every Edge Function hash. The local migration files themselves
+were never renamed or edited. Exactly three functions touched, via `supabase functions deploy`
 — the same tool every prior successful deploy on this project used.
 Before and after, `fx-rates`/`checkout-create`/`portal-link`/
 `export-household` were confirmed to keep an identical content hash AND
