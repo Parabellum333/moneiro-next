@@ -3587,3 +3587,128 @@ once real, tested runtime controls exist. This entry stays
 `AUDITED, NOT YET IMPLEMENTED` until then; it must not be edited to say
 `CLOSED` before a real service worker with a real, tested never-cache
 guarantee actually ships.
+
+## 5S.12b — PWA installability foundation activated: real service worker, real never-cache proof — CLOSED, BUILD ARTIFACT ONLY (never deployed)
+
+**Status: a real, generated service worker now exists and its never-cache
+guarantee is empirically proven — against the actual built artifact
+(`dist/sw.js`) and against a real running `vite preview` instance, not
+just the source config that produced it. This closes Etapa 9B's own
+scope. It does not close Etapa 9 as a whole — 9C's install/update/
+offline UX and its Playwright suite are still open, and this build has
+never been deployed to `moneiro-dev` or any production origin.**
+
+### What shipped
+
+`vite-plugin-pwa@1.3.0` (exact-pinned, pulling Workbox `7.4.1`) in
+`generateSW` mode, `registerType: 'prompt'`, `injectRegister: null` (this
+project registers the service worker itself via
+`src/features/pwa/registerServiceWorker.ts`, using the plugin's
+`virtual:pwa-register` module — exactly one registration path, never the
+plugin's own auto-injected `<script>`). Full manifest per
+`docs/pwa-architecture.md` § 5.1, six new PNG icons (Apple touch icon,
+two regular + two maskable sizes) rasterized from the existing
+`favicon.svg` brand mark via `scripts/pwa-icons/generate-icons.mjs`
+(Playwright's own already-installed Chromium — no new graphics
+dependency), and `public/_headers` additions giving `sw.js`/the Workbox
+runtime chunk/`manifest.webmanifest`/`index.html` a revalidating
+`Cache-Control: no-cache` and content-hashed `dist/assets/*` a
+year-long immutable cache, without touching the pre-existing CSP or any
+other security header.
+
+### The never-cache guarantee — proven, not assumed
+
+`src/features/pwa/pwaBuild.test.ts` reads a real `npm run build` output
+and asserts, against `dist/sw.js` itself:
+
+- `supabase`, `pwnedpasswords`, `challenges.cloudflare`, and
+  `lemonsqueezy`/`lemon-squeezy`/`pay.moneiro` never appear anywhere in
+  the built service worker — no cache rule can exist for an origin that
+  is never mentioned.
+- Exactly 2 runtime-caching routes exist (the two static Tesseract CDN
+  allowlist entries — `docs/pwa-architecture.md` § 5.3), each
+  origin-checked (never a bare/cross-origin wildcard) and explicitly
+  `GET`-only.
+- `skipWaiting()` is never called unconditionally — only inside a
+  `message` handler gated on an explicit `SKIP_WAITING` message; a new
+  service worker installs and waits, it never seizes control of
+  already-open tabs on its own (`clientsClaim()` is never called at
+  all — a direct consequence of `registerType: 'prompt'`).
+- The precache manifest contains 86 entries, every one a real file in
+  `dist/`, matching an allowed static-asset shape only (`index.html`,
+  `manifest.webmanifest`, `favicon.svg`, `apple-touch-icon.png`, the 4
+  manifest icons, `assets/*.{js,css}`) — nothing under `src/`, no test/
+  report/export/QA artifact, no secret-shaped string anywhere in `dist/`.
+
+This was re-verified live during this etapa's own recovery, against a
+real running `vite preview` (port 4173) with Playwright's own Chromium
+(ad-hoc verification script, not committed — see "Testing without Claude
+Browser" below): the service worker registers and reaches `activated`,
+`caches.keys()`/`cache.keys()` enumeration shows only same-origin
+precache entries (zero Supabase/HIBP/Turnstile/Lemon Squeezy URLs in any
+cache), and an unauthenticated visit to `/app/today` correctly redirects
+to `/auth/sign-in` (`ProtectedRoute` unaffected by the service worker).
+
+### Why the lockfile diff is large
+
+`package-lock.json` grew by several thousand lines from a single new
+`devDependency`. `vite-plugin-pwa` pulls in `workbox-build` (which
+itself vendors a Rollup-based bundler — `@trickfilm400/rollup-plugin-off-
+main-thread`, `ejs`, `jake`, etc. — to assemble the generated service
+worker) as a transitive tree; this is normal for this class of build
+tool, not a sign of an oversized or suspicious dependency addition. `npm
+audit` confirms no high/critical vulnerability was introduced by this
+addition specifically — see below.
+
+### Dependency security: no new high/critical introduced
+
+`npm audit` on the resulting tree reports 1 moderate + 3 high findings
+(`brace-expansion`, `postcss`, `react-router`/`react-router-dom`), all
+pre-existing:
+
+- `react-router-dom` and `postcss` are pre-existing direct dependencies,
+  untouched by this etapa.
+- `brace-expansion` resolves to three different versions in the tree.
+  The audit's own vulnerable ranges are `<=1.1.17` and `4.0.0–5.0.8`.
+  The copy `vite-plugin-pwa` → `workbox-build` →
+  `@trickfilm400/rollup-plugin-off-main-thread` → `ejs` → `jake` →
+  `filelist` → `minimatch` pulls in resolves to `2.1.4` — outside both
+  vulnerable ranges, and correspondingly absent from the audit's own
+  affected-`nodes` list (only the pre-existing `eslint`/
+  `typescript-eslint` paths, at `1.1.16` and `5.0.7`, are flagged).
+
+No `PWA DEPENDENCY SECURITY BLOCKED` condition applies.
+
+### Testing without Claude Browser
+
+This etapa's own recovery (after an interrupted session) was completed
+under an explicit constraint: no Claude Browser tool use. Verification
+instead used `npm test` (`pwaBuild.test.ts`'s own real-build structural
+assertions against `dist/sw.js`, above), `npm run build` inspected
+directly, and a temporary, uncommitted Playwright script driving
+Playwright's own bundled Chromium against the already-running `vite
+preview` server (its PID independently confirmed to belong to this
+repository before being reused) — `caches.keys()`/CDP-equivalent Cache
+Storage enumeration via `page.evaluate`, service-worker registration
+state, and the `/app/today` redirect check. The script was deleted after
+use; it was never part of the committed test suite (Etapa 9C's own
+`e2e/pwa.spec.ts`, per `docs/pwa-architecture.md` § 6/§ 7, is the
+permanent home for this class of test). No orphaned browser or preview
+process remained afterward.
+
+### What remains — Etapa 9C, not this entry
+
+The install prompt (Android/desktop `beforeinstallprompt`), the manual
+iOS "Add to Home Screen" instructions, the update-notify UI consuming
+`subscribePwaRegistration`/`applyPwaUpdate`, the offline-fallback UI, and
+the full Playwright suite from `docs/pwa-architecture.md` § 6 (update
+flow, offline fallback, install prompt, standalone-mode detection,
+logout/cross-account cache isolation) are all still open. This entry
+does not claim any of that is done.
+
+### What closes Etapa 9 as a whole
+
+Etapa 9C. Until then, Etapa 9's own roadmap entry
+(`docs/launch-roadmap.md`) stays open, and this service worker has never
+been deployed to `moneiro-dev` or any production origin — zero remote/
+deploy contact was made to produce or verify this entry.

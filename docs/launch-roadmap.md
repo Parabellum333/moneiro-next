@@ -976,11 +976,32 @@ additional Etapa 8 work.
 - **Rezultat**: one commit, `docs(pwa): define secure installability
   architecture`.
 
-**Etapa 9B (manifest/icons/service worker/safe caching) and 9C
-(install/update/offline UX + Playwright, closing Etapa 9) are next**,
-per `docs/pwa-architecture.md` § 7 — 9B is the only phase that adds the
-one new dependency (`vite-plugin-pwa`) this whole etapa introduces; 9C
-cannot start until 9B's real service worker exists to test against.
+#### Etapa 9B — Manifest, icons, service worker, safe caching — **EXECUTED**
+- **Scop**: implement `docs/pwa-architecture.md` § 5.1–§ 5.4 exactly —
+  `vite-plugin-pwa`, the manifest, the rasterized icon set, and the
+  `generateSW`-mode service worker with § 5.3's exact `runtimeCaching`
+  allowlist and nothing beyond it.
+- **Recovery note**: this etapa was interrupted mid-session by a Claude
+  Desktop crash; the work was recovered and completed in a follow-up
+  session under an explicit no-Claude-Browser constraint. The recovered
+  work-in-progress was audited first and found to already implement the
+  full contract — no reimplementation, only validation. Full detail:
+  `docs/pwa-architecture.md` § 10, `docs/security.md` § 5S.12b.
+- **Rezultat**: `vite-plugin-pwa@1.3.0` (exact-pinned, Workbox `7.4.1`)
+  added as the etapa's one new dependency; manifest + 6 icons + a real
+  generated service worker (`dist/sw.js`, 86-entry precache); the
+  never-cache guarantee proven against the real built artifact and a
+  real running `vite preview` (zero Supabase/HIBP/Turnstile/Lemon
+  Squeezy entries in Cache Storage after real navigation, including an
+  unauthenticated `/app/today` → `/auth/sign-in` redirect); `npm test`/
+  `typecheck`/`lint`/`build` all pass; `npm audit` introduces no new
+  high/critical. One commit,
+  `feat(pwa): add secure installability foundation`. Never deployed —
+  zero remote/deploy contact.
+
+**Etapa 9C (install/update/offline UX + Playwright, closing Etapa 9) is
+next**, per `docs/pwa-architecture.md` § 7 — it cannot start until 9B's
+real service worker exists to test against, which it now does.
 
 ### Etapa 10 — CI pipeline
 - **Scop**: `.github/workflows/` running lint, typecheck, unit tests (and
@@ -1150,8 +1171,19 @@ contract Etapa 9B/9C must implement against. Zero code/manifest/service-
 worker/dependency change — confirmed no pre-existing PWA infrastructure
 of any kind. `docs/security.md` § 5S.12a records the audit and its
 binding never-cache policy, explicitly `AUDITED, NOT YET IMPLEMENTED`.
-**Etapa 9B (manifest/icons/service worker/safe caching) is the next
-immediately-implementable gate** — it is the one phase that adds the
-single new dependency this etapa's architecture calls for
-(`vite-plugin-pwa`); 9C (install/update/offline UX + Playwright) follows
-once a real service worker exists to test against.
+**Etapa 9B (manifest/icons/service worker/safe caching) is executed** —
+`vite-plugin-pwa@1.3.0` added (the one new dependency 9A's architecture
+called for), the manifest/icon/service-worker contract implemented
+field-for-field against § 5, and the never-cache guarantee proven
+against the real built `dist/sw.js` and a real running `vite preview`
+(zero Supabase/HIBP/Turnstile/Lemon Squeezy Cache Storage entries after
+real navigation). This etapa was interrupted mid-session by a crash and
+recovered/completed in a follow-up session without a Claude Browser
+tool; the recovered work-in-progress was audited first and found to
+already match the contract, so no part of it was reimplemented — only
+validated. `docs/security.md` § 5S.12b records the full detail; § 5S.12a
+stays `AUDITED, NOT YET IMPLEMENTED` as its own historical record (9B
+gets its own, separate, `CLOSED` entry, per that entry's own stated
+rule). Never deployed. **Etapa 9C (install/update/offline UX +
+Playwright) follows** — it can now start, since a real service worker
+exists to test against.

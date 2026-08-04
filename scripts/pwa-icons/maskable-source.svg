@@ -1,0 +1,25 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!--
+    Etapa 9B — maskable variant of public/favicon.svg's own mark. Not a new
+    brand asset: the background color (#1E4FD6) and the mark's path data are
+    copied verbatim from favicon.svg; the only change is (a) a full-bleed,
+    non-rounded background (a maskable icon's OS-applied mask does its own
+    shape cropping — a pre-rounded background would double up or leave
+    visible transparent corners) and (b) the mark is scaled/translated so its
+    entire bounding box sits well inside the mandatory "safe zone" (a circle
+    of 40% radius / 80% diameter centered on the icon, per web.dev's Web App
+    Manifest guidance, docs/pwa-architecture.md § 4.4) — comfortably, not
+    just barely, so stroke-cap rounding and rasterization at small sizes
+    never clip a Moneiro visitor's own perception of the mark.
+  -->
+  <rect width="512" height="512" fill="#1E4FD6" />
+  <path
+    d="M9 22V15C9 12.79 10.79 11 13 11C15.21 11 17 12.79 17 15V22V15C17 12.79 18.79 11 21 11C23.21 11 25 12.79 25 15V22"
+    transform="translate(22.25,36) scale(13.75)"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

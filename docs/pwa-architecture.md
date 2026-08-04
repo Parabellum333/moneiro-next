@@ -746,3 +746,35 @@ against unverified compliance claims (`docs/public-site-and-legal.md`
 - [ ] **Not in scope for 9A, intentionally**: any manifest file, icon
       PNG, service worker script, `npm install`, or code change of any
       kind — all deferred to 9B/9C.
+
+## 10. Etapa 9B — implemented (recovery note)
+
+Etapa 9B was interrupted mid-session by a Claude Desktop crash and
+recovered/completed in a follow-up session, without a Claude Browser
+tool. The recovered work-in-progress was audited before any further
+edit (`git status`/`git diff --stat`/`git diff --check`, a full read of
+every changed/new file) and found to already implement this document's
+§ 5 contract in full — no reimplementation was needed, only validation.
+
+- **Dependency**: `vite-plugin-pwa@1.3.0` exact-pinned (§ 4.3), pulling
+  Workbox `7.4.1`. `npm ls`/lockfile cross-checked coherent.
+- **Manifest/icons/SW config**: `vite.config.ts`'s `VitePWA(...)` block
+  matches § 5.1–§ 5.4 field-for-field; six PNGs rasterized from
+  `favicon.svg` via `scripts/pwa-icons/generate-icons.mjs`.
+- **Never-cache proof**: re-verified against the real built
+  `dist/sw.js` (structural tests in `src/features/pwa/pwaBuild.test.ts`)
+  and against a real running `vite preview` (Playwright, ad-hoc
+  uncommitted script, Cache Storage enumerated via `page.evaluate` —
+  zero Supabase/HIBP/Turnstile/Lemon Squeezy entries in any cache).
+- **Full detail, dependency-security accounting, and the "why is the
+  lockfile diff so large" explanation**: `docs/security.md` § 5S.12b.
+- **Acceptance criteria (§ 7's own list) — all met**: manifest validates
+  exactly; built SW's precache contains only static files (86 entries,
+  all real, all allowed shapes); Cache Storage inspection after real
+  app usage (including an unauthenticated `/app/today` → `/auth/sign-in`
+  redirect) contains zero never-cache-list entries; `npm test`
+  (1810 tests, 165 files) / `npm run typecheck` / `npm run lint` /
+  `npm run build` all pass; `git diff --check` clean; `npm audit`
+  introduces no new high/critical (pre-existing findings only, traced to
+  specific unrelated dependencies, not `vite-plugin-pwa`).
+- **Still open**: Etapa 9C in full (§ 7) — this section records 9B only.

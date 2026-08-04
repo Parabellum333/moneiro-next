@@ -16,3 +16,59 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Frame-Options: DENY
+
+# Etapa 9B — PWA asset cache policy. Every block below only ADDS a
+# Cache-Control header for its own path; the security headers above still
+# apply everywhere (Cloudflare Pages merges matching blocks — a
+# more-specific block does not remove headers a broader one already set,
+# it only overrides same-named headers). No CSP/worker-src/img-src change
+# was needed for the manifest or service worker — both are same-origin,
+# already covered by `default-src 'self'`/`worker-src 'self'`
+# (docs/pwa-architecture.md § 1.10).
+
+# The service worker script itself must never be aggressively cached —
+# browsers already cap it at 24h regardless of headers, but an explicit
+# no-cache (revalidate-on-every-request, not no-store) means an update is
+# detected as soon as it's actually deployed, not up to a day late.
+/sw.js
+  Cache-Control: no-cache
+
+# Workbox's own runtime chunk, loaded by sw.js — same revalidation policy
+# as the service worker it belongs to (its filename hash changes only
+# when Workbox's own bundled code changes, not on every app deploy, so it
+# cannot safely be treated as immutable the way Vite's own hashed
+# dist/assets/* chunks are).
+/workbox-*.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache
+
+# The SPA entry document — must always revalidate so a new deploy's
+# script/style/manifest references are picked up promptly (the actual
+# update-detection/reload flow is the service worker's own job, § 5.6;
+# this header keeps a NON-SW-controlled request for "/" honest too).
+/index.html
+  Cache-Control: no-cache
+
+# Vite's own content-hashed JS/CSS — the filename changes on every content
+# change, so caching forever is safe and correct.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Icons are NOT content-hashed (fixed filenames the manifest references
+# directly) — a moderate, revalidating cache, not "immutable": if an icon
+# is ever regenerated in place, a browser should not keep serving last
+# year's bytes for up to a year.
+/favicon.svg
+  Cache-Control: public, max-age=86400, must-revalidate
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, must-revalidate
+/pwa-192x192.png
+  Cache-Control: public, max-age=86400, must-revalidate
+/pwa-512x512.png
+  Cache-Control: public, max-age=86400, must-revalidate
+/maskable-icon-192x192.png
+  Cache-Control: public, max-age=86400, must-revalidate
+/maskable-icon-512x512.png
+  Cache-Control: public, max-age=86400, must-revalidate
