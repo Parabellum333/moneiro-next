@@ -6,6 +6,7 @@ import onboardingEn from './locales/en/onboarding'
 import settingsEn from './locales/en/settings'
 import errorsEn from './locales/en/errors'
 import accessibilityEn from './locales/en/accessibility'
+import pwaEn from './locales/en/pwa'
 import moneyEn from './locales/en/money'
 import planningEn from './locales/en/planning'
 import debtsEn from './locales/en/debts'
@@ -30,7 +31,7 @@ import publicEn from './locales/en/public'
  */
 declare module 'i18next' {
   interface CustomTypeOptions {
-    defaultNS: ['common', 'navigation', 'errors', 'accessibility']
+    defaultNS: ['common', 'navigation', 'errors', 'accessibility', 'pwa']
     resources: {
       common: typeof commonEn
       navigation: typeof navigationEn
@@ -39,6 +40,7 @@ declare module 'i18next' {
       settings: typeof settingsEn
       errors: typeof errorsEn
       accessibility: typeof accessibilityEn
+      pwa: typeof pwaEn
       money: typeof moneyEn
       planning: typeof planningEn
       debts: typeof debtsEn

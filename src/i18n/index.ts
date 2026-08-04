@@ -17,14 +17,21 @@ import errEn from './locales/en/errors'
 import errRo from './locales/ro/errors'
 import a11yEn from './locales/en/accessibility'
 import a11yRo from './locales/ro/accessibility'
+// Etapa 9C — the install/update/offline UX can appear on first load (an
+// offline banner must render even before any route-driven lazy chunk would
+// otherwise fetch it) or on any route regardless of auth state — a core
+// namespace, like common/navigation/errors/accessibility above, not a lazy
+// feature namespace.
+import pwaEn from './locales/en/pwa'
+import pwaRo from './locales/ro/pwa'
 import { PSEUDO_LANGUAGES, PSEUDO_LTR, PSEUDO_RTL, pseudoBundle, pseudoEnabled } from './pseudo'
 
 /** Preloaded (bundled) resources: only the small core namespaces. Every feature
  *  namespace (auth/onboarding/settings, the financial set, receipts, reconciliation,
  *  documents, reports, ai, help) arrives through the lazy backend. */
 export const resources = {
-  en: { common: commonEn, navigation: navEn, errors: errEn, accessibility: a11yEn },
-  ro: { common: commonRo, navigation: navRo, errors: errRo, accessibility: a11yRo },
+  en: { common: commonEn, navigation: navEn, errors: errEn, accessibility: a11yEn, pwa: pwaEn },
+  ro: { common: commonRo, navigation: navRo, errors: errRo, accessibility: a11yRo, pwa: pwaRo },
 } as const
 
 /** Etapa 5A.2 — the pseudo-locales mirror the core namespaces, generated from EN.
@@ -45,7 +52,7 @@ export const RUNTIME_LANGUAGES: readonly string[] = [
 
 /** Namespaces preloaded at init; the rest arrive through the lazy backend.
  *  `common` is the default namespace — there is no `translation` anymore. */
-export const CORE_NAMESPACES = ['common', 'navigation', 'errors', 'accessibility'] as const
+export const CORE_NAMESPACES = ['common', 'navigation', 'errors', 'accessibility', 'pwa'] as const
 // Feature namespaces load on demand: auth/onboarding/settings (5A.1b), the financial
 // set money/planning/debts/savings (5A.1c), and receipts/reconciliation/documents/
 // reports/ai/help (5A.1d). `dev` is intentionally absent — it is bundled only into

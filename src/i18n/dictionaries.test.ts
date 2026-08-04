@@ -28,7 +28,7 @@ describe('i18n namespaces (physical, no legacy monolith) — parity per namespac
   it('EN and RO expose exactly the same set of namespace files', () => {
     expect(Object.keys(roByNs).sort()).toEqual(Object.keys(enByNs).sort())
     // sanity: the full set migrated across 5A.1b–5A.1d is present
-    for (const ns of ['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings', 'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help', 'dev']) {
+    for (const ns of ['common', 'navigation', 'errors', 'accessibility', 'pwa', 'auth', 'onboarding', 'settings', 'money', 'planning', 'debts', 'savings', 'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help', 'dev']) {
       expect(Object.keys(enByNs), `missing namespace ${ns}`).toContain(ns)
     }
   })

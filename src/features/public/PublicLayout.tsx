@@ -10,6 +10,7 @@ import { useScrollLock } from '@/lib/useScrollLock'
 import { cn } from '@/lib/cn'
 import { CtaLink } from './CtaLink'
 import { PUBLIC_FOOTER_NAV, PUBLIC_HEADER_NAV } from './publicNavigation'
+import { InstallAppButton } from '@/features/pwa/InstallAppButton'
 
 /**
  * Etapa 8B — shared frame for every public (unauthenticated) page: header
@@ -215,9 +216,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
           <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col items-start gap-2">
               <Logo variant="full" className="h-6" />
               <p className="max-w-xs text-sm text-ink-subtle">{t('footer.tagline')}</p>
+              {/* Etapa 9C — discreet, non-modal install affordance; renders
+                  nothing at all when installation isn't currently a real
+                  option (docs/pwa-architecture.md § 5.7). */}
+              <InstallAppButton variant="ghost" />
             </div>
             <nav aria-label={t('footer.legalHeading')}>
               <ul className="flex flex-col gap-2 sm:items-end">

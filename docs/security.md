@@ -3712,3 +3712,103 @@ Etapa 9C. Until then, Etapa 9's own roadmap entry
 (`docs/launch-roadmap.md`) stays open, and this service worker has never
 been deployed to `moneiro-dev` or any production origin — zero remote/
 deploy contact was made to produce or verify this entry.
+
+## 5S.13 — PWA install/update/offline UX and E2E — CLOSED LOCALLY, DEVICE INSTALL VERIFICATION PENDING
+
+**Status: install/update/offline UX implemented and tested (unit,
+component, and real-browser E2E via Playwright CLI — no Claude Browser
+tool used). This closes Etapa 9C, and with it Etapa 9 as a whole,
+*locally*. It does not claim the real native install dialog (Android/
+Chromium `beforeinstallprompt`, iOS "Add to Home Screen") has been
+verified on a real device — that step is explicitly still open, and this
+entry's own verdict says so.**
+
+### What shipped
+
+- **Install** (`src/features/pwa/installController.ts` +
+  `InstallAppButton.tsx`/`InstallAppSection.tsx`): the captured
+  `beforeinstallprompt` event lives only in memory (never `localStorage`/
+  `sessionStorage`), the native prompt fires only on a real click,
+  concurrent/duplicate prompts are guarded, and the CTA renders nothing
+  at all once already installed or where installation isn't a real
+  option. iOS gets manual "Share → Add to Home Screen" instructions in
+  the existing `Modal` (focus trap/`Escape`/`aria-modal` inherited, not
+  reimplemented) — never a claim that a native dialog can be forced.
+- **Update** (`UpdateBanner.tsx`): `needRefresh` from 9B's own
+  `registerServiceWorker.ts` drives a banner; the reload is applied
+  exactly once, only after an explicit "Update now" click, with a real
+  failure surfaced as a real (retryable) error rather than a false
+  success. "Later" dismisses without ever applying anything.
+  `skipWaiting` remains message-gated exactly as 9B built it — unchanged.
+- **Offline** (`OfflineBanner.tsx`/`useOnlineStatus.ts`): reacts only to
+  the browser's own `online`/`offline` events — no polling, and
+  structurally unable to relabel an auth/server error as "offline" (it
+  never observes a request's outcome). No financial data is ever shown
+  from any offline cache — there is none to show (9B's own network-only
+  policy for every Supabase request means nothing was ever cached to
+  begin with; this etapa's offline banner reports connectivity, it does
+  not invent a data source).
+
+### A real bug found and fixed here, in 9B's own code
+
+`registerServiceWorker.ts`'s `notify()` passed the same mutated `state`
+object reference to every subscriber. A React `useState`-based consumer
+(exactly what `UpdateBanner` is) bails out of re-rendering on that
+reference via `Object.is` — the update banner would never have appeared
+even when a real update was waiting, a real functional gap that 9B's own
+plain-callback tests could not have caught (they never rendered a real
+component against it). Fixed by snapshotting a new object on every
+`notify()`, in both `registerServiceWorker.ts` and the new
+`installController.ts`. Covered by a real-component-render regression
+test, not just a callback-was-called assertion.
+
+### Test coverage
+
+Unit (`installController.test.ts`, 20 tests) + real-component
+(`InstallAppButton`/`InstallAppSection`/`UpdateBanner`/`OfflineBanner`,
+`@testing-library/react`, ~26 tests) + `e2e/pwa.spec.ts` (10 tests × 6
+viewport projects = 60), run via Playwright CLI against a real
+`npm run build && npm run preview`, never Claude Browser. Full detail:
+`docs/pwa-architecture.md` § 11.
+
+### Cache Storage matrix — proven live, not just statically
+
+Against the real running preview, after real navigation (including an
+unauthenticated `/app/today` → `/auth/sign-in` redirect and an offline/
+online cycle):
+
+| Check | Result |
+|---|---|
+| Any Supabase/HIBP/Turnstile/Lemon Squeezy URL cached | Zero |
+| Any non-`GET` request cached | Zero |
+| Any cached request carrying an `Authorization` header | Zero |
+| Runtime (non-precache) cache contents | Only the approved Tesseract CDN origins (empty in this run — OCR was never invoked) |
+| Precache size | 86 entries, unchanged from 9B |
+
+### What could not be automated — local verification vs. real device
+
+- Real native install dialogs (Chromium's `beforeinstallprompt`
+  installability heuristics; iOS's actual "Add to Home Screen" Share
+  sheet) cannot be forced from any test harness. The UX *logic* around
+  them (when the CTA shows/hides, what happens on each outcome) is fully
+  unit/component-tested; the native dialog itself needs a human on a
+  real device.
+- The full update flow (`needRefresh` → click → single reload) needs two
+  distinct deployed builds; not exercised end-to-end here (documented,
+  not silently skipped) — the banner's own logic is fully covered
+  against a mocked registration.
+
+### npm audit
+
+Same 4 pre-existing findings as 5S.12b (`brace-expansion`, `postcss`,
+`react-router`/`react-router-dom`) — unchanged, since this etapa adds
+**zero** new dependencies (`npm install` was never run).
+
+### Zero remote/deploy/push
+
+No Supabase remote contact, no Lemon Squeezy contact, no deploy, no DNS,
+no `git push`. `.claude/` was never read, modified, or staged.
+
+### Verdict
+
+**ETAPA 9 — COMPLETE LOCALLY, DEVICE INSTALL VERIFICATION PENDING.**

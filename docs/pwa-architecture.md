@@ -778,3 +778,125 @@ every changed/new file) and found to already implement this document's
   introduces no new high/critical (pre-existing findings only, traced to
   specific unrelated dependencies, not `vite-plugin-pwa`).
 - **Still open**: Etapa 9C in full (§ 7) — this section records 9B only.
+
+## 11. Etapa 9C — install/update/offline UX and E2E, implemented
+
+Implements § 5.5–§ 5.7 exactly: the install affordance, the update-notify
+UI, and the offline contract, plus the § 6 test plan's E2E bullets that
+require a real running preview (driven by Playwright CLI only — no Claude
+Browser tool was used, per this etapa's own constraint).
+
+### Install (§ 5.7)
+
+`src/features/pwa/installController.ts` — a module-singleton controller
+mirroring `registerServiceWorker.ts`'s own pub/sub shape. Captures
+`beforeinstallprompt` in memory only (never `localStorage`/
+`sessionStorage` — it cannot survive a reload, matching the platform's own
+single-use rule for the captured event). `promptInstall()` is guarded
+against a concurrent second call (`promptPending`); the native prompt is
+only ever triggered by a real click, never on mount or a timer. iOS is
+detected via `computeIsIOS` (a pure, directly-testable function — iPadOS
+13+ reports as "Macintosh" with touch support, the standard
+disambiguator from a real Mac) and shown manual "Share → Add to Home
+Screen" instructions in the existing `Modal` component (which already
+provides focus trap, `Escape`, and `aria-modal` — reused, not
+reimplemented). `InstallAppButton`/`InstallAppSection` render nothing at
+all when installation isn't currently a real option (already installed,
+or neither a captured prompt nor iOS) — placed in Settings
+(`InstallAppSection`) and, discreetly, in the public site footer
+(`PublicLayout`) — never force-mounted globally, never a modal nag.
+
+### Update (§ 5.6)
+
+`UpdateBanner.tsx` subscribes to `registerServiceWorker.ts`'s own
+`subscribePwaRegistration`. Nothing renders until `needRefresh` is true.
+"Update now" calls `applyPwaUpdate()` (the plugin's own
+`updateSW(true)`) exactly once per click, guarded against a second click
+firing a second, redundant call while one is in flight; a genuine failure
+(caught, never swallowed) shows a real error and allows a retry — never a
+false "it worked." "Later" dismisses locally without ever calling
+`applyPwaUpdate`. `skipWaiting` is still only ever sent by the plugin's
+own message-gated handler (§ 5.6, unchanged from 9B) — this UI's only job
+is the one explicit click that leads to it.
+
+### Offline (§ 5.5)
+
+`useOnlineStatus` reacts exclusively to the browser's native `online`/
+`offline` events — no polling, and structurally incapable of
+misclassifying an auth/server error as "offline" (it has no code path
+that observes a request's own outcome at all). `OfflineBanner` shows an
+honest, translated message while offline and a brief, self-clearing
+"back online" confirmation on reconnect — a single `role="status"`
+region whose text swaps in place (never two competing live regions).
+Existing refetch mechanisms (TanStack Query) are untouched; this banner
+only informs, it never intercepts or replays a request.
+
+### A real bug found and fixed while integrating
+
+`registerServiceWorker.ts`'s `notify()` (9B) passed the same mutated
+`state` object reference to every listener. A React `useState(setState)`
+consumer — exactly what `UpdateBanner` is — sees `Object.is(prev, next)`
+true for that reference and silently skips the re-render: the banner
+would never have appeared even when `needRefresh` genuinely flipped true.
+Fixed by snapshotting a fresh object on every `notify()` call, in both
+`registerServiceWorker.ts` and the new `installController.ts` (same
+pattern, same latent bug, fixed before it ever shipped). Covered by a
+dedicated real-component-render test (not just a plain-callback
+assertion, which is exactly what let this hide in 9B's own test suite).
+
+### i18n (§ 5.1 pattern, new `pwa` namespace)
+
+`pwa` is a **core** (bundled, not lazy) namespace — the offline banner
+must be able to render correctly on first load, before any lazy chunk
+fetch could complete, and lazy-fetching it would be actively wrong for
+exactly the state it exists to report. EN/RO parity is enforced
+automatically by the existing `dictionaries.test.ts` (namespace files are
+auto-discovered via `import.meta.glob`, no registry to hand-maintain).
+
+### Test coverage
+
+- 20 unit tests for `installController.ts` (pure `computeIsIOS`/
+  `computeIsStandalone` plus the full event/state machine: capture,
+  accepted, dismissed, `appinstalled`, the double-prompt guard, never
+  persisted to storage, listener cleanup).
+- Real-component tests (`@testing-library/react`) for `InstallAppButton`
+  (all 4 platform scenarios), `InstallAppSection`, `UpdateBanner` (8
+  tests: available/update-now/later/reload-loop-guard/failure-is-
+  retryable/listener-cleanup/accessible-status), `OfflineBanner` (7
+  tests: offline/online/back-online-auto-clear/no-spurious-banner/
+  server-error-not-misclassified/single-status-region/listener-cleanup).
+- `e2e/pwa.spec.ts` — real browser, real build+preview, Playwright CLI
+  only: manifest correctness, SW reaches `activated`, public app boots,
+  unauthenticated `/app/today` → `/auth/sign-in`, offline banner
+  appears/clears live, Cache Storage contains zero denylisted-origin
+  entries / zero non-GET entries / zero `Authorization`-header entries,
+  and every non-precache runtime cache contains only the approved
+  Tesseract origins. Passes across all 6 viewport projects (60 tests).
+
+### What could not be automated (documented, not silently skipped)
+
+- The real native `beforeinstallprompt` dialog (Chromium's own
+  installability heuristics cannot be forced from a test) and the real
+  iOS "Add to Home Screen" flow — install UX *logic* is fully covered by
+  the component suite; the actual native dialog requires manual
+  verification on a real device.
+- The full update flow (`needRefresh` → click → single reload) requires
+  two distinct deployed builds; this etapa's E2E only proves no update
+  banner appears spuriously against a single, unchanged build. The
+  banner's own click/error/retry/reload-guard logic is fully covered by
+  `UpdateBanner.test.tsx` against a mocked `virtual:pwa-register`.
+
+### Acceptance — met
+
+`npm test` (1853 tests, 170 files) / `npm run typecheck` / `npm run
+lint` / `npm run build` all pass; `git diff --check` clean; `npm audit`
+introduces no new high/critical (9C added zero new dependencies); the
+built `dist/sw.js` still mentions no denylisted origin, `skipWaiting`
+stays message-gated, `clientsClaim` stays absent, precache is 86 entries
+(unchanged from 9B); `dist/_headers` byte-identical to `public/_headers`
+(untouched this etapa). Never deployed — zero remote/deploy/push contact.
+
+**Etapa 9 as a whole is now complete locally.** Real device install
+verification (Android/Chromium install prompt, iOS "Add to Home Screen")
+remains a manual, human-in-the-loop step — see `docs/security.md`'s 9C
+entry for the exact verdict.

@@ -31,7 +31,13 @@ const state: PwaRegistrationState = {
 const listeners = new Set<Listener>()
 
 function notify(): void {
-  for (const listener of listeners) listener(state)
+  // A fresh object each time — `state` itself is mutated in place, so
+  // passing that same reference would make a React `useState(setState)`
+  // consumer bail out via `Object.is` and never actually re-render
+  // (discovered integrating this with Etapa 9C's UpdateBanner, which is
+  // exactly such a consumer).
+  const snapshot = { ...state }
+  for (const listener of listeners) listener(snapshot)
 }
 
 /** Subscribes to registration-state changes; returns an unsubscribe function. Calls back immediately with the current state. */

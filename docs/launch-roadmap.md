@@ -999,9 +999,37 @@ additional Etapa 8 work.
   `feat(pwa): add secure installability foundation`. Never deployed —
   zero remote/deploy contact.
 
-**Etapa 9C (install/update/offline UX + Playwright, closing Etapa 9) is
-next**, per `docs/pwa-architecture.md` § 7 — it cannot start until 9B's
-real service worker exists to test against, which it now does.
+#### Etapa 9C — Install/update/offline UX, Playwright, closing Etapa 9 — **EXECUTED**
+- **Scop**: the user-facing install prompt (Android/desktop) and manual
+  iOS instructions, the update-notify UI, the offline fallback UI, and
+  the real-browser E2E suite (`e2e/pwa.spec.ts`), driven exclusively by
+  Playwright CLI — no Claude Browser tool, per this etapa's own
+  constraint.
+- **Rezultat**: `src/features/pwa/installController.ts` (memory-only
+  captured `beforeinstallprompt`, double-prompt guard, iOS detection),
+  `InstallAppButton`/`InstallAppSection` (Settings + a discreet public
+  footer placement, never force-mounted, never an aggressive nag),
+  `UpdateBanner` (single controlled reload, retryable on real failure,
+  "Later" dismissal), `OfflineBanner`/`useOnlineStatus` (native
+  `online`/`offline` events only — never a request-error misclassified
+  as offline). A real latent bug in 9B's own `registerServiceWorker.ts`
+  was found and fixed while integrating (`notify()` passed the same
+  mutated object reference to listeners, which a React `useState`
+  consumer silently ignores via `Object.is` — the update banner would
+  never have appeared). Zero new dependencies. `npm test` (1853 tests,
+  170 files)/`typecheck`/`lint`/`build` all pass; `e2e/pwa.spec.ts`
+  passes across all 6 viewport projects (60 tests) against a real
+  build+preview; `npm audit` introduces nothing new. Full detail:
+  `docs/pwa-architecture.md` § 11, `docs/security.md` § 5S.13. One
+  commit, `feat(pwa): add install update and offline experience`. Never
+  deployed.
+- **Stop conditions**: none hit — no conflict with 9A/9B's own
+  architecture was found.
+
+**Etapa 9 is now complete locally.** Real native install-dialog
+verification (Android/Chromium's own `beforeinstallprompt` UI, iOS's
+actual "Add to Home Screen" Share-sheet flow) on a real device remains an
+explicit, separate, human-verified step — never claimed as automated.
 
 ### Etapa 10 — CI pipeline
 - **Scop**: `.github/workflows/` running lint, typecheck, unit tests (and
@@ -1184,6 +1212,21 @@ already match the contract, so no part of it was reimplemented — only
 validated. `docs/security.md` § 5S.12b records the full detail; § 5S.12a
 stays `AUDITED, NOT YET IMPLEMENTED` as its own historical record (9B
 gets its own, separate, `CLOSED` entry, per that entry's own stated
-rule). Never deployed. **Etapa 9C (install/update/offline UX +
-Playwright) follows** — it can now start, since a real service worker
-exists to test against.
+rule). Never deployed.
+
+**Etapa 9C (install/update/offline UX + Playwright) is executed** — the
+install CTA (Android/desktop `beforeinstallprompt`, memory-only, never
+persisted; iOS manual instructions), the update-notify banner (single
+controlled reload, retryable on real failure, never a false success),
+and the offline banner (native `online`/`offline` events only, never a
+request error misclassified as offline) all shipped, plus
+`e2e/pwa.spec.ts` — driven exclusively by Playwright CLI, no Claude
+Browser tool — passing across all 6 viewport projects. A real latent bug
+in 9B's own `registerServiceWorker.ts` (`notify()` reusing the same
+mutated object reference, which a React `useState` consumer silently
+ignores) was found and fixed while integrating. Zero new dependencies;
+`npm audit` unchanged from 9B. `docs/security.md` § 5S.13 records the
+full detail, including the exact Cache Storage matrix proven against a
+real running preview. Never deployed. **Etapa 9 is complete locally —
+real native install-dialog verification on an actual device is the one
+remaining, explicitly human-verified step.**
