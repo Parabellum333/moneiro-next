@@ -97,8 +97,27 @@ void i18n
     returnNull: false,
   })
 
-// Ensure a concrete default even if detection yields an unsupported language.
-if (!i18n.language) {
+// Etapa 10B.1 — defense-in-depth, not a fix for a reproduced bug: extensive
+// targeted testing (unsupported browser languages, a missing/invalid/stale
+// `moneiro.language` cache, no-English-anywhere navigator.languages, a
+// single-entry navigator.languages array) could not make
+// `supportedLngs`/`nonExplicitSupportedLngs`/`fallbackLng` above resolve
+// `i18n.language` to a genuinely unsupported language — every scenario
+// already falls back correctly. It CAN, legitimately, leave `i18n.language`
+// holding a region-qualified tag of a supported language (e.g. `en-US`,
+// confirmed directly — `load: 'languageOnly'` already makes this resolve
+// real, non-raw translations, since only RESOURCE LOADING is
+// language-only-reduced, not the `i18n.language` property itself). This
+// guard therefore checks the language-only PART, matching that same
+// reduction — checking the full tag verbatim (an earlier draft's real bug,
+// caught before ever shipping — see localeFallback.test.ts's own region-
+// variant coverage) would incorrectly "correct" a perfectly valid `en-US`
+// down to the default language. It widens the one real gap in the
+// pre-existing check below (`!i18n.language`, which only catches an EMPTY
+// value, never a truthy-but-unsupported one) so a future config regression
+// in the options above fails safe instead of silently rendering raw keys.
+const resolvedLanguageOnly = i18n.language?.split('-')[0]
+if (!i18n.language || !RUNTIME_LANGUAGES.some((l) => l === i18n.language || l === resolvedLanguageOnly)) {
   void i18n.changeLanguage(DEFAULT_LANGUAGE)
 }
 

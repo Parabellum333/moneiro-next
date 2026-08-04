@@ -5,22 +5,34 @@
  * network call in a test (per this etapa's own "the parser must be
  * tested with synthetic fixtures" requirement).
  *
- * A "finding" is identified by (package, source) — `source` is the npm
- * registry/GitHub Advisory Database's own numeric advisory id, already
- * stable per-advisory (confirmed empirically: `brace-expansion` carries
- * 4 distinct `source` ids for 4 distinct advisories affecting different
- * version ranges of the same package — package name alone is not a fine
- * enough key). A dependency-chain-only `via` entry (a bare string, e.g.
- * `react-router-dom`'s `via: ["react-router"]`) is never a finding on
- * its own — only object entries with a real `source` are.
+ * A "finding" here is identified by (package, source) — `source` is npm's
+ * own internal numeric id for one `via` record. This is deliberately
+ * FINER than the real advisory (GHSA) count: Etapa 10B.1 reconciled this
+ * project's own real numbers exactly — `brace-expansion` carries 4
+ * distinct npm `source` ids, but they represent only 2 DISTINCT REAL
+ * advisories (GHSA-mh99-v99m-4gvg and GHSA-rgw5-rvv9-x895), because npm
+ * splits a single advisory into one `source` record PER AFFECTED SEMVER
+ * RANGE the installed tree can resolve to — not one per advisory. Keying
+ * at the finer (package, source) granularity, not the real-advisory (GHSA
+ * URL) one, is a deliberate choice: it is the npm-audit-native identifier
+ * (present on every `via` entry, requiring no extra parsing), and staying
+ * this fine can only ever make the gate MORE sensitive to a genuine
+ * change (a range split appearing/disappearing) than deduplicating by
+ * GHSA URL would — never less. `countDistinctAdvisories` below recovers
+ * the coarser, human-facing "N real advisories" count for reporting,
+ * without changing what the gate itself keys on. A dependency-chain-only
+ * `via` entry (a bare string, e.g. `react-router-dom`'s
+ * `via: ["react-router"]`) is never a finding on its own — only object
+ * entries with a real `source` are.
  */
 
 const SEVERITY_RANK = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 }
 
-/** @typedef {{ package: string, source: number, severity: string, title: string }} Finding */
+/** @typedef {{ package: string, source: number, severity: string, title: string, advisory?: string }} Finding */
 
 /** Flattens a real `npm audit --json` payload's `vulnerabilities` map into
- *  the flat finding list this module compares. */
+ *  the flat finding list this module compares. `advisory` (the real GHSA
+ *  URL) is captured for reporting/grouping, never used as the diff key. */
 export function extractFindings(auditJson) {
   const findings = []
   for (const [pkg, vuln] of Object.entries(auditJson.vulnerabilities ?? {})) {
@@ -31,11 +43,24 @@ export function extractFindings(auditJson) {
           source: via.source,
           severity: via.severity,
           title: via.title,
+          advisory: via.url,
         })
       }
     }
   }
   return findings
+}
+
+/**
+ * The human-facing "N real advisories" count — groups (package, source)
+ * findings by their real GHSA URL, so brace-expansion's 4 npm-internal
+ * `source` records collapse back to the 2 real advisories they actually
+ * represent. Reporting-only; `diffAuditFindings` never uses this
+ * grouping as its own comparison key (see this file's own top comment
+ * for why the finer key is the deliberate, safer choice).
+ */
+export function countDistinctAdvisories(findings) {
+  return new Set(findings.map((f) => f.advisory ?? `${f.package}#${f.source}`)).size
 }
 
 const keyOf = (f) => `${f.package}#${f.source}`

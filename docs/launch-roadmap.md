@@ -1111,6 +1111,35 @@ explicit, separate, human-verified step — never claimed as automated.
   a first watched run of each workflow — none of which happened this
   etapa.
 
+#### Etapa 10B.1 — Locale-fallback hardening and npm audit terminology reconciliation — **EXECUTED**
+- **Scop**: investigate a reported bug (a `ru-RU` browser allegedly
+  showing raw i18n keys on sign-in) and reconcile `npm audit`'s own
+  "4 vs 6" terminology across `docs/ci-architecture.md`/`docs/security.md`
+  to the precise underlying counts.
+- **Rezultat**: exhaustive reproduction (real app i18n singleton +
+  real-browser Playwright CLI, covering ru-RU/fr-FR, multi-/single-entry
+  `navigator.languages`, a missing/invalid/stale locale cache, region
+  variants, pseudo-locales) could NOT reproduce the reported bug against
+  current source — documented honestly, not glossed over. One real,
+  narrow gap in `src/i18n/index.ts`'s post-init guard was hardened as
+  defense-in-depth regardless, catching and fixing a real near-miss
+  (an exact-match version of the guard would have incorrectly downgraded
+  a valid region-qualified locale like `en-US` to the default language)
+  before it could ship as its own regression. A real, confirmed
+  jsdom-vs-real-browser discrepancy was found and documented (both
+  outcomes are real, translated, deterministic — never raw keys).
+  `npm audit` reconciliation confirmed Scenario A: 4 packages flagged =
+  4 distinct real advisories = 6 npm-internal (package, source) entries
+  at the baseline's own tracking granularity — no unapproved addition,
+  zero baseline content change, only clearer labeling plus 4 new tests
+  proving the distinction. 14 new unit tests
+  (`src/i18n/localeFallback.test.ts`) + 36 new e2e tests
+  (`e2e/i18n-locale-fallback.spec.ts`, 6 × 6 viewports, Playwright CLI,
+  no Claude Browser). `npm test`: 1867 tests (171 files); `npm run
+  test:scripts`: 98 tests. Full detail: `docs/security.md` § 5S.16. One
+  commit, `fix(launch): harden locale fallback and audit baseline`.
+  Never pushed.
+
 **Etapa 10 is complete locally.** Real GitHub Actions verification
 (the repository must first exist) is the one remaining, explicitly
 separate step.
@@ -1333,3 +1362,17 @@ documented in full rather than glossed over.
 this repository has no GitHub remote configured, so nothing here has
 ever run as a real GitHub Actions job; that remains the one explicit
 next step, not claimed as done anywhere in either document.
+
+**Etapa 10B.1 (locale-fallback hardening + npm audit terminology
+reconciliation) is executed** — a reported `ru-RU` raw-keys bug was
+investigated exhaustively (real i18n singleton + real-browser Playwright
+CLI) and could not be reproduced against current source; one real,
+narrow gap in `src/i18n/index.ts`'s own post-init guard was hardened as
+defense-in-depth regardless, catching a real near-miss (an exact-match
+guard draft would have incorrectly downgraded a valid `en-US`-style
+locale) before it shipped. A real jsdom-vs-real-browser discrepancy was
+found and documented (both outcomes translated, deterministic, never raw
+keys). `npm audit`'s own "4 vs 6" terminology was reconciled precisely:
+4 packages flagged = 4 real advisories = 6 baseline-tracked entries, no
+unapproved addition. `docs/security.md` § 5S.16 records the full detail.
+Never pushed.

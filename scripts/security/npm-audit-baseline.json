@@ -1,41 +1,47 @@
 {
-  "_comment": "Etapa 10B — checked-in npm audit baseline. Each entry is a pre-existing, already-triaged finding (see docs/security.md / docs/ci-architecture.md § 1.11) unrelated to this project's own code. A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted.",
+  "_comment": "Etapa 10B — checked-in npm audit baseline. Etapa 10B.1 reconciled the exact counts: `npm audit`'s own metadata reports 4 PACKAGES flagged (brace-expansion, postcss, react-router, react-router-dom — the last inherits its flag from depending on react-router, contributing no advisory of its own) and 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — see docs/security.md § 5S.15.1). npm's own audit JSON additionally splits the first two brace-expansion advisories into 2 npm-internal `source` ids each (one per affected semver range), which is why this file — keyed at (package, source) granularity for maximum stability, see scripts/security/auditBaselineDiff.mjs's own doc comment — has 6 entries, not 4. All pre-existing, already-triaged, unrelated to this project's own code (GHSA-qwww-vcr4-c8h2 specifically already has its own dedicated re-evaluation entry, docs/launch-roadmap.md's Etapa 11 scope). A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted.",
   "findings": [
     {
       "package": "brace-expansion",
       "source": 1130588,
       "severity": "high",
-      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash"
+      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash",
+      "advisory": "https://github.com/advisories/GHSA-mh99-v99m-4gvg"
     },
     {
       "package": "brace-expansion",
       "source": 1130591,
       "severity": "high",
-      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash"
+      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash",
+      "advisory": "https://github.com/advisories/GHSA-mh99-v99m-4gvg"
     },
     {
       "package": "brace-expansion",
       "source": 1130734,
       "severity": "high",
-      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation"
+      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+      "advisory": "https://github.com/advisories/GHSA-rgw5-rvv9-x895"
     },
     {
       "package": "brace-expansion",
       "source": 1130737,
       "severity": "high",
-      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation"
+      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+      "advisory": "https://github.com/advisories/GHSA-rgw5-rvv9-x895"
     },
     {
       "package": "postcss",
       "source": 1130709,
       "severity": "moderate",
-      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset"
+      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset",
+      "advisory": "https://github.com/advisories/GHSA-fxqj-rqcc-2cmp"
     },
     {
       "package": "react-router",
       "source": 1124282,
       "severity": "high",
-      "title": "React Router: RSC Mode CSRF Bypass Allows Action Execution Before 400 Response"
+      "title": "React Router: RSC Mode CSRF Bypass Allows Action Execution Before 400 Response",
+      "advisory": "https://github.com/advisories/GHSA-qwww-vcr4-c8h2"
     }
   ]
 }

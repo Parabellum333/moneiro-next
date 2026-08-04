@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { diffAuditFindings, extractFindings } from './auditBaselineDiff.mjs'
+import { countDistinctAdvisories, diffAuditFindings, extractFindings } from './auditBaselineDiff.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = resolve(__dirname, '../..')
@@ -89,7 +89,18 @@ function main() {
     process.exit(1)
   }
 
-  console.log(`[audit-baseline] OK — ${current.length} finding(s), all already in the baseline, none escalated.`)
+  // Two real counts, deliberately both printed: `current.length` is the
+  // fine-grained (package, source) count the gate itself compares against
+  // (see auditBaselineDiff.mjs's own doc comment for why); the advisory
+  // count is the coarser, human-facing "how many real GHSAs is this"
+  // number — npm audit's own metadata.vulnerabilities.total is a THIRD,
+  // still-different count (distinct PACKAGES flagged, including ones like
+  // react-router-dom that inherit a flag without their own advisory).
+  // Etapa 10B.1 reconciled this project's own exact numbers; see
+  // docs/security.md § 5S.15.1.
+  console.log(
+    `[audit-baseline] OK — ${current.length} finding(s) (${countDistinctAdvisories(current)} distinct real advisor${countDistinctAdvisories(current) === 1 ? 'y' : 'ies'}), all already in the baseline, none escalated.`,
+  )
 }
 
 main()

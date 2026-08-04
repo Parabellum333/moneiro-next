@@ -228,12 +228,25 @@ first one (5S.14), explicitly not `CLOSED`.
 
 ### 1.11 `npm audit` — current status (read-only, re-confirmed this etapa)
 
-Unchanged from Etapa 9C's own closing state: 4 pre-existing findings (1
-moderate, 3 high) — `brace-expansion` (via `eslint`/`typescript-eslint`,
-not `vite-plugin-pwa`'s copy, which resolves outside the vulnerable
-range), `postcss`, `react-router`/`react-router-dom` — all pre-existing
+Unchanged from Etapa 9C's own closing state: `npm audit`'s own
+package-level metadata reports 4 packages flagged (1 moderate, 3 high) —
+`brace-expansion` (via `eslint`/`typescript-eslint`, not
+`vite-plugin-pwa`'s copy, which resolves outside the vulnerable range),
+`postcss`, `react-router`, `react-router-dom` — all pre-existing
 direct/transitive dependencies, none introduced by this etapa (which
-installs nothing). § 4/§ 6 below define the CI-time policy for this
+installs nothing). **Terminology reconciled precisely in Etapa 10B.1**
+(docs/security.md § 5S.16): those 4 flagged packages correspond to
+exactly 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg,
+GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2) —
+`react-router-dom` inherits its flag from depending on `react-router`,
+contributing no advisory of its own. `scripts/security/npm-audit-baseline.json`
+(§ 6 below) tracks a still-finer, 6-entry granularity — one entry per npm
+`source` id, since `brace-expansion`'s first 2 advisories each split into
+2 npm-internal records (one per affected semver range) — deliberately
+finer than "4", never coarser, so a new range split on an already-known
+advisory is still caught as a real change (docs/security.md § 5S.16 /
+scripts/security/auditBaselineDiff.mjs's own doc comment explain why).
+§ 4/§ 6 below define the CI-time policy for this
 class of finding going forward.
 
 ## 2. Classification of every check (§ 5's own 7 categories)
@@ -335,7 +348,7 @@ design this was implemented against.
      own real-build PWA/security assertions — no separate "PWA/static
      security" step needs inventing, it already runs inside `npm test`)
   8. `npm run build`
-  9. `npm audit --audit-level=high` **read-only reporting step, `continue-on-error: true` with a separate pass/fail based on a documented pre-existing-findings allowlist (§ 4.D)** — never `--fix`, never blocks a PR on the 4 already-known, already-triaged findings, but is structured so a genuinely **new** high/critical is visible and can be made blocking once the baseline is codified (§ 6, decision 2).
+  9. `npm audit --audit-level=high` **read-only reporting step, `continue-on-error: true` with a separate pass/fail based on a documented pre-existing-findings allowlist (§ 4.D)** — never `--fix`, never blocks a PR on the 4 already-known, already-triaged real advisories (6 entries at the baseline's own tracking granularity — § 1.11), but is structured so a genuinely **new** high/critical is visible and can be made blocking once the baseline is codified (§ 6, decision 2).
 - **Artifacts**: none (nothing here fails in a way that needs a trace —
   lint/typecheck/test/build failures are already fully legible in the
   job's own log output).
@@ -458,8 +471,11 @@ design this was implemented against.
   allowlist (by advisory ID) checked into the repo, so `npm audit`'s own
   exit code can go from "always non-blocking" to "blocking on anything
   NOT in the allowlist" — this distinguishes "a new finding appeared"
-  (should fail the PR) from "the same 4 pre-existing findings are still
-  there" (should not re-fail every PR forever for a fact already known).
+  (should fail the PR) from "the same 4 pre-existing real advisories are
+  still there" (should not re-fail every PR forever for a fact already
+  known). Implemented in 10B as `scripts/security/checkNpmAuditBaseline.mjs`,
+  keyed at a still-finer, 6-entry (package, npm-source-id) granularity
+  than "4 advisories" — deliberately, never a weaker check (§ 1.11).
   Not implemented in 10A; the mechanism is designed here, not built.
 - **Secret scanning**: GitHub's own built-in secret-scanning (a
   repository *setting*, not a workflow file) is the right mechanism if
@@ -753,7 +769,9 @@ stated above, real Linux execution of any of this.
 
 ### npm audit — unchanged
 
-Same 6 findings (4 package-level / 6 advisory-level, § 1.11), same
+Same reconciled numbers as § 1.11 (4 packages flagged, 4 distinct real
+advisories, 6 npm-internal vulnerability-instance entries — see
+docs/security.md § 5S.16 for the precise terminology fix), same
 baseline (`scripts/security/npm-audit-baseline.json`) — this etapa
 installs nothing.
 

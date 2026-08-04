@@ -3800,9 +3800,11 @@ online cycle):
 
 ### npm audit
 
-Same 4 pre-existing findings as 5S.12b (`brace-expansion`, `postcss`,
-`react-router`/`react-router-dom`) — unchanged, since this etapa adds
-**zero** new dependencies (`npm install` was never run).
+Same 4 pre-existing flagged packages as 5S.12b (`brace-expansion`,
+`postcss`, `react-router`, `react-router-dom`) — unchanged, since this
+etapa adds **zero** new dependencies (`npm install` was never run).
+Precise advisory-vs-package-vs-instance terminology reconciled in
+§ 5S.16.
 
 ### Zero remote/deploy/push
 
@@ -3992,7 +3994,8 @@ GitHub Actions job.**
 
 ### npm audit
 
-Unchanged — same 6 advisory-level findings, same baseline, zero new
+Unchanged — same 6 (package, npm-source-id) vulnerability-instance
+entries (4 distinct real advisories — § 5S.16), same baseline, zero new
 dependency installed this etapa.
 
 ### What remains before real GitHub verification
@@ -4017,3 +4020,131 @@ was never read, modified, or staged.
 ### Verdict
 
 **ETAPA 10B — COMPLETE LOCALLY, READY FOR PRIVATE GITHUB CI ACTIVATION.**
+
+## 5S.16 — Locale-fallback hardening and npm audit terminology reconciliation — CLOSED LOCALLY, GITHUB VERIFICATION PENDING
+
+**Status: a reported bug (a `ru-RU` browser allegedly showing raw i18n
+keys on the sign-in page) was investigated exhaustively and could NOT be
+reproduced against current source — documented honestly below, not
+glossed over. One real, narrow gap was found and hardened as
+defense-in-depth regardless (with a real near-miss caught and fixed
+before it could ship as its own regression). Separately, `npm audit`'s
+own "4 vs 6" terminology across `docs/ci-architecture.md`/this file was
+reconciled to the precise underlying counts.**
+
+### The reported bug — investigated, not reproduced
+
+A screenshot reportedly showed the sign-in page rendering raw i18n keys
+(e.g. `signIn.title`) for a `ru-RU` browser, with Turnstile itself
+rendering in Russian — a signal the OS/browser locale genuinely was
+`ru-RU`. Exhaustive reproduction was attempted against the real app i18n
+singleton (`src/i18n/index.ts`, freshly re-initialized per scenario) and,
+separately, in a real browser via Playwright CLI — every required
+scenario (`ru-RU`, `fr-FR`, multi- and single-entry
+`navigator.languages`, a missing/invalid/stale `moneiro.language`
+localStorage cache, `ro-RO`, `en-US`, region variants like `ro-MD`,
+pseudo-locales) resolved correctly, with real translated output, never a
+raw key. **The current source, as it exists in this repository, does not
+exhibit the reported bug.** Two honest, non-speculative caveats: (1) a
+stale service worker serving an older, already-superseded build (Etapa
+9B/9C, `registerType: 'prompt'`, never auto-updating) remains a
+structurally plausible explanation for a discrepancy between an observed
+screenshot and current source behavior — this was not independently
+provable from this environment; (2) one real, confirmed jsdom-vs-real-
+browser discrepancy was found (below) — unrelated to raw keys, but proof
+that jsdom alone cannot be trusted for every edge case in this area.
+
+### A real, confirmed jsdom-vs-real-browser discrepancy (not a raw-keys bug)
+
+When `navigator.languages` contains ZERO candidates matching any
+supported language (not even after language-only reduction — e.g.
+`['ru-RU', 'ru']` with no English anywhere), jsdom's own detector
+polyfill resolves to `en` (`FALLBACK_LANGUAGE`), while real Chromium
+resolves the identical scenario to `ro` (`DEFAULT_LANGUAGE`, the first
+entry in `supportedLngs`) instead. Both are real, fully-translated,
+deterministic outcomes — never raw keys — so this is not itself a bug,
+but it is real evidence that this one edge case cannot be trusted from
+jsdom alone; `e2e/i18n-locale-fallback.spec.ts` is the authoritative
+check for it, accepting either resolved language explicitly, with the
+discrepancy documented in both the unit and e2e test files' own comments
+so a future reader isn't left to rediscover it.
+
+### The one real gap, hardened — and a near-miss caught before shipping
+
+`src/i18n/index.ts`'s pre-existing post-init guard only handled an
+EMPTY `i18n.language` (`if (!i18n.language) ...`), never a
+truthy-but-unsupported one. Widened to also correct any resolved
+language whose language-only part isn't in `RUNTIME_LANGUAGES` — pure
+defense-in-depth against a future config regression, not a fix for a
+reproduced failure. **A real near-miss while building it**: an early
+version compared `i18n.language` against `RUNTIME_LANGUAGES` with an
+EXACT match. With a single-entry `navigator.languages` (e.g. just
+`['en-US']`), i18next can legitimately leave `i18n.language` as the full
+region-qualified tag rather than reducing it — the exact-match guard
+then incorrectly "corrected" this perfectly valid, correctly-translating
+resolution down to the default language, which would have been a real,
+shipped regression for exactly the class of users (region-specific
+English/Romanian locales) this hardening was meant to protect. Caught by
+testing before commit, fixed to check the language-only part instead
+(matching the same reduction `load: 'languageOnly'` already applies to
+resource loading) — `src/i18n/localeFallback.test.ts`'s own dedicated
+test exists specifically so this exact regression can never come back
+silently.
+
+### Test coverage
+
+`src/i18n/localeFallback.test.ts` (14 tests, real app i18n singleton,
+`vi.resetModules()` per scenario) and `e2e/i18n-locale-fallback.spec.ts`
+(6 tests × 6 viewport projects = 36, real browser via Playwright CLI, no
+Claude Browser) — both asserting on translated OUTPUT (never a raw
+`ns:key`/`key.path` fragment) rather than the exact literal
+`i18n.language` string, which this etapa's own investigation showed is
+not stable enough across environments to assert on directly.
+
+### npm audit — terminology reconciled, not re-triaged
+
+No new dependency installed; the underlying findings are unchanged from
+5S.15. What changed is precision: `npm audit`'s own metadata reports
+**4 packages flagged** (`brace-expansion`, `postcss`, `react-router`,
+`react-router-dom` — the last inherits its flag from depending on
+`react-router`, contributing no advisory of its own). Those map to
+exactly **4 distinct real advisories** (GHSA-mh99-v99m-4gvg,
+GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — the last
+already has its own dedicated re-evaluation entry,
+`docs/launch-roadmap.md`'s Etapa 11 scope). `npm`'s own JSON additionally
+splits the first two advisories into **6 npm-internal `(package,
+source)` records** — one per affected semver range, not per advisory —
+which is the granularity `scripts/security/npm-audit-baseline.json`
+tracks (deliberately finer than "4 advisories," never coarser: a new
+range split on an already-known advisory is still caught as a real
+change). `scripts/security/auditBaselineDiff.mjs` gained
+`countDistinctAdvisories` (reporting-only, never the diff's own key) and
+4 new tests proving this exact distinction with a synthetic fixture
+mirroring this project's own real shape. The CLI
+(`checkNpmAuditBaseline.mjs`) now prints both numbers. Confirmed: this
+was Scenario A (4 real advisories, no unapproved additions) — the
+baseline file itself required zero content change, only clearer
+labeling.
+
+### Validation
+
+`git diff --check` clean; `npm run lint`/`npm run typecheck` clean;
+`npm test` — 1867 tests (171 files, +14 for the new locale-fallback
+suite), all green; `npm run build` — 86 precache entries, unchanged;
+`npm run test:scripts` — 98 tests (+4 for the advisory-distinction
+tests), all green; `npm run test:security:audit-baseline` — 6 findings
+(4 distinct real advisories), all already baselined, none escalated;
+`e2e/i18n-locale-fallback.spec.ts` — 36/36 across all 6 viewport
+projects, zero orphaned processes/ports afterward.
+
+### Zero remote/deploy/push
+
+No GitHub repository created, no remote added, no push. No Supabase
+remote contact. No Lemon Squeezy contact, no deploy, no DNS. Zero
+dependency installed/updated/removed; `package-lock.json` untouched.
+`npm audit fix` never run. `.claude/` was never read, modified, or
+staged.
+
+### Verdict
+
+**ETAPA 10B.1 — COMPLETE, READY FOR PRIVATE GITHUB CI ACTIVATION.**
