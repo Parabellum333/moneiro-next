@@ -1045,6 +1045,39 @@ explicit, separate, human-verified step — never claimed as automated.
   actual GitHub hosting/plan before assuming zero cost.
 - **Rezultat**: one commit, e.g. `ci: add lint/typecheck/test workflow`.
 
+#### Etapa 10A — Secure CI/CD audit and architecture — **EXECUTED, DOCUMENTATION ONLY**
+- **Scop**: audit every existing npm script, Vitest/Playwright config,
+  and Docker/browser/secret/remote dependency; build a CI-specific
+  threat model; define a binding, minimal workflow architecture — before
+  any `.github/workflows/` file, GitHub setting, or dependency change.
+  Zero code/config change; zero GitHub API/remote/deploy contact.
+- **Rezultat**: confirmed zero pre-existing CI (`.github/` does not
+  exist; no `git remote` configured from this environment); a full
+  classification of every check into the 7 required categories (only
+  `test:security:captcha-remote-boundary` can reach a real remote
+  origin, and it structurally self-refuses without an explicit opt-in —
+  never referenced in any recommended workflow); a 19-item threat model,
+  each with a stated control and proving test; a 4-job recommended
+  architecture (fast PR gate, Playwright, an isolated Docker/pgTAP job,
+  security/dependency checks folded into the fast gate) designed but not
+  created. Full detail: `docs/ci-architecture.md`. A parallel
+  `docs/security.md` § 5S.14 entry records the audit — explicitly
+  `AUDITED, NOT YET IMPLEMENTED`, since no runtime CI control exists
+  yet.
+- **Criterii de acceptare**: met — see `docs/ci-architecture.md` § 7.
+- **Decizii deschise pentru 10B** (nu presupuse, nu inventate): confirmarea
+  găzduirii reale pe GitHub (public/privat, cost) — cea mai materială,
+  necesară înainte de orice implementare; scopul de trigger pentru
+  suita Playwright (fiecare PR vs. doar master); dacă job-ul Docker/pgTAP
+  intră în 10B direct sau e amânat până după o primă rulare manuală
+  observată. Detaliu complet: `docs/ci-architecture.md` § 6.
+- **Rezultat**: one commit, `docs(ci): define secure continuous
+  integration architecture`.
+
+**Etapa 10B (workflow implementation) is next**, gated on
+`docs/ci-architecture.md` § 6's own decision points — it cannot safely
+start until the GitHub-hosting question is answered.
+
 ### Etapa 11 — Observability & pre-beta security re-evaluation
 - **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and
   F-03 per their own documented re-evaluation triggers (§ 5 P0-4/5); decide
@@ -1230,3 +1263,23 @@ full detail, including the exact Cache Storage matrix proven against a
 real running preview. Never deployed. **Etapa 9 is complete locally —
 real native install-dialog verification on an actual device is the one
 remaining, explicitly human-verified step.**
+
+**Etapa 10A (secure CI/CD audit and architecture) is executed**,
+documentation only — `docs/ci-architecture.md` is now the authoritative
+source for the CI request/dependency matrix, a 19-item threat model, and
+the 4-job recommended architecture (fast PR gate; Playwright; an
+isolated, likely-not-every-PR Docker/pgTAP job; security/dependency
+checks folded into the fast gate) Etapa 10B must implement against. Zero
+code/config/dependency change — confirmed zero pre-existing CI
+(`.github/` does not exist) and no `git remote` configured from this
+environment, which is itself the most material open decision: GitHub
+hosting (public/private, cost, fork-PR threat surface) cannot be
+confirmed here and must be answered before 10B starts.
+`docs/security.md` § 5S.14 records the audit and its binding policy,
+explicitly `AUDITED, NOT YET IMPLEMENTED`. **Etapa 10B (workflow
+implementation) is the next immediately-implementable gate for jobs A
+(`ci.yml`) and B (`e2e.yml`), which need no secret and no GitHub-setting
+decision beyond hosting confirmation** — job C (Docker/pgTAP) is
+recommended as a phased, likely `workflow_dispatch`-first addition, per
+`docs/ci-architecture.md` § 6's own stated reasoning (its local
+orchestrator scripts have never actually run on Linux).

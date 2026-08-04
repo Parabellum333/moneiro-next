@@ -3812,3 +3812,73 @@ no `git push`. `.claude/` was never read, modified, or staged.
 ### Verdict
 
 **ETAPA 9 — COMPLETE LOCALLY, DEVICE INSTALL VERIFICATION PENDING.**
+
+## 5S.14 — Secure CI/CD architecture defined — AUDITED, NOT YET IMPLEMENTED
+
+**Status: audit and architecture only. No `.github/workflows/` file
+exists yet — nothing here is a runtime control, and this entry does not
+claim CI is implemented. Do not read this as "CI: done."**
+
+### Why this needed its own audit before any workflow file
+
+A CI pipeline is a new, automatic execution surface for this repo's own
+code, on infrastructure this project doesn't control end-to-end — a
+misconfigured workflow can leak a secret to a fork PR, run with
+over-broad `GITHUB_TOKEN` permissions, poison a shared cache, or (worst
+case for this specific app) accidentally reach the real `moneiro-dev`
+Supabase project or Lemon Squeezy. Etapa 10A audited every existing npm
+script, Vitest/Playwright config, and Docker/browser/secret/remote
+dependency, built a 19-item threat model, and defined a binding job
+architecture before any workflow YAML is written.
+
+### What the audit found
+
+Zero pre-existing CI (`.github/` does not exist anywhere in this repo).
+**No `git remote` is configured from this environment** — the actual
+GitHub hosting tier (public/private), Actions cost profile, and any
+branch-protection state cannot be confirmed here; this is the single
+most material open decision for 10B, not something this audit invents
+an answer to. The default `npm test` suite (170 files / 1853 tests) is
+fully offline/mocked, needs zero Docker/browser/secret — confirmed by
+every `vitest.security*.config.ts`'s own doc comment, each written
+specifically to keep its suite OUT of that default run.
+`npm run build`/`lint`/`typecheck` all already succeed with placeholder,
+non-real `VITE_SUPABASE_*` values (proven directly by
+`playwright.config.ts`'s own `webServer.env`, used successfully
+throughout Etapa 9B/9C). **Exactly one script anywhere in this
+repository can reach a real remote origin**:
+`test:security:captcha-remote-boundary` — real Cloudflare Turnstile,
+real `moneiro-dev` — and it structurally refuses to run without both a
+populated `.env.local` pointing at that real project and an explicit
+`ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST=true` opt-in (a `throw` before
+any request otherwise, verified directly in
+`security-tests-remote/captchaRemoteBoundary.test.ts`). This script must
+never be referenced in any CI workflow, ever. Full inventory, threat
+model, and job architecture: `docs/ci-architecture.md`.
+
+### The binding policy this etapa commits Etapa 10B to
+
+- `test:security:captcha-remote-boundary` is referenced in **zero**
+  workflow files, permanently — the one real remote-Supabase/real-Cloudflare
+  risk in this repo's entire test surface is excluded by design, not by
+  a runtime flag someone has to remember to set correctly.
+- Every workflow gets an explicit `permissions: contents: read` — no
+  broader `GITHUB_TOKEN` scope anywhere.
+- Every third-party GitHub Action is pinned to a full commit SHA, never
+  a mutable tag.
+- `npm ci` only — never `npm install`/`update`/`audit fix` in any
+  workflow.
+- No deploy step, no Supabase migration/Edge Function push, no DNS/hosting
+  action exists in any recommended job — Etapa 12's own separate,
+  explicitly-gated scope.
+- No `.github/dependabot.yml` with auto-merge — a deliberate, separately
+  human-approved decision if ever wanted, never a default this document
+  sets.
+
+### What closes this
+
+Etapa 10B (workflow implementation), once the GitHub-hosting decision
+(`docs/ci-architecture.md` § 6) is answered. This entry stays
+`AUDITED, NOT YET IMPLEMENTED` until then; it must not be edited to say
+`CLOSED` before a real, running `.github/workflows/` file exists and has
+actually gated a real PR.

@@ -156,11 +156,13 @@ Before shipping to production:
 
 See [docs/launch-roadmap.md](./docs/launch-roadmap.md) for the full,
 evidence-based launch-readiness audit and the remaining staged plan to a
-public launch, and [docs/public-site-and-legal.md](./docs/public-site-and-legal.md)
+public launch, [docs/public-site-and-legal.md](./docs/public-site-and-legal.md)
 for the public website's route map, page contracts, and the Privacy/
 Terms/Refund content — a complete, factually-grounded pre-launch draft,
 still pending professional legal review and a real effective date before
-publication.
+publication — and [docs/ci-architecture.md](./docs/ci-architecture.md)
+for the audited-but-not-yet-implemented CI/CD threat model and
+recommended workflow architecture (no `.github/workflows/` exists yet).
 
 ## Testing
 

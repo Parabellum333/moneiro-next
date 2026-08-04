@@ -1,0 +1,558 @@
+# Moneiro — secure CI/CD: audit and architecture
+
+**Status: audit and architecture only. No `.github/workflows/` file exists
+yet — nothing here is a runtime control, and this document does not
+claim CI is implemented. Do not read this as "CI: done." This is Etapa
+10A; the workflows themselves are Etapa 10B, gated on the decisions in
+§ 6.**
+
+## 0. Scope of this etapa
+
+Audit the full existing local test/build surface, build a CI-specific
+threat model, and define a binding, minimal workflow architecture —
+before any `.github/workflows/` file is written, before any GitHub
+repository setting is touched, and before any dependency is installed or
+updated. Zero code/config change; zero remote/GitHub API/deploy contact.
+Mirrors exactly how Etapa 9A preceded 9B/9C: architecture and evidence
+first, implementation only after this document exists to implement
+against.
+
+## 1. Technical inventory (from a full audit of this repository)
+
+### 1.1 Existing CI — none
+
+No `.github/` directory exists anywhere in this repository (confirmed by
+direct listing at the repo root). No `.github/dependabot.yml`, no
+`.github/workflows/*.yml`, no CODEOWNERS, no issue/PR templates. `git
+remote -v` returns nothing — **this local clone has no GitHub remote
+configured at all**, which means the actual GitHub hosting tier
+(public/private), Actions availability, billing plan, and any existing
+branch-protection configuration cannot be confirmed from this
+environment. This is the central open item in § 6 — this document does
+not invent an answer to it.
+
+### 1.2 `package.json` — every script, classified
+
+| Script | Command | Needs Docker | Needs a browser | Needs a secret | Needs a remote service |
+|---|---|---|---|---|---|
+| `dev` | `vite` | no | no | no | no |
+| `build` | `tsc -b && vite build` | no | no | no (placeholder `VITE_SUPABASE_*` suffice — § 1.8) | no |
+| `preview` | `vite preview` | no | no | no | no |
+| `lint` | `eslint .` | no | no | no | no |
+| `format` / `format:check` | `prettier` | no | no | no | no |
+| `typecheck` | `tsc -b --noEmit` | no | no | no | no |
+| `test` | `vitest run` | no | no | no | no |
+| `test:watch` | `vitest` | no | no | no | no |
+| `test:security:auth-boundary` | `vitest run --config vitest.security.config.ts` | **yes** | no | no (local-only) | no |
+| `test:security:captcha-remote-boundary` | `vitest run --config vitest.security.captcha-remote.config.ts` | no | no | **yes — real `.env.local` + explicit opt-in** | **yes — real `moneiro-dev` + real Cloudflare Turnstile** |
+| `test:security:fx-edge-local` / `fx-concurrency` / `fx-mock-gate` | `vitest run --config vitest.security.fx.config.ts …` | **yes** | no | no (local-only) | no |
+| `test:security:billing-concurrency` / `webhook-edge-local` / `checkout-portal-edge-local` | `vitest run --config vitest.security.billing.config.ts …` | **yes** | no | no (local-only) | no |
+| `test:security:export-edge-local` / `delete-account-edge-local` | `vitest run --config vitest.security.data.config.ts …` | **yes** | no | no (local-only) | no |
+| `test:scripts` | `vitest run --config vitest.scripts.config.ts` | no (spawns real child processes, not Docker) | no | no | no |
+| `test:e2e` | `playwright test` (main `playwright.config.ts`) | no | **yes** | no (placeholder `VITE_SUPABASE_*`) | no |
+| `test:e2e:captcha` | `playwright test --config playwright.captcha.config.ts` | no | **yes** | no (fake Turnstile key, script stubbed — never contacts Cloudflare) | no |
+| `test:e2e:captcha-local` | `node scripts/run-captcha-local-e2e.mjs` | **yes** | **yes** | no (local-only) | no |
+| `test:e2e:dev-auth` | `node scripts/run-dev-auth-e2e.mjs` (`npm run dev`, not a build) | no | **yes** | no | no |
+| `test:e2e:account-deletion-local` | `node scripts/run-account-deletion-local-e2e.mjs` | **yes** | **yes** | no (local-only, synthetic secret) | no |
+| *(no npm script)* pgTAP | `npx supabase test db` (`supabase/tests/*.test.sql`, 20 files) | **yes** | no | no | no |
+
+`test:security:captcha-remote-boundary` is the **only** script anywhere
+in this repository that can reach a real remote origin
+(`api.pwnedpasswords.com`-style real Cloudflare Turnstile validation and
+the real `moneiro-dev` Supabase project) — and it structurally refuses to
+run without both a populated `.env.local` pointing at that real project
+*and* an explicit `ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST=true` opt-in
+(verified directly in `security-tests-remote/captchaRemoteBoundary.test.ts`
+— it `throw`s before any request if either is missing). No CI
+recommendation in this document ever references it.
+
+### 1.3 Node/npm — no pinned version in-repo
+
+No `.nvmrc`, no `"engines"` field in `package.json`. This machine has
+Node `v26.5.0` / npm `11.17.0`; the actual CI runner's default Node
+version is unconfirmed without a real `.github/workflows/` run.
+`package-lock.json` is `lockfileVersion: 3` (npm ≥ 7 compatible).
+`npm ci --dry-run` (read-only, no mutation — confirmed before running)
+succeeds cleanly and additionally surfaces a real, worth-documenting
+fact: two packages carry `postinstall` lifecycle scripts —
+`esbuild@0.25.12` (fetches its own platform binary; required for `vite
+build` to function at all) and `tesseract.js@7.0.0` (an
+`opencollective-postinstall || true` funding-message script, harmless by
+its own fallback). Both are pre-existing, required, and already reviewed
+— not a new gap introduced by this etapa. `npm ci` (never `npm install`)
+is the correct CI primitive: it fails closed if `package-lock.json` and
+`package.json` ever drift out of sync.
+
+### 1.4 ESLint / TypeScript / Vitest / Vite / Playwright configuration
+
+- **ESLint** (`eslint.config.js`): flat config, ignores `dist`,
+  `playwright-report*`, `test-results`, `coverage`,
+  `supabase/functions` (Deno, linted separately by Deno itself — out of
+  this repo's ESLint scope entirely), `supabase/.temp/**` (a gitignored
+  runtime artifact `supabase start` writes). `supabase/migrations`,
+  `supabase/functions`, and `supabase/tests` (pgTAP) are explicitly
+  **not** ignored from being *tracked*, only `supabase/functions` is
+  excluded from *this* linter (it has its own Deno-native tooling).
+- **TypeScript**: a 3-project composite build (`tsconfig.json` →
+  `tsconfig.app.json` + `tsconfig.node.json`), driven by `tsc -b`
+  (incremental, `.tsbuildinfo`-cached). `npm run typecheck` is
+  `--noEmit`; `npm run build`'s own `tsc -b` (no `--noEmit`) additionally
+  type-checks test files under `src/` as part of the same project
+  (confirmed empirically during Etapa 9C — a type error in a `.test.ts`
+  file failed a real `npm run build`, not just `npm run typecheck`,
+  because both share the same `tsconfig.app.json` project reference).
+- **Vitest**: the *default* config lives inside `vite.config.ts`'s own
+  `test:` block (`environment: 'jsdom'`, `setupFiles:
+  ['./src/test/setup.ts']`, `include: ['src/**/*.{test,spec}.{ts,tsx}']`)
+  — this is exactly `npm test`'s scope: 170 files / 1853 tests as of
+  this etapa, fully offline, fully mocked, zero Docker, zero browser,
+  zero secret. Six **separate** Vitest configs
+  (`vitest.security*.config.ts`, `vitest.scripts.config.ts`) exist
+  specifically so the Docker/process-spawning suites can never
+  accidentally join that default run — each one's own doc comment states
+  this explicitly, independently, as the reason it exists.
+- **Vite** (`vite.config.ts`): the `vite-plugin-pwa` build (Etapa 9B/9C)
+  — unrelated to CI directly, but its own generated `dist/sw.js` and
+  `dist/_headers` are exactly what a "PWA/static security" CI check (§ 4,
+  job A) would inspect, reusing `src/features/pwa/pwaBuild.test.ts`'s
+  own already-existing assertions (already part of `npm test`, so no new
+  CI-specific PWA check needs to be invented).
+- **Playwright** — five separate config files, each its own isolated
+  `webServer`/port/test-directory, already exist:
+  - `playwright.config.ts` (main, `testDir: ./e2e`, ports 4173, 6
+    viewport projects) — `npm run build && npm run preview`, placeholder
+    Supabase env, **already contains `forbidOnly: !!process.env.CI` and
+    `retries: process.env.CI ? 2 : 0`** — this repo's own test authors
+    already anticipated CI usage in this exact file, before any CI
+    existed. A genuinely reassuring, pre-existing signal for 10B.
+  - `playwright.captcha.config.ts` (`testDir: ./e2e-captcha`, port
+    4174) — same CI-aware pattern, fake Turnstile key, Cloudflare's
+    script is stubbed in-test, never actually contacted.
+  - `playwright.captcha-local.config.ts` / `playwright.account-deletion-local.config.ts`
+    — paired with their own `scripts/run-*-local-e2e.mjs` orchestrators
+    (§ 1.5), Docker-dependent.
+  - `playwright.dev-auth.config.ts` — the one config that runs against
+    `npm run dev` (a live Vite dev server), not a production build; port
+    5183; exercises `/dev/*` harness routes.
+
+### 1.5 The local Docker orchestrator scripts
+
+`scripts/run-captcha-local-e2e.mjs` and
+`scripts/run-account-deletion-local-e2e.mjs` are substantial (each
+100+ lines), already-hardened orchestrators: they confirm Docker/the
+Supabase CLI are available, start/patch a real local Supabase stack
+(`supabase functions serve`, temporary `supabase/config.toml` patches
+with guaranteed restore), run a real Playwright suite against it, and
+**guarantee** cleanup via an `async` `finally` plus SIGINT/SIGTERM
+handlers plus a 20-minute unref'd watchdog of last resort (Etapa
+7C.2c.1's own documented incident and fix — a real prior bug where an
+un-killed grandchild process left the orchestrator hanging for hours,
+root-caused and fixed). `scripts/lib/processTree.mjs` already branches
+explicitly on `process.platform === 'win32'` (`taskkill /t` on Windows;
+`process.kill(-pid, signal)` process-group kill on POSIX) — **already
+cross-platform-aware**, though it has never actually been executed on
+Linux (no CI has ever run it — confirmed by § 1.1). This is a real,
+open, unverified assumption a first Linux CI run of job C would need to
+prove, not a documented fact.
+
+### 1.6 pgTAP (`supabase/tests/`)
+
+20 `.test.sql` files (RLS isolation, billing entitlements, webhook
+idempotency, debt/receipt/reconciliation domain rules, FX rate-limit
+atomicity, and more), run via `npx supabase test db` — never wrapped in
+an `npm` script today. `docs/security.md`/`docs/launch-roadmap.md`
+history shows this suite growing from 25 to 468+ assertions across the
+project's life, always run against a freshly `db reset --local`'d
+Postgres. Requires Docker + the Supabase CLI (fetched transparently via
+`npx supabase`, confirmed — `npx supabase --version` succeeds with no
+global install, meaning a clean CI runner would download the CLI binary
+on first use unless that download path is cached).
+
+### 1.7 `supabase/config.toml`
+
+Local-development configuration only (ports 54321-54327 range, local
+Postgres/GoTrue/Storage/Realtime). `[auth.captcha]` ships
+**commented-out** by default — captcha is OFF unless a script explicitly
+and temporarily patches it in (§ 1.5), always with a guaranteed restore.
+Nothing in this file references a real remote project ID, real secret,
+or real domain.
+
+### 1.8 Environment variables and secrets
+
+`.env.example` documents exactly two variables the client bundle reads
+at build time: `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` —
+both explicitly documented as "safe to expose in a browser bundle" (the
+publishable key is public by design; this is not a secret). `src/lib/env.ts`
+degrades gracefully (`supabaseConfig: null`, `isSupabaseConfigured:
+false`) when they're unset — the app does not crash, a `ConfigGate`
+component handles the unconfigured state. **`npm run build`,
+`npm run lint`, `npm run typecheck`, and `npm test` all already
+succeed with placeholder, non-real values** — proven directly by
+`playwright.config.ts`'s own `webServer.env` block, which has fed
+`VITE_SUPABASE_URL: 'https://placeholder.supabase.co'` /
+`VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder_not_a_real_key'`
+into a real `npm run build` throughout Etapa 9B/9C's own testing,
+successfully, every time. **No real secret is required for the fast
+PR-gate surface at all.** `.env.local` (this developer's own real,
+`git`-ignored dev-project credentials) is confirmed ignored
+(`git check-ignore -v .env.local` → matched by `.gitignore`'s `*.local`
+rule) and — critically for CI specifically — a clean CI checkout clones
+from git and therefore **never contains it in the first place**, a
+structurally stronger guarantee than "don't commit it," since there is
+nothing to accidentally commit from a CI runner's own filesystem.
+
+### 1.9 Generated / ignored artifacts
+
+`.gitignore` already covers `dist`, `coverage`, `.vite`/`.cache`/`.eslintcache`,
+`playwright-report*`, `playwright-report-*`, `blob-report`,
+`test-results`, `playwright/.cache`, `playwright/.auth`, `.vitest`,
+`screenshots`, `.env`/`.env.*` (with the `.example` files explicitly
+un-ignored), and the one-off `supabase/config.toml.5s3b-backup` safety
+net. Nothing here needs a new ignore rule for CI — the existing list
+already matches what a CI run would produce locally in its own
+ephemeral checkout.
+
+### 1.10 `docs/launch-roadmap.md` / `docs/security.md` — existing CI scope
+
+`docs/launch-roadmap.md`'s own pre-existing "Etapa 10 — CI pipeline"
+entry (written before this audit) already scoped: lint/typecheck/unit
+tests + the already-defined security-suite scripts, on every PR;
+deploy automation explicitly out-of-scope (Etapa 12); and already
+flagged, in its own words, "confirm the repo's actual GitHub
+hosting/plan before assuming zero cost" as a remote/cost gate — the
+exact same open item this audit independently re-discovers in § 1.1.
+`docs/security.md` has no prior CI-specific entry; § 6 below adds the
+first one (5S.14), explicitly not `CLOSED`.
+
+### 1.11 `npm audit` — current status (read-only, re-confirmed this etapa)
+
+Unchanged from Etapa 9C's own closing state: 4 pre-existing findings (1
+moderate, 3 high) — `brace-expansion` (via `eslint`/`typescript-eslint`,
+not `vite-plugin-pwa`'s copy, which resolves outside the vulnerable
+range), `postcss`, `react-router`/`react-router-dom` — all pre-existing
+direct/transitive dependencies, none introduced by this etapa (which
+installs nothing). § 4/§ 6 below define the CI-time policy for this
+class of finding going forward.
+
+## 2. Classification of every check (§ 5's own 7 categories)
+
+| # | Check | 1. every PR | 2. master-only | 3. Docker | 4. browser | 5. secret | 6. remote | 7. never-automate |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | `git diff --check` | ✅ | | | | | | |
+| 2 | `npm run lint` | ✅ | | | | | | |
+| 3 | `npm run typecheck` | ✅ | | | | | | |
+| 4 | `npm test` (170 files/1853 tests) | ✅ | | | | | | |
+| 5 | `npm run build` | ✅ | | | | | | |
+| 6 | `npm audit` (read-only) | ✅ | | | | | (registry only) | |
+| 7 | `e2e/pwa.spec.ts` + main `e2e/` suite | ✅* | | | ✅ | | | |
+| 8 | `test:e2e:captcha` (`e2e-captcha/`) | ✅* | | | ✅ | | | |
+| 9 | `test:e2e:dev-auth` | ✅* | | | ✅ | | | |
+| 10 | `test:security:auth-boundary` | | | ✅ | | | | |
+| 11 | `test:security:fx-*` (3 scripts) | | | ✅ | | | | |
+| 12 | `test:security:billing-*` (3 scripts) | | | ✅ | | | | |
+| 13 | `test:security:export/delete-account-edge-local` | | | ✅ | | | | |
+| 14 | pgTAP (`npx supabase test db`, 20 files) | | | ✅ | | | | |
+| 15 | `test:e2e:captcha-local` | | | ✅ | ✅ | | | |
+| 16 | `test:e2e:account-deletion-local` | | | ✅ | ✅ | | | |
+| 17 | `test:security:captcha-remote-boundary` | | | | | ✅ | ✅ | **✅ — never in CI** |
+
+\* Technically "safe for every PR" (needs no secret, no Docker), but
+still resource/time-heavier than the lint/typecheck/test/build gate —
+§ 4 recommends its own job, not folded into the fast gate, so a
+lint/typo fix isn't blocked on a multi-minute browser run. Rows 10–16
+are all candidates for a single, explicitly slower, explicitly
+opt-in-triggered Docker job (§ 4 job C) — **not** one gate per script;
+row 17 is excluded from every workflow, permanently, by design.
+
+## 3. Threat model
+
+Each risk: the control this architecture commits to, and the concrete
+test/review step that proves the control holds.
+
+| # | Risk | Control | Proof |
+|---|---|---|---|
+| 1 | Fork PR reaches repo secrets | `pull_request` trigger (never `pull_request_target`) for every job that runs untrusted code; jobs A/B need zero secrets by design (§ 1.8) | Grep every workflow YAML for `secrets.` — must be empty for jobs A/B |
+| 2 | Command/script injection via untrusted PR title/branch/body interpolated into `run:` | Never interpolate `github.event.pull_request.*` directly into a `run:` shell string; route through `env:` first if ever needed | Review checklist before merging any workflow change; no such interpolation exists in the § 4 design |
+| 3 | Cache poisoning across PRs | `actions/cache`/`setup-node`'s built-in cache keyed strictly off `hashFiles('package-lock.json')` + runner OS — never off branch name or PR content | Workflow review of the cache key expression |
+| 4 | Artifact poisoning (a later automated step trusts an uploaded artifact's content) | No workflow in this design downloads and executes a previously-uploaded artifact from another run; artifacts are upload-only, for human inspection | Architectural absence — no `workflow_run` + artifact-download pattern exists anywhere in § 4 |
+| 5 | Secret/token leaked in logs | Jobs A/B reference no secret at all; the Docker job (C), if ever implemented, only ever touches local/synthetic values (matching this repo's own existing `runSupabaseSilently`'s "prints no secret, token, or full `supabase status` output" discipline) | No `secrets.*` context appears in A/B; C's local orchestrator scripts already never print one, reused as-is |
+| 6 | Over-broad `GITHUB_TOKEN` permissions | Explicit top-level `permissions: contents: read` in every workflow file; no job needs `pull-requests: write`/`issues: write`/`contents: write` | `permissions:` block present and minimal in every workflow — reviewed at merge |
+| 7 | Unpinned third-party GitHub Actions | Every `uses:` pinned to a full 40-character commit SHA (`actions/checkout@<sha> # v4.x.x`), never a mutable tag | Grep every `uses:` line for a 40-hex-char SHA before merge |
+| 8 | npm/Playwright supply chain | `npm ci` only (never `npm install`/`update`), lockfile-pinned; Playwright browsers via `npx playwright install --with-deps chromium` (Microsoft-published, version-pinned by `@playwright/test` in the lockfile) | `npm ci` fails closed on any lockfile drift — already proven locally |
+| 9 | npm lifecycle (`postinstall`) scripts | `esbuild`/`tesseract.js` postinstalls accepted as known-required, already-reviewed (§ 1.3) — never blanket `--ignore-scripts` (would break the build) | `npm ci && npm run build` succeeds — already proven locally this etapa |
+| 10 | Redundant/racing concurrent runs | `concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }` on every workflow | Config review — a new push cancels the prior in-flight run for the same ref |
+| 11 | Docker containers left running | GitHub-hosted runners are ephemeral VMs destroyed after the job regardless (structurally bounded already); still, an `if: always()` teardown step (`supabase stop`) as defense-in-depth, mirroring this repo's own existing local `finally`-guaranteed cleanup | `if: always()` step present in job C's design; `timeout-minutes` set as a hard external bound |
+| 12 | Sensitive fixtures/data in artifacts | Every existing test fixture is already synthetic/`@example.test` (a standing project-wide rule, not new); artifacts uploaded only `if: failure()` | Pre-existing suites' own doc comments already assert this; no change needed |
+| 13 | Accidental `.env`/`dist`/trace upload | Artifact `path:` values explicit and narrow (`playwright-report/`, `test-results/`) — never a wildcard; `.env.local` cannot exist in a CI checkout at all (§ 1.8) | Workflow review of exact `path:` values |
+| 14 | Accidental real-Supabase contact | `test:security:captcha-remote-boundary` referenced in **zero** workflow files, permanently; the suite's own code-level refusal (§ 1.2) is a second, independent backstop | Grep any workflow YAML for `captcha-remote`/`ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST` — must always return nothing |
+| 15 | Accidental deploy | No `deploy`/hosting-provider/`wrangler`/`supabase db push`/`supabase functions deploy` command exists in any job this document recommends (Etapa 12's own separate scope) | Architectural absence, confirmed by review |
+| 16 | Windows/Linux + LF/CRLF differences | Jobs A/B (lint/typecheck/test/build/e2e) are pure Node-based and already platform-agnostic; job C's orchestrator scripts are already `process.platform`-branching (§ 1.5) but **never actually run on Linux yet** — an open, unverified assumption, not a resolved fact | A first job-C CI run must be treated as a real test of this assumption, not assumed to just work |
+| 17 | Timeouts / orphaned processes | Every job gets an explicit `timeout-minutes`; GitHub-hosted runners are destroyed after the job either way, so a hang cannot leak into a later run the way a local dev machine's could | `timeout-minutes` present on every job in § 4 |
+| 18 | Unwanted Dependabot/auto-updates | No `.github/dependabot.yml` created in 10A or recommended as default in 10B — a deliberate, separate, explicitly human-approved decision if ever wanted (§ 6) | No such file exists; none proposed here |
+| 19 | Artifact/log retention cost creep | Explicit `retention-days: 7` (or shorter) on every `upload-artifact` step; artifacts uploaded only on failure | Workflow review of `retention-days` values |
+
+## 4. Recommended architecture for Etapa 10B (design only — not created this etapa)
+
+### A. `ci.yml` — the fast PR/push gate
+
+- **Trigger**: `pull_request` (any branch → any branch) + `push` on
+  `master`.
+- **Runner**: `ubuntu-latest` (Linux; matches every check's own
+  platform-agnostic nature, § 1.4/§ 1.9 — cheapest, fastest GitHub-hosted
+  option; no reason to prefer Windows for this job).
+- **`timeout-minutes`**: 10 (current local wall-clock for lint + typecheck
+  + `npm test` + `npm run build` combined is well under 2 minutes on this
+  machine; 10 gives real headroom for a slower/cold CI runner without
+  masking a real hang).
+- **`permissions`**: `contents: read` — nothing else.
+- **`concurrency`**: `{ group: 'ci-${{ github.ref }}', cancel-in-progress: true }`.
+- **Cache**: `actions/setup-node`'s built-in `cache: 'npm'`, keyed off
+  `package-lock.json`.
+- **Steps** (exact commands, in order):
+  1. `actions/checkout` (pinned SHA)
+  2. `actions/setup-node` (pinned SHA), `node-version` pinned explicitly
+     (§ 6 — the exact version is an open decision, not invented here)
+  3. `npm ci`
+  4. `git diff --check` (catches whitespace errors in tracked files —
+     cheap, already used throughout this project's own local workflow)
+  5. `npm run lint`
+  6. `npm run typecheck`
+  7. `npm test` (already includes `src/features/pwa/pwaBuild.test.ts`'s
+     own real-build PWA/security assertions — no separate "PWA/static
+     security" step needs inventing, it already runs inside `npm test`)
+  8. `npm run build`
+  9. `npm audit --audit-level=high` **read-only reporting step, `continue-on-error: true` with a separate pass/fail based on a documented pre-existing-findings allowlist (§ 4.D)** — never `--fix`, never blocks a PR on the 4 already-known, already-triaged findings, but is structured so a genuinely **new** high/critical is visible and can be made blocking once the baseline is codified (§ 6, decision 2).
+- **Artifacts**: none (nothing here fails in a way that needs a trace —
+  lint/typecheck/test/build failures are already fully legible in the
+  job's own log output).
+- **Skip conditions**: none — this is the one job that should never be
+  skippable, matching `docs/launch-roadmap.md`'s own pre-existing
+  acceptance criterion ("a PR with a failing test/lint/typecheck is
+  blocked").
+- **Fork PR behavior**: runs identically — needs no secret, so a fork
+  contributor's PR is checked exactly the same as an internal one.
+- **Rationale**: this is the entire safe-for-every-PR surface from § 2,
+  row-for-row — nothing here needs Docker, a browser, or a secret, so
+  there is no reason to ever gate it behind anything.
+
+### B. `e2e.yml` — Playwright, its own job
+
+- **Trigger**: same as A (`pull_request` + `push` on `master`) —
+  § 2 already establishes this needs no secret, so there's no reason to
+  restrict it to master-only; § 6 flags whether the team wants it on
+  every PR (slower feedback, more minutes) or master-only as an open
+  cost/policy decision, not a technical one.
+- **Runner**: `ubuntu-latest`.
+- **`timeout-minutes`**: 20 (a full `npm run build && npm run preview`
+  cold-start plus the real `e2e/` suite across 6 viewport projects ran
+  ~50-60s locally for `pwa.spec.ts` alone this etapa; the full 19-spec-file
+  suite is proportionally larger — 20 minutes gives real headroom without
+  masking a hang).
+- **`permissions`**: `contents: read`.
+- **`concurrency`**: `{ group: 'e2e-${{ github.ref }}', cancel-in-progress: true }`.
+- **Cache**: npm cache (as A) **plus** Playwright's own browser-binary
+  cache (`~/.cache/ms-playwright`, keyed off `@playwright/test`'s
+  resolved version in the lockfile) — avoids re-downloading Chromium on
+  every run.
+- **Steps**:
+  1. checkout, setup-node, `npm ci` (as A)
+  2. `npx playwright install --with-deps chromium` (Chromium only — this
+     repo's own configs already use `devices['Desktop Chrome']`
+     exclusively; no Firefox/WebKit install needed)
+  3. `npx playwright test` (the main `playwright.config.ts` — this
+     already covers `e2e/pwa.spec.ts` and every other `e2e/**` spec; its
+     own `webServer` already builds+previews with placeholder Supabase
+     env, so no secret is ever needed)
+- **Artifacts**: `playwright-report/` and `test-results/`, **`if:
+  failure()` only**, `retention-days: 7`.
+- **Skip conditions**: none proposed by default, but § 6 flags this as
+  an open cost/policy choice (every-PR vs. master-only).
+- **Fork PR behavior**: identical to A — no secret needed.
+- **Rationale**: kept separate from A so a one-line lint fix isn't
+  blocked behind a multi-minute browser run, and so a real e2e flake
+  never blocks the fast, high-signal gate.
+
+### C. `supabase-local.yml` — Docker/pgTAP/Edge-HTTP-local (its own job, likely NOT on every PR)
+
+- **Trigger**: **not** every PR by default — § 6 flags this explicitly
+  as a decision, not a default this document sets. The safest default
+  recommendation (not yet implemented) is `workflow_dispatch`
+  (manual-trigger) plus `push` on `master` only — this suite is
+  materially slower and heavier (Docker stack startup, multiple
+  container-backed suites, a real `db reset --local`) than A/B, and its
+  local orchestrator scripts (§ 1.5) have never run on Linux before, so
+  a first automated run deserves to be an explicit, watched event, not a
+  silent gate on every fork PR.
+- **Runner**: `ubuntu-latest` (GitHub-hosted runners include Docker
+  Engine; `supabase start`'s own container stack is Docker-Compose-based
+  and does not need a self-hosted runner).
+- **`timeout-minutes`**: 30 (generous — covers Supabase CLI
+  download/cache miss, `supabase start`'s multi-container boot, pgTAP
+  (20 files), the 4 local-Supabase-backed Vitest security configs, and
+  the two full Docker+Playwright orchestrator scripts; § 6 flags that
+  the exact figure should be recalibrated after a real first run, not
+  assumed accurate here).
+- **`permissions`**: `contents: read`.
+- **`concurrency`**: `{ group: 'supabase-local-${{ github.ref }}', cancel-in-progress: true }`.
+- **Cache**: the Supabase CLI's own downloaded binary (`npx supabase`,
+  § 1.6) — cacheable by its resolved version, avoiding a fresh download
+  every run.
+- **Steps** (design-level, not exact — a real first run will surface
+  adjustments):
+  1. checkout, setup-node, `npm ci`
+  2. `npx supabase start` (Docker stack up)
+  3. `npx supabase test db` (pgTAP, § 1.6)
+  4. `npm run test:security:auth-boundary`
+  5. `npm run test:security:fx-edge-local` / `fx-concurrency` /
+     `fx-mock-gate`
+  6. `npm run test:security:billing-concurrency` / `webhook-edge-local` /
+     `checkout-portal-edge-local`
+  7. `npm run test:security:export-edge-local` / `delete-account-edge-local`
+  8. **NOT included**: `test:e2e:captcha-local` /
+     `test:e2e:account-deletion-local` — these two additionally need a
+     real browser layered on top of Docker (§ 2, rows 15-16); § 6 flags
+     whether they belong in this same job (simplest, but slowest) or a
+     4th, even-more-isolated job, as an open design choice rather than
+     resolved here.
+  9. `if: always()`: `npx supabase stop --no-backup` (explicit teardown,
+     defense-in-depth per threat #11 — the runner is destroyed
+     regardless, but an explicit signal is cheap and matches this
+     repo's own existing local discipline)
+- **Artifacts**: pgTAP/Vitest output is already legible in job logs;
+  **no** artifact upload needed unless a future run shows otherwise.
+- **Skip conditions**: `workflow_dispatch` (manual) is itself the
+  primary "skip by default" mechanism in this recommendation.
+- **Fork PR behavior**: if this job is ever wired to `pull_request` at
+  all (§ 6), it must **never** be `pull_request_target` — it needs no
+  secret (§ 1.2, every one of these suites is local-only), so a plain
+  `pull_request` trigger stays safe even from a fork; the real reason to
+  keep it off the default fork-PR path is cost/time, not security.
+- **Rationale**: isolates the one class of check that is both
+  meaningfully slower and carries a genuinely unverified
+  Linux-portability assumption (§ 3, threat #16) from the fast, safe,
+  always-on gates.
+
+### D. Security/dependency checks — folded into A, not a separate job
+
+- `npm audit --audit-level=high`, read-only, **never** `--fix`, runs as
+  step 9 of job A (§ 4.A) rather than its own workflow — it's fast
+  (network call to the public registry only, no secret) and there's no
+  reason to pay a second job's fixed overhead for it.
+- **Pre-existing-findings policy** (§ 6, decision 2, not yet codified):
+  the 4 current findings (§ 1.11) are known/triaged/unrelated to this
+  project's own code. The safest starting posture is a documented
+  allowlist (by advisory ID) checked into the repo, so `npm audit`'s own
+  exit code can go from "always non-blocking" to "blocking on anything
+  NOT in the allowlist" — this distinguishes "a new finding appeared"
+  (should fail the PR) from "the same 4 pre-existing findings are still
+  there" (should not re-fail every PR forever for a fact already known).
+  Not implemented in 10A; the mechanism is designed here, not built.
+- **Secret scanning**: GitHub's own built-in secret-scanning (a
+  repository *setting*, not a workflow file) is the right mechanism if
+  available on the repo's actual plan (§ 6, decision 1) — this document
+  does not recommend adding a third-party secret-scanning action/service
+  that would mean sending this repo's code to a new external vendor;
+  that would itself be a new remote-service/data-sharing decision
+  requiring its own explicit approval, out of scope for a *secure-by-default*
+  baseline.
+- **Action pinning**: every `uses:` in every one of A/B/C, pinned to a
+  full commit SHA (§ 3, threat #7) — stated once here as the binding
+  rule for all three, not repeated per-job.
+- **`permissions: contents: read`**: stated once here as the binding
+  default for every workflow in this document — no job needs anything
+  broader.
+
+## 5. What this document deliberately does not do
+
+- It does not create `.github/workflows/*.yml` — Etapa 10B's own scope.
+- It does not touch any GitHub repository setting (branch protection,
+  Actions permissions, secret configuration, Dependabot) — none of
+  those are reachable or confirmable from this environment (§ 1.1).
+- It does not add, remove, or update any dependency.
+- It does not modify application code, SQL, Edge Functions, or any
+  existing test.
+- It does not claim CI is implemented, tested, or `CLOSED` anywhere in
+  this document or in `docs/security.md`'s own entry format.
+
+## 6. Decisions and stop conditions
+
+### Implementable in 10B without cost or secrets
+
+Jobs A (`ci.yml`) and B (`e2e.yml`) exactly as designed in § 4 — both
+need zero GitHub repository configuration beyond the workflow files
+themselves existing, and zero secrets, confirmed by § 1.8/§ 2.
+
+### Requires GitHub repository settings (not confirmable from here)
+
+- Branch protection requiring job A's (and optionally B's) checks to
+  pass before merge — an admin action on the actual GitHub repository,
+  not something a workflow file can self-enforce.
+- Whether GitHub Actions is even enabled for this repository, and the
+  org/repo-level default `GITHUB_TOKEN` permissions (some orgs default
+  to read-write) — every workflow in § 4 sets `permissions: contents:
+  read` explicitly regardless, but the *ambient* default still matters
+  for anything this document hasn't anticipated.
+- GitHub's built-in secret-scanning availability (§ 4.D) depends on the
+  actual plan/visibility.
+
+### Requires the user's decision
+
+**CI ARCHITECTURE DECISION REQUIRED**
+
+1. **Confirm this repository's actual GitHub hosting** — is it already
+   pushed to GitHub, and is it public or private? *(Recommended: confirm
+   before 10B starts — this single fact determines Actions cost
+   (public repos get unlimited free minutes; private repos have a
+   limited free tier then billing), the real fork-PR threat surface
+   (irrelevant with no external contributors on a private repo), and
+   whether GitHub's built-in secret-scanning is available on the plan.
+   No CI file should be written against an assumption here.)*
+2. **Job B (`e2e.yml`) trigger scope** — every PR (slower feedback,
+   more Actions minutes, catches a UI regression before merge) or
+   master-only/manual (cheaper, faster PR turnaround, regression caught
+   one step later)?
+3. **Job C (`supabase-local.yml`) — build it in 10B at all, or defer
+   it?** Given its Linux-portability is genuinely unverified (§ 3,
+   threat #16) and its own runtime cost is the highest of any job here,
+   a phased approach (ship A+B first, add C only after a first manual
+   `workflow_dispatch` run is watched and confirmed) is lower-risk than
+   shipping all three simultaneously.
+
+### Deferred to Etapa 12
+
+Any deploy workflow, Supabase migration/Edge Function deploy step, Lemon
+Squeezy Live Mode activation, DNS/hosting setup — all already explicitly
+out-of-scope for Etapa 10 per `docs/launch-roadmap.md`'s own pre-existing
+entry (§ 1.10), reconfirmed here.
+
+### Never automate
+
+- `test:security:captcha-remote-boundary` in any CI workflow, ever
+  (§ 3, threat #14).
+- `npm audit fix` / `npm update` / any dependency-mutating command in
+  CI.
+- A `.github/dependabot.yml` with auto-merge — if dependency-update
+  automation is ever wanted, it is its own deliberate, separately
+  human-approved decision (matching this project's standing rule that
+  no prior approval carries forward automatically), never a default
+  this document sets.
+- `pull_request_target` for any job that checks out and runs untrusted
+  fork PR code with secrets attached.
+
+## 7. Acceptance criteria for Etapa 10A (this etapa)
+
+- [x] Full inventory of every npm script, Vitest/Playwright config, and
+      Docker/browser/secret/remote dependency, classified into the 7
+      required categories (§ 1, § 2).
+- [x] A complete threat model (19 items) with a stated control and a
+      proving test/review step for each (§ 3).
+- [x] An evidence-based recommended architecture for 4 job groups (§ 4),
+      designed but not created.
+- [x] Explicit separation of what's implementable without a human
+      decision vs. what requires one (§ 6), with the required decision
+      points enumerated (max 3, first is the recommendation).
+- [x] No `.github/workflows/` file created; no dependency installed;
+      no GitHub/Supabase/Lemon Squeezy remote contact made.
+- [ ] **Not in scope for 10A, intentionally**: any workflow YAML file,
+      any GitHub repository setting change, any dependency change — all
+      deferred to 10B, gated on § 6's decisions.
