@@ -1,10 +1,12 @@
 # Moneiro — secure CI/CD: audit and architecture
 
-**Status: audit and architecture only. No `.github/workflows/` file exists
-yet — nothing here is a runtime control, and this document does not
-claim CI is implemented. Do not read this as "CI: done." This is Etapa
-10A; the workflows themselves are Etapa 10B, gated on the decisions in
-§ 6.**
+**Status (updated by Etapa 10B, § 8): `.github/workflows/*.yml` now
+exists and every command in it has been run and passed LOCALLY. Nothing
+in this repository has ever been pushed to GitHub — no real GitHub
+Actions run has ever executed any of this. Do not read this as "CI:
+verified on GitHub" anywhere in this document; it is not, and cannot be
+from this environment. § 8 states exactly what "implemented locally"
+does and does not mean.**
 
 ## 0. Scope of this etapa
 
@@ -52,7 +54,7 @@ not invent an answer to it.
 | `test:e2e` | `playwright test` (main `playwright.config.ts`) | no | **yes** | no (placeholder `VITE_SUPABASE_*`) | no |
 | `test:e2e:captcha` | `playwright test --config playwright.captcha.config.ts` | no | **yes** | no (fake Turnstile key, script stubbed — never contacts Cloudflare) | no |
 | `test:e2e:captcha-local` | `node scripts/run-captcha-local-e2e.mjs` | **yes** | **yes** | no (local-only) | no |
-| `test:e2e:dev-auth` | `node scripts/run-dev-auth-e2e.mjs` (`npm run dev`, not a build) | no | **yes** | no | no |
+| `test:e2e:dev-auth` | `node scripts/run-dev-auth-e2e.mjs` (`npm run dev`, not a build) | **yes** (correction, made while building Etapa 10B — `scripts/run-dev-auth-e2e.mjs` genuinely starts/patches a real local Supabase stack and reads Mailpit; the original 10A pass at this table mis-marked it "no") | **yes** | no | no |
 | `test:e2e:account-deletion-local` | `node scripts/run-account-deletion-local-e2e.mjs` | **yes** | **yes** | no (local-only, synthetic secret) | no |
 | *(no npm script)* pgTAP | `npx supabase test db` (`supabase/tests/*.test.sql`, 20 files) | **yes** | no | no | no |
 
@@ -246,7 +248,7 @@ class of finding going forward.
 | 6 | `npm audit` (read-only) | ✅ | | | | | (registry only) | |
 | 7 | `e2e/pwa.spec.ts` + main `e2e/` suite | ✅* | | | ✅ | | | |
 | 8 | `test:e2e:captcha` (`e2e-captcha/`) | ✅* | | | ✅ | | | |
-| 9 | `test:e2e:dev-auth` | ✅* | | | ✅ | | | |
+| 9 | `test:e2e:dev-auth` | | | ✅ | ✅ | | | |
 | 10 | `test:security:auth-boundary` | | | ✅ | | | | |
 | 11 | `test:security:fx-*` (3 scripts) | | | ✅ | | | | |
 | 12 | `test:security:billing-*` (3 scripts) | | | ✅ | | | | |
@@ -262,7 +264,12 @@ still resource/time-heavier than the lint/typecheck/test/build gate —
 lint/typo fix isn't blocked on a multi-minute browser run. Rows 10–16
 are all candidates for a single, explicitly slower, explicitly
 opt-in-triggered Docker job (§ 4 job C) — **not** one gate per script;
-row 17 is excluded from every workflow, permanently, by design.
+row 17 is excluded from every workflow, permanently, by design. Row 9
+(`test:e2e:dev-auth`) is Docker **and** browser dependent (a correction
+made while building Etapa 10B, § 8) — like rows 15/16, it needs both a
+local Supabase stack and a real browser layered on top, and is
+deliberately excluded from every 10B workflow this etapa, not folded
+into job C's own checklist either (§ 8).
 
 ## 3. Threat model
 
@@ -291,7 +298,14 @@ test/review step that proves the control holds.
 | 18 | Unwanted Dependabot/auto-updates | No `.github/dependabot.yml` created in 10A or recommended as default in 10B — a deliberate, separate, explicitly human-approved decision if ever wanted (§ 6) | No such file exists; none proposed here |
 | 19 | Artifact/log retention cost creep | Explicit `retention-days: 7` (or shorter) on every `upload-artifact` step; artifacts uploaded only on failure | Workflow review of `retention-days` values |
 
-## 4. Recommended architecture for Etapa 10B (design only — not created this etapa)
+## 4. Recommended architecture for Etapa 10B
+
+**This section is the original 10A design.** Etapa 10B implemented it —
+see § 8 for what changed during implementation (the `test:e2e:dev-auth`
+classification correction, the real job-C timing data, the exact verified
+action pins) and for the local-vs-GitHub-verified distinction. Left
+unedited below except where noted, as the historical record of the
+design this was implemented against.
 
 ### A. `ci.yml` — the fast PR/push gate
 
@@ -556,3 +570,202 @@ entry (§ 1.10), reconfirmed here.
 - [ ] **Not in scope for 10A, intentionally**: any workflow YAML file,
       any GitHub repository setting change, any dependency change — all
       deferred to 10B, gated on § 6's decisions.
+
+## 8. Etapa 10B — implemented locally
+
+**Approved decisions** (see § 6's own 3 options): (1) the GitHub
+repository will be private; (2) Playwright (job B) runs on every PR and
+on push to `master`; (3) the Docker/Supabase job (C) is implemented now,
+but with `workflow_dispatch` only — no automatic trigger until a first
+real GitHub run is watched and confirmed.
+
+### What exists now
+
+`.github/workflows/ci.yml`, `e2e.yml`, `supabase-local.yml` — all three
+designed in § 4, all three implemented exactly as scoped, with one
+correction (below) and real, measured timing data replacing the § 4
+estimates.
+
+### A real classification error, found and fixed while implementing
+
+§ 1.2/§ 2's own table (written in 10A) mis-marked `test:e2e:dev-auth` as
+Docker-free. Reading `scripts/run-dev-auth-e2e.mjs` directly while
+deciding what belongs in `e2e.yml` showed it genuinely starts and
+patches a real local Supabase stack (same pattern as
+`run-captcha-local-e2e.mjs`/`run-account-deletion-local-e2e.mjs`) — it
+is Docker **and** browser dependent, like rows 15/16, not like rows
+7/8. Both tables above are corrected in place, not silently left wrong.
+Consequence: `test:e2e:dev-auth` is excluded from `e2e.yml` (which only
+runs the two genuinely Docker-free suites — the main `e2e/` suite and
+the CAPTCHA-stub suite) and was not added to `supabase-local.yml`
+either (it wasn't in 10A's own job-C checklist, and folding in a third
+Docker+browser combo suite without a fresh, explicit decision would be
+exactly the kind of silent scope creep this project's own standing
+rules warn against). `test:e2e:captcha-local`,
+`test:e2e:account-deletion-local`, and now `test:e2e:dev-auth` all stay
+a deliberately open, un-automated gap — not a mistake, a documented
+choice.
+
+### Action pinning — exactly how each SHA was verified
+
+Every third-party action (`actions/checkout`, `actions/setup-node`,
+`actions/cache`, `actions/upload-artifact`) was pinned by: (1) a public,
+unauthenticated `git ls-remote --tags --refs` against the official
+`github.com/actions/<name>` repository to find the latest tag on the
+well-established `v4` line; (2) a `git fetch --depth 1` of that exact
+commit SHA plus `git show` to confirm a real, dated, legitimate commit
+(not a guess) — every one of the four checked out as a genuine release
+commit, several with dates confirming the `v4` line is still actively
+maintained (receiving backports) even after newer major versions exist
+upstream. No SHA in any workflow file was typed from memory without
+this verification — one early draft accidentally used an unverified
+`actions/cache` SHA before this discipline was applied consistently;
+it was caught and re-verified before being committed (a real,
+happened-in-this-session near-miss, not a hypothetical one).
+
+**A deliberate, explained choice**: `actions/checkout`,
+`actions/setup-node`, `actions/cache`, and `actions/upload-artifact` all
+have real major versions well beyond `v4` (some up to `v7`) as of this
+etapa. Every pin here stays on the latest `v4.x.x` release on each
+action's own well-established line — not the newest major — because
+this document's author has no verified, reliable knowledge of what
+changed in those newer majors (they postdate this document's own
+training-time knowledge), and pinning to an unfamiliar major without
+being able to reason correctly about its behavior would be exactly the
+kind of unverified guess § "action pinning" itself warns against. `v4`
+lines were independently confirmed still-maintained (real backport
+commits shortly before the newer majors shipped), not abandoned.
+
+### Real local validation — what was run, and the results
+
+**Job A (`ci.yml`), every command run locally in the same order:**
+`npm ci` (after a real Windows-specific hiccup — see below), `git diff
+--check`, `npm run lint`, `npm run typecheck`, `npm test` (170 files /
+1853 tests), `npm run build` (86 precache entries, unchanged),
+`npm run test:security:audit-baseline` (6 pre-existing findings, 0 new,
+0 escalated), `npm run test:scripts` (94 tests, including the new
+structural workflow tests). All green.
+
+**A real Windows-specific incident, root-caused during this etapa's own
+validation**: the very first attempt to run the new
+`scripts/ci/workflowSecurity.test.ts` hung for over a minute — a
+genuine ReDoS in an early draft's block-extraction regexes (nested
+quantifiers of the shape `(?:[ \t]+.*\n?)*`, which catastrophically
+backtrack once a match fails to align at a block's end against real,
+multi-hundred-line file content). Rewritten to split on a literal,
+fixed-indentation step marker instead (no nested quantifiers) — fixed,
+and the fix is explained in the test file's own header comment so it
+isn't reintroduced. The stuck process was then killed via `TaskStop`,
+but — a second, related finding — that only killed the immediate shell
+wrapper, not the real `vitest`/Node process tree underneath it (the
+exact class of bug `scripts/lib/processTree.mjs`/`terminateChild` was
+originally built to solve for this project's own local orchestrators).
+The orphaned process tree held a Windows file lock on
+`node_modules/@esbuild/win32-x64/esbuild.exe`, which made a later real
+`npm ci` fail with `EPERM` mid-reinstall and leave `node_modules`
+briefly in a broken state (`vite` itself unresolvable). Diagnosed via
+`wmic process ... get CommandLine` (confirming the process was genuinely
+this repo's own orphaned vitest run, not something unrelated), the
+whole tree was terminated with `taskkill /PID <pid> /T /F`, and `npm ci`
+was re-run to completion successfully. Documented here in full because
+silently omitting it would understate a real, instructive incident: a
+background tool's own cleanup can itself leave an orphaned process tree
+if it doesn't kill the whole tree, not just the immediate child — the
+same lesson this repo's own `scripts/run-*-e2e.mjs` orchestrators
+already encoded from a prior, independent incident (Etapa 7C.2c.1).
+
+**Job B (`e2e.yml`), the exact commands, run locally, no Claude
+Browser**: `npx playwright test` (main suite, includes `e2e/pwa.spec.ts`)
+— 619 passed, 5 skipped (env-gated by design), 0 failed. `npx playwright
+test --config playwright.captcha.config.ts` — 28 passed, 0 failed.
+Ports 4173/4174 confirmed free and no orphaned Node/Chromium process
+remained after either run.
+
+**Job C (`supabase-local.yml`) — real commands run, with an honest,
+important scope limitation**: the local Supabase stack was found
+**already running** (started independently, well before this etapa's
+own validation work — not by any command this session issued). Starting
+or stopping that stack was therefore deliberately left alone — stopping
+state this session didn't create would be outside this action's own
+scope, exactly the kind of destructive action on pre-existing state this
+project's own standing safety rules caution against. What WAS run and
+verified, against that already-running stack: `npx supabase test db`
+(pgTAP — 20 files, 468 assertions, `Result: PASS`) and all 9
+`test:security:*` scripts from `supabase-local.yml`, in the same order,
+one at a time:
+
+| Script | Tests | Wall-clock |
+|---|---:|---:|
+| `test:security:auth-boundary` | 18 | 6.2s |
+| `test:security:fx-edge-local` | 5 | 71.2s |
+| `test:security:fx-concurrency` | 3 | 35.6s |
+| `test:security:fx-mock-gate` | 10 | 50.6s |
+| `test:security:billing-concurrency` | 1 | 13.3s |
+| `test:security:webhook-edge-local` | 13 | 140.4s |
+| `test:security:checkout-portal-edge-local` | 19 | 140.7s |
+| `test:security:export-edge-local` | 4 | 56.7s |
+| `test:security:delete-account-edge-local` | 13 | 565.5s |
+
+All 86 tests passed. Total real wall-clock for the 9 scripts alone:
+~1080s (~18 minutes) — `delete-account-edge-local` (a real, deliberately
+thorough multi-scenario deletion-saga suite) is by far the heaviest
+single suite at ~9.4 minutes, not a fluke. **This measurement directly
+falsified § 4's own `timeout-minutes: 30` estimate** — 18 minutes of
+test execution alone leaves too little headroom for a cold GitHub-hosted
+runner's own `npm ci` + Supabase CLI download + first-time container
+image pulls on top of it. Fixed to 45 in the committed workflow, with
+this real data cited directly in that file's own comment.
+
+**What this does NOT prove**, stated as plainly as the measurement
+above: this was Windows + Docker Desktop, against a stack this session
+did not start or stop, so neither the real `supabase start` cold-boot
+time nor the `supabase stop --no-backup` teardown step were exercised
+at all this session — and most importantly, **none of this ran on
+Linux, and none of this ran as a real GitHub Actions job**. The
+`process.platform`-branching in `scripts/lib/processTree.mjs` (relevant
+to the two still-excluded Docker+browser combo scripts, not to anything
+`supabase-local.yml` itself calls) remains exactly as unverified on
+Linux as § 3's own threat #16 already stated — this session's own real
+Windows incident (above) is, if anything, a reminder of how easily an
+unverified cross-platform assumption bites, not evidence either way for
+Linux specifically.
+
+### Local vs. GitHub-verified — the exact line
+
+**Verified locally, this etapa**: every workflow file's syntax/logic is
+internally consistent with what the underlying npm/Playwright/Supabase
+commands actually do (proven by literally running those same commands
+in the same order); every structural safety invariant (SHA pinning,
+`permissions: contents: read`, no secrets, no `pull_request_target`, no
+forbidden remote command, artifact hygiene, timeout/concurrency
+presence) is proven by `scripts/ci/workflowSecurity.test.ts` (81 tests)
+against the literal committed YAML files.
+
+**NOT verified, and not claimed to be**: that GitHub Actions itself
+parses and executes these exact YAML files without error (no real
+workflow run has ever happened — this repository has no GitHub remote
+configured at all, confirmed in Faza 1 of both 10A and 10B); the real
+`ubuntu-latest` runner's exact behavior, cache hit/miss timing, or
+Docker image pull time; whether the private-repo Actions minutes budget
+(§ 6, decision 1) is sufficient for job C's real ~18-25 minute
+footprint at whatever frequency it's eventually triggered; and, as
+stated above, real Linux execution of any of this.
+
+### npm audit — unchanged
+
+Same 6 findings (4 package-level / 6 advisory-level, § 1.11), same
+baseline (`scripts/security/npm-audit-baseline.json`) — this etapa
+installs nothing.
+
+### What remains before real GitHub verification is possible
+
+1. The GitHub repository itself must exist (§ 6, decision 1 — private).
+2. A real `git push` of this branch/these workflow files.
+3. A first real run of `ci.yml`/`e2e.yml` (automatic, on the first real
+   PR or push) — watched, not assumed.
+4. A first real, manually-triggered `supabase-local.yml` run — watched,
+   timing re-measured against a real cold `ubuntu-latest` runner, before
+   any decision about giving it an automatic trigger.
+
+None of these four steps happened this etapa — this document does not
+claim otherwise anywhere above.

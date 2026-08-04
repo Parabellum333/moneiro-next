@@ -1,0 +1,105 @@
+name: E2E (Playwright)
+
+# Etapa 10B — Playwright, its own job so a one-line lint fix isn't
+# blocked behind a multi-minute browser run (docs/ci-architecture.md
+# § 4.B). Approved decision (docs/ci-architecture.md § 6): runs on every
+# PR and on push to master.
+#
+# Only the two suites confirmed Docker-free/secret-free in
+# docs/ci-architecture.md § 1.2/§ 2 are included here:
+#   - the main `e2e/` suite (playwright.config.ts — build+preview,
+#     placeholder Supabase env, includes e2e/pwa.spec.ts)
+#   - the CAPTCHA-stub suite (playwright.captcha.config.ts — a fake
+#     Turnstile site key; Cloudflare's own script is intercepted/stubbed
+#     in-test, never actually contacted)
+#
+# Deliberately EXCLUDED, and not folded in here or into
+# supabase-local.yml this etapa (an intentional omission, not an
+# oversight — see docs/ci-architecture.md's own corrected § 1.2/§ 2 for
+# why): `test:e2e:dev-auth`, `test:e2e:captcha-local`, and
+# `test:e2e:account-deletion-local` — all three genuinely start/patch a
+# real local Supabase stack via their own `scripts/run-*-e2e.mjs`
+# orchestrators (confirmed directly in those scripts while building this
+# workflow — a real correction to 10A's own classification table, which
+# had mis-listed `test:e2e:dev-auth` as Docker-free). None of the three
+# belongs in this Docker-free job, and none was in Etapa 10A's own job-C
+# checklist either — they stay a deliberately open, un-automated gap
+# rather than being silently misplaced into either job.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: Playwright (main + CAPTCHA-stub suites)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          # Keyed off @playwright/test's own resolved lockfile version —
+          # a new Playwright version always gets a fresh cache entry
+          # rather than silently reusing stale/incompatible browser
+          # binaries (docs/ci-architecture.md § 3, threat #3 — cache
+          # poisoning/staleness).
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        # Only Chromium — every project in both included configs uses
+        # `devices['Desktop Chrome']` exclusively (confirmed directly in
+        # playwright.config.ts / playwright.captcha.config.ts); no
+        # Firefox/WebKit install needed. `--with-deps` on a cache hit
+        # still ensures the OS-level shared libraries are present (the
+        # cache only covers the browser binary itself).
+        run: npx playwright install --with-deps chromium
+
+      - name: Main e2e suite (includes e2e/pwa.spec.ts)
+        run: npx playwright test
+
+      - name: CAPTCHA-stub suite
+        run: npx playwright test --config playwright.captcha.config.ts
+
+      - name: Upload Playwright report (failure only)
+        if: failure()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.2
+        with:
+          name: playwright-report
+          # Explicit, narrow paths only — never a wildcard root
+          # (docs/ci-architecture.md § 3, threat #13). Every fixture
+          # either suite can ever touch is already synthetic
+          # (`@example.test`-style, never a real account) per this
+          # project's own standing rule, so nothing sensitive can appear
+          # in these artifacts even in principle.
+          path: |
+            playwright-report/
+            playwright-report-captcha/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 3

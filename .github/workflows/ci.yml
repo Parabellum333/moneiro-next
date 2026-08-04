@@ -1,0 +1,113 @@
+name: CI
+
+# Etapa 10B — the fast, always-on PR/push gate. Every step here is safe
+# for every PR, including from a fork: none needs a secret (proven in
+# docs/ci-architecture.md § 1.8 — `npm run build`/`lint`/`typecheck`/
+# `test` all already succeed with zero real Supabase credentials).
+# `pull_request` only, never `pull_request_target` — this checks out and
+# runs untrusted fork code, so it must never carry repo secrets or
+# elevated permissions (docs/ci-architecture.md § 3, threat #1).
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Binding default for every workflow in this repo (docs/ci-architecture.md
+# § 4.D) — no job here needs anything broader than read access to the
+# checked-out code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        # v4.4.0, verified via a public, unauthenticated `git ls-remote`
+        # against the official repo (docs/ci-architecture.md § "action
+        # pinning") — the same commit the floating `v4` tag currently
+        # resolves to, still receiving backports as of this pin.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # This job never needs to push, tag, or otherwise act as this
+          # repo with elevated credentials — the checked-out token is not
+          # even persisted to disk for any later step to (mis)use.
+          persist-credentials: false
+          # Enough history for the whitespace/conflict-marker diff check
+          # below to compare against a real base, not just an empty tree.
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # Node 22 LTS (approved decision, docs/ci-architecture.md § 6) —
+          # the major version only; setup-node always resolves to the
+          # latest available (security-patched) 22.x, never a hand-picked
+          # patch this file would silently go stale against.
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for conflict markers / whitespace errors in the real diff
+        # A bare `git diff --check` (no ref) compares the working tree
+        # against the index — always empty in a clean CI checkout, so it
+        # would trivially pass every time and catch nothing. This instead
+        # diffs the actual commits being introduced: against the PR's
+        # real base branch for a pull_request event, or against the
+        # immediate parent commit for a push — matching the fixed
+        # false-value diff.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git diff --check "origin/$BASE_REF...HEAD"
+          else
+            PARENT="$(git rev-parse HEAD^ 2>/dev/null || git hash-object -t tree /dev/null)"
+            git diff --check "$PARENT" HEAD
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        # 170 files / 1853 tests as of this etapa — fully offline/mocked
+        # (docs/ci-architecture.md § 1.4). Already includes
+        # src/features/pwa/pwaBuild.test.ts's own real-build PWA/security
+        # assertions (precache allowlist, never-cache policy, header
+        # coherence) — no separate "PWA/static security" step needed.
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: npm audit (baseline-gated, read-only)
+        # Never `npm audit fix`. Fails only on a genuinely NEW finding or
+        # an existing one escalating in severity — never on the 4
+        # already-known, already-triaged pre-existing findings (see
+        # scripts/security/npm-audit-baseline.json and
+        # docs/ci-architecture.md § 4.D).
+        run: npm run test:security:audit-baseline
+
+      - name: Structural CI/workflow tests
+        # scripts/ci/workflowSecurity.test.ts re-verifies every invariant
+        # in this very file (and e2e.yml/supabase-local.yml) on every
+        # future PR — a later edit that accidentally unpins an action,
+        # widens permissions, or re-introduces a forbidden command fails
+        # here, not just at next manual review. No network, no secret
+        # (docs/ci-architecture.md § "structural CI tests").
+        run: npm run test:scripts

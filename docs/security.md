@@ -3882,3 +3882,138 @@ Etapa 10B (workflow implementation), once the GitHub-hosting decision
 `AUDITED, NOT YET IMPLEMENTED` until then; it must not be edited to say
 `CLOSED` before a real, running `.github/workflows/` file exists and has
 actually gated a real PR.
+
+## 5S.15 — Secure CI/CD workflows implemented — CLOSED LOCALLY, GITHUB VERIFICATION PENDING
+
+**Status: `.github/workflows/ci.yml`, `e2e.yml`, and `supabase-local.yml`
+now exist and every command in them has been run and passed LOCALLY —
+this repository has never been pushed to GitHub (no remote is even
+configured), so no real GitHub Actions run has ever executed any of
+this. Do not read this as "CI: verified on GitHub" — it is not, and
+`docs/ci-architecture.md` § 8 states the exact line between what was and
+wasn't verified.**
+
+### Approved decisions (human, prior to this etapa)
+
+1. The GitHub repository will be private.
+2. Playwright (`e2e.yml`) runs on every PR and on push to `master`.
+3. `supabase-local.yml` is implemented now, but `workflow_dispatch` only
+   — no automatic trigger until a first real GitHub run is watched.
+
+### What shipped
+
+Three workflows exactly matching § 5S.14's own architecture, each with
+`permissions: contents: read` (nothing broader, anywhere), a
+`concurrency` group with `cancel-in-progress: true`, an explicit
+`timeout-minutes`, and every third-party action pinned to a full,
+independently-verified 40-character commit SHA (`actions/checkout`,
+`actions/setup-node`, `actions/cache`, `actions/upload-artifact` — each
+confirmed via a public, unauthenticated `git ls-remote`/`git fetch`
+against the official repository, never typed from memory; full detail
+`docs/ci-architecture.md` § 8). `test:security:captcha-remote-boundary`
+is referenced in **zero** workflow files — the one real-remote-capable
+script in this repository's entire test surface stays permanently
+excluded, proven by a dedicated structural test, not just a stated
+intent.
+
+### A real classification error, corrected
+
+`docs/ci-architecture.md`'s own 10A table had mis-marked
+`test:e2e:dev-auth` as Docker-free. Reading its real orchestrator script
+while deciding `e2e.yml`'s contents showed it genuinely starts/patches a
+real local Supabase stack — corrected in place, and the script excluded
+from every 10B workflow (alongside the two already-known Docker+browser
+combo scripts) rather than silently misplaced into either job.
+
+### The npm audit baseline mechanism
+
+`scripts/security/checkNpmAuditBaseline.mjs` (+ `auditBaselineDiff.mjs`,
+pure diff logic, unit-tested with synthetic fixtures — never a real
+`npm audit` call in a test) gates on a checked-in baseline
+(`scripts/security/npm-audit-baseline.json`) identified by
+`(package, advisory-source-id)` pairs — stable enough to survive a
+package having multiple distinct advisories. Fails ONLY on a genuinely
+new finding or an existing one escalating in severity; a resolved
+finding disappearing is reported but never fails a build. Wired into
+`ci.yml` as `npm run test:security:audit-baseline` — never
+`npm audit fix` anywhere.
+
+### Structural self-verification
+
+`scripts/ci/workflowSecurity.test.ts` (81 tests, part of
+`npm run test:scripts`) statically re-verifies every invariant above
+against the literal committed workflow YAML — SHA pinning, minimal
+permissions, `persist-credentials: false`, zero `secrets.*`, zero
+forbidden remote/deploy command, the CAPTCHA-remote exclusion,
+`supabase-local.yml`'s `workflow_dispatch`-only trigger, timeout/
+concurrency presence, artifact failure-only/retention/path-allowlist
+hygiene, zero dependency-mutating npm command, and that every
+`npm run <script>` referenced actually exists in `package.json`. A
+future edit that accidentally regresses any of this fails locally
+before it can ever reach a real PR — also wired into `ci.yml` itself
+(`npm run test:scripts`) for ongoing enforcement on every future PR.
+
+### A real Windows-specific incident during this etapa's own validation
+
+An early draft of the structural test above hung for over a minute — a
+genuine ReDoS (nested-quantifier regex catastrophically backtracking
+against real multi-hundred-line file content), fixed by switching to a
+literal fixed-marker string split. The stuck process, once killed via
+the harness's own `TaskStop`, turned out to still be alive underneath —
+only the shell wrapper had been reaped, not the real `vitest`/Node
+process tree — which then held a Windows file lock that made a
+subsequent real `npm ci` fail mid-reinstall and briefly leave
+`node_modules` broken (`vite` itself unresolvable). Diagnosed via a real
+process-tree inspection (confirming the orphan was genuinely this
+repo's own, not something unrelated), terminated with a tree-wide kill,
+and `npm ci` re-run to a clean, verified success. Full account:
+`docs/ci-architecture.md` § 8 — kept in full because understating a real
+incident would be worse than not having hit one.
+
+### Real local validation results
+
+Job A: `npm ci`, `git diff --check`, lint, typecheck, `npm test` (1853
+tests), build, audit-baseline, `test:scripts` (94 tests) — all green.
+Job B (Playwright CLI, no Claude Browser): main suite 619 passed / 5
+skipped (env-gated by design), CAPTCHA-stub suite 28/28 — zero orphaned
+processes/ports afterward. Job C: run against an **already-running**
+local Supabase stack this session did not start (found already up) and
+therefore deliberately did not stop either (stopping state this session
+didn't create would be outside this action's own scope) — pgTAP 468/468
+assertions, and all 9 `test:security:*` scripts (86 tests total) passed,
+totaling ~18 minutes of real wall-clock execution
+(`delete-account-edge-local` alone: ~9.4 minutes — a real, thorough
+multi-scenario suite, not a fluke). This measurement directly falsified
+the original `timeout-minutes: 30` estimate; fixed to 45 in the
+committed file. Neither the real `supabase start` cold-boot nor
+`supabase stop` teardown were exercised this session, and — stated
+plainly — **none of this ran on Linux, and none of this ran as a real
+GitHub Actions job.**
+
+### npm audit
+
+Unchanged — same 6 advisory-level findings, same baseline, zero new
+dependency installed this etapa.
+
+### What remains before real GitHub verification
+
+The GitHub repository must exist (private, per the approved decision), a
+real `git push` must happen, and a first real run of each workflow must
+be watched — `ci.yml`/`e2e.yml` automatically on the first real PR/push,
+`supabase-local.yml` manually, with its timing re-measured against a
+real cold `ubuntu-latest` runner before any decision about giving it an
+automatic trigger. None of these four steps happened this etapa.
+
+### Zero remote/deploy/push
+
+No GitHub repository created, no remote added, no authenticated GitHub
+API call, no `git push`, no branch protection touched. No Supabase
+remote contact (`--linked` never used, no project ref, no `db push`, no
+`functions deploy`, no `migration repair`, no `secrets set` — proven by
+the structural test suite, not just stated). No Lemon Squeezy contact,
+no deploy, no DNS. Zero dependency installed/updated/removed. `.claude/`
+was never read, modified, or staged.
+
+### Verdict
+
+**ETAPA 10B — COMPLETE LOCALLY, READY FOR PRIVATE GITHUB CI ACTIVATION.**

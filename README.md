@@ -161,14 +161,26 @@ for the public website's route map, page contracts, and the Privacy/
 Terms/Refund content — a complete, factually-grounded pre-launch draft,
 still pending professional legal review and a real effective date before
 publication — and [docs/ci-architecture.md](./docs/ci-architecture.md)
-for the audited-but-not-yet-implemented CI/CD threat model and
-recommended workflow architecture (no `.github/workflows/` exists yet).
+for the CI/CD threat model and workflow architecture.
+`.github/workflows/` now exists (`ci.yml`/`e2e.yml`/`supabase-local.yml`)
+and every command in it has been verified locally, but this repository
+has never been pushed to GitHub — no real GitHub Actions run has ever
+executed any of it yet (see that document's own § 8 for the exact line
+between "verified locally" and "verified on GitHub").
 
 ## Testing
 
 ```bash
-npm run test        # unit + component tests
-npm run test:e2e    # Playwright (responsive + screenshots)
+npm run test                          # unit + component tests
+npm run test:e2e                      # Playwright (responsive + screenshots)
+npm run test:scripts                  # local tooling + CI-workflow structural checks
+npm run test:security:audit-baseline  # npm audit, gated against the checked-in baseline
 ```
 
 Tests use no real accounts, passwords or emails.
+
+Before pushing a change to `.github/workflows/`, run
+`npm run test:scripts` locally — it re-verifies every workflow file
+against the same invariants CI itself depends on (pinned actions,
+minimal permissions, no secrets, no forbidden remote/deploy command; see
+`scripts/ci/workflowSecurity.test.ts`).

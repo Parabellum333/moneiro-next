@@ -1074,9 +1074,46 @@ explicit, separate, human-verified step — never claimed as automated.
 - **Rezultat**: one commit, `docs(ci): define secure continuous
   integration architecture`.
 
-**Etapa 10B (workflow implementation) is next**, gated on
-`docs/ci-architecture.md` § 6's own decision points — it cannot safely
-start until the GitHub-hosting question is answered.
+#### Etapa 10B — Secure CI/CD workflows implemented — **EXECUTED LOCALLY**
+- **Scop**: implement `.github/workflows/ci.yml`/`e2e.yml`/
+  `supabase-local.yml` exactly per `docs/ci-architecture.md` § 4, gated
+  on 3 approved decisions: private GitHub repo; Playwright on every
+  PR/push; the Docker/pgTAP job implemented now but `workflow_dispatch`
+  only.
+- **Rezultat**: 3 workflow files, every third-party action pinned to an
+  independently-verified 40-char commit SHA (public `git ls-remote`/
+  `git fetch`, never typed from memory), `permissions: contents: read`
+  everywhere, zero secrets referenced, the one real-remote-capable
+  script (`test:security:captcha-remote-boundary`) excluded permanently
+  and proven so by a dedicated structural test
+  (`scripts/ci/workflowSecurity.test.ts`, 81 tests). A real
+  classification error from 10A was found and corrected
+  (`test:e2e:dev-auth` is actually Docker+browser dependent, not
+  Docker-free) and excluded from every 10B workflow accordingly. A new
+  `npm audit` baseline gate
+  (`scripts/security/checkNpmAuditBaseline.mjs`) fails only on a
+  genuinely new/escalated finding, never on the 6 already-known ones.
+  Every command in all 3 workflows was run and passed locally,
+  including a real ~18-minute run of all 9 Docker-backed security
+  suites (86 tests) plus pgTAP (468 assertions) against an
+  already-running local Supabase stack this session found but did not
+  start or stop (outside this action's own scope). A real Windows-
+  specific incident (a ReDoS in an early structural-test draft, then an
+  orphaned process tree from an imperfect background-task kill, then a
+  broken `node_modules` from a Windows file lock) was hit, root-caused,
+  and fully repaired during this etapa's own validation — documented in
+  full, not glossed over. Full detail: `docs/ci-architecture.md` § 8,
+  `docs/security.md` § 5S.15. One commit, `feat(ci): add secure
+  continuous integration workflows`. Never pushed — this repository has
+  no GitHub remote configured at all, so nothing here has ever run as a
+  real GitHub Actions job.
+- **Rămâne**: a real GitHub repository (private), a real `git push`, and
+  a first watched run of each workflow — none of which happened this
+  etapa.
+
+**Etapa 10 is complete locally.** Real GitHub Actions verification
+(the repository must first exist) is the one remaining, explicitly
+separate step.
 
 ### Etapa 11 — Observability & pre-beta security re-evaluation
 - **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and
@@ -1276,10 +1313,23 @@ environment, which is itself the most material open decision: GitHub
 hosting (public/private, cost, fork-PR threat surface) cannot be
 confirmed here and must be answered before 10B starts.
 `docs/security.md` § 5S.14 records the audit and its binding policy,
-explicitly `AUDITED, NOT YET IMPLEMENTED`. **Etapa 10B (workflow
-implementation) is the next immediately-implementable gate for jobs A
-(`ci.yml`) and B (`e2e.yml`), which need no secret and no GitHub-setting
-decision beyond hosting confirmation** — job C (Docker/pgTAP) is
-recommended as a phased, likely `workflow_dispatch`-first addition, per
-`docs/ci-architecture.md` § 6's own stated reasoning (its local
-orchestrator scripts have never actually run on Linux).
+explicitly `AUDITED, NOT YET IMPLEMENTED`.
+
+**Etapa 10B (workflow implementation) is executed, locally** — all 3
+approved decisions applied (private repo; Playwright on every PR/push;
+Docker/pgTAP job implemented now, `workflow_dispatch`-only), all 3
+workflow files created with independently-verified action pinning, zero
+secrets, and the one real-remote-capable script permanently excluded
+and proven so by a new 81-test structural suite. A real classification
+error from 10A (`test:e2e:dev-auth` mis-marked Docker-free) was found
+and corrected while implementing. Every command in every workflow ran
+and passed locally — including all 9 Docker-backed security suites
+(~18 real minutes) and pgTAP (468 assertions) against an already-running
+local stack this session found but deliberately did not start or stop.
+A real Windows-specific incident (ReDoS → orphaned process tree →
+broken `node_modules`) was hit and fully repaired during validation,
+documented in full rather than glossed over.
+`docs/security.md` § 5S.15 records the complete detail. Never pushed —
+this repository has no GitHub remote configured, so nothing here has
+ever run as a real GitHub Actions job; that remains the one explicit
+next step, not claimed as done anywhere in either document.

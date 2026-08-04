@@ -1,0 +1,121 @@
+name: Supabase local (Docker, pgTAP, Edge HTTP local)
+
+# Etapa 10B — approved decision (docs/ci-architecture.md § 6): implemented
+# now, but `workflow_dispatch` ONLY. No `pull_request`/`push` trigger —
+# this job is materially slower and heavier than ci.yml/e2e.yml (a real
+# Docker-backed Supabase stack), and its underlying orchestration has
+# never actually run on Linux before (docs/ci-architecture.md § 1.5,
+# § 3 threat #16 — a genuinely open, unverified assumption). Automatic
+# activation on every PR/push is a separate, later decision, made only
+# after a first manual run here is watched and confirmed.
+#
+# Runs entirely against a local, ephemeral Docker-based Supabase stack
+# this job starts and stops itself. No `--linked` project, no real
+# project ref, no remote secret of any kind — confirmed by the static
+# guard step below, which fails the job before anything else runs if any
+# workflow file in this repo ever contains a forbidden remote/deploy
+# command.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-local-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supabase-local:
+    name: pgTAP + Edge HTTP local security suites
+    runs-on: ubuntu-latest
+    # Empirically measured locally (Windows + Docker Desktop, stack
+    # already warm): the 9 security-suite scripts alone total ~18
+    # minutes of real wall-clock test execution (delete-account-edge-local
+    # is the heaviest single suite at ~9.4 minutes — a real, deliberately
+    # thorough multi-scenario deletion-saga suite, not a fluke). 30
+    # minutes did not leave enough headroom for a cold GitHub-hosted
+    # runner's own npm ci + Supabase CLI download + first-time container
+    # image pulls on top of that — 45 does.
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Static guard — no remote/deploy command may exist in any workflow
+        # A fast, self-contained first line of defense, specific to this
+        # workflow's own heightened blast radius (it is the one job with
+        # Docker access) — the broader, YAML-parsing structural test
+        # suite (scripts/ci/workflowSecurity.test.ts) is the authoritative,
+        # comprehensive check, run locally before every commit
+        # (docs/ci-architecture.md § "structural CI tests"); this step is
+        # deliberately redundant with it, not a replacement for it.
+        run: |
+          set -euo pipefail
+          FORBIDDEN='(--linked|supabase[^"'"'"']*db push|functions deploy|migration repair|supabase[^"'"'"']*secrets set|captcha-remote-boundary|ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST)'
+          if grep -RInE "$FORBIDDEN" .github/workflows/; then
+            echo "FATAL: a forbidden remote/deploy command or remote-captcha reference was found in a workflow file." >&2
+            exit 1
+          fi
+          echo "OK — no forbidden remote command found in any workflow file."
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start local Supabase stack
+        # No `--linked`, no project ref — `supabase start` with this
+        # repo's own supabase/config.toml always operates purely locally
+        # (docs/ci-architecture.md § 1.7). The Supabase CLI itself is
+        # fetched transparently via `npx supabase` (no separate install
+        # step needed, confirmed in docs/ci-architecture.md § 1.6).
+        run: npx supabase start
+
+      - name: pgTAP (supabase/tests/*.test.sql)
+        run: npx supabase test db
+
+      - name: test:security:auth-boundary
+        run: npm run test:security:auth-boundary
+
+      - name: test:security:fx-edge-local
+        run: npm run test:security:fx-edge-local
+
+      - name: test:security:fx-concurrency
+        run: npm run test:security:fx-concurrency
+
+      - name: test:security:fx-mock-gate
+        run: npm run test:security:fx-mock-gate
+
+      - name: test:security:billing-concurrency
+        run: npm run test:security:billing-concurrency
+
+      - name: test:security:webhook-edge-local
+        run: npm run test:security:webhook-edge-local
+
+      - name: test:security:checkout-portal-edge-local
+        run: npm run test:security:checkout-portal-edge-local
+
+      - name: test:security:export-edge-local
+        run: npm run test:security:export-edge-local
+
+      - name: test:security:delete-account-edge-local
+        run: npm run test:security:delete-account-edge-local
+
+      - name: Stop local Supabase stack
+        # Defense-in-depth, not load-bearing: a GitHub-hosted runner's VM
+        # is destroyed after the job regardless of how it ends
+        # (docs/ci-architecture.md § 3, threat #11), but an explicit
+        # teardown mirrors this repo's own existing local orchestrator
+        # scripts' guaranteed-cleanup discipline and surfaces a stop
+        # failure clearly in the log rather than relying on the runner's
+        # own destruction to paper over it.
+        if: always()
+        run: npx supabase stop --no-backup

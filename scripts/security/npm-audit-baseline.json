@@ -1,0 +1,41 @@
+{
+  "_comment": "Etapa 10B — checked-in npm audit baseline. Each entry is a pre-existing, already-triaged finding (see docs/security.md / docs/ci-architecture.md § 1.11) unrelated to this project's own code. A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted.",
+  "findings": [
+    {
+      "package": "brace-expansion",
+      "source": 1130588,
+      "severity": "high",
+      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1130591,
+      "severity": "high",
+      "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1130734,
+      "severity": "high",
+      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1130737,
+      "severity": "high",
+      "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation"
+    },
+    {
+      "package": "postcss",
+      "source": 1130709,
+      "severity": "moderate",
+      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset"
+    },
+    {
+      "package": "react-router",
+      "source": 1124282,
+      "severity": "high",
+      "title": "React Router: RSC Mode CSRF Bypass Allows Action Execution Before 400 Response"
+    }
+  ]
+}
