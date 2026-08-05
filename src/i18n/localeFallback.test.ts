@@ -174,11 +174,52 @@ describe('locale fallback — real supported languages resolve correctly', () =>
 })
 
 describe('locale fallback — localStorage cache edge cases', () => {
-  it('no saved language falls back to the navigator-detected one', async () => {
+  // Etapa 10C.1 — src/i18n/index.ts sets `detection: { caches: ['localStorage'] }`
+  // deliberately: a detected language IS persisted, so a returning visit
+  // doesn't have to re-run browser-language negotiation from scratch. An
+  // earlier version of the first test below asserted the OPPOSITE
+  // (`toBeNull()` right after detection) — that assertion happened to pass
+  // in one local environment only because of an unrelated jsdom/Node
+  // timing quirk that silently disabled the detector's real caching
+  // behavior there (see src/test/setup.ts's own fix for the root cause);
+  // on Linux/CI, where that quirk doesn't occur, the real (intended)
+  // caching behavior fired and correctly failed the old assertion. These
+  // tests now assert the REAL contract instead of a guessed one.
+  it('no saved language: navigator detection resolves it AND persists the detected language to localStorage', async () => {
     stubNavigator(['en-US', 'en'])
     const i18n = await freshRealI18n()
-    expect(window.localStorage.getItem('moneiro.language')).toBeNull()
     expect(languageOnly(i18n.language)).toBe('en')
+    // Never assert on the exact literal tag here (same reasoning as this
+    // file's own doc comment above: i18next can legitimately cache 'en' or
+    // 'en-US' depending on internal resolution) — only that SOMETHING got
+    // cached, and that it resolves to the right language.
+    const cached = window.localStorage.getItem('moneiro.language')
+    expect(cached).not.toBeNull()
+    expect(languageOnly(cached!)).toBe('en')
+  })
+
+  it('a previously-cached language is reused on the next init, taking priority over navigator (order: localStorage before navigator)', async () => {
+    stubNavigator(['en-US', 'en'])
+    await freshRealI18n()
+    expect(window.localStorage.getItem('moneiro.language')).not.toBeNull()
+
+    // Same localStorage (not reset — beforeEach only runs once per test),
+    // a completely different navigator: a real returning-visit simulation.
+    stubNavigator(['ro-RO', 'ro'])
+    const secondVisit = await freshRealI18n()
+    expect(languageOnly(secondVisit.language)).toBe('en')
+    await secondVisit.loadNamespaces('auth')
+    expect(secondVisit.t('auth:signIn.title')).toBe('Sign in')
+  })
+
+  it('an explicit later language switch overwrites the cached value', async () => {
+    stubNavigator(['en-US', 'en'])
+    const i18n = await freshRealI18n()
+    expect(languageOnly(window.localStorage.getItem('moneiro.language')!)).toBe('en')
+
+    await i18n.changeLanguage('ro')
+    expect(window.localStorage.getItem('moneiro.language')).toBe('ro')
+    expect(languageOnly(i18n.language)).toBe('ro')
   })
 
   it('an invalid/garbage cached value is ignored, falling back correctly', async () => {

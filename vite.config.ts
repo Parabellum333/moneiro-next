@@ -179,5 +179,23 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: true,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    server: {
+      deps: {
+        // Etapa 10C.1 — without this, i18next-browser-languagedetector is
+        // treated as a stable, externalized dependency: `vi.resetModules()`
+        // (used throughout src/i18n/localeFallback.test.ts to get a truly
+        // fresh i18n instance per scenario) does NOT give it a fresh module
+        // instance, so its own internal, one-time-memoized
+        // `hasLocalStorageSupport` flag (never re-checked after the first
+        // probe) leaks across every `vi.resetModules()` call in the file —
+        // whatever `window.localStorage` looked like at the very first
+        // probe decides it for the rest of the run, regardless of the
+        // per-test stub each test installs afterwards. Inlining it makes it
+        // a real part of Vitest's own module graph, so `vi.resetModules()`
+        // genuinely resets it — each test's own `beforeEach`-installed
+        // localStorage stub is then what the detector actually probes.
+        inline: ['i18next-browser-languagedetector'],
+      },
+    },
   },
 })
