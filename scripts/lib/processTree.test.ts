@@ -19,7 +19,19 @@ const FIXTURE = resolve(import.meta.dirname, '__fixtures__/spawnTree.mjs')
 
 const spawned: ReturnType<typeof spawn>[] = []
 function spawnFixture() {
-  const child = spawn(process.execPath, [FIXTURE], { stdio: ['ignore', 'pipe', 'ignore'] })
+  // Mirrors the real call-site's own spawn options exactly
+  // (scripts/run-account-deletion-local-e2e.mjs) — terminateChild()'s POSIX
+  // path relies on the child having been spawned with `detached: true`
+  // (processTree.mjs's own doc comment), which makes its pid double as its
+  // process group id so `process.kill(-pid, …)` can reach the whole tree.
+  // Without this, the group-kill throws ESRCH (the pid isn't a real group
+  // leader) and silently falls back to killing only the immediate process —
+  // confirmed directly to leave the grandchild alive, real, unreaped — the
+  // exact gap this file exists to catch, just missing from its own fixture.
+  const child = spawn(process.execPath, [FIXTURE], {
+    stdio: ['ignore', 'pipe', 'ignore'],
+    detached: process.platform !== 'win32',
+  })
   spawned.push(child)
   return child
 }
