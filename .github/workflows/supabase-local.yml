@@ -12,9 +12,10 @@ name: Supabase local (Docker, pgTAP, Edge HTTP local)
 # Runs entirely against a local, ephemeral Docker-based Supabase stack
 # this job starts and stops itself. No `--linked` project, no real
 # project ref, no remote secret of any kind — confirmed by the static
-# guard step below, which fails the job before anything else runs if any
-# workflow file in this repo ever contains a forbidden remote/deploy
-# command.
+# guard step below (scripts/ci/checkSupabaseWorkflowSafety.mjs), which
+# fails the job before any dependency install, Docker command, or
+# Supabase command runs if any workflow file in this repo ever contains
+# a forbidden remote/deploy command.
 on:
   workflow_dispatch:
 
@@ -44,29 +45,33 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Static guard — no remote/deploy command may exist in any workflow
-        # A fast, self-contained first line of defense, specific to this
-        # workflow's own heightened blast radius (it is the one job with
-        # Docker access) — the broader, YAML-parsing structural test
-        # suite (scripts/ci/workflowSecurity.test.ts) is the authoritative,
-        # comprehensive check, run locally before every commit
-        # (docs/ci-architecture.md § "structural CI tests"); this step is
-        # deliberately redundant with it, not a replacement for it.
-        run: |
-          set -euo pipefail
-          FORBIDDEN='(--linked|supabase[^"'"'"']*db push|functions deploy|migration repair|supabase[^"'"'"']*secrets set|captcha-remote-boundary|ALLOW_MONEIRO_DEV_REMOTE_CAPTCHA_TEST)'
-          if grep -RInE "$FORBIDDEN" .github/workflows/; then
-            echo "FATAL: a forbidden remote/deploy command or remote-captcha reference was found in a workflow file." >&2
-            exit 1
-          fi
-          echo "OK — no forbidden remote command found in any workflow file."
-
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: package-lock.json
+
+      - name: Static guard — no remote/deploy command may exist in any workflow
+        # Etapa 10C.1 (O-1 fix): this step used to grep the raw text of
+        # every workflow file, in this same file, for a pattern that
+        # itself contained the literal forbidden substrings it searched
+        # for (`db push`, `functions deploy`, `migration repair`,
+        # `secrets set`, `--linked`) — so it matched its own
+        # pattern-definition line unconditionally and the job could never
+        # pass regardless of whether a real dangerous command existed.
+        # The forbidden-command policy now lives in a plain Node script
+        # that is never itself a `.github/workflows/*.yml` file, so it
+        # cannot self-match, and it scans only real `run:` shell content
+        # (never YAML/shell comments) — see
+        # scripts/ci/checkSupabaseWorkflowSafety.mjs for the exact logic
+        # and scripts/ci/checkSupabaseWorkflowSafety.test.ts for its
+        # regression coverage. The broader, YAML-parsing structural test
+        # suite (scripts/ci/workflowSecurity.test.ts) remains the
+        # authoritative, comprehensive check, run locally before every
+        # commit (docs/ci-architecture.md § "structural CI tests"); this
+        # step is deliberately redundant with it, not a replacement.
+        run: node scripts/ci/checkSupabaseWorkflowSafety.mjs
 
       - name: Install dependencies
         run: npm ci
