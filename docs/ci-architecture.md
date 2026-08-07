@@ -787,3 +787,61 @@ installs nothing.
 
 None of these four steps happened this etapa — this document does not
 claim otherwise anywhere above.
+
+## 9. Etapa 10C — real GitHub verification, and the `dbQueryLocal` fix
+
+All four items in § 8's "what remains" list above are now done: the
+GitHub repository exists, `ci.yml`/`e2e.yml` have run for real on every
+push since, and `supabase-local.yml` has had exactly one real,
+manually-dispatched run (Etapa 10C.3, run id `31160180908`, `master` @
+`ed26b2af30262945fc344106f11ea80695b70ea2`) — which failed, for a real
+and now-fixed reason, not an infrastructure problem.
+
+**Root cause (Etapa 10C.4a, confirmed byte-exact, not inferred)**:
+`security-tests-fx/localSupabase.ts`'s `dbQueryLocal()` ran
+`supabase db query --local -f <file> --output-format json` without
+`--agent`, relying on `--agent auto` (the CLI's own default). `--agent
+auto` resolves to `yes` in a shell carrying AI-agent environment markers
+(e.g. `CLAUDECODE`) and to `no` in a plain shell — confirmed both
+empirically (stripping those markers locally reproduces the exact CI
+crash, position-for-position) and independently upstream
+(supabase/cli#5762). Under `yes`, `--output-format json` wraps the
+result in `{ boundary, rows, warning }`; under `no` (what GitHub
+Actions' plain runner shell resolves to), it emits a bare top-level JSON
+array instead. The old parser's `raw.indexOf('{')` + single `JSON.parse`
+assumed the former unconditionally, so under the latter it parsed only
+the first row object and choked on the array's own closing `]`.
+
+**Fix (Etapa 10C.4b)**: `--agent no` is now passed explicitly — the
+contract no longer depends on `auto`-detection or on which shell
+environment markers happen to be present, proven identical across both
+by direct comparison. The parser was rewritten from scratch
+(`parseDbQueryRows`, `security-tests-fx/localSupabase.ts`) to validate
+the result strictly: empty stdout or a recognized libpq command tag
+(`DELETE 0`, `GRANT`, `ALTER TABLE`, `DO`, ... — confirmed empirically to
+be `--output-format json`'s real behavior for any DML/DDL statement
+without `RETURNING`, independent of `--agent`) → `[]`; otherwise the
+*entire* trimmed stdout must be exactly one JSON array of plain objects,
+or the call fails closed with a sanitized error (never the raw SQL,
+stdout, stderr, or temp file path). The Supabase CLI itself, previously
+unpinned in `package.json`/`package-lock.json` (every `npx supabase`
+invocation silently resolved "latest" at call time, on both dev
+machines and CI, independently), is now pinned to the exact version
+diagnosed against: `supabase@2.111.0`.
+
+**What the one real GitHub run above does and does not prove**: it
+proves the previous, broken guard/parser combination genuinely fails on
+a real `ubuntu-latest` runner (not a hypothetical) — `pgTAP` (468/468)
+and `test:security:auth-boundary` (18/18) passed for real before the
+crash, and cleanup ran correctly even after it. It does **not** yet
+prove the fix in this section actually works on that same real runner —
+this etapa's own validation is thorough (all 8 `dbQueryLocal`-consuming
+suites plus 42 new unit/contract/integration tests, all green locally)
+but is still Windows + Docker Desktop, not Linux; `--agent no` is
+explicit specifically so environment shouldn't matter, and env-marker
+stripping empirically confirms identical CLI output either way, but the
+real Linux CLI binary itself was never exercised this etapa. **A second
+real `supabase-local.yml` dispatch is required to actually confirm
+this fix on GitHub, and remains explicitly un-executed pending separate
+user approval** — this document does not claim the workflow is green,
+only that it is now expected to be.

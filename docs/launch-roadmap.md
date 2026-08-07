@@ -1140,9 +1140,45 @@ explicit, separate, human-verified step — never claimed as automated.
   commit, `fix(launch): harden locale fallback and audit baseline`.
   Never pushed.
 
-**Etapa 10 is complete locally.** Real GitHub Actions verification
-(the repository must first exist) is the one remaining, explicitly
-separate step.
+#### Etapa 10C — Real GitHub CI verification, guard/dependency fixes, and the `dbQueryLocal` output-contract fix — **PARTIALLY VERIFIED ON GITHUB**
+- **Scop**: the first real GitHub repository, push, and CI verification
+  of Etapa 10B's workflows, plus fixing every real failure found along
+  the way — never declaring a workflow green before an actual run
+  proves it.
+- **Rezultat**: `supabase-local.yml`'s own static guard was found to
+  unconditionally self-match and fail (O-1) — fixed by extracting it to
+  `scripts/ci/checkSupabaseWorkflowSafety.mjs`, a script that can never
+  scan its own source. A new `js-yaml` advisory (GHSA-5p4m-2wfm-xmqj,
+  transitive via `eslint`) blocked CI — confirmed unreachable in this
+  project's own usage (no legacy `.eslintrc.*`, no `FlatCompat`) and
+  fixed with a one-line transitive bump (4.3.0 → 4.3.1), zero baseline
+  change. CI and E2E then went green on GitHub for the first time. The
+  first-ever real, manually-dispatched `supabase-local.yml` run
+  (`ubuntu-latest`, run id `31160180908`) then failed for real —
+  `pgTAP` (468/468) and `test:security:auth-boundary` (18/18) passed,
+  but `test:security:fx-edge-local` crashed inside `dbQueryLocal()`.
+  Root-caused byte-exact (not inferred): `supabase db query`'s own
+  `--agent auto` resolves differently between an AI-agent shell and a
+  plain CI shell (confirmed both locally and against an independent
+  upstream report, supabase/cli#5762), flipping `--output-format
+  json`'s result shape between an object and a bare array — the old
+  parser assumed only the former. Fixed by passing `--agent no`
+  explicitly and rewriting the parser to validate the array shape
+  strictly, fail-closed on anything else, with a sanitized error path
+  that never surfaces SQL/stdout/stderr/temp paths. The Supabase CLI,
+  previously unpinned anywhere, is now an exact devDependency
+  (`supabase@2.111.0`). Full detail: `docs/security.md` § 5S.17,
+  `docs/ci-architecture.md` § 9.
+- **Ce rămâne**: the `dbQueryLocal` fix is validated locally across all
+  8 consumer suites (68 tests) plus 42 new unit/contract/real-CLI tests,
+  but has NOT yet been confirmed against a real GitHub Actions Linux
+  runner — a second `supabase-local.yml` dispatch is required for that,
+  and remains explicitly un-executed pending separate user approval.
+
+**Etapa 10 is complete locally, and partially verified on real GitHub
+Actions** (CI and E2E are green on every push; `supabase-local.yml` has
+had one real run, which failed for a now-fixed reason and awaits a
+second, separately-approved run to confirm the fix).
 
 ### Etapa 11 — Observability & pre-beta security re-evaluation
 - **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and

@@ -4148,3 +4148,104 @@ staged.
 ### Verdict
 
 **ETAPA 10B.1 — COMPLETE, READY FOR PRIVATE GITHUB CI ACTIVATION.**
+
+## 5S.17 — Real GitHub Supabase-local run, the `dbQueryLocal` output-contract fix, and CLI version pinning — ONE RUN DONE, SECOND PENDING APPROVAL
+
+**Status: the first-ever real, manually-dispatched `supabase-local.yml`
+run on GitHub Actions (`ubuntu-latest`) failed — a real, confirmed CLI
+output-parsing defect in a test helper, not a security incident and not
+a secret leak. Root-caused byte-exact, fixed, and re-validated locally
+across all 8 consumer suites. The fix is not yet confirmed on a real
+GitHub runner; that requires a second dispatch, explicitly withheld
+pending separate user approval.**
+
+### The failure, and why it is not a security finding
+
+`security-tests-fx/localSupabase.ts`'s `dbQueryLocal()` shells out to
+`supabase db query --local --output-format json` to run trusted,
+hardcoded SQL fixtures (never user input) against the local-only test
+database — the same `--local`-only, never-remote design already
+documented throughout this file. The failure was a parsing bug in how
+the helper interpreted the CLI's own stdout, not an exposure of any
+credential, connection string, or query result: the fixed helper's
+error path (`DbQueryOutputError`, `security-tests-fx/localSupabase.ts`)
+was audited and tested explicitly to never surface the SQL text, raw
+stdout/stderr, or the temp file path in any thrown message — only a
+structural category (e.g. "not a JSON array") or a numeric exit code.
+
+### Root cause: `--agent auto` is environment-dependent, confirmed both ways
+
+The Supabase CLI's `--agent {auto,yes,no}` flag (default `auto`)
+resolves differently depending on whether AI-agent environment markers
+are present in the invoking shell — confirmed empirically (stripping
+those markers locally reproduces the real CI crash's exact byte
+position) and independently upstream (supabase/cli#5762, a third party
+hitting the identical mechanism on `ubuntu-latest`). Under one
+resolution, `--output-format json` wraps results in an object; under
+the other, it emits a bare array — and the old parser assumed only the
+former. The fix passes `--agent no` explicitly, closing the
+environment-dependence entirely rather than working around one
+resolution of it.
+
+### CLI version pinning — closing a real supply-chain drift gap
+
+The Supabase CLI was, until this etapa, entirely unpinned:
+`package.json`/`package-lock.json` never declared it, so every `npx
+supabase` invocation — on any developer machine and on every CI run,
+independently — silently resolved whatever the npm registry considered
+"latest" at that exact moment. `supabase@2.111.0` (the version this
+etapa's diagnosis and fix were validated against) is now an exact
+`devDependency`. This is the same class of hardening this file already
+applies elsewhere (SHA-pinned GitHub Actions, `npm ci`-only dependency
+installation): a tool whose behavior can silently change between two
+otherwise-identical runs is a standing risk to this project's own
+test-integrity guarantees, independent of any single bug it happened to
+expose this time.
+
+### Validation
+
+All 8 `dbQueryLocal`-consuming suites re-run against a real local stack
+after the fix, all green: `test:security:fx-edge-local` (5/5 — the exact
+suite that crashed on GitHub), `fx-concurrency` (3/3), `fx-mock-gate`
+(10/10), `webhook-edge-local` (13/13), `checkout-portal-edge-local`
+(19/19), `export-edge-local` (4/4, including a real 1,501-row export),
+`delete-account-edge-local` (13/13, the heaviest suite), and
+`billing-concurrency` (1/1) — 68 tests total, plus 42 new unit/contract/
+real-CLI tests for the parser and arg-builder itself
+(`security-tests-fx/localSupabase.test.ts`). `npm test` (1869/1869),
+`npm run test:scripts` (112/112), `npm run lint`, `npm run typecheck`,
+and `npm run build` all pass unchanged. `npm audit`: identical 4
+pre-existing flagged packages, zero new advisory from the pinned CLI or
+its transitive dependencies (confirmed both before and after
+installation) — `scripts/security/npm-audit-baseline.json` untouched.
+
+### What is, and is not, proven
+
+The one real GitHub run (Etapa 10C.3, run id `31160180908`) proves the
+*old* code fails for real on `ubuntu-latest` — not a hypothetical, not a
+Windows-only concern. It does **not** prove the fix above works on that
+same real runner: all of this etapa's own validation, however thorough,
+ran on Windows + Docker Desktop. `--agent no` is explicit specifically
+so the runner's own shell environment shouldn't matter, and stripping
+AI-agent markers locally reproduces byte-identical CLI output either
+way — but the actual Linux CLI binary was never itself exercised this
+etapa. **A second real `supabase-local.yml` dispatch is required to
+confirm this on GitHub, and is explicitly not requested here — it
+remains pending separate, explicit user approval**, per this project's
+own standing rule against declaring a workflow green before a real run
+proves it.
+
+### Zero remote/deploy/push (this fix's own validation work)
+
+No Supabase remote contact, no `--linked`, no `db push`/`migration
+repair`/`functions deploy`/`secrets set`. No Lemon Squeezy contact, no
+deploy, no DNS change. No second `supabase-local.yml` dispatch. Only
+`security-tests-fx/localSupabase.ts`, its new test file, `package.json`/
+`package-lock.json` (the CLI pin), and this documentation were touched.
+`.claude/` was never read, modified, or staged.
+
+### Verdict
+
+**ETAPA 10C.4b — dbQueryLocal output-contract fix and Supabase CLI
+version pin COMPLETE AND VALIDATED LOCALLY; GitHub confirmation PENDING
+a separately-approved second dispatch.**
