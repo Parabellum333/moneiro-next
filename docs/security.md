@@ -4249,3 +4249,115 @@ deploy, no DNS change. No second `supabase-local.yml` dispatch. Only
 **ETAPA 10C.4b — dbQueryLocal output-contract fix and Supabase CLI
 version pin COMPLETE AND VALIDATED LOCALLY; GitHub confirmation PENDING
 a separately-approved second dispatch.**
+
+## 5S.18 — Second real GitHub Supabase-local run, the `Connection: close` keep-alive fix, and a second (unrelated) audit drift — FIX COMPLETE AND VALIDATED, GITHUB CONFIRMATION PENDING
+
+**Status: the second real, manually-dispatched `supabase-local.yml` run
+(Etapa 10C.5, run id `31188150356`) confirmed 5S.17's `dbQueryLocal` fix
+completely — including the exact suite that crashed the first time —
+then failed on a second, unrelated, real bug: an intermittent HTTP
+keep-alive race against the local Edge Runtime. Root-caused via direct
+local reproduction (Etapa 10C.6a) and fixed (Etapa 10C.6b) with a single,
+narrow header change, confined entirely to the local test harness.**
+
+### The bug, and why it is not a security finding
+
+`TypeError: fetch failed` → `SocketError: other side closed`
+(`UND_ERR_SOCKET`) in `test:security:checkout-portal-edge-local`, test
+#5 ("a garbage bearer token"). Reproduced locally: a pooled Undici
+keep-alive connection occasionally gets reused by the test client at
+the exact moment the local Edge Runtime/Kong closes it server-side —
+confirmed by eliminating the failure entirely (0 failures across
+hundreds of requests) by forcing `Connection: close`, versus an
+intermittent ~1% (bursty) failure rate with the default keep-alive
+`fetch`. This is a client-transport race in test infrastructure only:
+never a credential, connection string, or query-result exposure, and
+the same Docker image (`supabase/edge-runtime:v1.74.2`) this project
+already runs identically on Windows+Docker Desktop and `ubuntu-latest`
+— so the local reproduction is directly representative of the real
+GitHub runner, unlike 5S.17's CLI-binary-specific bug.
+
+### The fix, and why a generic retry was explicitly rejected
+
+`Connection: 'close'` added to all 11 real fetch-call sites across the
+6 local Edge-Runtime-backed test suites
+(`security-tests-billing/checkoutPortalEdgeLocal.test.ts`,
+`webhookEdgeLocal.test.ts`; `security-tests-data/deleteAccountEdgeLocal.test.ts`,
+`exportHouseholdEdgeLocal.test.ts`; `security-tests-fx/fxEdgeLocal.test.ts`,
+`fxMockGate.test.ts`). Two PostgREST-only call sites that never touch
+the Edge Runtime were correctly left untouched. A generic retry inside
+the shared `call()`-style helpers was considered and rejected: these
+same helpers execute real mutations (checkout-create, portal-link,
+delete-account, webhook delivery) elsewhere in the same test files, and
+a socket close does not prove the server never processed the request —
+blindly retrying could double a real mutation. The header change alone
+only affects TCP connection reuse, never what is sent or how a response
+is interpreted, so it carries none of that risk.
+
+### Validation
+
+All 9 local security suites green: pgTAP (468/468, unchanged),
+`auth-boundary` (18), `fx-edge-local` (8, 5 real + 3 new), `fx-concurrency`
+(3), `fx-mock-gate` (14, 10 real + 4 new), `billing-concurrency` (1),
+`webhook-edge-local` (16, 13 real + 3 new), `export-edge-local` (6, 4
+real + 2 new), `delete-account-edge-local` (16, 13 real + 3 new).
+`checkout-portal-edge-local` specifically: **21 consecutive full runs**
+(20 scripted + 1 manual confirmation), every run 19/19 real assertions
+green, **zero** `UND_ERR_SOCKET` across all of them. A standalone
+200-request concurrent proof (mirroring the exact scenario that produced
+5/100 failures in 10C.6a) completed **200/200** clean with
+`Connection: close`. 19 new regression tests added (mocked global
+`fetch`, no Docker required) capturing the real request options each
+helper sends — never a source-text regex — covering the header itself,
+every other preserved header/method/body, and that a simulated socket
+error still propagates as a real failure rather than being silently
+retried. `npm test` (1869, unchanged), `npm run test:scripts` (112,
+unchanged), lint/typecheck/build all pass unchanged.
+
+### A second, unrelated `npm audit` drift — confirmed unrelated, deliberately not fixed here
+
+Mid-etapa, two new findings appeared: `nanoid` (GHSA-2v37-7h3g-55p8,
+"custom generators can loop indefinitely when size is zero") and a
+**reissued** `react-router` advisory (GHSA-qwww-vcr4-c8h2 — a new GHSA
+id for the same underlying class of finding as the one already in the
+baseline, which the diff correctly reports as resolved). Confirmed pure
+advisory-database drift, structurally identical to 5S.17's own `js-yaml`
+precedent: `package.json` and `package-lock.json` are byte-identical to
+before this etapa — nothing was installed, updated, or removed. Fixing
+either would require a dependency change, explicitly forbidden in this
+etapa's own scope (`Nu instala și nu actualiza dependențe`). Left for
+its own separate triage etapa, exactly as 5S.17's `js-yaml` finding was
+(Etapa 10C.2a → 10C.2b) — never added to the baseline to hide it, and
+never silently ignored either.
+
+### What is, and is not, proven
+
+The second real GitHub run proves 5S.17's fix works for real on
+`ubuntu-latest` (the exact previously-crashing suite passed), and
+independently proves a second, different bug exists in the same job.
+This etapa's fix for that second bug is validated thoroughly, but — like
+5S.17 — has not yet been confirmed on the real GitHub runner itself.
+**A third real `supabase-local.yml` dispatch is required to confirm
+both fixes together on GitHub, and is explicitly not requested here —
+it remains pending separate, explicit user approval.** Because of the
+unrelated audit drift above, the very next `ci.yml` run on GitHub is
+expected to fail on that finding, independent of anything in this
+etapa — reported as an anticipated, explained outcome, not a surprise.
+
+### Zero remote/deploy/push (this fix's own validation work)
+
+No Supabase remote contact, no `--linked`, no `db push`/`migration
+repair`/`functions deploy`/`secrets set`. No Lemon Squeezy contact, no
+deploy, no DNS change, no force-push. No third `supabase-local.yml`
+dispatch. Only the 6 test files listed above and this documentation
+were touched — zero application code, zero Edge Function, zero
+migration, zero dependency. `.claude/` was never read, modified, or
+staged.
+
+### Verdict
+
+**ETAPA 10C.6b — Connection: close fix COMPLETE AND VALIDATED LOCALLY
+(21/21 clean checkout-portal-edge-local runs, 200/200 concurrent proof);
+GitHub confirmation PENDING a separately-approved third dispatch. An
+unrelated npm audit drift (nanoid, react-router) is expected to fail
+the next CI run and is deliberately left for its own follow-up etapa.**

@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import {
   assertLocalOnly,
   generateEphemeralToken,
@@ -84,9 +84,13 @@ function stopMock(boot: Boot | null): void {
 
 /** Polls until Kong actually routes to the function (any HTTP response, not a connection failure) — readiness, independent of what status code comes back. */
 async function waitUntilReachable(url: string, timeoutMs: number): Promise<void> {
+  // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
+  // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong,
+  // and keeps this readiness probe's own connection out of the pool later
+  // calls might otherwise reuse. Local test transport only.
   const deadline = Date.now() + timeoutMs
   for (;;) {
-    const ok = await fetch(url).then(
+    const ok = await fetch(url, { headers: { Connection: 'close' } }).then(
       () => true,
       () => false,
     )
@@ -97,9 +101,66 @@ async function waitUntilReachable(url: string, timeoutMs: number): Promise<void>
 }
 
 async function callMock(apiUrl: string, path: string, headers?: Record<string, string>): Promise<{ status: number; text: string }> {
-  const res = await fetch(`${apiUrl}${path}`, { headers })
+  // Etapa 10C.6a/b — see waitUntilReachable's own comment above.
+  const res = await fetch(`${apiUrl}${path}`, { headers: { ...headers, Connection: 'close' } })
   return { status: res.status, text: await res.text() }
 }
+
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed). Captures
+ * the REAL options each helper passes to fetch, not a source regex.
+ */
+describe('waitUntilReachable()/callMock() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = []
+    const mock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('ok', { status })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('waitUntilReachable sends Connection: close', async () => {
+    const calls = stubFetchOnce()
+    await waitUntilReachable('http://fake.local/probe', 5_000)
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init!.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+  })
+
+  it('callMock sends Connection: close alongside any caller-supplied headers', async () => {
+    const calls = stubFetchOnce()
+    await callMock('http://fake.local', '/path', { 'x-mock-token': 'abc' })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init!.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers['x-mock-token']).toBe('abc')
+  })
+
+  it('callMock still sends Connection: close when called with no extra headers at all', async () => {
+    const calls = stubFetchOnce()
+    await callMock('http://fake.local', '/path')
+    const headers = calls[0]!.init!.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+  })
+
+  it('callMock: a rejected fetch (simulated socket close) propagates — never swallowed, never retried', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    await expect(callMock('http://fake.local', '/path')).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — no retry
+  })
+})
 
 describe('fxmockprovider-localtest — fail-closed gate (5S.7c.1d)', () => {
   let cfg: LocalConfig
@@ -159,7 +220,7 @@ describe('fxmockprovider-localtest — fail-closed gate (5S.7c.1d)', () => {
 
     it('the token never appears anywhere in the response (body or headers)', async () => {
       await start()
-      const res = await fetch(`${cfg.apiUrl}${MOCK_RATE_PATH}`, { headers: { [TOKEN_HEADER]: realToken } })
+      const res = await fetch(`${cfg.apiUrl}${MOCK_RATE_PATH}`, { headers: { [TOKEN_HEADER]: realToken, Connection: 'close' } })
       const text = await res.text()
       expect(text).not.toContain(realToken)
       for (const [, value] of res.headers.entries()) expect(value).not.toContain(realToken)

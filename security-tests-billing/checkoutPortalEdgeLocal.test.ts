@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   assertLocalOnly,
   dbQueryLocal,
@@ -53,7 +53,15 @@ interface HttpResponse {
 }
 
 async function call(apiUrl: string, fn: 'checkout-create' | 'portal-link', opts: { method?: string; token?: string | null; origin?: string; body?: unknown } = {}): Promise<HttpResponse> {
-  const headers: Record<string, string> = {}
+  // Etapa 10C.6a/b — the local Edge Runtime/Kong occasionally closes a
+  // pooled keep-alive connection at the exact moment Undici reuses it,
+  // surfacing as a client-side `UND_ERR_SOCKET: other side closed`
+  // (confirmed by direct local reproduction: eliminated entirely by
+  // forcing a fresh connection per request). Never a retry — a socket
+  // close doesn't prove the server didn't already process the request,
+  // so retrying a real mutation here could double it. This header only
+  // ever touches local test transport, never production.
+  const headers: Record<string, string> = { Connection: 'close' }
   if (opts.token !== null) headers.Authorization = `Bearer ${opts.token ?? ''}`
   if (opts.origin) headers.Origin = opts.origin
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -161,6 +169,67 @@ function seedNonTerminalSubscription(householdId: string): void {
     values ('${householdId}', '${custId}', 'ls-sub-${randomUUID().slice(0, 8)}', '${MONTHLY_VARIANT_ID}', 'active', now())
   `)
 }
+
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed — these
+ * tests never touch the network). Captures the REAL options call() passes
+ * to fetch, rather than regexing the source.
+ */
+describe('call() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit }> = []
+    const mock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('', { status })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('sends Connection: close alongside the expected Authorization/Content-Type/Origin headers', async () => {
+    const calls = stubFetchOnce()
+    await call('http://fake.local', 'checkout-create', {
+      token: 'a-token',
+      origin: 'https://app.example.test',
+      body: { householdId: 'x', billingPeriod: 'monthly' },
+    })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers.Authorization).toBe('Bearer a-token')
+    expect(headers.Origin).toBe('https://app.example.test')
+    expect(headers['Content-Type']).toBe('application/json')
+  })
+
+  it('preserves the exact method and omits the body when none is given', async () => {
+    const calls = stubFetchOnce()
+    await call('http://fake.local', 'checkout-create', { method: 'GET', token: 'x' })
+    expect(calls[0]!.init.method).toBe('GET')
+    expect(calls[0]!.init.body).toBeUndefined()
+  })
+
+  it('preserves the exact JSON body when one is given', async () => {
+    const calls = stubFetchOnce()
+    await call('http://fake.local', 'portal-link', { token: 'x', body: { householdId: 'abc' } })
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ householdId: 'abc' }))
+  })
+
+  it('a rejected fetch (simulated socket close) propagates as a real failure — never swallowed', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    await expect(call('http://fake.local', 'checkout-create', { token: 'x', body: {} })).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — no retry, even for this mutating endpoint
+  })
+})
 
 describe('checkout-create / portal-link Edge Functions — real local HTTP (6B.2)', () => {
   let cfg: LocalConfig

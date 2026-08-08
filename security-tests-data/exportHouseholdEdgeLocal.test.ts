@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   assertLocalOnly,
   dbQueryLocal,
@@ -38,7 +38,10 @@ interface HttpResponse {
 }
 
 async function callExport(apiUrl: string, opts: { token?: string | null; origin?: string } = {}): Promise<HttpResponse> {
-  const headers: Record<string, string> = {}
+  // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
+  // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong.
+  // Local test transport only, never production.
+  const headers: Record<string, string> = { Connection: 'close' }
   if (opts.token !== null) headers.Authorization = `Bearer ${opts.token ?? ''}`
   if (opts.origin) headers.Origin = opts.origin
   const res = await fetch(`${apiUrl}/functions/v1/export-household`, { method: 'POST', headers })
@@ -109,6 +112,49 @@ function createHousehold(ownerId: string): string {
   }
   return householdId
 }
+
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed). Captures
+ * the REAL options callExport passes to fetch, not a source regex.
+ */
+describe('callExport() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit }> = []
+    const mock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('{}', { status, headers: { 'Content-Type': 'application/json' } })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('sends Connection: close alongside the expected Authorization/Origin headers', async () => {
+    const calls = stubFetchOnce()
+    await callExport('http://fake.local', { token: 'a-token', origin: 'https://app.example.test' })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers.Authorization).toBe('Bearer a-token')
+    expect(headers.Origin).toBe('https://app.example.test')
+    expect(calls[0]!.init.method).toBe('POST')
+  })
+
+  it('a rejected fetch (simulated socket close) propagates — never swallowed, never retried', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    await expect(callExport('http://fake.local', { token: 'x' })).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — no retry
+  })
+})
 
 describe('export-household Edge Function — real local HTTP, multi-page (Etapa 7C.1b)', () => {
   let cfg: LocalConfig
@@ -247,7 +293,7 @@ describe('export-household Edge Function — real local HTTP, multi-page (Etapa 
   it('4. an OPTIONS preflight from the approved origin gets a genuine CORS-allow response from our own handler', async () => {
     const res = await fetch(`${cfg.apiUrl}/functions/v1/export-household`, {
       method: 'OPTIONS',
-      headers: { Origin: ALLOWED_ORIGIN },
+      headers: { Origin: ALLOWED_ORIGIN, Connection: 'close' },
     })
     expect(res.status).toBe(204)
     expect(res.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS')

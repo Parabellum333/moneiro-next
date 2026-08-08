@@ -1169,16 +1169,54 @@ explicit, separate, human-verified step — never claimed as automated.
   previously unpinned anywhere, is now an exact devDependency
   (`supabase@2.111.0`). Full detail: `docs/security.md` § 5S.17,
   `docs/ci-architecture.md` § 9.
-- **Ce rămâne**: the `dbQueryLocal` fix is validated locally across all
-  8 consumer suites (68 tests) plus 42 new unit/contract/real-CLI tests,
-  but has NOT yet been confirmed against a real GitHub Actions Linux
-  runner — a second `supabase-local.yml` dispatch is required for that,
+- **Ce rămâne** (la momentul redactării inițiale): the `dbQueryLocal`
+  fix is validated locally across all 8 consumer suites (68 tests) plus
+  42 new unit/contract/real-CLI tests, but has NOT yet been confirmed
+  against a real GitHub Actions Linux runner — a second
+  `supabase-local.yml` dispatch is required for that, and remains
+  explicitly un-executed pending separate user approval.
+
+#### Etapa 10C.5/10C.6 — second real dispatch, a second real bug (`Connection: close`), and a second audit drift — **FIX COMPLETE LOCALLY, THIRD DISPATCH PENDING**
+- **Rezultat**: the second real, approved `supabase-local.yml` dispatch
+  (run id `31188150356`) confirmed the `dbQueryLocal` fix completely —
+  `test:security:fx-edge-local`, the exact suite that crashed the first
+  time, passed — then failed on a **different, real, unrelated** bug in
+  `test:security:checkout-portal-edge-local`: an intermittent
+  `UND_ERR_SOCKET` (`other side closed`). Root-caused via direct local
+  reproduction (not inferred): a race between Undici's HTTP keep-alive
+  connection pool and the local Edge Runtime/Kong occasionally closing a
+  pooled connection at the moment it's reused — confirmed by eliminating
+  the failure entirely (0 failures across hundreds of requests) with
+  `Connection: close`, versus an intermittent ~1% failure rate without
+  it. Fixed by adding `Connection: 'close'` to all 11 real fetch-call
+  sites across the 6 local Edge-Runtime test suites — never a retry (a
+  closed socket doesn't prove a mutation wasn't already applied).
+  Validated with 21 consecutive full `checkout-portal-edge-local` runs
+  (19/19 each, zero socket errors) and a standalone 200-request
+  concurrent proof (200/200 clean). Zero application/Edge Function/
+  migration code touched — entirely confined to the local test harness.
+  Full detail: `docs/security.md` § 5S.18, `docs/ci-architecture.md` § 9.
+- **Notă**: mid-etapa, `npm audit` picked up a genuinely new `nanoid`
+  finding (GHSA-2v37-7h3g-55p8) plus a re-bookkept npm source id for the
+  **already-tracked** `GHSA-qwww-vcr4-c8h2` (react-router — the same
+  advisory Etapa 11 below already plans to formally re-evaluate; only
+  its npm-internal source id changed, not the underlying advisory).
+  Confirmed pure advisory-database drift — zero dependency installed,
+  updated, or removed this etapa. Deliberately left for its own
+  follow-up triage (same pattern as the `js-yaml` finding earlier in
+  this etapa) — the very next `ci.yml` run is expected to fail on it,
+  independent of the `Connection: close` fix itself.
+- **Ce rămâne**: both the `dbQueryLocal` fix and the `Connection: close`
+  fix are validated locally but not yet confirmed TOGETHER on a real
+  GitHub Actions run — a third `supabase-local.yml` dispatch is required,
   and remains explicitly un-executed pending separate user approval.
 
 **Etapa 10 is complete locally, and partially verified on real GitHub
-Actions** (CI and E2E are green on every push; `supabase-local.yml` has
-had one real run, which failed for a now-fixed reason and awaits a
-second, separately-approved run to confirm the fix).
+Actions** (CI and E2E are green on every push up to the js-yaml/dbQueryLocal
+fixes; `supabase-local.yml` has had two real runs, each failing for a
+different, now-fixed reason, and awaits a third, separately-approved run
+to confirm both fixes together — with an unrelated, pre-identified audit
+drift expected to affect the next `ci.yml` run regardless).
 
 ### Etapa 11 — Observability & pre-beta security re-evaluation
 - **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and

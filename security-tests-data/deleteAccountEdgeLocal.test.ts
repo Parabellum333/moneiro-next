@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   assertLocalOnly,
   dbQueryLocal,
@@ -45,7 +45,11 @@ interface HttpResponse {
 }
 
 async function callDeleteAccount(apiUrl: string, opts: { token?: string | null; body?: unknown } = {}): Promise<HttpResponse> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
+  // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong;
+  // never a retry (a socket close doesn't prove deletion wasn't already
+  // applied). Local test transport only, never production.
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Connection: 'close' }
   if (opts.token !== null) headers.Authorization = `Bearer ${opts.token ?? ''}`
   const res = await fetch(`${apiUrl}/functions/v1/delete-account`, {
     method: 'POST',
@@ -67,8 +71,9 @@ function signWebhook(body: string): string {
 }
 
 async function callWebhook(apiUrl: string, body: string, opts: { signature?: string | null } = {}): Promise<HttpResponse> {
+  // Etapa 10C.6a/b — see callDeleteAccount's own comment above.
   const parsedEventName = JSON.parse(body).meta.event_name as string
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Event-Name': parsedEventName }
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Event-Name': parsedEventName, Connection: 'close' }
   headers['X-Signature'] = opts.signature !== undefined ? (opts.signature ?? '') : signWebhook(body)
   const res = await fetch(`${apiUrl}/functions/v1/lemon-squeezy-webhook`, { method: 'POST', headers, body })
   const text = await res.text()
@@ -169,6 +174,63 @@ function seedActiveSubscription(householdId: string, status = 'active'): { custo
   `)
   return { customerId, subscriptionId }
 }
+
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed). Captures
+ * the REAL options each helper passes to fetch, not a source regex.
+ */
+describe('callDeleteAccount()/callWebhook() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit }> = []
+    const mock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('{}', { status })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('callDeleteAccount sends Connection: close alongside Content-Type/Authorization, and preserves the body', async () => {
+    const calls = stubFetchOnce()
+    await callDeleteAccount('http://fake.local', { token: 'a-token', body: { confirmation: 'DELETE' } })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers['Content-Type']).toBe('application/json')
+    expect(headers.Authorization).toBe('Bearer a-token')
+    expect(calls[0]!.init.method).toBe('POST')
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ confirmation: 'DELETE' }))
+  })
+
+  it('callDeleteAccount: a rejected fetch (simulated socket close) propagates — never swallowed, never retried', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    await expect(callDeleteAccount('http://fake.local', { token: 'x' })).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — deletion must never be blindly re-sent
+  })
+
+  it('callWebhook sends Connection: close alongside Content-Type/X-Event-Name/X-Signature', async () => {
+    const calls = stubFetchOnce()
+    const body = JSON.stringify({ meta: { event_name: 'subscription_created' } })
+    await callWebhook('http://fake.local', body)
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers['Content-Type']).toBe('application/json')
+    expect(headers['X-Event-Name']).toBe('subscription_created')
+    expect(typeof headers['X-Signature']).toBe('string')
+    expect(calls[0]!.init.body).toBe(body)
+  })
+})
 
 describe('delete-account / lemon-squeezy-webhook Edge Functions — real local HTTP (Etapa 7C.2b)', () => {
   let cfg: LocalConfig

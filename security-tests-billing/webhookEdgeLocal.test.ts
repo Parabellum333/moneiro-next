@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   assertLocalOnly,
   dbQueryLocal,
@@ -54,7 +54,11 @@ async function callWebhook(
   body: string,
   opts: { signature?: string | null; eventName?: string | null; secret?: string } = {},
 ): Promise<WebhookResponse> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
+  // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong;
+  // never a retry (a socket close doesn't prove the webhook wasn't
+  // already processed). Local test transport only, never production.
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Connection: 'close' }
   if (opts.signature !== null) headers['X-Signature'] = opts.signature ?? sign(opts.secret ?? '', body)
   if (opts.eventName !== null) headers['X-Event-Name'] = opts.eventName ?? JSON.parse(body).meta.event_name
   const res = await fetch(`${apiUrl}/functions/v1/lemon-squeezy-webhook`, { method: 'POST', headers, body })
@@ -141,6 +145,59 @@ function createReadyCheckoutIntent(householdId: string, userId: string, variantI
   return intentId
 }
 
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed). Captures
+ * the REAL options callWebhook passes to fetch, not a source regex.
+ */
+describe('callWebhook() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit }> = []
+    const mock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('{}', { status })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('sends Connection: close alongside the expected Content-Type/X-Signature/X-Event-Name headers', async () => {
+    const calls = stubFetchOnce()
+    const body = JSON.stringify({ meta: { event_name: 'subscription_created' } })
+    await callWebhook('http://fake.local', body, { secret: 'a-secret' })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers['Content-Type']).toBe('application/json')
+    expect(headers['X-Signature']).toBe(sign('a-secret', body))
+    expect(headers['X-Event-Name']).toBe('subscription_created')
+  })
+
+  it('preserves the exact method and body', async () => {
+    const calls = stubFetchOnce()
+    const body = JSON.stringify({ meta: { event_name: 'order_created' } })
+    await callWebhook('http://fake.local', body, { secret: 's' })
+    expect(calls[0]!.init.method).toBe('POST')
+    expect(calls[0]!.init.body).toBe(body)
+  })
+
+  it('a rejected fetch (simulated socket close) propagates as a real failure — never swallowed', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    const body = JSON.stringify({ meta: { event_name: 'subscription_created' } })
+    await expect(callWebhook('http://fake.local', body, { secret: 's' })).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — a webhook delivery is never blindly re-sent
+  })
+})
+
 describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () => {
   let cfg: LocalConfig
   let functionsProcess: ChildProcess
@@ -190,7 +247,7 @@ describe('lemon-squeezy-webhook Edge Function — real local HTTP (6B.1)', () =>
   }, 20_000)
 
   it('1. GET is rejected with 405 (POST only)', async () => {
-    const res = await fetch(`${cfg.apiUrl}/functions/v1/lemon-squeezy-webhook`, { method: 'GET' })
+    const res = await fetch(`${cfg.apiUrl}/functions/v1/lemon-squeezy-webhook`, { method: 'GET', headers: { Connection: 'close' } })
     expect(res.status).toBe(405)
   })
 

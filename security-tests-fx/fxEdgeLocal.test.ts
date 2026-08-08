@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import {
   assertLocalOnly,
@@ -53,9 +53,12 @@ interface FxResponse {
 }
 
 async function callFxRates(apiUrl: string, token: string | null, body: unknown): Promise<FxResponse> {
+  // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
+  // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong.
+  // Local test transport only, never production.
   const res = await fetch(`${apiUrl}/functions/v1/fx-rates`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', Connection: 'close', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   })
   const text = await res.text()
@@ -78,6 +81,58 @@ function quotaRequestCount(userId: string): number {
   const rows = dbQueryLocal(`select request_count from public.fx_provider_rate_limits where user_id = '${userId}'`)
   return (rows[0]?.request_count as number | undefined) ?? 0
 }
+
+/**
+ * Etapa 10C.6b — regression coverage for the Connection: close contract
+ * itself, via a mocked global fetch (no Docker/Supabase needed). Captures
+ * the REAL options callFxRates passes to fetch, not a source regex.
+ */
+describe('callFxRates() — Connection: close contract (Etapa 10C.6b)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  function stubFetchOnce(status = 200) {
+    const calls: Array<{ url: string; init: RequestInit }> = []
+    const mock = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('{}', { status })
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    return calls
+  }
+
+  it('sends Connection: close alongside Content-Type/Authorization, and preserves the body', async () => {
+    const calls = stubFetchOnce()
+    await callFxRates('http://fake.local', 'a-token', { base: 'EUR', quote: 'USD', date: '2026-07-20' })
+    expect(calls).toHaveLength(1)
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers['Content-Type']).toBe('application/json')
+    expect(headers.Authorization).toBe('Bearer a-token')
+    expect(calls[0]!.init.method).toBe('POST')
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ base: 'EUR', quote: 'USD', date: '2026-07-20' }))
+  })
+
+  it('omits Authorization when no token is given, but still sends Connection: close', async () => {
+    const calls = stubFetchOnce()
+    await callFxRates('http://fake.local', null, { base: 'EUR', quote: 'USD', date: '2026-07-20' })
+    const headers = calls[0]!.init.headers as Record<string, string>
+    expect(headers.Connection).toBe('close')
+    expect(headers.Authorization).toBeUndefined()
+  })
+
+  it('a rejected fetch (simulated socket close) propagates — never swallowed, never retried', async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    globalThis.fetch = mock as unknown as typeof fetch
+    await expect(callFxRates('http://fake.local', 'x', {})).rejects.toThrow('fetch failed')
+    expect(mock).toHaveBeenCalledTimes(1) // exactly once — no retry
+  })
+})
 
 describe('fx-rates Edge Function — real local HTTP (5S.7c.1b)', () => {
   let cfg: LocalConfig

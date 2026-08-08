@@ -845,3 +845,68 @@ real `supabase-local.yml` dispatch is required to actually confirm
 this fix on GitHub, and remains explicitly un-executed pending separate
 user approval** — this document does not claim the workflow is green,
 only that it is now expected to be.
+
+### Etapa 10C.5/10C.6 — the second real run, a second real bug, and the `Connection: close` fix
+
+The second real dispatch (run id `31188150356`) confirmed the
+`dbQueryLocal` fix above completely: `pgTAP` (468/468),
+`test:security:auth-boundary`, and — critically — `test:security:fx-edge-local`
+(the exact suite that crashed the first time) all passed. The job then
+failed on a **different, unrelated** bug in
+`test:security:checkout-portal-edge-local`: `TypeError: fetch failed`
+→ `SocketError: other side closed` (`UND_ERR_SOCKET`), stopping the job
+before `export-edge-local`/`delete-account-edge-local` ran.
+
+**Root cause (Etapa 10C.6a, reproduced locally, not inferred)**: the
+local Edge Runtime/Kong occasionally closes a pooled HTTP keep-alive
+connection at the exact moment Undici's global fetch dispatcher reuses
+it for the next request — a client-side race, not a server crash (the
+container never restarted; every other request in the same run
+succeeded). Confirmed by direct local reproduction: concurrent
+garbage-token requests to `checkout-create` reproduced the identical
+`UND_ERR_SOCKET` intermittently (~1%, bursty) with the default
+keep-alive `fetch`, and **zero times** across hundreds of requests once
+`Connection: close` was set — the same Docker image (`supabase/edge-runtime:v1.74.2`)
+runs identically on Windows+Docker Desktop and `ubuntu-latest`, unlike
+the CLI-binary difference behind the first bug, so this reproduction is
+directly representative of the GitHub runner.
+
+**Fix (Etapa 10C.6b)**: `Connection: 'close'` added explicitly to every
+HTTP helper in the 6 local Edge-Runtime test suites
+(`security-tests-billing/checkoutPortalEdgeLocal.test.ts`,
+`webhookEdgeLocal.test.ts`; `security-tests-data/deleteAccountEdgeLocal.test.ts`,
+`exportHouseholdEdgeLocal.test.ts`; `security-tests-fx/fxEdgeLocal.test.ts`,
+`fxMockGate.test.ts` — 11 call sites total). Deliberately **not** a
+retry: a closed socket never proves the server didn't already process
+the request, so retrying a real mutation (checkout, portal, webhook,
+delete-account) could double it — the fix only ever changes how the
+TCP connection is managed, never what is sent or how a response is
+interpreted. Two PostgREST-only call sites (`security-tests/authBoundary.test.ts`,
+and one RPC call inside `webhookEdgeLocal.test.ts`) were deliberately
+left untouched — they never touch the Edge Runtime/`functions serve` at
+all, so they were never in scope. This entire change lives in
+`security-tests-*/`, the local test harness — zero application code,
+zero Edge Function, zero migration, zero PWA/RLS/billing logic touched.
+
+**Validation**: all 9 local security suites green (pgTAP 468/468 plus
+all `test:security:*` scripts); `checkout-portal-edge-local` specifically
+run 21 consecutive times (20 scripted + 1 manual confirmation), every
+run 19/19 real assertions passing, zero `UND_ERR_SOCKET`; a standalone
+200-request concurrent proof (the same shape that reproduced the bug in
+10C.6a) completed 200/200 clean `401`s with `Connection: close`, versus
+the 5/100 failure rate observed without it. 19 new regression tests
+(mocked `fetch`, no Docker needed) added across the 6 files, capturing
+the actual request options each helper sends — not a source regex.
+
+**A second, unrelated `npm audit` drift, found and deliberately not
+fixed here**: mid-etapa, `nanoid` (GHSA-2v37-7h3g-55p8) and a reissued
+`react-router` advisory (GHSA-qwww-vcr4-c8h2) appeared as new findings —
+confirmed pure advisory-database drift (`package.json`/`package-lock.json`
+are untouched by this etapa; nothing was installed or updated), the
+same class of event as the `js-yaml` finding in Etapa 10C.2a. Fixing it
+would require a dependency bump, explicitly out of scope for this
+etapa — see `docs/security.md`'s own entry for the disposition.
+
+**A second real `supabase-local.yml` dispatch to confirm this exact fix
+on GitHub remains pending separate, explicit user approval** — nothing
+in this etapa triggered a third dispatch.
