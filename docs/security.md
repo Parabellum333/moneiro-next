@@ -4778,3 +4778,148 @@ explicitly-approved etapa configures a real DSN. Etapa 11 as a whole
 remains open** (F-03/Supabase Pro activation before public signup, and
 Sentry's own remote activation and verification, are both still
 outstanding).
+
+## 5S.23 — Sentry remote ingestion verified, privacy-first (Decision log #7, Etapa 11B.2 / 11B.2a) — VERIFICATION ONLY, NOT PRODUCTION-LIVE
+
+**Status: a real Sentry project (`moneiro-web`, Developer Free plan, 0
+USD/month, one user) now exists, and the local integration built in Etapa
+11B.1 was verified end-to-end against it with three synthetic-only smoke
+events, sent from a controlled local build/preview and a temporary Node
+harness — never from any real user session. Local monitoring
+(`VITE_SENTRY_ENABLED`) was set back to `false` in `.env.local` after
+verification. No production `connect-src` update, no Cloudflare/hosting
+wiring, and no real user traffic are part of this entry — those remain
+Etapa 12 scope.**
+
+### Why this etapa exists
+
+Etapa 11B.1 (§ 5S.22) built the local, telemetry-off-by-default scaffolding
+but explicitly deferred "a real DSN...and a real send-and-verify test" to a
+separate, later, explicitly-approved sub-etapa. This entry is that
+sub-etapa: prove the already-built redaction pipeline (`sanitizeEvent`/
+`sanitizeBreadcrumb` in `src/lib/monitoring/redact.ts`) actually holds up
+against a real Sentry ingestion endpoint, not just the 42 mocked unit tests
+from 11B.1.
+
+### Setup
+
+The product owner created the Sentry project (`moneiro-web`) manually in
+the Sentry dashboard and added `VITE_SENTRY_ENABLED=true` and a real
+`VITE_SENTRY_DSN` to `.env.local` (untracked, `*.local`-ignored, never
+printed or committed, and not disturbed by this entry beyond the flag
+being flipped back to `false` afterward). No `SENTRY_AUTH_TOKEN` was ever
+created — source maps stay unset in `vite.config.ts`, exactly as in 11B.1.
+
+### Verification method
+
+Rather than clicking through the app to trigger a real error, three
+synthetic events were sent from a temporary, scratchpad-only (never
+tracked, never committed) Node harness that imports the app's own real
+`sanitizeEvent` function directly — the identical function wired as
+`Sentry.init()`'s `beforeSend` in `src/lib/monitoring/sentry.ts` — rather
+than a reimplementation of the redaction rules. Each harness run supported
+a `dry-run` mode (build a deliberately worst-case synthetic event — fake
+email, UUID, JWT, `Bearer` token, query string, URL fragment, `user`,
+`extra`, request cookies/headers/body — sanitize it with the real
+function, and assert the result is clean; zero network calls in this
+mode) and a separate `send` mode, guarded by a one-shot sentinel file so a
+second invocation of the same harness refuses to re-send. Every event
+carried a unique, greppable marker (`MONEIRO_SENTRY_SMOKE_*`,
+`MONEIRO_SENTRY_IP_SCRUB_VERIFY_*`, `MONEIRO_SENTRY_GEO_SCRUB_VERIFY_*`)
+for unambiguous manual identification in the Sentry UI, and every field in
+every event was synthetic or `.invalid`-domain data — no real household,
+financial, or account data was ever constructed, let alone sent. A
+production build (`npm run build` + `vite preview` on localhost only, not
+exposed beyond the local machine) was separately used to confirm the SDK's
+own chunk (~494 KB, lazily loaded) is fetched on normal page load while
+zero requests reach any `sentry`/`ingest`-matching host absent a captured
+error — i.e. the app's default (no-error) behavior still makes no Sentry
+network call at all, matching 11B.1's own claim, now checked against a
+real DSN rather than an absent one.
+
+### Findings and remediation (Sentry project settings, not app code)
+
+1. **Event #1** (`MONEIRO_SENTRY_SMOKE_*`) — the app-side redaction worked
+   exactly as the 11B.1 unit tests predicted: email/UUID/JWT/`Bearer`
+   redacted inside the message text, `user`/`extra`/request
+   cookies-headers-body-query-string all absent, request URL stripped of
+   its query string and fragment. However, Sentry's own server-side
+   ingestion had, by default, stored the sending machine's IP address and
+   a geolocation derived from it — neither of which originates from the
+   event JSON the app sends (the app never attaches a `user` object at
+   all; `sanitizeEvent` deletes it unconditionally), but from this Sentry
+   project's own default data-collection setting. **Finding: FAIL** — a
+   gap in this project's Sentry configuration, not in
+   `redact.ts`/`sentry.ts`.
+2. **Remediation #1**: `Settings → moneiro-web → Security & Privacy → Data
+   Scrubbing → Prevent Storing of IP Addresses` enabled. **Event #2**
+   (`MONEIRO_SENTRY_IP_SCRUB_VERIFY_*`) confirmed the IP was no longer
+   stored (no `user=ip:...` tag, no stored IP address) — but geolocation,
+   derived server-side from the connecting IP at ingestion time
+   independent of whether the IP itself is retained, was still present.
+   **Finding: partial improvement, still FAIL.**
+3. **Remediation #2**: an Advanced Data Scrubbing rule added —
+   `Remove → Anything → $user.geo.**`. **Event #3**
+   (`MONEIRO_SENTRY_GEO_SCRUB_VERIFY_*`, carrying its own `fingerprint` so
+   it groups as a distinct issue from the first two) showed, on manual
+   inspection of every event section — User, Request, Breadcrumbs,
+   Exception/message, Additional Data, Contexts, Tags — no `User` object,
+   no IP address (real or placeholder), no `Geography`/city/country field,
+   no `user=ip:...` tag, redacted message/breadcrumb text, no query
+   string/fragment/headers/cookies/body on `Request`, no `Additional
+   Data`, and a `Contexts` section containing only the technical Trace/
+   Span ID (an opaque per-event identifier, not personal data). **Final:
+   PASS.**
+
+Both server-side settings (`Prevent Storing of IP Addresses`, the
+`$user.geo.**` scrub rule) apply going forward, to events ingested after
+they were saved — they do not retroactively rewrite Event #1, which is why
+verifying the fix required a fresh event per remediation rather than
+re-inspecting the same one later. Events #1 and #2 were left in place in
+the Sentry project (not deleted) as the audit trail for this
+finding-and-fix sequence; no PII beyond the stored IP/geolocation on Event
+#1 specifically was ever at risk, since every other field in every one of
+the three events was synthetic throughout.
+
+### What this entry deliberately does not claim or document
+
+No claim is made here about Sentry's organizational data residency (EU or
+otherwise) — this was not confirmed by the product owner and is left for a
+later, explicit determination. This entry also does not document the DSN
+itself, the real IP address that was briefly stored on Event #1 before
+remediation, the exact geolocation Sentry derived from it, or any Sentry
+dashboard/project URL — all are either secret-adjacent or unnecessary to
+prove the point, consistent with 11B.1's own DSN-secrecy framing (the DSN
+is a public per-project ingest address, not an auth secret, but is still
+kept out of every tracked file, this document included).
+
+### Scope boundaries (unchanged from 11B.1, reconfirmed here)
+
+Replay, performance/tracing, profiling, user feedback widgets, and
+automatic breadcrumb-level console/logging capture remain unconfigured —
+none were added in this etapa, and none of the three events exercised
+them (`tracesSampleRate: 0`, `BrowserSession` filtered out, exactly as in
+11B.1). No source map was generated with intent to upload; no
+`SENTRY_AUTH_TOKEN` was created. `public/_headers`'s CSP `connect-src` was
+not touched — every event in this etapa went to `localhost` (preview) or
+directly from a Node script, never through the deployed app's own
+CSP-governed origin. No Cloudflare/DNS/hosting change, no Supabase remote
+contact, no Lemon Squeezy contact, no `workflow_dispatch`.
+
+### Local state after this etapa
+
+`VITE_SENTRY_ENABLED` was set back to `false` in `.env.local` after
+verification (the DSN line itself was left untouched, still present,
+still `.local`-ignored) — monitoring is inert again locally, by the same
+`shouldInitializeMonitoring()` gate from 11B.1, pending Etapa 12's
+production activation (a real `connect-src` update and a hosting-tied,
+non-localhost DSN wiring decision, neither of which this etapa made).
+
+### Verdict
+
+**ETAPA 11B.2 / 11B.2a — Sentry remote ingestion verified, privacy-first,
+COMPLETE. This is a verification milestone, not a production activation:**
+monitoring remains disabled by default locally, `connect-src`/Cloudflare
+wiring is untouched, and Etapa 11 as a whole **remains open** on F-03/
+Supabase Pro (Decision log #6, deferred to Etapa 12) — the only item still
+blocking it.

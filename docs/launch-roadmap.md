@@ -245,7 +245,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | # | Item | Evidence |
 |---|---|---|
 | 1 | No CI pipeline at all (`.github/` absent) | § 4.I |
-| 2 | ~~No error-monitoring SDK~~ **PARTIALLY RESOLVED in Etapa 11B.1** — Sentry (`@sentry/react`) is integrated locally, telemetry-off-by-default (no DSN configured, disabled in dev/test by default). Remote activation (real DSN, CSP update, send-and-verify test) still needed before this SDK captures anything real. | § 4.H; security.md § 5S.22 |
+| 2 | ~~No error-monitoring SDK~~ **PARTIALLY RESOLVED in Etapa 11B.1 + 11B.2/11B.2a** — Sentry (`@sentry/react`) is integrated, and a real send-and-verify test against a real `moneiro-web` project (Developer Free, 0 USD/month) confirmed the redaction pipeline end-to-end, including two server-side privacy gaps found and closed (IP storage, geolocation). Local monitoring is disabled again by default. Production activation (CSP `connect-src` update, hosting-tied DSN wiring, going live) still needed. | § 4.H; security.md § 5S.22, § 5S.23 |
 | 3 | No support/contact channel anywhere | § 4.K |
 | 4 | No analytics | § 4.K |
 | 5 | ~~`/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations~~ **RESOLVED in Etapa 7B.1** — hidden from nav and redirected in production; still reachable in dev/test | § 2, § 3; see § 7 "Etapa 7B.1" |
@@ -303,12 +303,15 @@ stops short of deciding them.
    public signup opens** — a public launch may not proceed with F-03 still
    open.
 7. ~~**Error-monitoring vendor** (e.g. Sentry) — a cost/vendor decision.~~
-   **DECIDED in Etapa 11B.1**: Sentry, Developer Free plan, 0 USD/month, one
-   user. Etapa 11B.1 built the local, telemetry-off-by-default integration
-   only — no Sentry account/project/org exists, no DSN is configured
-   anywhere, and nothing sends real telemetry yet. Remote activation (a
-   real DSN, a CSP `connect-src` update, and a real send-and-verify test)
-   requires its own separate, explicit approval.
+   **DECIDED in Etapa 11B.1, remote ingestion VERIFIED in Etapa
+   11B.2/11B.2a**: Sentry, Developer Free plan, 0 USD/month, one user. A
+   real `moneiro-web` project now exists and a real send-and-verify test
+   (three synthetic-only events) confirmed the privacy-first pipeline
+   end-to-end, including finding and closing two server-side gaps (IP
+   storage, geolocation) via Sentry project settings. Local monitoring is
+   disabled again by default pending Etapa 12. A CSP `connect-src` update
+   and going live in production still require their own separate, explicit
+   approval.
 8. **Hosting/DNS provider** for public deploy (Cloudflare Pages or
    otherwise) — an infrastructure/cost decision.
 9. **Lemon Squeezy Live Mode activation timing** — a separate, explicit
@@ -1324,12 +1327,38 @@ security suites (105 tests), zero known regressions. No further
   already-handled chunk-load errors, and its existing fallback UI is
   unchanged. 42 new deterministic tests, zero network, `@sentry/react`
   fully mocked in every test. Full detail: `docs/security.md` § 5S.22.
-- **Ce rămâne din Etapa 11**: (a) Sentry's own remote activation — a real
-  DSN, a `public/_headers` `connect-src` update, and a real
-  send-and-verify test — is not started; (b) F-03/native leaked-password
-  protection is not implemented — Decision log #6 now says Supabase Pro is
-  deferred to Etapa 12 but MANDATORY before public signup (§ 5 P0-5 stays
-  an open P0 blocker until then). **Etapa 11 remains open** on both.
+- **Ce rămâne din Etapa 11**: (a) Sentry's remote send-and-verify test is
+  now done — see Etapa 11B.2/11B.2a immediately below — but the
+  `public/_headers` `connect-src` update and going live in production are
+  still Etapa 12 scope; (b) F-03/native leaked-password protection is not
+  implemented — Decision log #6 now says Supabase Pro is deferred to Etapa
+  12 but MANDATORY before public signup (§ 5 P0-5 stays an open P0 blocker
+  until then). **Etapa 11 remains open** on (b) only — (a) is now
+  verification-complete, production-activation-pending.
+
+#### Etapa 11B.2 / 11B.2a — Sentry remote ingestion verified, privacy-first — **COMPLETE (VERIFICATION ONLY, NOT PRODUCTION-LIVE)**
+- **Scop**: prove the Etapa 11B.1 redaction pipeline against a real Sentry
+  project, not just mocked unit tests, using synthetic-only data — without
+  touching production `connect-src`/hosting wiring, which stays Etapa 12
+  scope.
+- **Rezultat**: a real Sentry project (`moneiro-web`, Developer Free plan,
+  0 USD/month, one user) now exists. Three synthetic smoke events, sent
+  from a scratchpad-only (never tracked) Node harness that reuses the
+  app's own real `sanitizeEvent`/`sanitizeBreadcrumb` functions rather
+  than a reimplementation, proved the app-side redaction correct and
+  surfaced two Sentry-project-side (not app-code) privacy gaps: source IP
+  storage and IP-derived geolocation, neither originating from the event
+  JSON the app itself sends. Both were closed via Sentry project settings
+  (`Prevent Storing of IP Addresses`; an Advanced Data Scrubbing rule,
+  `$user.geo.**`) and reverified by a third event showing zero
+  User/IP/geolocation — only a technical Trace/Span ID remained.
+  `VITE_SENTRY_ENABLED` was set back to `false` in `.env.local` afterward,
+  same gate as 11B.1. Full detail, including the FAIL → partial → PASS
+  progression across all three events: `docs/security.md` § 5S.23.
+- **Ce rămâne din Etapa 11**: F-03/native leaked-password protection
+  (Decision log #6, Etapa 12) is now the only open item — Sentry's remote
+  send-and-verify test is done; production `connect-src`/hosting
+  activation remains Etapa 12 scope.
 - **Gate-uri viitoare notate, nu executate acum**: before Sentry's remote
   activation reaches a public user, four things still need to happen, none
   of them touched by this sub-etapa — (1) Sentry must be added as a
