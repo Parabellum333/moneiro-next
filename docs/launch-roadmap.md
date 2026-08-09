@@ -1353,8 +1353,16 @@ security suites (105 tests), zero known regressions. No further
   `$user.geo.**`) and reverified by a third event showing zero
   User/IP/geolocation — only a technical Trace/Span ID remained.
   `VITE_SENTRY_ENABLED` was set back to `false` in `.env.local` afterward,
-  same gate as 11B.1. Full detail, including the FAIL → partial → PASS
-  progression across all three events: `docs/security.md` § 5S.23.
+  same gate as 11B.1. Events #1 and #2 (the ones documenting the
+  pre-remediation IP/geolocation findings) were subsequently deleted
+  manually by the product owner, with explicit approval — a user-confirmed
+  deletion via the Sentry dashboard, irreversible, not something this
+  project's own tooling verified through the Sentry API (no
+  `SENTRY_AUTH_TOKEN` exists for that). Only Event #3, the final PASS
+  (zero User/IP/geolocation), remains retained in the `moneiro-web`
+  project. Full detail, including the FAIL → partial → PASS progression
+  across all three events and this later cleanup: `docs/security.md`
+  § 5S.23, § 5S.24.
 - **Ce rămâne din Etapa 11**: F-03/native leaked-password protection
   (Decision log #6, Etapa 12) is now the only open item — Sentry's remote
   send-and-verify test is done; production `connect-src`/hosting

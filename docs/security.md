@@ -4923,3 +4923,50 @@ monitoring remains disabled by default locally, `connect-src`/Cloudflare
 wiring is untouched, and Etapa 11 as a whole **remains open** on F-03/
 Supabase Pro (Decision log #6, deferred to Etapa 12) — the only item still
 blocking it.
+
+## 5S.24 — Sentry test-event cleanup: Events #1 and #2 manually deleted (user-confirmed)
+
+**Status: after § 5S.23 was written, the product owner manually deleted,
+with explicit approval, the two Sentry issues that had documented the
+pre-remediation findings — `MONEIRO_SENTRY_SMOKE_*` (source IP +
+geolocation stored) and `MONEIRO_SENTRY_IP_SCRUB_VERIFY_*` (IP redacted,
+geolocation still present). This is a user-confirmed manual deletion via
+the Sentry dashboard, not something this project's own tooling verified
+through the Sentry API — no `SENTRY_AUTH_TOKEN` exists to do so, and none
+was created for this purpose. The deletion is irreversible. The third
+event, `MONEIRO_SENTRY_GEO_SCRUB_VERIFY_*` (final PASS — zero User/IP/
+geolocation), remains retained in the `moneiro-web` project.**
+
+### Why
+
+§ 5S.23's own text described Events #1 and #2 as intentionally left in
+place "as the audit trail for this finding-and-fix sequence." That
+decision was later revisited by the product owner once the PASS event (#3)
+alone was judged sufficient evidence of the final, correct configuration —
+retaining events that documented now-fixed privacy gaps (even though every
+field besides the transient IP/geolocation was synthetic throughout) was
+no longer seen as necessary. § 5S.23 is left unmodified, append-only, as
+the historical record of what was found, why the events existed, and how
+each remediation was verified; this entry records what changed afterward
+and why.
+
+### What remains true after this cleanup
+
+The Sentry project settings that closed the findings documented in
+§ 5S.23 are unaffected by this cleanup and remain active:
+
+- `Prevent Storing of IP Addresses`
+- Advanced Data Scrubbing rule: `Remove → Anything → $user.geo.**`
+- `Data Scrubber` / `Use Default Scrubbers` (already active before
+  § 5S.23's work began)
+
+No new Sentry event was sent as part of this cleanup, and none is
+authorized beyond the three already recorded in § 5S.23.
+`.env.local`'s `VITE_SENTRY_ENABLED=false` state (set at the end of
+§ 5S.23) is unaffected by this entry.
+
+### Verdict
+
+**Cleanup complete, documentation-only, zero code/config change. No DSN,
+real IP, exact geolocation, or private Sentry URL is recorded here or in
+§ 5S.23 — consistent with both entries' own stated scope.**
