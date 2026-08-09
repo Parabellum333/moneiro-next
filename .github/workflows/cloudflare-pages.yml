@@ -1,0 +1,167 @@
+name: Cloudflare Pages (guarded, manual-only)
+
+# Etapa 12A.1 — a DORMANT foundation for Cloudflare Pages Direct Upload,
+# via the official `cloudflare/wrangler-action` (Direct Upload; the older
+# `cloudflare/pages-action` is deprecated upstream in favor of this one —
+# see docs/ci-architecture.md's "Action pinning" note for this file).
+#
+# As of this etapa: no Cloudflare project/account has been created or
+# authenticated against from this repository, every secret/variable this
+# workflow reads is unset, and this workflow has never run — see
+# docs/security.md § 5S.25 and docs/deploy-runbook.md for the full
+# remote-activation sequence, gated behind its own separate, explicit,
+# freshly-stated approvals per step.
+#
+# This file can NEVER run automatically: `workflow_dispatch` is its only
+# trigger (no push/pull_request/schedule/workflow_run), and four
+# independent guards — confirmation phrase, branch, SHA, and required
+# production configuration — must all pass, in order, before the deploy
+# step is ever reached. A failing guard halts the job outright — no step
+# in this file is ever allowed to swallow a failure and proceed anyway.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Exact confirmation phrase (see docs/deploy-runbook.md) — a real production deploy refuses to run without it'
+        required: true
+      sha:
+        description: 'The exact commit SHA you intend to deploy — must match the commit this workflow actually checks out'
+        required: true
+
+# Binding default for every workflow in this repo (docs/ci-architecture.md
+# § 4.D) — no job here needs anything broader than read access to the
+# checked-out code. Deliberately does not request the GitHub Deployments
+# write scope some official examples add: that permission only exists to
+# pass a `gitHubToken` input for GitHub's own Deployments UI integration,
+# which this workflow does not use (Cloudflare's own deploy record is
+# authoritative; a second, GitHub-side deployment record is not needed
+# here and is not worth the extra scope).
+permissions:
+  contents: read
+
+# Not ref-scoped like ci.yml/e2e.yml — this workflow only ever targets
+# master (enforced below), so one group total is correct. `cancel-in-progress:
+# true` matches every other workflow in this repo (docs/ci-architecture.md's
+# own binding default); the tradeoff is deliberate and narrow: this
+# workflow only ever runs via a human manually re-typing the confirmation
+# phrase and SHA a second time, not an automatic trigger, so an accidental
+# double-dispatch canceling the first run is an unlikely, self-inflicted
+# scenario, not a silent automatic one.
+concurrency:
+  group: cloudflare-pages-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Guarded Cloudflare Pages deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Referenced here as a forward declaration only. No protection rule
+    # (required reviewers) is configured on this GitHub Environment as of
+    # this etapa — configuring one is its own separate, later,
+    # explicit-approval remote step (docs/deploy-runbook.md).
+    environment: production
+    # Branch guard: workflow_dispatch can be launched against any branch
+    # selected in the GitHub UI — this repo has only ever had `master`,
+    # but this makes the restriction explicit and load-bearing rather than
+    # incidental.
+    if: github.ref == 'refs/heads/master'
+    steps:
+      - name: Guard — confirmation phrase
+        env:
+          CONFIRM_INPUT: ${{ github.event.inputs.confirm }}
+        run: |
+          set -euo pipefail
+          EXPECTED='DEPLOY MONEIRO TO CLOUDFLARE PRODUCTION'
+          if [ "$CONFIRM_INPUT" != "$EXPECTED" ]; then
+            echo "::error::Confirmation phrase did not match exactly. Refusing to proceed."
+            exit 1
+          fi
+          echo "[guard] confirmation phrase matched."
+
+      - name: Guard — branch is really refs/heads/master
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref }}" != "refs/heads/master" ]; then
+            echo "::error::This workflow only ever deploys from refs/heads/master, got ${{ github.ref }}."
+            exit 1
+          fi
+          echo "[guard] branch confirmed: refs/heads/master."
+
+      - name: Guard — sha input matches the commit this run actually targets
+        env:
+          SHA_INPUT: ${{ github.event.inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$SHA_INPUT" != "${{ github.sha }}" ]; then
+            echo "::error::sha input (${SHA_INPUT}) does not match github.sha (${{ github.sha }}) — refusing to deploy an unconfirmed commit."
+            exit 1
+          fi
+          echo "[guard] sha input matches github.sha."
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Guard — required production configuration is present and plausible
+        # Fails closed on any missing, empty, localhost-shaped, or
+        # obviously-placeholder value — see scripts/ci/guardDeployConfig.mjs
+        # (unit-tested with synthetic values, never real secrets, in
+        # scripts/ci/guardDeployConfig.test.ts). Prints only PASS/FAIL per
+        # variable NAME, never a value.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_CAPTCHA_ENABLED: ${{ vars.VITE_CAPTCHA_ENABLED }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          VITE_SENTRY_ENABLED: ${{ vars.VITE_SENTRY_ENABLED }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+        run: node scripts/ci/guardDeployConfig.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (production, real VITE_ configuration)
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_RECEIPT_SCAN_ENABLED: ${{ vars.VITE_RECEIPT_SCAN_ENABLED }}
+          VITE_CAPTCHA_ENABLED: ${{ vars.VITE_CAPTCHA_ENABLED }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          VITE_SENTRY_ENABLED: ${{ vars.VITE_SENTRY_ENABLED }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+        run: npm run build
+
+      - name: Guard — build output exists at dist/
+        run: |
+          set -euo pipefail
+          if [ ! -f "dist/index.html" ]; then
+            echo "::error::dist/index.html not found after build — refusing to deploy an empty/missing build."
+            exit 1
+          fi
+          echo "[guard] dist/index.html present."
+
+      - name: Deploy to Cloudflare Pages (Direct Upload)
+        # cloudflare/wrangler-action — the current, officially-recommended
+        # tool for Pages Direct Upload from GitHub Actions
+        # (cloudflare/pages-action is deprecated upstream in its favor).
+        # `wranglerVersion` is an exact release, never `latest`/a floating
+        # range (docs/ci-architecture.md "Action pinning"). No
+        # `gitHubToken` input — see this file's own `permissions:` comment.
+        uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4.0.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.120.0'
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}

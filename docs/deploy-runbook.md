@@ -1,0 +1,208 @@
+# Moneiro — Cloudflare Pages deploy & rollback runbook
+
+Etapa 12A.1 built the dormant, local-only foundation this runbook
+documents: `.github/workflows/cloudflare-pages.yml`, guarded and
+`workflow_dispatch`-only, plus `scripts/ci/guardDeployConfig.mjs` (the
+runtime configuration guard) and their structural test coverage
+(`scripts/ci/cloudflarePagesWorkflow.test.ts`,
+`scripts/ci/guardDeployConfig.test.ts`). **As of Etapa 12A.1, none of the
+steps below have been executed** — no Cloudflare project/account exists,
+no secret or variable this workflow reads has ever been set, and the
+workflow itself has zero runs. See `docs/security.md` § 5S.25 for the
+security posture of the dormant workflow itself, and
+`docs/launch-roadmap.md` Decision log #8 for the hosting decision this
+runbook implements.
+
+Every numbered step below that touches anything outside this repository
+is marked **REQUIRES FRESH EXPLICIT APPROVAL** — matching this project's
+standing rule that no prior approval carries forward to a later step,
+even within the same etapa. This runbook documents the sequence; it does
+not itself authorize any step in it.
+
+## 0. Decision this runbook implements
+
+**Cloudflare Pages Free + Cloudflare DNS Free, Direct Upload via GitHub
+Actions** (Decision log #8, DECIDED in Etapa 12A.1 — see
+`docs/launch-roadmap.md` § 6). The domain (`moneiro.app`) stays at its
+current registrar; nameserver delegation to Cloudflare is its own later
+step (§ 5 below), not implied by the hosting decision itself.
+
+## 1. Local preparation (done in Etapa 12A.1, this repository only)
+
+- [x] `.github/workflows/cloudflare-pages.yml` — dormant, `workflow_dispatch`-only,
+      four sequential guards (confirmation phrase, branch, SHA, required
+      configuration) before any deploy step.
+- [x] `scripts/ci/guardDeployConfig.mjs` — fails closed on missing,
+      localhost-shaped, or placeholder-shaped required values; unit-tested
+      with synthetic data only.
+- [x] Structural test coverage integrated into `npm run test:scripts`.
+- [x] This runbook and the accompanying documentation entries.
+- [ ] Nothing remote has been touched. No Cloudflare authentication has
+      ever occurred from this environment.
+
+## 2. Create the Cloudflare Pages project — **REQUIRES FRESH EXPLICIT APPROVAL**
+
+Manual, in the Cloudflare dashboard (not automated by this repository):
+
+1. Create/confirm the Cloudflare account and the Pages project (Free
+   plan) — record the **project name** (this becomes the
+   `CLOUDFLARE_PAGES_PROJECT_NAME` repository variable, § 3) and the
+   **account ID** (this becomes the `CLOUDFLARE_ACCOUNT_ID` secret).
+2. Create an API token scoped narrowly to **Cloudflare Pages — Edit**
+   only (never a Global API Key, never broader account-level edit) —
+   this becomes the `CLOUDFLARE_API_TOKEN` secret.
+3. Do not attach a custom domain yet (§ 6) — the first deploys should
+   land on the project's own `*.pages.dev` subdomain so the guarded
+   workflow can be proven working before any public DNS is involved.
+
+## 3. Configure the GitHub Environment and its secrets/variables — **REQUIRES FRESH EXPLICIT APPROVAL**
+
+In this repository's GitHub settings (Settings → Environments →
+`production` — the same name `cloudflare-pages.yml` already references):
+
+**Environment secrets** (genuinely sensitive):
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+**Environment or repository variables** (not secret — every one of these
+is already documented as safe to expose in a browser bundle, in
+`.env.example`/`src/lib/env.ts`; they are configured as GitHub
+*variables*, not secrets, precisely because of that):
+- `CLOUDFLARE_PAGES_PROJECT_NAME`
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_RECEIPT_SCAN_ENABLED` (optional; omit or `false` to keep Receipts
+  off, matching the current default)
+- `VITE_CAPTCHA_ENABLED` / `VITE_TURNSTILE_SITE_KEY` (the guard requires
+  the site key if the flag is `true`)
+- `VITE_SENTRY_ENABLED` / `VITE_SENTRY_DSN` — **leave `VITE_SENTRY_ENABLED`
+  unset/`false` until § 7 below is separately approved.** Setting it
+  `true` here without also updating `public/_headers`' CSP `connect-src`
+  (§ 7) does not "activate" anything by itself, but ships a monitoring
+  SDK that can never successfully reach Sentry — an inert, wasted bundle
+  cost, not a security issue, but pointless before § 7.
+
+**Also configure at this step** (recommended, not enforced by this
+repository's own tooling): a required-reviewers protection rule on the
+`production` environment, so a `workflow_dispatch` run pauses for a
+second human's approval before the deploy job starts. This repository's
+workflow file only *references* the `production` environment name — it
+does not and cannot configure protection rules from within the YAML.
+
+## 4. First deploy — **REQUIRES FRESH EXPLICIT APPROVAL**
+
+1. Confirm `master`'s current HEAD is the exact commit intended for
+   deploy (`git rev-parse HEAD` locally, or the commit shown at the top
+   of GitHub's branch view).
+2. Actions → `Cloudflare Pages (guarded, manual-only)` → **Run workflow**,
+   branch `master`.
+3. `confirm`: type the exact phrase the workflow expects (see the
+   `confirm` input's own description in `cloudflare-pages.yml` — not
+   reproduced here so this file never silently drifts out of sync with
+   the workflow's own literal string; read it directly from the
+   workflow's `Run workflow` form).
+4. `sha`: paste the exact commit SHA from step 1. A mismatch refuses the
+   run before checkout even happens.
+5. If a `production` environment reviewer gate exists (§ 3), approve it.
+6. Watch the run. On success, the project's `*.pages.dev` URL serves the
+   new build. **Verify manually** before proceeding: the app loads, no
+   console errors, and (if Sentry was left disabled per § 3) zero network
+   requests to any `sentry.io`-matching host on normal page load —
+   the same check already proven locally in Etapa 11B.2 (`docs/security.md`
+   § 5S.23), now reconfirmed against the real deployed artifact.
+
+## 5. Attach the domain — **REQUIRES FRESH EXPLICIT APPROVAL**
+
+1. In the Cloudflare Pages project settings, add the custom domain
+   `moneiro.app` (and `www.moneiro.app` if wanted).
+2. Cloudflare provides the DNS records to create. At this point the
+   domain still resolves via its current registrar/DNS — nothing public
+   changes yet.
+
+## 6. Change DNS (nameserver delegation to Cloudflare) — **REQUIRES FRESH EXPLICIT APPROVAL**
+
+The highest-blast-radius step in this whole sequence — it moves
+authoritative DNS for `moneiro.app` to Cloudflare, affecting email routing
+and every other DNS-dependent service, not just the web app.
+
+1. Confirm every existing DNS record at the current registrar first
+   (MX/email, any other subdomains, TTLs) and recreate them in Cloudflare
+   DNS *before* switching nameservers — a missed MX record silently
+   breaks `moneiro@moneiro.app` mail delivery.
+2. Update the nameservers at the domain registrar to Cloudflare's
+   assigned pair.
+3. Propagation can take up to 24-48 hours; do not assume it is instant.
+4. Verify: `moneiro.app` resolves through Cloudflare (`dig`/`whois`
+   confirm Cloudflare nameservers), the Pages deployment serves over the
+   real domain, and email still delivers.
+
+## 7. Sentry production activation — **REQUIRES FRESH EXPLICIT APPROVAL, SEPARATE FROM THE ABOVE**
+
+Not part of the Cloudflare hosting decision at all — its own gate,
+explicitly deferred by Decision log #7 (`docs/launch-roadmap.md` § 6) and
+`docs/security.md` § 5S.23/§ 5S.24:
+
+1. Update `public/_headers`' CSP `connect-src` to allow the real Sentry
+   ingest host once the exact host/region is known (guessing it now would
+   either be wrong or need re-verification anyway).
+2. Set `VITE_SENTRY_ENABLED=true` and the real `VITE_SENTRY_DSN` as GitHub
+   Environment variables (§ 3).
+3. Re-deploy (§ 4's sequence again) and verify in the real production
+   environment — never a synthetic/test event this time, since the
+   redaction pipeline was already proven end-to-end in Etapa 11B.2.
+
+## 8. Rollback drill — **REQUIRES FRESH EXPLICIT APPROVAL TO EXECUTE FOR REAL, AT LEAST ONCE, PER ETAPA 12'S OWN ACCEPTANCE CRITERION**
+
+Cloudflare Pages rollback has **no officially documented, stable Wrangler
+CLI or REST API command** as of this etapa's research (only
+`wrangler pages deploy`/`deployment list`/`dev`/`download config` are
+documented; `wrangler rollback` is a Workers-only command, not Pages).
+Rollback is **dashboard-only**, by design — this runbook deliberately does
+not ship a rollback script that would have to guess at an unstable or
+undocumented interface. Automating this remains an explicit future gate,
+not attempted here.
+
+**Rollback procedure:**
+
+1. **Identify the target deployment.** Cloudflare Pages → the project →
+   Deployments tab → the full list of prior deployments, each tied to a
+   commit SHA and timestamp.
+2. **Verify it is a real, successful production deployment** — check its
+   status is a completed success, not a failed/canceled build, and that
+   its commit SHA is one this team recognizes and intends to revert to.
+3. **Confirm textually, separately from the identification step above** —
+   whoever performs the rollback states, in writing (a PR comment, an
+   incident channel message, or equivalent), which deployment they are
+   about to roll back to and why, before clicking anything. This is a
+   deliberate, human, out-of-band confirmation — this repository's own
+   tooling cannot enforce a dashboard action.
+4. **Execute**: the deployment's three-dot menu → "Rollback to this
+   deployment." Cloudflare's own documentation describes this as
+   near-instant (every file is already stored at the edge; a rollback
+   repoints traffic, it does not rebuild or re-upload anything).
+5. **Validate post-rollback**: reload the live site, confirm the expected
+   (older) build is served, confirm no console/network errors, and
+   confirm the app's core paths (sign-in, Today, one financial page)
+   behave as expected for that build.
+6. **Abandon-and-recover criteria**: if the rollback target itself turns
+   out broken (discovered only after rolling back to it), do not attempt
+   a second rollback under time pressure — stop, reassess with the same
+   textual-confirmation discipline as step 3, and prefer rolling forward
+   to a known-good newer commit via a fresh guarded deploy (§ 4) over
+   repeatedly rolling backward through untested history.
+
+**This drill must be executed for real, at least once, before real user
+traffic** — Etapa 12's own acceptance criterion
+(`docs/launch-roadmap.md`'s Etapa 12 entry: "rollback plan tested at
+least once before real user traffic"). Executing it is its own separate,
+explicit approval, not implied by building this runbook.
+
+## 9. Public launch — **REQUIRES FRESH EXPLICIT APPROVAL, AND DEPENDS ON GATES OUTSIDE THIS RUNBOOK**
+
+Not covered by this runbook in detail — see `docs/launch-roadmap.md`'s
+Etapa 12 entry and the Etapa 12 preflight audit (this etapa's own prior
+turn) for the full prerequisite list: F-03/Supabase Pro activation, legal
+review of `/privacy`/`/terms`/`/refund` plus a real effective date, Lemon
+Squeezy Live Mode activation (Decision log #9) and its external retest
+checklist, and the PWA real-device install verification. This runbook
+only owns the hosting/deploy/rollback mechanics (§§ 1-8).

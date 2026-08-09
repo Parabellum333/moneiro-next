@@ -4970,3 +4970,125 @@ authorized beyond the three already recorded in § 5S.23.
 **Cleanup complete, documentation-only, zero code/config change. No DSN,
 real IP, exact geolocation, or private Sentry URL is recorded here or in
 § 5S.23 — consistent with both entries' own stated scope.**
+
+## 5S.25 — Cloudflare Pages deploy workflow: dormant, guarded, local-only (Decision log #8, Etapa 12A.1)
+
+**Status: `.github/workflows/cloudflare-pages.yml` exists, tracked, and
+has never run. No Cloudflare project, account, or authentication exists
+from this repository or environment. Every secret/variable the workflow
+reads (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+`CLOUDFLARE_PAGES_PROJECT_NAME`, and the production `VITE_*` values) is
+unset. This entry documents the workflow's security posture as built —
+not a remote activation, which remains entirely separate future work
+(`docs/deploy-runbook.md`).**
+
+### Why now
+
+Decision log #8 (`docs/launch-roadmap.md` § 6) is resolved: Cloudflare
+Pages Free + Cloudflare DNS Free, Direct Upload via GitHub Actions. This
+etapa builds only the inert, guarded automation for that decision — no
+account was created, no API call was ever made to Cloudflare from this
+environment, and this workflow cannot run except by a human explicitly
+dispatching it with two exact-match inputs.
+
+### Trigger and guard sequence
+
+`on: workflow_dispatch` only — no `push`, `pull_request`, `schedule`, or
+`workflow_run`, verified both by direct inspection and by
+`scripts/ci/cloudflarePagesWorkflow.test.ts`. Four independent guards run,
+in this order, before the deploy step is ever reached, and a failing
+guard halts the job outright (no `continue-on-error` anywhere in this
+file, also test-enforced):
+
+1. **Confirmation phrase** — a required `workflow_dispatch` input must
+   match an exact literal string or the job fails immediately, before
+   checkout.
+2. **Branch** — the job itself is conditioned on
+   `github.ref == 'refs/heads/master'`; `workflow_dispatch` can otherwise
+   be launched against any branch selected in the GitHub UI.
+3. **SHA** — a required input must match `github.sha` exactly, so the
+   person dispatching the run must re-affirm the precise commit being
+   deployed, not merely "whatever master currently is."
+4. **Required production configuration** — `scripts/ci/guardDeployConfig.mjs`
+   checks every required value (the two Cloudflare credentials, the
+   project name, and the two required `VITE_*` Supabase values) is
+   present, and fails closed if any is empty, localhost/loopback-shaped,
+   or matches a common unfilled-placeholder pattern (`changeme`,
+   `your-...`, `<...>`, `${...}`, etc.) — never printing the value itself,
+   only the variable name and a pass/fail verdict. Two conditional checks
+   mirror the app's own fail-closed contract (`src/lib/env.ts`):
+   `VITE_CAPTCHA_ENABLED=true` requires `VITE_TURNSTILE_SITE_KEY`;
+   `VITE_SENTRY_ENABLED=true` requires a well-formed `https://` `VITE_SENTRY_DSN`.
+   The pure validation functions are unit-tested with 15 synthetic,
+   clearly-fake test cases (`scripts/ci/guardDeployConfig.test.ts`) —
+   never real credentials.
+
+A fifth, narrower guard confirms `dist/index.html` exists immediately
+after the production build, before the deploy step, so a build that
+silently produced nothing never reaches Cloudflare.
+
+### Permissions and secrets
+
+`permissions: contents: read` only — no GitHub Deployments write scope.
+The official Cloudflare/`wrangler-action` examples wire
+`deployments: write` to pass a `gitHubToken` input for GitHub's own
+Deployments UI integration; this workflow deliberately omits that input
+entirely; Cloudflare's own deploy record is authoritative and a second,
+GitHub-side record was judged not worth the extra scope. Only
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are referenced as
+`secrets.*` — the sole two, by design (the app's `VITE_*` values are
+already documented elsewhere as public/non-secret and are configured as
+GitHub *variables*, not secrets); every other workflow in this repo
+still requires zero secrets, unchanged, structurally enforced by
+`scripts/ci/workflowSecurity.test.ts`'s pre-existing "zero secrets"
+check now explicitly scoped to exclude only this one file.
+
+### Action pinning
+
+`actions/checkout`/`actions/setup-node` reuse this repo's own
+already-verified `v4.4.0` pins (`docs/ci-architecture.md` § "Action
+pinning"). `cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0`
+(`v4.0.0`) — the current officially-recommended tool for Pages Direct
+Upload from GitHub Actions (`cloudflare/pages-action` is deprecated
+upstream in its favor) — independently verified the same way (public
+`git ls-remote` + `git fetch`/`git show` against a real, dated commit;
+full detail in `docs/ci-architecture.md`). `wranglerVersion: '4.120.0'`
+is an exact string, never `latest` or a floating range.
+
+### What this workflow deliberately does not do
+
+Never references `public/_headers` (CSP is untouched by this etapa,
+structurally enforced). Never configures Cloudflare Pages Functions.
+Contains zero reference to Supabase, DNS/nameservers, a real Sentry
+event/`SENTRY_AUTH_TOKEN`, or Lemon Squeezy (a dedicated forbidden-pattern
+test list in `scripts/ci/cloudflarePagesWorkflow.test.ts` enforces this).
+The `production` GitHub Environment is referenced by name only — no
+protection rule (required reviewers) is configured from this workflow's
+YAML; that remains a separate, later, manual GitHub-settings step
+(`docs/deploy-runbook.md` § 3).
+
+### Rollback — documented, not automated
+
+Cloudflare Pages has **no officially documented, stable Wrangler CLI or
+REST API rollback command** — confirmed by this etapa's own research
+against Cloudflare's current official documentation (`wrangler pages`
+only documents `deploy`/`dev`/`download config`; `wrangler rollback` is a
+Workers-only command, a different product). Rollback is dashboard-only,
+by Cloudflare's own design. Per this etapa's own instruction not to
+invent an unsupported script, `docs/deploy-runbook.md` § 8 documents the
+real dashboard procedure (identify → verify success → a separate textual
+confirmation → execute → post-rollback validation → abandon/recovery
+criteria) rather than shipping a script against an interface that does
+not exist. A real rollback drill remains Etapa 12's own explicit
+acceptance criterion, not satisfied by this entry.
+
+### Verdict
+
+**ETAPA 12A.1 — dormant Cloudflare Pages foundation COMPLETE, local-only,
+zero remote action of any kind. Cloudflare project creation, GitHub
+Environment/secret configuration, the first real deploy, domain
+attachment, DNS/nameserver change, Sentry production activation, and the
+real rollback drill are all separate, later, individually-approved steps
+(`docs/deploy-runbook.md`). Etapa 12 as a whole remains open** — F-03/
+Supabase Pro (Decision log #6) is independent of hosting and remains the
+other open prerequisite.

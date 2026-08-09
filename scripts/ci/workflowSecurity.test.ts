@@ -145,7 +145,15 @@ describe('every actions/checkout step disables credential persistence', () => {
 })
 
 describe('zero secrets referenced anywhere (jobs A/B/C all need none)', () => {
-  for (const f of files) {
+  // Etapa 12A.1 — cloudflare-pages.yml is the one deliberate exception:
+  // a guarded, workflow_dispatch-only deploy job that genuinely needs
+  // CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID to ever do anything at
+  // all. Its own dedicated structural suite
+  // (scripts/ci/cloudflarePagesWorkflow.test.ts) enforces that only
+  // those two named secrets are referenced, never a literal value — this
+  // file's job is the invariant for every OTHER workflow, which still
+  // needs zero secrets, unchanged.
+  for (const f of files.filter((name) => name !== 'cloudflare-pages.yml')) {
     it(`${f}: never references secrets.*`, () => {
       expect(contents.get(f)!).not.toMatch(/secrets\./)
     })

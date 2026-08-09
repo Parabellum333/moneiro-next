@@ -312,8 +312,17 @@ stops short of deciding them.
    disabled again by default pending Etapa 12. A CSP `connect-src` update
    and going live in production still require their own separate, explicit
    approval.
-8. **Hosting/DNS provider** for public deploy (Cloudflare Pages or
-   otherwise) — an infrastructure/cost decision.
+8. ~~**Hosting/DNS provider** for public deploy (Cloudflare Pages or
+   otherwise) — an infrastructure/cost decision.~~ **DECIDED in Etapa
+   12A.1**: Cloudflare Pages Free + Cloudflare DNS Free, Direct Upload via
+   GitHub Actions. The domain (`moneiro.app`, already decided in Etapa 8C)
+   stays at its current registrar; nameserver delegation to Cloudflare is
+   its own later, separately-approved step. **This decision alone
+   authorizes none of: a Cloudflare project, authentication, an API call,
+   remote secrets/variables, a real deploy, or a DNS/nameserver change** —
+   Etapa 12A.1 built only a dormant, local-only foundation (a guarded,
+   `workflow_dispatch`-only GitHub Actions workflow that has never run).
+   Full detail: `docs/deploy-runbook.md`, `docs/security.md` § 5S.25.
 9. **Lemon Squeezy Live Mode activation timing** — a separate, explicit
    business decision, independent of and later than everything above.
 
@@ -1381,6 +1390,53 @@ security suites (105 tests), zero known regressions. No further
   own separate approval — this sub-etapa deliberately configures none of
   that (no CLI, no auth token, `sourcemap` stays unset in `vite.config.ts`).
 
+#### Etapa 12A.1 — dormant Cloudflare Pages foundation, local-only — **COMPLETE (LOCAL-ONLY, ZERO REMOTE ACTION)**
+- **Scop**: build the local, tracked foundation for Cloudflare Pages
+  Direct Upload (Decision log #8) — a guarded, `workflow_dispatch`-only
+  GitHub Actions workflow, its runtime configuration guard, structural
+  test coverage, and the deploy/rollback runbook — without creating any
+  Cloudflare project, authenticating to Cloudflare, calling any Cloudflare
+  API, configuring any remote secret, or touching DNS/CSP/Supabase/Sentry/
+  Lemon Squeezy in any way.
+- **Rezultat**: `.github/workflows/cloudflare-pages.yml` — trigger is
+  `workflow_dispatch` only, gated behind a branch check
+  (`refs/heads/master`), a required exact confirmation-phrase input, a
+  required SHA input that must match the checked-out commit, and a
+  runtime configuration guard (`scripts/ci/guardDeployConfig.mjs`) that
+  fails closed on any missing, localhost-shaped, or placeholder-shaped
+  required value — all four gates run, in order, before the deploy step,
+  which itself uses `cloudflare/wrangler-action` (the current official
+  tool; the older `cloudflare/pages-action` is deprecated upstream)
+  pinned to an exact commit, with `wranglerVersion` pinned to an exact
+  release, never `latest`. Permissions stay `contents: read` only — no
+  GitHub Deployments write scope requested. 34 new structural tests
+  (`scripts/ci/cloudflarePagesWorkflow.test.ts`) plus 15 new unit tests
+  for the config guard's pure validation logic
+  (`scripts/ci/guardDeployConfig.test.ts`), both wired into the existing
+  `npm run test:scripts` convention; the pre-existing, universal
+  `scripts/ci/workflowSecurity.test.ts` "zero secrets" check now
+  explicitly excludes only this one file (the sole workflow that
+  legitimately needs `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` to
+  ever function), every other workflow unchanged. `docs/deploy-runbook.md`
+  (new) documents the full remaining sequence — Cloudflare project
+  creation, GitHub Environment/secrets configuration, first deploy, domain
+  attachment, DNS/nameserver change, Sentry production activation,
+  rollback drill, public launch — with every remote step marked as its
+  own separate, fresh, explicit approval. Cloudflare Pages has **no
+  officially documented, stable Wrangler CLI or REST API rollback
+  command** (confirmed by this etapa's own research; only a dashboard
+  "Rollback to this deployment" action is documented) — the runbook
+  documents that dashboard procedure rather than inventing an
+  unsupported script, per this etapa's own instruction not to guess at an
+  undocumented interface. Full detail: `docs/security.md` § 5S.25.
+- **Ce rămâne**: everything in `docs/deploy-runbook.md` §§ 2-9 — Cloudflare
+  project creation, GitHub Environment/secrets, the first real deploy,
+  domain attachment, DNS/nameserver change, Sentry production activation,
+  a real rollback drill (Etapa 12's own acceptance criterion), and public
+  launch — each gated behind its own separate, explicit approval. F-03/
+  Supabase Pro (Decision log #6) is independent of hosting and remains
+  the other open Etapa 12 prerequisite.
+
 ### Etapa 12 — Production deploy & Live Mode
 - **Scop**: everything that is inherently external/cost/deploy-gated:
   Cloudflare (or chosen host) + DNS setup, a real Supabase production
@@ -1405,6 +1461,19 @@ security suites (105 tests), zero known regressions. No further
   following their existing formats.
 
 ## 8. Next immediately-implementable gate
+
+**Editorial note (added Etapa 12A.1, fixing a stale gap): this section is
+a running historical narrative that was never updated past Etapa 10C — it
+does not mention Etapa 11A, 11B.1, 11B.2/11B.2a, or 12A.1, despite its own
+title. It is kept as-written below for its historical detail (Etapa
+7B–10C), but it is NOT the authoritative pointer for "what's next" as of
+this etapa. § 5 (the P0/P1 blocker table) and § 7 ("Etapele rămase") are
+current through Etapa 12A.1 and are the sections to trust for present
+state. As of Etapa 12A.1: the next immediately-implementable gate is
+Cloudflare project creation and GitHub Environment/secrets configuration
+(`docs/deploy-runbook.md` §§ 2-3) — each its own separate, explicit
+approval — with F-03/Supabase Pro activation (Decision log #6) as the
+other open Etapa 12 prerequisite, independent of hosting.**
 
 **Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
 truthfulness, camera-policy validation, and placeholder-page visibility —

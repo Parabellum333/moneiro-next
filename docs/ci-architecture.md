@@ -555,6 +555,17 @@ Squeezy Live Mode activation, DNS/hosting setup — all already explicitly
 out-of-scope for Etapa 10 per `docs/launch-roadmap.md`'s own pre-existing
 entry (§ 1.10), reconfirmed here.
 
+**Update, Etapa 12A.1**: a deploy workflow now exists —
+`.github/workflows/cloudflare-pages.yml` — but stays inside this
+document's own binding policy in every way that matters: `workflow_dispatch`
+only (§ 8's own rule below, "Docker/Supabase workflow triggers only on
+workflow_dispatch," extended in spirit to this file too, even though it
+carries no Docker/Supabase content at all), `contents: read` permissions
+only, every action pinned to an immutable SHA, zero DNS/Supabase deploy/
+Lemon Squeezy content, and it has never actually run. See § "Action
+pinning" below for this workflow's own pin, and `docs/launch-roadmap.md`
+Etapa 12A.1 / `docs/security.md` § 5S.25 for the full detail.
+
 ### Never automate
 
 - `test:security:captcha-remote-boundary` in any CI workflow, ever
@@ -651,6 +662,21 @@ being able to reason correctly about its behavior would be exactly the
 kind of unverified guess § "action pinning" itself warns against. `v4`
 lines were independently confirmed still-maintained (real backport
 commits shortly before the newer majors shipped), not abandoned.
+
+**Etapa 12A.1 addition — `cloudflare/wrangler-action`**: verified the
+same way — a public, unauthenticated `git ls-remote --tags --refs`
+against `github.com/cloudflare/wrangler-action` found `v4.0.0` (commit
+`ebbaa1584979971c8614a24965b4405ff95890e0`) as, currently, the *only*
+release on the `v4` line (the floating `v4` tag resolves to the identical
+commit) — official current guidance recommends this action over the
+deprecated `cloudflare/pages-action`. A `git fetch --depth 1` of that
+exact SHA plus `git show` confirmed a real, dated commit (2026-05-12),
+not a guess. `wranglerVersion: '4.120.0'` (the Wrangler `npm` package's
+own current published version at verification time, confirmed via
+`npm view wrangler version`) is passed as an exact string input to the
+action — a version *input*, not a `uses:` ref, so it is not itself a
+commit pin, but it is equally never `latest` or a floating range, per
+this etapa's own explicit requirement.
 
 ### Real local validation — what was run, and the results
 
