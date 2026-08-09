@@ -4361,3 +4361,233 @@ staged.
 GitHub confirmation PENDING a separately-approved third dispatch. An
 unrelated npm audit drift (nanoid, react-router) is expected to fail
 the next CI run and is deliberately left for its own follow-up etapa.**
+
+## 5S.19 — Etapa 10C closeout: the npm audit drift fix and the third real GitHub Supabase-local run — CLOSED
+
+**Status: the audit drift 5S.18 deliberately left open is now fixed, and
+the third, separately-approved `supabase-local.yml` dispatch it was
+blocking has run for real and succeeded completely. Both the
+`dbQueryLocal` fix (5S.17) and the `Connection: close` fix (5S.18) are now
+confirmed together on a real GitHub Actions Linux runner. Etapa 10C's own
+scope is fully closed.**
+
+### Etapa 10C.7a — the audit drift, fixed
+
+The `nanoid` (GHSA-2v37-7h3g-55p8) and reissued `react-router`/
+`react-router-dom` (GHSA-qwww-vcr4-c8h2) findings 5S.18 identified were
+fixed with a minimal, isolated, patch-level dependency bump: `nanoid`
+3.3.16 → 3.3.18, `react-router`/`react-router-dom` 7.18.0 → 7.18.2 — both
+already inside the semver ranges `package.json` already declared, so only
+`package-lock.json` changed (10 insertions/10 deletions; `package.json`
+itself untouched). No `npm audit fix`, no override/resolution, no major
+upgrade. Commit `c0f010815459582603865f1c5640fab7f6d5df2b` ("fix(deps):
+remediate npm audit advisories"). `npm run lint`, `npm run typecheck`, the
+full `npm test` suite, `npm run test:scripts`, and `npm run build` were
+all re-run green before this commit. CI (run `31316023193`) and E2E (run
+`31316023217`) both went green on GitHub against this exact commit.
+
+### Etapa 10C.7b — the third real dispatch, fully green
+
+The third, separately-approved `supabase-local.yml` dispatch (run
+`31316661037`, `ubuntu-latest`) on commit `c0f010815459582603865f1c5640fab7f6d5df2b`
+succeeded completely: all 20 workflow steps green, pgTAP 468/468, all 9
+local security suites green (`auth-boundary`, `fx-edge-local`,
+`fx-concurrency`, `fx-mock-gate`, `billing-concurrency`,
+`webhook-edge-local`, `export-edge-local`, `delete-account-edge-local`,
+`checkout-portal-edge-local` — 105 tests total), zero `UND_ERR_SOCKET`
+occurrences anywhere in the run, clean container teardown confirmed. This
+is the first-ever fully-green end-to-end run of this workflow. Exactly
+three historical `supabase-local.yml` dispatches exist as of this commit
+(`31160180908`, `31188150356`, `31316661037`) — no fourth was triggered;
+this etapa did not request or run one.
+
+### What this closes, and what it does not
+
+This closes Etapa 10C's own scope: real GitHub CI/E2E/Supabase-local
+verification of Etapa 10B's workflows, and every real bug the process of
+verifying them for real turned up (O-1, `js-yaml`, `dbQueryLocal`,
+`Connection: close`, this audit drift). It does **not** close
+`GHSA-qwww-vcr4-c8h2`'s own formal re-evaluation — that advisory's
+vulnerable-range narrowing is a distinct, larger question tracked
+separately (see the next entry, 5S.20) and as Etapa 11 in
+`docs/launch-roadmap.md`.
+
+### Zero remote/deploy
+
+No Supabase remote contact, no `--linked`, no `db push`/`migration
+repair`/`functions deploy`/`secrets set`. No Lemon Squeezy contact, no
+deploy, no DNS change. `.claude/` was never read, modified, or staged.
+
+### Verdict
+
+**ETAPA 10C.7a/10C.7b — Etapa 10C CLOSED. CI, E2E, and
+`supabase-local.yml` are all green on real GitHub Actions for the first
+time together. Etapa 10 as a whole is complete and fully GitHub-verified.**
+
+## 5S.20 — `GHSA-qwww-vcr4-c8h2` formal re-evaluation — RESOLVED, CLOSED
+
+**Status: a dedicated, dated re-evaluation of the accepted-risk entry
+above (lines 64-108) and of 5S.18/5S.19's own "not resolved"/"tracked
+separately" notes. The advisory itself was updated upstream to add a
+patch for the 7.x branch, satisfying this exception's own documented
+re-evaluation trigger #3. The installed version matches the first patched
+version exactly. This finding is now RESOLVED — not merely accepted.**
+
+- **Re-evaluated**: 2026-08-09 (UTC), as Etapa 11A, component B — read-only,
+  no dependency change made in this etapa (the fix was already applied in
+  Etapa 10C.7a, commit `c0f010815459582603865f1c5640fab7f6d5df2b`).
+- **Advisory**: `GHSA-qwww-vcr4-c8h2` — "React Router: RSC Mode CSRF
+  Bypass Allows Action Execution Before 400 Response" (`npm`,
+  `react-router`).
+- **Versions verified**:
+  - Installed: `react-router@7.18.2`, `react-router-dom@7.18.2` (`npm ls
+    react-router react-router-dom`).
+  - GitHub Advisory Database's own current record for this GHSA id (`gh
+    api advisories/GHSA-qwww-vcr4-c8h2`, `updated_at: 2026-08-07`,
+    `published_at: 2026-07-24`) now lists **two** vulnerable ranges, not
+    the single `>= 7.12.0, < 8.3.0` range this document originally
+    recorded (lines 69-70): `>= 7.12.0, < 7.18.2` (first patched version
+    `7.18.2`) and `>= 8.0.0, < 8.3.0` (first patched version `8.3.0`). The
+    advisory was narrowed after publication — a 7.x backport
+    (`react-router@7.18.2`, see the advisory's own reference to
+    `CHANGELOG.md#v7182`) was released that resolves the CVE without
+    requiring the 8.x jump. `7.18.2` is the exact first patched version
+    on the 7.x branch, and the installed version is neither `< 7.18.2`
+    nor `>= 8.0.0` — it is outside both vulnerable ranges.
+- **Commands used**:
+  - `npm ls react-router react-router-dom`
+  - `npm audit --json` (full run, not `--omit=dev`)
+  - `node scripts/security/checkNpmAuditBaseline.mjs` — the exact
+    baseline-gated command CI itself runs.
+  - `gh api advisories/GHSA-qwww-vcr4-c8h2` — GitHub's own authoritative,
+    current advisory record.
+  - Checked `package.json` for `overrides`/`resolutions` and for an
+    `.npmrc` audit-level suppression — neither exists.
+- **Results**:
+  - `npm audit --json`: zero findings for `react-router` or
+    `react-router-dom` anywhere in the report. The only two packages
+    still flagged are `brace-expansion` (high, GHSA-mh99-v99m-4gvg /
+    GHSA-rgw5-rvv9-x895) and `postcss` (moderate, GHSA-fxqj-rqcc-2cmp) —
+    both pre-existing, already-baselined, unrelated findings, explicitly
+    out of scope for this etapa (`Nu extinde etapa la alte finding-uri`).
+  - `node scripts/security/checkNpmAuditBaseline.mjs`: exit 0. Output:
+    `1 previously-baselined finding(s) no longer present (fixed
+    upstream) — informational, not a failure: react-router (advisory
+    1124282, was high)` followed by `OK — 5 finding(s) (3 distinct real
+    advisories), all already in the baseline, none escalated.` This is
+    CI's own gate, independently confirming the finding is resolved, not
+    merely absent from one ad-hoc run.
+  - No override, resolution, `.npmrc` audit-level change, or baseline
+    edit masks this result — the resolution is real, not hidden.
+- **Trigger satisfied**: re-evaluation trigger #3 from this document's own
+  original entry (line 106-107): *"if a patch is released for the 7.x
+  branch (a `7.18.x`/`7.19+` release that resolves GHSA-qwww-vcr4-c8h2
+  without requiring the 8.x jump)"* — exactly what `7.18.2` is.
+- **Verdict**: **RESOLVED.** `noReactRouterRsc.test.ts` (the defense-in-depth
+  guard against ever introducing RSC/SSR/Framework Mode) remains in place
+  unchanged — it was never conditional on this advisory's status and stays
+  valid regardless. The original accepted-risk entry above (lines 64-108)
+  is superseded by this entry for advisory-status purposes; it is left
+  in place, unedited, as the historical record of the risk-acceptance
+  reasoning that held from Etapa 6B until this re-evaluation, per this
+  document's own append-only convention.
+- **Zero remote/deploy/dependency change in this etapa**: this is a
+  read-only re-evaluation. The fix itself was already applied and pushed
+  in Etapa 10C.7a; this entry only formally verifies and closes it out.
+
+## 5S.21 — `fx-rates` CORS handling implemented (§ 5 P1-7) — CLOSED
+
+**Status: `fx-rates` was the only browser-facing Edge Function without any
+CORS handling — a real functional gap (a real cross-origin preflight would
+have been rejected with 405), not just an unconfirmed policy question. It
+now has the exact same allowlist-based CORS handling as `checkout-create`,
+`portal-link`, `export-household`, and `delete-account`.**
+
+### Cause
+
+`src/features/fx/fxService.ts`'s `EdgeFxRateProvider.lookup()` calls
+`fx-rates` directly from the browser via `supabase-js`
+`functions.invoke()`, exactly like `checkout-create`/`portal-link`. A real
+browser POST with an `Authorization` header and a JSON body requires a
+CORS preflight (`OPTIONS`), which `fx-rates` previously rejected with 405
+(`req.method !== 'POST'`), and even a successful POST response carried no
+`Access-Control-Allow-Origin` header. `lemon-squeezy-webhook` is the one
+other function with no CORS, but deliberately so (server-to-server only,
+documented in its own header comment); `fxmockprovider-localtest` is a
+local-test-only sibling function, never browser-facing.
+
+### The fix
+
+`parseAllowedOrigins()`/`corsHeaders()` — copied verbatim from
+`checkout-create`/`portal-link`/`export-household`/`delete-account`,
+reading the already-deployed `MONEIRO_ALLOWED_ORIGINS` secret (no new
+secret, no new domain, nothing invented) — added to
+`supabase/functions/fx-rates/index.ts`. `OPTIONS` is now handled
+explicitly (204 + CORS headers); every existing response (405, 401, 413,
+400, 429, 503, the three 200 variants, 500) now carries the computed
+`cors` headers. Never `Access-Control-Allow-Origin: *`; the origin is only
+ever echoed back when present in the allowlist, exactly like the four
+sibling functions. Zero change to authentication, quota, provider, or
+caching logic — CORS headers are added, no existing `if` condition was
+touched.
+
+### Validation
+
+3 new static structural tests in `src/features/fx/edgeFunctionParity.test.ts`
+(28 total in that file, up from 25), mirroring
+`checkoutEdgeFunctionParity.test.ts`'s own CORS parity block: never a
+wildcard origin; the allowlist is read from `MONEIRO_ALLOWED_ORIGINS`;
+`OPTIONS` is handled explicitly. 7 new real local HTTP tests added to
+`security-tests-fx/fxEdgeLocal.test.ts` (15/15 in that file, up from 8):
+preflight from an approved origin (204 + `Access-Control-Allow-Methods`/
+`-Allow-Headers` present — `Access-Control-Allow-Origin` itself is not
+asserted locally, since the local Kong gateway forces it to `*`
+unconditionally regardless of our own response, the same documented
+artifact 5S.18's `checkoutPortalEdgeLocal.test.ts` precedent already
+established); preflight from a disallowed origin (204, no per-origin
+headers); `GET` still 405 regardless of Origin; no `Origin` header sent
+still succeeds with no per-origin headers; a real success response
+(cache-hit, zero side effects) to an approved origin carries the headers;
+a real error response generated by `fx-rates`' own code (400, invalid
+currency, reached with a genuinely valid session token) to an approved
+origin also carries the headers — proving CORS headers are not gated on
+success; a disallowed origin never weakens authentication (unauthenticated
+still 401) nor is granted headers even when the request itself succeeds
+(200) — CORS withholds browser-visible headers only, it never blocks
+server-side processing. One scenario was deliberately corrected during
+validation: a fully-missing/malformed `Authorization` header never reaches
+`fx-rates`' own code at all — Supabase's platform gateway (`verify_jwt:
+true`, this function's default) rejects it first with its own
+`sb-error-code: UNAUTHORIZED_NO_AUTH_HEADER`/`UNAUTHORIZED_INVALID_JWT_FORMAT`
+response, carrying no per-origin headers, exactly as for every other
+`verify_jwt: true` function — a pre-existing platform characteristic, not
+introduced or fixed by this change, and why the "error response carries
+CORS headers" test instead uses a genuinely authenticated request that
+`fx-rates`' own code rejects.
+
+No regression: `security-tests-fx/fxConcurrency.test.ts` (3/3) and
+`fxMockGate.test.ts` (14/14) both re-run green. `npm run lint`,
+`npm run typecheck`, `npm run test:scripts` (112, unchanged), the full
+`npm test` (1872, up from 1869 — the 3 new parity tests), and
+`npm run build` all pass. `npm audit --json` and
+`node scripts/security/checkNpmAuditBaseline.mjs` re-run clean (see
+5S.20). Local Supabase was started once for this etapa's own validation
+(plus one incidental `db reset --local` and a full `stop`/`start` cycle
+to clear a stale Kong-upstream-IP artifact from that reset, itself
+unrelated to `fx-rates`) and fully stopped afterward — zero containers
+remained.
+
+### Zero remote/deploy
+
+No Supabase remote contact, no `--linked`, no `db push`/`functions
+deploy`/`secrets set`. `fx-rates` was never deployed by this entry — the
+change exists only in this repository until a future, separately-approved
+Etapa 12 deploy. F-03 and error-monitoring SDK integration were not
+touched.
+
+### Verdict
+
+**ETAPA 11A component C — `fx-rates` CORS CLOSED. All 5 browser-facing,
+allowlist-CORS Edge Functions (`checkout-create`, `portal-link`,
+`export-household`, `delete-account`, `fx-rates`) now share the identical
+CORS implementation. § 5 P1-7 is resolved.**

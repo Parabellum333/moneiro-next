@@ -45,21 +45,32 @@ const MOCK_PROVIDER_BASE_URL = 'http://127.0.0.1:8081/fxmockprovider-localtest'
 // fxmockprovider-localtest treats this reserved ISO 4217 "no currency" code
 // as its one and only failure signal — see that function's own header.
 const FAIL_QUOTE = 'XXX'
+// Etapa 11A — the allowlisted origin for this suite's CORS coverage, same
+// convention as security-tests-billing/checkoutPortalEdgeLocal.test.ts.
+const ALLOWED_ORIGIN = 'https://app.fx-edge-local-test.example'
+const DISALLOWED_ORIGIN = 'https://evil.example.test'
 
 interface FxResponse {
   status: number
   retryAfter: string | null
+  headers: Headers
   body: unknown
 }
 
-async function callFxRates(apiUrl: string, token: string | null, body: unknown): Promise<FxResponse> {
+async function callFxRates(apiUrl: string, token: string | null, body: unknown, opts: { origin?: string; method?: string } = {}): Promise<FxResponse> {
+  const method = opts.method ?? 'POST'
+  const sendsBody = method !== 'OPTIONS' && method !== 'GET'
   // Etapa 10C.6a/b — Connection: close avoids a confirmed, intermittent
   // `UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong.
   // Local test transport only, never production.
+  const headers: Record<string, string> = { Connection: 'close' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (opts.origin) headers.Origin = opts.origin
+  if (sendsBody) headers['Content-Type'] = 'application/json'
   const res = await fetch(`${apiUrl}/functions/v1/fx-rates`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Connection: 'close', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
+    method,
+    headers,
+    body: sendsBody ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
   let parsed: unknown = text
@@ -68,7 +79,7 @@ async function callFxRates(apiUrl: string, token: string | null, body: unknown):
   } catch {
     // non-JSON body — keep raw text (used by the "no raw error" assertions)
   }
-  return { status: res.status, retryAfter: res.headers.get('Retry-After'), body: parsed }
+  return { status: res.status, retryAfter: res.headers.get('Retry-After'), headers: res.headers, body: parsed }
 }
 
 /** A real provider call always upserts fx_rates on success — its absence for a never-touched pair is independent proof the provider was never reached. */
@@ -171,6 +182,7 @@ describe('fx-rates Edge Function — real local HTTP (5S.7c.1b)', () => {
       FX_LOCAL_TEST_MODE: '1',
       FX_PROVIDER_BASE_URL: MOCK_PROVIDER_BASE_URL,
       FX_LOCAL_MOCK_TOKEN: mockToken,
+      MONEIRO_ALLOWED_ORIGINS: ALLOWED_ORIGIN,
     })
     functionsProcess = await startFunctionsServe(envFile.path, READY_TIMEOUT_MS)
 
@@ -281,5 +293,84 @@ describe('fx-rates Edge Function — real local HTTP (5S.7c.1b)', () => {
     expect((retry.body as { status?: string; externalCalls?: number }).status).toBe('missing_rate')
     expect((retry.body as { externalCalls?: number }).externalCalls).toBe(0) // cooldown-skipped: no new provider attempt
     expect(quotaRequestCount(userId)).toBe(1) // unchanged — the cooldown skip consumed zero
+  })
+
+  // Etapa 11A (§ 5 P1-7) — fx-rates is called directly from the browser
+  // (src/features/fx/fxService.ts via supabase-js functions.invoke()), same
+  // as checkout-create/portal-link, so it needs the same allowlist-based
+  // CORS coverage those two already have in
+  // security-tests-billing/checkoutPortalEdgeLocal.test.ts. Tests 12/13/14
+  // below deliberately reuse the already-cached EUR/GBP pair (a guaranteed
+  // cache hit, zero provider calls, zero quota consumed — see 2&3 above) so
+  // this coverage never disturbs the quota/cooldown state the tests above
+  // depend on.
+  it('8. preflight OPTIONS from an approved origin gets a genuine CORS-allow response from our own handler', async () => {
+    const res = await callFxRates(cfg.apiUrl, null, undefined, { origin: ALLOWED_ORIGIN, method: 'OPTIONS' })
+    expect(res.status).toBe(204)
+    // The local Supabase CLI's own Kong gateway unconditionally forces
+    // Access-Control-Allow-Origin to '*' on every /functions/v1/* response
+    // (same documented artifact as checkoutPortalEdgeLocal.test.ts's own
+    // test 1) — Allow-Methods/Allow-Headers are the reliable signal that our
+    // own allow branch actually ran.
+    expect(res.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS')
+    expect(res.headers.get('Access-Control-Allow-Headers')).toContain('authorization')
+  })
+
+  it('9. preflight OPTIONS from a non-approved origin gets no per-origin CORS-allow headers from our own handler', async () => {
+    const res = await callFxRates(cfg.apiUrl, null, undefined, { origin: DISALLOWED_ORIGIN, method: 'OPTIONS' })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('Access-Control-Allow-Methods')).toBeNull()
+    expect(res.headers.get('Access-Control-Allow-Headers')).toBeNull()
+  })
+
+  it('10. GET is rejected with 405 by our own method check, regardless of Origin', async () => {
+    const res = await callFxRates(cfg.apiUrl, accessToken, undefined, { origin: ALLOWED_ORIGIN, method: 'GET' })
+    expect(res.status).toBe(405)
+  })
+
+  it('11. a request with no Origin header gets no per-origin CORS headers from our own handler, and still succeeds normally', async () => {
+    const res = await callFxRates(cfg.apiUrl, accessToken, { base: 'EUR', quote: 'GBP', date: DATE })
+    expect(res.status).toBe(200)
+    expect((res.body as { externalCalls?: number }).externalCalls).toBe(0) // cache hit, no side effects
+    // See test 8's own note — Access-Control-Allow-Origin itself is not
+    // asserted here (Kong forces it to '*' locally regardless); Allow-
+    // Methods/Allow-Headers are the reliable signal our own code omitted
+    // them, exactly as corsHeaders(null) === {} predicts.
+    expect(res.headers.get('Access-Control-Allow-Methods')).toBeNull()
+    expect(res.headers.get('Access-Control-Allow-Headers')).toBeNull()
+  })
+
+  it('12. a successful response to an approved origin carries the CORS headers', async () => {
+    const res = await callFxRates(cfg.apiUrl, accessToken, { base: 'EUR', quote: 'GBP', date: DATE }, { origin: ALLOWED_ORIGIN })
+    expect(res.status).toBe(200)
+    expect((res.body as { externalCalls?: number }).externalCalls).toBe(0) // cache hit, no side effects
+    expect(res.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS')
+    expect(res.headers.get('Access-Control-Allow-Headers')).toContain('authorization')
+  })
+
+  it('13. an error response generated by our OWN code (400, invalid currency) to an approved origin still carries the CORS headers — CORS is not an auth mechanism', async () => {
+    // A missing/malformed Authorization header never reaches this function's
+    // own code at all — Supabase's platform gateway (verify_jwt=true, the
+    // default here) rejects it first with its own 401 (confirmed directly:
+    // sb-error-code: UNAUTHORIZED_NO_AUTH_HEADER/UNAUTHORIZED_INVALID_JWT_FORMAT,
+    // no per-origin headers, same as every other verify_jwt=true function —
+    // a pre-existing platform characteristic, not something this etapa's fix
+    // controls). A genuinely authenticated request that OUR code itself
+    // rejects (invalid currency) is what actually proves our own error path.
+    const res = await callFxRates(cfg.apiUrl, accessToken, { base: 'XX', quote: 'USD', date: DATE }, { origin: ALLOWED_ORIGIN })
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ status: 'invalid', code: 'invalid_currency' })
+    expect(res.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS')
+    expect(res.headers.get('Access-Control-Allow-Headers')).toContain('authorization')
+  })
+
+  it('14. a non-approved Origin never weakens or bypasses authentication, and never grants our own per-origin headers either', async () => {
+    const unauth = await callFxRates(cfg.apiUrl, null, { base: 'EUR', quote: 'USD', date: DATE }, { origin: DISALLOWED_ORIGIN })
+    expect(unauth.status).toBe(401)
+    const authed = await callFxRates(cfg.apiUrl, accessToken, { base: 'EUR', quote: 'GBP', date: DATE }, { origin: DISALLOWED_ORIGIN })
+    expect(authed.status).toBe(200) // CORS only withholds response headers from the browser — it never blocks server-side processing
+    expect((authed.body as { externalCalls?: number }).externalCalls).toBe(0) // cache hit, no side effects
+    expect(authed.headers.get('Access-Control-Allow-Methods')).toBeNull()
+    expect(authed.headers.get('Access-Control-Allow-Headers')).toBeNull()
   })
 })

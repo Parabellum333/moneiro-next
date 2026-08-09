@@ -91,6 +91,25 @@ describe('fx-rates has no debug/test-only HTTP surface (5S.7c.1b)', () => {
   })
 })
 
+describe('fx-rates CORS never uses a wildcard origin (Etapa 11A, § 5 P1-7)', () => {
+  // fx-rates is called directly from the browser (src/features/fx/fxService.ts
+  // via supabase-js functions.invoke()), same as checkout-create/portal-link —
+  // same allowlist convention, same structural guarantees (6B.2's own
+  // checkoutEdgeFunctionParity.test.ts is the precedent for this describe).
+  it("Access-Control-Allow-Origin is only ever the caller's own already-allowlisted origin, never '*'", () => {
+    expect(source).not.toMatch(/Access-Control-Allow-Origin['"]?\s*:\s*['"]\*['"]/)
+    expect(source).toMatch(/Access-Control-Allow-Origin['"]?\s*:\s*originHeader/)
+  })
+
+  it('the allowlist is read from MONEIRO_ALLOWED_ORIGINS, never hardcoded or open', () => {
+    expect(source).toMatch(/Deno\.env\.get\(['"]MONEIRO_ALLOWED_ORIGINS['"]\)/)
+  })
+
+  it('OPTIONS is handled explicitly (a real preflight response, not a fallthrough)', () => {
+    expect(source).toMatch(/req\.method\s*===\s*['"]OPTIONS['"]/)
+  })
+})
+
 describe('verify_jwt=false is scoped exclusively to known, justified server-to-server functions (5S.7c.1d / 6B.1)', () => {
   // fxmockprovider-localtest never carries a real client JWT (5S.7c.1d — a
   // local-test-only sibling function, called only by fx-rates itself).

@@ -236,7 +236,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | 1 | No Privacy Policy / Terms of Service / Refund Policy anywhere | § 3, § 4.B — zero routes, zero files |
 | 2 | No account/household deletion capability — **architecture defined in Etapa 7C.0** (`docs/data-lifecycle.md`), not yet implemented | § 4.C, § 4.A — exhaustive grep, zero matches; `docs/data-lifecycle.md` § 4 |
 | 3 | ~~No HTTP security headers (CSP at minimum)~~ **RESOLVED in Etapa 7B** | `public/_headers` (Cloudflare Pages), evidence-based CSP + baseline headers; see security.md's 7B entry |
-| 4 | `GHSA-qwww-vcr4-c8h2` — **re-audited in 7B, still an open accepted risk, not resolved**: `npm audit` reconfirms `react-router-dom` 7.18.0 in the vulnerable 7.12.0-8.2.0 range; the only automated fix (`npm audit fix --force`) would install `react-router-dom@7.11.0` — a breaking downgrade, not even the documented real fix (8.3.0) — and is a dependency mutation out of 7B's scope. Formal re-evaluation/decision remains Etapa 11's job. | security.md:64,103-108; 7B npm audit rerun |
+| 4 | ~~`GHSA-qwww-vcr4-c8h2` — re-audited in 7B, an open accepted risk~~ **RESOLVED in Etapa 11A** — the advisory was updated upstream to add `react-router@7.18.2` as the first patched version on the 7.x branch (no 8.x jump required), satisfying this exception's own documented re-evaluation trigger #3; the installed version (bumped in Etapa 10C.7a) matches exactly; `npm audit`/the CI baseline gate both confirm zero active finding. | security.md § 5S.20 |
 | 5 | F-03 leaked-password gap — **unchanged, not addressed in 7B** (still gated on a Supabase Pro cost decision, Etapa 11) | security.md:3,58-62 |
 | 6 | ~~Documentation asserts a data-export feature that does not exist in code~~ **RESOLVED in Etapa 7B, then BUILT in Etapa 7C.1** — the claim is now true: a real, owner-only, RLS-isolated export exists. | § 4.A; `billing-architecture.md` 7B correction note; `docs/data-lifecycle.md` § 7 |
 
@@ -250,7 +250,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | 4 | No analytics | § 4.K |
 | 5 | ~~`/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations~~ **RESOLVED in Etapa 7B.1** — hidden from nav and redirected in production; still reachable in dev/test | § 2, § 3; see § 7 "Etapa 7B.1" |
 | 6 | External retests still pending (Portal, Refund) — already tracked, not new | billing-architecture.md "External retest checklist" |
-| 7 | `fx-rates` Edge Function CORS handling unconfirmed | § 4.G |
+| 7 | ~~`fx-rates` Edge Function CORS handling unconfirmed~~ **RESOLVED in Etapa 11A** — `fx-rates` now has the same allowlist-based CORS handling as `checkout-create`/`portal-link`/`export-household`/`delete-account` | security.md § 5S.21 |
 
 **P2 — can follow launch:**
 
@@ -1211,12 +1211,37 @@ explicit, separate, human-verified step — never claimed as automated.
   GitHub Actions run — a third `supabase-local.yml` dispatch is required,
   and remains explicitly un-executed pending separate user approval.
 
-**Etapa 10 is complete locally, and partially verified on real GitHub
-Actions** (CI and E2E are green on every push up to the js-yaml/dbQueryLocal
-fixes; `supabase-local.yml` has had two real runs, each failing for a
-different, now-fixed reason, and awaits a third, separately-approved run
-to confirm both fixes together — with an unrelated, pre-identified audit
-drift expected to affect the next `ci.yml` run regardless).
+#### Etapa 10C.7a/10C.7b — npm audit drift fix, third dispatch, and Etapa 10C closeout — **COMPLETE, VERIFIED ON GITHUB**
+- **Rezultat (10C.7a)**: the npm audit drift flagged in 10C.5/10C.6 above
+  (`nanoid` GHSA-2v37-7h3g-55p8; a reissued `react-router`/
+  `react-router-dom` GHSA-qwww-vcr4-c8h2 with a narrowed vulnerable range)
+  was fixed with a minimal, isolated, patch-level dependency bump —
+  `nanoid` 3.3.16 → 3.3.18, `react-router`/`react-router-dom` 7.18.0 →
+  7.18.2 — both already inside the semver ranges `package.json` already
+  declared, so only `package-lock.json` changed (10 insertions/10
+  deletions). No major upgrade, no `npm audit fix`, no override/resolution.
+  Commit `c0f010815459582603865f1c5640fab7f6d5df2b` ("fix(deps): remediate
+  npm audit advisories"). CI (run `31316023193`) and E2E (run
+  `31316023217`) both went green on this commit.
+- **Rezultat (10C.7b)**: the third, separately-approved `supabase-local.yml`
+  dispatch (run `31316661037`) on this exact commit succeeded completely —
+  all 20 workflow steps green, pgTAP 468/468, all 9 security suites (105
+  tests total), zero `UND_ERR_SOCKET` occurrences, clean container
+  teardown. This is the first-ever fully-green end-to-end run of this
+  workflow, confirming the `dbQueryLocal` fix (10C.4b) and the
+  `Connection: close` fix (10C.6b) together on a real GitHub Actions Linux
+  runner. Exactly three historical `supabase-local.yml` dispatches exist
+  as of this commit (`31160180908`, `31188150356`, `31316661037`) — no
+  fourth was triggered.
+- **Ce rămâne**: nothing for Etapa 10C's own scope. `GHSA-qwww-vcr4-c8h2`'s
+  formal re-evaluation is a distinct, larger Etapa 11 item, addressed
+  separately (see Etapa 11A below).
+
+**Etapa 10C, and Etapa 10 as a whole, is now COMPLETE AND FULLY VERIFIED ON
+REAL GITHUB ACTIONS**: CI, E2E, and `supabase-local.yml` are all green on
+HEAD `c0f010815459582603865f1c5640fab7f6d5df2b` — pgTAP 468/468, all 9
+security suites (105 tests), zero known regressions. No further
+`supabase-local.yml` dispatch is pending or required for Etapa 10C.
 
 ### Etapa 11 — Observability & pre-beta security re-evaluation
 - **Scop**: formally re-evaluate and close out `GHSA-qwww-vcr4-c8h2` and
@@ -1236,6 +1261,31 @@ drift expected to affect the next `ci.yml` run regardless).
   both cost decisions requiring explicit approval before any purchase.
 - **Rezultat**: one commit for code changes + a security.md update
   following its existing append-only gate format.
+
+#### Etapa 11A — Security closeout unblocked + `fx-rates` CORS + documentation reconciliation — **COMPLETE**
+- **Scop**: the two Etapa 11 components that were NOT gated on Decision
+  log items 6–7 — `GHSA-qwww-vcr4-c8h2` formal re-evaluation and `fx-rates`
+  CORS (§ 5 P1-7) — plus reconciling this document and `docs/security.md`
+  for Etapa 10C.7a/10C.7b, which had already happened on GitHub but were
+  not yet documented.
+- **Rezultat**: `GHSA-qwww-vcr4-c8h2` is formally re-evaluated and
+  **RESOLVED** — the advisory was updated upstream to add
+  `react-router@7.18.2` as the first patched version on the 7.x branch,
+  satisfying this exception's own documented re-evaluation trigger #3; the
+  installed version (already bumped in Etapa 10C.7a) matches exactly, and
+  both `npm audit` and the CI baseline gate confirm zero active finding.
+  `fx-rates` now has the same allowlist-based CORS handling (reading the
+  already-deployed `MONEIRO_ALLOWED_ORIGINS` secret) as `checkout-create`/
+  `portal-link`/`export-household`/`delete-account` — it was the only
+  browser-facing Edge Function without one, a real functional gap (a real
+  cross-origin preflight was previously rejected with 405), not merely an
+  unconfirmed policy question. Full detail: `docs/security.md` §§
+  5S.20-5S.21.
+- **Ce rămâne din Etapa 11**: F-03 (leaked-password protection) and
+  error-monitoring SDK integration remain genuinely blocked on Decision
+  log items 6–7 (Supabase Pro upgrade, monitoring vendor choice) — both
+  cost/vendor decisions only the product owner can make. **Etapa 11 is NOT
+  fully closed** — only its two previously-unblocked components are.
 
 ### Etapa 12 — Production deploy & Live Mode
 - **Scop**: everything that is inherently external/cost/deploy-gated:
@@ -1450,3 +1500,34 @@ keys). `npm audit`'s own "4 vs 6" terminology was reconciled precisely:
 4 packages flagged = 4 real advisories = 6 baseline-tracked entries, no
 unapproved addition. `docs/security.md` § 5S.16 records the full detail.
 Never pushed.
+
+**Etapa 10C (real GitHub CI/CD verification, and every real bug found along
+the way) is now complete and fully verified on real GitHub Actions.** The
+first real GitHub push and the first real `ci.yml`/`e2e.yml` runs found a
+self-matching guard bug in `supabase-local.yml` (O-1, fixed by extracting
+the check to `scripts/ci/checkSupabaseWorkflowSafety.mjs`) and a `js-yaml`
+transitive advisory (fixed with a one-line patch bump); CI and E2E then
+went green on GitHub for the first time. The first real, manually-
+dispatched `supabase-local.yml` run then found a real `dbQueryLocal()`
+JSON-parsing crash caused by `supabase db query --agent auto`'s
+environment-dependent output shape (fixed with an explicit `--agent no`
+plus a strict array parser, and by pinning the Supabase CLI as an exact
+devDependency for the first time). A second, separately-approved dispatch
+confirmed that fix and found a second, different real bug: an intermittent
+`UND_ERR_SOCKET` keep-alive race against the local Edge Runtime/Kong
+(fixed with `Connection: close` on all 11 real fetch-call sites across the
+local Edge-Runtime test suites). An unrelated `npm audit` drift (`nanoid`;
+a reissued `react-router`/`react-router-dom` advisory) surfaced mid-way and
+was deliberately left for its own isolated follow-up (Etapa 10C.7a) rather
+than folded into the socket fix. Etapa 10C.7a then fixed that drift with a
+minimal, isolated patch-level bump (`nanoid` 3.3.16→3.3.18,
+`react-router`/`react-router-dom` 7.18.0→7.18.2, both already within
+`package.json`'s declared ranges), confirmed green on CI/E2E
+(`31316023193`/`31316023217`). Etapa 10C.7b then ran the third,
+separately-approved `supabase-local.yml` dispatch (`31316661037`) on that
+exact commit — the first fully-green end-to-end run of that workflow ever:
+all 20 steps, pgTAP 468/468, all 9 security suites (105 tests), zero socket
+errors. `docs/security.md` §§ 5S.17-5S.18 and this document's own § 7
+Etapa 10C entries record the full detail. **Etapa 10 as a whole is now
+complete and fully GitHub-verified; nothing from its original scope
+remains open.**

@@ -30,6 +30,30 @@ const ISO_CCY = /^[A-Z]{3}$/
 const json = (body: unknown, status = 200, extraHeaders?: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extraHeaders } })
 
+// Etapa 11A — fx-rates is called directly from the browser (src/features/fx/
+// fxService.ts, via supabase-js functions.invoke()) exactly like checkout-
+// create/portal-link/export-household/delete-account, so it needs the same
+// allowlist-based CORS handling those four already have (§ 5 P1-7). Same
+// convention, duplicated per-function rather than shared, exactly as those
+// files already do.
+function parseAllowedOrigins(raw: string | undefined): Set<string> {
+  if (!raw) return new Set()
+  return new Set(raw.split(',').map((s) => s.trim()).filter((s) => s.length > 0))
+}
+
+function corsHeaders(originHeader: string | null): Record<string, string> {
+  const allowed = parseAllowedOrigins(Deno.env.get('MONEIRO_ALLOWED_ORIGINS'))
+  if (!originHeader || !allowed.has(originHeader)) return {}
+  // Echoes back only an origin this deployment explicitly approved — never
+  // '*', and never an origin this function has not been told to trust.
+  return {
+    'Access-Control-Allow-Origin': originHeader,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
+    Vary: 'Origin',
+  }
+}
+
 // Security Gate 5S.7c.1b — the real provider is always this official URL,
 // UNLESS both an explicit local-test flag (FX_LOCAL_TEST_MODE=1) is set AND
 // FX_PROVIDER_BASE_URL resolves to a loopback host. This means a stray/
@@ -88,10 +112,13 @@ const toStoredRate = (r: Row): StoredRate => ({
 })
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get('Origin')
+  const cors = corsHeaders(origin)
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors)
   try {
-    if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) return json({ error: 'unauthorized' }, 401)
+    if (!authHeader) return json({ error: 'unauthorized' }, 401, cors)
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -105,15 +132,15 @@ Deno.serve(async (req: Request) => {
 
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } })
     const { data: { user } } = await userClient.auth.getUser()
-    if (!user) return json({ error: 'unauthorized' }, 401)
+    if (!user) return json({ error: 'unauthorized' }, 401, cors)
 
     let body: { base?: string; quote?: string; date?: string; residency?: string; source?: string }
     try {
       const text = await req.text()
-      if (text.length > 512) return json({ error: 'payload_too_large' }, 413)
+      if (text.length > 512) return json({ error: 'payload_too_large' }, 413, cors)
       body = JSON.parse(text || '{}')
     } catch {
-      return json({ error: 'invalid_body' }, 400)
+      return json({ error: 'invalid_body' }, 400, cors)
     }
 
     const base = (body.base ?? '').toUpperCase()
@@ -194,7 +221,7 @@ Deno.serve(async (req: Request) => {
       config: { baseUrl: providerBase, cooldownSeconds },
     }
 
-    if (!ISO_CCY.test(base) || !ISO_CCY.test(quote)) return json({ status: 'invalid', code: 'invalid_currency' }, 400)
+    if (!ISO_CCY.test(base) || !ISO_CCY.test(quote)) return json({ status: 'invalid', code: 'invalid_currency' }, 400, cors)
 
     const result = await handleFxRates({ base, quote, date: body.date ?? '', residency: body.residency === 'MD' ? 'MD' : 'OTHER', source: sourceInput }, deps)
 
@@ -203,14 +230,14 @@ Deno.serve(async (req: Request) => {
         // handleFxRates reports same-currency as `invalid/identity` (it only
         // resolves reference rates) — the Edge Function's own public contract
         // for this case has always been the identity shortcut, unchanged here.
-        if (result.code === 'identity') return json({ status: 'identity', rate: '1' })
-        return json({ status: 'invalid', code: result.code }, 400)
+        if (result.code === 'identity') return json({ status: 'identity', rate: '1' }, 200, cors)
+        return json({ status: 'invalid', code: result.code }, 400, cors)
       case 'rate_limited':
-        return json({ error: 'rate_limited' }, 429, { 'Retry-After': String(result.retryAfterSeconds) })
+        return json({ error: 'rate_limited' }, 429, { ...cors, 'Retry-After': String(result.retryAfterSeconds) })
       case 'quota_unavailable':
-        return json({ error: 'rate_limit_unavailable' }, 503)
+        return json({ error: 'rate_limit_unavailable' }, 503, cors)
       case 'missing_rate':
-        return json({ status: 'missing_rate', base, quote, source: result.source, requestedDate: result.requestedDate, externalCalls: result.externalCalls })
+        return json({ status: 'missing_rate', base, quote, source: result.source, requestedDate: result.requestedDate, externalCalls: result.externalCalls }, 200, cors)
       case 'ok': {
         const r = result.rate
         // The result reflects the REAL source that served the rate (a blend
@@ -231,13 +258,13 @@ Deno.serve(async (req: Request) => {
           provider: r.providerKey,
           warnings: result.warnings,
           externalCalls: result.externalCalls,
-        })
+        }, 200, cors)
       }
     }
   } catch (e) {
     // Server-side only (never in the response): the bare error message, for
     // ops visibility — never the request body, a JWT, or a user id.
     console.error('[fx-rates] unhandled error:', e instanceof Error ? e.message : String(e))
-    return json({ error: 'internal_error' }, 500)
+    return json({ error: 'internal_error' }, 500, cors)
   }
 })
