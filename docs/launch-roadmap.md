@@ -237,7 +237,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | 2 | No account/household deletion capability — **architecture defined in Etapa 7C.0** (`docs/data-lifecycle.md`), not yet implemented | § 4.C, § 4.A — exhaustive grep, zero matches; `docs/data-lifecycle.md` § 4 |
 | 3 | ~~No HTTP security headers (CSP at minimum)~~ **RESOLVED in Etapa 7B** | `public/_headers` (Cloudflare Pages), evidence-based CSP + baseline headers; see security.md's 7B entry |
 | 4 | ~~`GHSA-qwww-vcr4-c8h2` — re-audited in 7B, an open accepted risk~~ **RESOLVED in Etapa 11A** — the advisory was updated upstream to add `react-router@7.18.2` as the first patched version on the 7.x branch (no 8.x jump required), satisfying this exception's own documented re-evaluation trigger #3; the installed version (bumped in Etapa 10C.7a) matches exactly; `npm audit`/the CI baseline gate both confirm zero active finding. | security.md § 5S.20 |
-| 5 | F-03 leaked-password gap — **unchanged, not addressed in 7B** (still gated on a Supabase Pro cost decision, Etapa 11) | security.md:3,58-62 |
+| 5 | F-03 leaked-password gap — **Decision log #6 now resolved (Etapa 11B.1): Supabase Pro deferred to Etapa 12, but native leaked-password protection is mandatory before public signup opens.** Still not implemented — remains a P0 blocker until Etapa 12 activates Supabase Pro and this protection. | security.md:3,58-62; launch-roadmap.md § 6 item 6 |
 | 6 | ~~Documentation asserts a data-export feature that does not exist in code~~ **RESOLVED in Etapa 7B, then BUILT in Etapa 7C.1** — the claim is now true: a real, owner-only, RLS-isolated export exists. | § 4.A; `billing-architecture.md` 7B correction note; `docs/data-lifecycle.md` § 7 |
 
 **P1 — needed before a public beta, not before a controlled/internal soft launch:**
@@ -245,7 +245,7 @@ or any beta/waitlist/invite-only gating in the auth flow.
 | # | Item | Evidence |
 |---|---|---|
 | 1 | No CI pipeline at all (`.github/` absent) | § 4.I |
-| 2 | No error-monitoring SDK | § 4.H |
+| 2 | ~~No error-monitoring SDK~~ **PARTIALLY RESOLVED in Etapa 11B.1** — Sentry (`@sentry/react`) is integrated locally, telemetry-off-by-default (no DSN configured, disabled in dev/test by default). Remote activation (real DSN, CSP update, send-and-verify test) still needed before this SDK captures anything real. | § 4.H; security.md § 5S.22 |
 | 3 | No support/contact channel anywhere | § 4.K |
 | 4 | No analytics | § 4.K |
 | 5 | ~~`/app/reports`, `/app/ai`, conditionally `/app/documents` are unlabeled placeholder nav destinations~~ **RESOLVED in Etapa 7B.1** — hidden from nav and redirected in production; still reachable in dev/test | § 2, § 3; see § 7 "Etapa 7B.1" |
@@ -296,9 +296,19 @@ stops short of deciding them.
    billing-block policy) are made.
 5. **Language scope**: ship ro/en only for v1, or invest in additional
    locales (infrastructure already supports it) before launch?
-6. **Supabase Pro upgrade** for native leaked-password protection — a
-   budget decision, not a technical one.
-7. **Error-monitoring vendor** (e.g. Sentry) — a cost/vendor decision.
+6. ~~**Supabase Pro upgrade** for native leaked-password protection — a
+   budget decision, not a technical one.~~ **DECIDED in Etapa 11B.1**: not
+   purchased/activated now; deferred until Etapa 12. Native leaked-password
+   protection (closing F-03, § 5 P0-5) is **mandatory before Moneiro's
+   public signup opens** — a public launch may not proceed with F-03 still
+   open.
+7. ~~**Error-monitoring vendor** (e.g. Sentry) — a cost/vendor decision.~~
+   **DECIDED in Etapa 11B.1**: Sentry, Developer Free plan, 0 USD/month, one
+   user. Etapa 11B.1 built the local, telemetry-off-by-default integration
+   only — no Sentry account/project/org exists, no DSN is configured
+   anywhere, and nothing sends real telemetry yet. Remote activation (a
+   real DSN, a CSP `connect-src` update, and a real send-and-verify test)
+   requires its own separate, explicit approval.
 8. **Hosting/DNS provider** for public deploy (Cloudflare Pages or
    otherwise) — an infrastructure/cost decision.
 9. **Lemon Squeezy Live Mode activation timing** — a separate, explicit
@@ -1281,11 +1291,58 @@ security suites (105 tests), zero known regressions. No further
   cross-origin preflight was previously rejected with 405), not merely an
   unconfirmed policy question. Full detail: `docs/security.md` §§
   5S.20-5S.21.
-- **Ce rămâne din Etapa 11**: F-03 (leaked-password protection) and
-  error-monitoring SDK integration remain genuinely blocked on Decision
-  log items 6–7 (Supabase Pro upgrade, monitoring vendor choice) — both
-  cost/vendor decisions only the product owner can make. **Etapa 11 is NOT
-  fully closed** — only its two previously-unblocked components are.
+- **Ce rămâne din Etapa 11**: at the time this entry was written, F-03 and
+  error-monitoring SDK integration were both genuinely blocked on Decision
+  log items 6–7 — see Etapa 11B.1 immediately below, which resolves both
+  decisions (though not both implementations).
+
+#### Etapa 11B.1 — local, telemetry-off-by-default Sentry integration — **COMPLETE (LOCAL ONLY)**
+- **Scop**: build the local error-monitoring scaffolding now that Decision
+  log #7 is resolved (Sentry, Developer Free, 0 USD/month), without
+  creating any real Sentry account/project or sending any real telemetry —
+  remote activation is explicitly deferred to a separate, later,
+  explicitly-approved sub-etapa.
+- **Rezultat**: `@sentry/react@^10.69.0` integrated via a single init
+  module (`src/lib/monitoring/sentry.ts`) that only ever initializes when
+  BOTH `VITE_SENTRY_ENABLED=true` AND a `VITE_SENTRY_DSN` are set, and
+  never in Vitest (`MODE==='test'` is an unconditional kill switch). The
+  SDK itself is dynamically imported — a separate, lazy chunk never
+  fetched unless actually enabled — so the always-loaded main bundle grew
+  by only ~2.2 KB. A dedicated redaction module
+  (`src/lib/monitoring/redact.ts`) strips cookies/headers/tokens/query
+  strings/fragments/emails/UUIDs/request-response-bodies from every event
+  and breadcrumb before it would ever leave the browser, on top of the
+  SDK's own `dataCollection` option set to fully restrictive on every
+  category (an omitted category defaults to more permissive, not less —
+  confirmed by reading `@sentry/core`'s own resolution logic). No user is
+  ever attached (`Sentry.setUser()` is never called, and is additionally
+  stripped defensively), no tracing/Replay/profiling/feedback integration
+  is added, and the one default SDK integration that reports on every
+  page load regardless of errors (`BrowserSession`) is explicitly removed.
+  `RouteErrorBoundary.tsx` (the app's single top-level error boundary)
+  reports each distinct unexpected error exactly once, excludes
+  already-handled chunk-load errors, and its existing fallback UI is
+  unchanged. 42 new deterministic tests, zero network, `@sentry/react`
+  fully mocked in every test. Full detail: `docs/security.md` § 5S.22.
+- **Ce rămâne din Etapa 11**: (a) Sentry's own remote activation — a real
+  DSN, a `public/_headers` `connect-src` update, and a real
+  send-and-verify test — is not started; (b) F-03/native leaked-password
+  protection is not implemented — Decision log #6 now says Supabase Pro is
+  deferred to Etapa 12 but MANDATORY before public signup (§ 5 P0-5 stays
+  an open P0 blocker until then). **Etapa 11 remains open** on both.
+- **Gate-uri viitoare notate, nu executate acum**: before Sentry's remote
+  activation reaches a public user, four things still need to happen, none
+  of them touched by this sub-etapa — (1) Sentry must be added as a
+  processor/subprocessor in whatever privacy documentation exists once
+  `docs/public-site-and-legal.md`'s own P0-1 blocker (§ 5, no Privacy
+  Policy at all yet) is resolved; (2) that same policy must describe the
+  monitoring itself, before — not after — real events are ever sent; (3)
+  `public/_headers`' `connect-src` can only be updated once a real
+  project's exact ingest endpoint/region is known (guessing one now would
+  either be wrong or would have to be re-verified anyway); (4) any future
+  source-map upload needs its own CI secret (`SENTRY_AUTH_TOKEN`) and its
+  own separate approval — this sub-etapa deliberately configures none of
+  that (no CLI, no auth token, `sourcemap` stays unset in `vite.config.ts`).
 
 ### Etapa 12 — Production deploy & Live Mode
 - **Scop**: everything that is inherently external/cost/deploy-gated:

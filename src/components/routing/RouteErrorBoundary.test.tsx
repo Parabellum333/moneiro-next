@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { StrictMode } from 'react'
 import type { ReactElement } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -11,6 +12,12 @@ const authState = vi.hoisted(() => ({
   status: 'unauthenticated' as 'unauthenticated' | 'authenticated',
 }))
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => authState }))
+
+// Etapa 11B.1 — captureUnexpectedError is mocked so these tests can assert
+// exactly when RouteErrorBoundary calls it, without touching @sentry/react
+// or the real (disabled-by-default) monitoring module at all.
+const captureUnexpectedErrorSpy = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/monitoring/sentry', () => ({ captureUnexpectedError: captureUnexpectedErrorSpy }))
 
 // jsdom + React Router v7's Data Mode internally builds a `Request` for every
 // navigate() call (even with no loaders anywhere), which throws
@@ -58,6 +65,7 @@ beforeEach(async () => {
   shouldThrow = true
   authState.status = 'unauthenticated'
   navigateSpy.mockClear()
+  captureUnexpectedErrorSpy.mockClear()
   await i18n.changeLanguage('en')
 })
 
@@ -166,6 +174,46 @@ describe('RouteErrorBoundary (5S.6a)', () => {
 
       expect(reloadSpy).toHaveBeenCalledTimes(1)
       expect(navigateSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Sentry integration (Etapa 11B.1)', () => {
+    it('required test 8: a genuinely unexpected error is captured exactly once', () => {
+      render(<RouterProvider router={buildRouter()} />)
+      expect(captureUnexpectedErrorSpy).toHaveBeenCalledTimes(1)
+      expect(captureUnexpectedErrorSpy).toHaveBeenCalledWith(expect.any(Error))
+    })
+
+    it('required test 8 (StrictMode): still captured exactly once despite React double-invoking effects in dev', () => {
+      render(
+        <StrictMode>
+          <RouterProvider router={buildRouter()} />
+        </StrictMode>,
+      )
+      expect(captureUnexpectedErrorSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('required test 13: a chunk-load error (an already-handled operational condition) is never reported as an incident', async () => {
+      function ThrowChunkError(): ReactElement {
+        if (shouldThrow) {
+          throw new Error('Failed to fetch dynamically imported module: /assets/Foo-abc123.js')
+        }
+        return <div>RECOVERED CONTENT</div>
+      }
+      const router = createMemoryRouter(
+        [{ path: '/protected', element: <ThrowChunkError />, errorElement: <RouteErrorBoundary /> }],
+        { initialEntries: ['/protected'] },
+      )
+      render(<RouterProvider router={router} />)
+      expect(captureUnexpectedErrorSpy).not.toHaveBeenCalled()
+    })
+
+    it('required test 7 & 9: the fallback UI is identical whether or not captureUnexpectedError is a no-op', () => {
+      captureUnexpectedErrorSpy.mockImplementation(() => undefined)
+      render(<RouterProvider router={buildRouter()} />)
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
   })
 })

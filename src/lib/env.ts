@@ -51,3 +51,15 @@ export const receiptScanEnabled = read('VITE_RECEIPT_SCAN_ENABLED') === 'true'
  */
 export const captchaEnabled = read('VITE_CAPTCHA_ENABLED') === 'true'
 export const turnstileSiteKey = read('VITE_TURNSTILE_SITE_KEY') || null
+
+/**
+ * Etapa 11B.1 — Sentry error monitoring (see docs/security.md). OFF unless
+ * BOTH this flag is explicitly 'true' AND a DSN is present — an empty/absent
+ * DSN alone already means "disabled", but requiring the flag too means a DSN
+ * that leaks into an environment by accident can never silently turn
+ * monitoring on. The DSN is a public per-project ingest address, not a
+ * secret (see .env.example) — never `SENTRY_AUTH_TOKEN`, which this project
+ * never configures.
+ */
+export const sentryEnabled = read('VITE_SENTRY_ENABLED') === 'true'
+export const sentryDsn = read('VITE_SENTRY_DSN') || null

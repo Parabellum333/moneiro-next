@@ -3,6 +3,7 @@ import { useNavigate, useRouteError, isRouteErrorResponse } from 'react-router-d
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { captureUnexpectedError } from '@/lib/monitoring/sentry'
 
 /** Matches the browser's own wording for a failed dynamic `import()` (chunk load). */
 const CHUNK_LOAD_ERROR_PATTERN =
@@ -27,8 +28,15 @@ function isChunkLoadError(error: unknown): boolean {
  *
  * The caught error is intentionally never logged (no `console.*`) or
  * rendered here — it may carry request/response details, including
- * financial data, from whatever failed. Server-side observability and
- * reporting are a separate, later operational stage (see docs/security.md).
+ * financial data, from whatever failed. Etapa 11B.1 — `captureUnexpectedError`
+ * is the one exception, and only when monitoring is actually initialized
+ * (telemetry-off-by-default; see src/lib/monitoring/sentry.ts): every event
+ * it sends is scrubbed by that module's own `beforeSend`/`beforeBreadcrumb`
+ * (src/lib/monitoring/redact.ts) before it would ever leave the browser, and
+ * user/PII/financial fields are excluded at the SDK config level too
+ * (`dataCollection`). A chunk-load error (see `isChunkLoadError` above) is
+ * a known, already-handled deployment artifact — offered a reload below —
+ * not a code defect, so it is deliberately not reported as one.
  */
 export function RouteErrorBoundary() {
   const { t } = useTranslation()
@@ -36,10 +44,20 @@ export function RouteErrorBoundary() {
   const error = useRouteError()
   const { status } = useAuth()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const reportedErrorRef = useRef<unknown>(undefined)
 
   useEffect(() => {
     headingRef.current?.focus()
   }, [])
+
+  useEffect(() => {
+    // Guards against React re-invoking this effect for the same error
+    // (StrictMode's dev-only double-invoke, or an unrelated re-render) —
+    // reports each distinct error exactly once.
+    if (reportedErrorRef.current === error) return
+    reportedErrorRef.current = error
+    if (!isChunkLoadError(error)) captureUnexpectedError(error)
+  }, [error])
 
   const handleRetry = () => {
     if (isChunkLoadError(error)) {

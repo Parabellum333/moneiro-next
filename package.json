@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
+    "@sentry/react": "^10.69.0",
     "@supabase/supabase-js": "2.110.8",
     "@tanstack/react-query": "^5.62.7",
     "i18next": "^24.2.0",

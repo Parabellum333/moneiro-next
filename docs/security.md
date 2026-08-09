@@ -4591,3 +4591,190 @@ touched.
 allowlist-CORS Edge Functions (`checkout-create`, `portal-link`,
 `export-household`, `delete-account`, `fx-rates`) now share the identical
 CORS implementation. § 5 P1-7 is resolved.**
+
+## 5S.22 — Sentry error monitoring: local, telemetry-off-by-default integration (Decision log #7) — LOCAL ONLY, REMOTE ACTIVATION NOT STARTED
+
+**Status: `@sentry/react` is integrated into the app, but no Sentry
+account/organization/project exists, no DSN is configured anywhere in this
+repository (tracked or untracked), and nothing this etapa ships makes a
+network request to Sentry under any of its own default settings. Remote
+activation — a real DSN, a `public/_headers` `connect-src` update, and a
+real send-and-verify test — is a separate, later, explicitly-approved
+etapa (Etapa 11 is not closed by this entry).**
+
+### Why now, and why local-only
+
+Decision log #7 (`docs/launch-roadmap.md` § 6) is resolved: Sentry,
+Developer Free plan, 0 USD/month, one user, error monitoring only (no
+performance/tracing product, no Session Replay, no uptime monitoring).
+This etapa builds only the inert, privacy-first scaffolding — no external
+account was created, and no request to any Sentry-owned domain was ever
+made from this machine as part of this work.
+
+### Dependency
+
+`@sentry/react@^10.69.0` (current stable at integration time; pulls in
+`@sentry/browser`+`@sentry/core` as regular dependencies — no separate
+Replay/profiling/tracing package, no Sentry CLI, no Vite source-map plugin,
+no wizard was run). `npm audit`/`node scripts/security/checkNpmAuditBaseline.mjs`
+confirm zero new or escalated finding from this install (still exactly the
+two pre-existing, unrelated, already-baselined findings — `brace-expansion`,
+`postcss`).
+
+### Architecture
+
+- `src/lib/env.ts` — two new variables, following this file's own existing
+  `read()`/flag convention: `sentryEnabled` (`VITE_SENTRY_ENABLED === 'true'`,
+  default false) and `sentryDsn` (`VITE_SENTRY_DSN`, default `null`).
+- `src/lib/monitoring/sentry.ts` — the single init module.
+  `shouldInitializeMonitoring(mode, enabled, dsn)` is a pure, directly
+  unit-tested gate: `mode === 'test'` is an unconditional kill switch (no
+  flag/DSN can override it — Vitest always sets `MODE` to `'test'`);
+  otherwise BOTH `sentryEnabled` AND a non-empty `sentryDsn` are required
+  (the DSN alone is not sufficient, by design — a leaked DSN in the wrong
+  environment can never silently turn monitoring on). `initMonitoring()`
+  dynamically `import()`s `@sentry/react` — never a static top-level
+  import — so the SDK's own code is only ever fetched in the one case this
+  etapa ships with zero of: explicitly enabled with a real DSN outside test
+  mode. A thrown error anywhere in this path (a malformed DSN, the import
+  itself failing) is caught and never reaches the caller — init failure
+  can never block app bootstrap. Called from `src/main.tsx`, deliberately
+  not awaited.
+- `src/lib/monitoring/redact.ts` — pure, dependency-free redaction/scrub
+  functions, unit-tested independently of the SDK entirely (`beforeSend`/
+  `beforeBreadcrumb` in sentry.ts just call into this file). This project's
+  own rule: prefer complete removal over partial masking.
+
+### What is sent, and what never is
+
+Nothing is sent in this etapa (no DSN). For the future, remote-activated
+state, the data model is:
+
+- **Never sent, structurally**: `Sentry.setUser()` is never called anywhere
+  in this codebase, and `sanitizeEvent()` additionally deletes `event.user`
+  unconditionally as defense-in-depth — no Supabase `auth.uid()`, email, or
+  `household_id` can reach an event via this path even if a future
+  integration tried to attach one.
+- **`dataCollection`, every category explicit** (an omitted key falls back
+  to the SDK's own *more permissive* default, confirmed by reading
+  `@sentry/core`'s own `resolveDataCollectionOptions()` — never left
+  implicit): `userInfo: false`, `cookies: false`,
+  `httpHeaders: { request: false, response: false }`, `httpBodies: []`,
+  `urlQueryParams: false`, `graphQL: { document: false, variables: false }`,
+  `genAI: { inputs: false, outputs: false }`, `databaseQueryData: false`,
+  `stackFrameVariables: false` (local variable values inside stack frames
+  — a real leak vector for a finance app, e.g. a variable holding a
+  balance at the moment of a crash — collected by the SDK's own default
+  when unset), `frameContextLines: 0`.
+- **`beforeSend`/`beforeBreadcrumb` (`redact.ts`), defense-in-depth on top
+  of the above**: drops `request.cookies`/`headers`/`data`/`query_string`/
+  `env` and `event.extra` entirely; strips the query string and fragment
+  from every URL-shaped field (this app's own REST/RPC calls carry
+  `household_id`, row filters, and other identifiers as query
+  parameters — `Preferă eliminarea completă`, not partial masking);
+  redacts JWT-shaped tokens (Supabase access/refresh tokens, the
+  anon/publishable key), `Bearer ...` values, email addresses, and
+  UUID-shaped identifiers wherever they appear in an exception message or
+  breadcrumb message; drops `headers`/`cookies`/`body`/`request_body`/
+  `response_body` keys from breadcrumb data.
+- **Integrations**: no tracing (`tracesSampleRate: 0`, no
+  `browserTracingIntegration`), no Session Replay
+  (`replayIntegration`, never added), no profiling, no feedback widget, no
+  automatic logging integration. `BrowserSession` — a *default* SDK
+  integration that reports on every page load/route change, not only on
+  errors — is explicitly filtered out of the default integration list;
+  this module's only job is error monitoring, not usage/session analytics.
+  `GlobalHandlers`/`Breadcrumbs`/`Dedupe`/etc. (the rest of the SDK's own
+  defaults) are kept, since they are what actually captures genuinely
+  uncaught errors — every one of their breadcrumbs still passes through
+  `beforeBreadcrumb` above.
+- **No `release`** in this etapa — a build-time version stamp needs its
+  own CI wiring, deferred to the remote-activation etapa alongside source
+  maps (also never uploaded here — no Sentry CLI, no auth token, no
+  `sourcemap: true` in `vite.config.ts`).
+
+### Error Boundary integration
+
+`src/components/routing/RouteErrorBoundary.tsx` (the app's single,
+top-level `errorElement`, Security Gate 5S.6a) now calls
+`captureUnexpectedError(error)` from a `useEffect`, guarded by a ref so a
+distinct error is reported exactly once (proven against React StrictMode's
+dev-only double-invoke too, not just a single render). The existing
+fallback UI, focus management, retry/safe-navigation behavior, and the
+"never `console.*` the raw error" rule are all unchanged — `captureUnexpectedError`
+is a no-op whenever monitoring never initialized, and its own try/catch
+means a reporting failure can never become a second, user-visible error.
+A chunk-load error (an already-handled, known deployment artifact — the
+boundary offers a reload for it) is deliberately excluded from reporting,
+per this etapa's own "don't report already-handled operational conditions
+as incidents" rule.
+
+### Tests (42 new, all deterministic, zero network)
+
+`src/lib/monitoring/redact.test.ts` (20): query string/fragment stripping,
+JWT/Bearer/email/UUID redaction in text, breadcrumb header/cookie/body
+removal, event user/extra/request stripping, breadcrumb sanitization
+applied through `sanitizeEvent`. `src/lib/monitoring/sentry.test.ts` (18):
+`@sentry/react` fully mocked (`vi.mock`) — no test in this file can reach
+a real transport; exhaustive gating matrix for `shouldInitializeMonitoring`
+(no DSN, test mode, dev-flag-off, DSN-without-flag, flag-without-DSN, the
+one true case); `initMonitoring()` calls `Sentry.init()` with exactly the
+config above (asserted field-by-field, including resolving the
+`integrations` filter function against a fake default list to prove
+`BrowserSession` is the only one removed); a throwing `Sentry.init()` never
+rejects/propagates; `captureUnexpectedError()` is a no-op pre-init and
+never throws even if the mocked `captureException` itself throws.
+`src/components/routing/RouteErrorBoundary.test.tsx` (+4): an unexpected
+error is captured exactly once, including under `<StrictMode>`; a
+chunk-load error is never reported; the fallback UI is unchanged
+regardless. Full suite: `npm test` 1914/1917 (1872/1917 before this
+etapa's other tests; 3 pre-existing skips, unchanged), `test:scripts`
+112/112 (unchanged), lint/typecheck/build all pass.
+
+### Bundle impact
+
+`@sentry/react` is dynamically imported (never a static top-level import),
+so Rollup places it in its own chunk, only ever fetched if
+`shouldInitializeMonitoring()` returns true — which, in this etapa, is
+never. The always-loaded main chunk grew by ~2.2 KB raw / ~0.9 KB gzip
+(wiring code only — env reads, the gating function, the dynamic `import()`
+call site, `redact.ts`). The Sentry SDK's own chunk (~494 KB raw / ~163 KB
+gzip) is separate and not part of the initial page load. One caveat,
+disclosed rather than silently accepted: this project's existing PWA
+service worker (`vite-plugin-pwa`, `generateSW` strategy, Etapa 9B)
+precaches all built JS chunks by default, so that chunk is still fetched
+in the background after install for offline support, even though it is
+never executed while monitoring stays disabled — a bandwidth/storage cost
+only, never a network call to Sentry or any telemetry. Excluding it from
+precaching would mean changing `vite.config.ts`'s Workbox configuration,
+which carries its own binding rules (`docs/pwa-architecture.md`) and is
+deliberately left untouched by this etapa rather than a drive-by edit.
+
+### Env contract
+
+`VITE_SENTRY_ENABLED` and `VITE_SENTRY_DSN`, both documented in
+`.env.example` with no real value, both commented out (absent = disabled).
+The DSN is a public per-project ingest address, not a secret (it says
+where events go, not who may send them) — but is still not set anywhere,
+since no Sentry project exists yet. `SENTRY_AUTH_TOKEN` (the real secret,
+used only for CLI/source-map upload) is never configured, never
+referenced, and remains explicitly out of scope until the remote-activation
+etapa.
+
+### Zero remote/deploy
+
+No Sentry account, organization, or project was created. No DSN was
+requested or configured. No test event was sent. No source map was
+generated with intent to upload, and no Sentry CLI/auth token was
+introduced. No Supabase remote contact, no Cloudflare/DNS change, no
+Lemon Squeezy contact, no `workflow_dispatch`. F-03 and Supabase Pro
+remain untouched (Decision log #6 — see `docs/launch-roadmap.md` § 6).
+
+### Verdict
+
+**ETAPA 11B.1 — local, telemetry-off-by-default Sentry integration
+COMPLETE. Monitoring stays fully inactive until a separate, later,
+explicitly-approved etapa configures a real DSN. Etapa 11 as a whole
+remains open** (F-03/Supabase Pro activation before public signup, and
+Sentry's own remote activation and verification, are both still
+outstanding).
