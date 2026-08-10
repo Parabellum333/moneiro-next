@@ -5092,3 +5092,215 @@ real rollback drill are all separate, later, individually-approved steps
 (`docs/deploy-runbook.md`). Etapa 12 as a whole remains open** — F-03/
 Supabase Pro (Decision log #6) is independent of hosting and remains the
 other open prerequisite.
+
+## 5S.26 — Etapa 12A.2/12B.1-12B.4b: Cloudflare project, Supabase production project, migrations, config audit, local reconciliation
+
+**Status: this entry retroactively documents six prior sub-etapas whose
+own authorizations forbade tracked changes at the time they ran (each was
+remote-execution-only or read-only), plus the local/tracked reconciliation
+that closes them. Nothing in the earlier sub-etapas is re-verified here —
+this is a documentation-only record of what already happened, written
+once tracked changes were authorized.**
+
+### Etapa 12A.2a/12A.2b — Cloudflare Pages project + GitHub Environment
+
+An empty Cloudflare Pages project, `moneiro-web` (Direct Upload,
+production branch `master`, Free plan), now exists — created via a
+temporary `wrangler login` (pinned `v4.120.0`) OAuth session the product
+owner approved in their own browser; this agent never saw a password or
+OAuth code. Zero deployments, zero custom domain, zero Pages Functions.
+Anti-duplicate checked first (`wrangler pages project list` — empty
+before creation). The GitHub `production` Environment was created via the
+GitHub API with a deployment-branch policy restricted to exactly
+`master` (no wildcard, no other branch) and no required-reviewers rule
+(deliberately — see `docs/deploy-runbook.md` § 3). Its two secrets,
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, were created by the
+product owner in the Cloudflare dashboard (a token scoped to
+`Account → Cloudflare Pages → Edit` only, never a Global API Key) and
+saved directly into GitHub's own secret UI — never pasted into chat, never
+seen by this agent. The variable `CLOUDFLARE_PAGES_PROJECT_NAME=moneiro-web`
+was set via the GitHub API. `.github/workflows/cloudflare-pages.yml`
+still shows **zero total runs** as of this entry.
+
+Note: `moneiro-web` is also the name of the unrelated Sentry project from
+Etapa 11B.2 (§ 5S.22) — same name, two different platforms, no technical
+conflict, flagged here for reader clarity only (already noted in
+§ 5S.24).
+
+### Etapa 12B.1 — Supabase production audit (read-only, no project existed yet)
+
+A full static audit of `supabase/migrations/` (38 files, filename-ordered),
+`supabase/functions/` (8 Edge Functions), and `supabase/config.toml`,
+cross-referenced against current official Supabase documentation. Key
+findings: exactly one extension required (`pg_cron`); exactly 11
+`SECURITY DEFINER` functions, every one justified in its own migration's
+comments by the same pattern (the underlying table denies `authenticated`
+via RLS deny-all, so a `SECURITY INVOKER` caller could not read what it
+needs); exactly one genuinely irreversible operation in the entire
+migration set (`finalize_account_deletion`'s household cascade-delete,
+gated behind owner+single-member+Free-plan rechecks and `service_role`-only
+execute — a deliberate account-deletion feature, not an accidental
+migration risk); nothing hardcoded that would fail against a fresh, empty
+project (no fixed UUIDs/emails/project refs, no assumed pre-existing data
+or users). Region recommendation: `eu-central-1`, matching `moneiro-dev`'s
+own already-documented region (`docs/public-site-and-legal.md` § 1.4) —
+a recommendation only, no project existed yet to apply it to. Supabase Pro
+pricing confirmed at time of audit: $25/month base, $10/month compute
+credit included, PITR as a $100/month/7-day-retention **add-on** (not
+included), spend caps on by default — full citations in the 12B.1 turn's
+own report (not reproduced here to avoid this entry going stale against
+Supabase's own pricing page). F-03 (leaked-password protection) confirmed
+Pro-plan-gated, no separate cost beyond the Pro subscription itself.
+
+### Etapa 12B.2 — `moneiro-prod` created
+
+Organization `Moneiro Production` (Free plan, id `qwwkjmxbmqjqzjgtkblx`)
+and project `moneiro-prod` (ref `ociywxvfqklyvzqlpeab`, region
+`eu-central-1`, Free plan) created via `supabase@2.111.0`, authenticated
+with a temporary access token the product owner generated and saved to a
+local, `*.local`-gitignored file (`.supabase-token.local` and its
+successors across the later sub-stages) — read by this agent via shell
+variable extraction only, never echoed, never committed. Anti-duplicate
+checked first (`orgs list`/`projects list` — neither the org name nor
+`moneiro-prod` existed before creation). Supabase's 2-active-free-project
+limit was hit on the first attempt (`moneiro-dev` + `saveflow` already
+active); with the product owner's separate, explicit authorization,
+`saveflow` was paused via the Management API (`POST /v1/projects/{ref}/pause`
+— the CLI has no `pause` subcommand in this version) and confirmed
+`INACTIVE` before the retry succeeded. The database password was
+generated blindly inside a single shell command
+(`openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 40`), consumed
+directly by the `projects create` call, and never printed, logged, or
+stored by this agent anywhere — a fresh, product-owner-known password was
+set at the next stage that needed one (12B.3a). `moneiro-dev`'s own CLI
+link was read (for the anti-duplicate/inventory checks) but never
+modified or queried for data at this stage.
+
+### Etapa 12B.3a/b/c — migrations dry-run, applied, verified
+
+**12B.3a**: `supabase db push --dry-run` (the CLI's own documented
+dry-run flag, confirmed via `--help` before use, per this stage's own
+stop-condition) against `moneiro-prod` listed all 38 migrations as
+pending, zero divergence from the 12B.1 audit's own ordered list, zero
+SQL executed (`"dryRun":true`, `"upToDate":false`).
+
+**12B.3b**: a single real `supabase db push` was run. The CLI process was
+killed by this agent's own 3-minute Bash-tool timeout (exit 143) after
+printing "Applying migration ..." for all 38 files but before its final
+success message — an artifact of an insufficient timeout setting, not a
+Supabase or migration error. Per this stage's own explicit instruction
+("no retry, no repair on any error"), no second `db push` was attempted;
+instead, `supabase migration list` (pure read) was run immediately and
+confirmed **local == remote for all 38 entries**, including the last
+(`20260803114552_harden_account_deletion_saga`) — the migrations had in
+fact completed and committed before the kill signal arrived.
+
+**12B.3c**: a further, independent read-only pass, run via
+`supabase db query --linked` (Management-API-authenticated SQL,
+token-only, no direct Postgres password needed for this mode) confirmed:
+
+- 38/38 `public` schema tables with `rowsecurity` enabled, zero exceptions
+  (the 5 views from the 12B.1 audit — `account_balances`, `budget_progress`,
+  `transaction_effects`, `account_reserved_totals`, `goal_reserved_totals`
+  — correctly use `security_invoker` instead and are outside `pg_tables`).
+- 11 `SECURITY DEFINER` functions, names matching the 12B.1 audit exactly:
+  `enforce_accounts_active_limit`, `enforce_budgets_active_limit`,
+  `enforce_goals_active_limit`, `enforce_receipt_ocr_monthly_limit`,
+  `enforce_recurring_rules_active_limit`,
+  `enforce_statement_import_monthly_limit`, `finalize_account_deletion`,
+  `get_household_entitlements`, `household_plan_snapshot`,
+  `purge_expired_deletion_tombstones`, `verify_active_session`.
+- Exactly 1 `pg_cron` job: `purge-expired-deletion-tombstones`,
+  `0 3 * * *`, active.
+- `pgtap` extension: **absent**. Installing it would be a `CREATE EXTENSION`
+  SQL statement, outside this stage's own authorization ("no SQL
+  changes") — pgTAP was therefore not run, deliberately, and reported as
+  such rather than silently skipped or worked around.
+- `db advisors --linked --type all`: zero `ERROR`, one `WARN`
+  (`authenticated_security_definer_function_executable` on
+  `get_household_entitlements` — expected, by-design, already known from
+  `moneiro-dev`'s own prior Advisor scan per this document's Etapa
+  7C.2d entry), 120 `INFO` (unindexed-FK/unused-index performance notes,
+  normal for an empty database).
+
+The CLI's local `supabase link` state was pointed at `moneiro-prod` for
+each of the three sub-stages and explicitly restored to `moneiro-dev`
+(`ulfiviabgadeeusmyovx`, verified via `supabase/.temp/project-ref` after
+each restore) before that sub-stage ended. Every temporary credential
+file (`.supabase-migration-dryrun.local`, `.supabase-migration-apply.local`,
+`.supabase-verify.local`) was deleted, and every temporary access token
+was revoked by the product owner between sub-stages — confirmed by this
+agent only that revocation was reported, never independently verified
+(revocation itself happens entirely in the Supabase dashboard, outside
+this agent's read access).
+
+### Etapa 12B.4a — Auth/Data API/Storage audit (read-only)
+
+Read via the Management API (`GET /v1/projects/{ref}/config/auth`,
+`GET /v1/projects/{ref}/postgrest`) and `db query --linked`
+(`storage.buckets`) — all three token-only, no DB password needed.
+Every response was saved to a temporary scratchpad file outside the
+repository, filtered field-by-field against a pre-approved safe-field
+allowlist before any value was reported, and deleted immediately after.
+Secret-shaped fields present in these API responses
+(`smtp_pass`, `jwt_secret`, `external_*_secret`, `sms_twilio_auth_token`,
+`hook_*_secrets`) were never extracted, never displayed, never logged —
+the extraction script's own field allowlist simply never named them.
+
+**Data API**: exact match with `supabase/config.toml` — exposed schemas
+`public,graphql_public`, `max_rows` 1000, extra search path
+`public, extensions`. **Storage**: zero buckets, consistent with the app
+never using Supabase Storage (12B.1 finding, reconfirmed live). **Auth**:
+still entirely platform defaults — Site URL `http://localhost:3000`
+(Supabase's own placeholder), empty redirect-URL allow-list, CAPTCHA
+disabled (`security_captcha_enabled: false`, provider defaults to the
+inactive placeholder `hcaptcha`), SMTP unset (built-in mailer, 2
+emails/hour), `password_min_length: 6`, `password_hibp_enabled: false`
+(F-03, expected — Free plan). None of these had been touched yet; nothing
+in this stage changed any of them.
+
+### Etapa 12B.4b — local/tracked reconciliation
+
+**Password policy**: `supabase/config.toml`'s `minimum_password_length`
+raised `6` → `8`. This was not a new decision — the client-side schema
+(`src/features/auth/validation.ts`, `newPassword`, `min(8)` plus
+lowercase/uppercase/digit/symbol complexity) has required 8 since
+Security Gate 5S.4b.1, and `moneiro-dev`'s own remote Auth config was
+manually raised to 8 by the product owner in Security Gate 5S.4b.2 (see
+that entry, above, for the full before/after table) — only this tracked
+file had never been updated to match either. UI validators, unit tests,
+and both EN/RO translated error strings (`"Password must be at least 8
+characters."` / `"Parola trebuie să aibă cel puțin 8 caractere."`) were
+already correct — checked, not modified.
+
+**Redirect URLs for `https://moneiro.app`** (exact, no wildcard — derived
+directly from source, not guessed):
+
+| Purpose | Exact URL | Source |
+|---|---|---|
+| Site URL | `https://moneiro.app` | — |
+| Email confirmation (signup + resend) | `https://moneiro.app/auth/verify-email` | `src/features/auth/authService.ts` — `signUp()` and `resendVerification()`, both `emailRedirectTo: redirectTo('/auth/verify-email')` |
+| Password reset | `https://moneiro.app/auth/reset-password` | `src/features/auth/authService.ts` — `requestPasswordReset()`, `redirectTo: redirectTo('/auth/reset-password')` |
+
+Both paths are registered real routes (`src/app/routes.tsx`). No
+`signInWithOAuth` call exists anywhere in this codebase — every external
+OAuth provider is `enabled = false` in `config.toml` — so no OAuth
+callback URL applies, and no wildcard is needed or recommended for
+production (unlike `moneiro-dev`'s own dev-convenience
+`http://localhost:5173/**` wildcard from 5S.4b.2, which stays as-is —
+out of scope for this entry, a local-dev-only setting).
+
+Applying this password-length value and this exact redirect-URL list to
+`moneiro-prod`'s actual remote Auth config remains dashboard-controlled
+future work, not performed by this entry — this stage only closed the
+local/tracked lag and documented the exact target values.
+
+### Verdict
+
+**Etapa 12A.2a/12A.2b and 12B.1-12B.4b — all COMPLETE as scoped. Local
+config now matches every already-decided value it had lagged behind.
+Etapa 12 as a whole remains open**: Edge Function secrets/deploys, Auth
+remote configuration (Site URL, redirects, CAPTCHA, SMTP), F-03/Supabase
+Pro activation, the first real Cloudflare deploy, domain/DNS, and Lemon
+Squeezy Live Mode are all still ahead, each its own separate, explicit
+approval.
