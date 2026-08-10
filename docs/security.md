@@ -5304,3 +5304,151 @@ remote configuration (Site URL, redirects, CAPTCHA, SMTP), F-03/Supabase
 Pro activation, the first real Cloudflare deploy, domain/DNS, and Lemon
 Squeezy Live Mode are all still ahead, each its own separate, explicit
 approval.
+
+## 5S.27 — Etapa 12B.4c-12B.5b: Auth PATCH applied, production Turnstile + CAPTCHA wired, non-billing Edge Functions deployed
+
+**Status: this entry documents five further sub-etapas, each executed
+with its own manual checkpoint and its own temporary, single-use
+credential the product owner generated, used once, and revoked
+afterward. No value of any credential — DSN, token, API key, secret,
+Site Key, Secret Key, or database password — is recorded anywhere in
+this entry.**
+
+### Etapa 12B.4c — Auth config PATCH applied to `moneiro-prod`
+
+A single `PATCH /v1/projects/{ref}/config/auth` call (confirmed, before
+use, to be a genuine partial update — omitted fields are left untouched,
+not reset) applied exactly the three fields `docs/deploy-runbook.md`'s
+own redirect-URL analysis (§ 5S.26) had already derived: `site_url` →
+`https://moneiro.app`; `uri_allow_list` → the two exact, non-wildcard
+paths (`https://moneiro.app/auth/verify-email`,
+`https://moneiro.app/auth/reset-password`); `password_min_length` → `8`.
+A before/after read of every other non-secret field (`disable_signup`,
+`mailer_autoconfirm`, `password_hibp_enabled`, `jwt_exp`, every
+`rate_limit_*`, `security_captcha_enabled`/`security_captcha_provider`,
+`smtp_host`/`smtp_port`) confirmed all identical pre- and post-PATCH —
+signup stayed enabled, email confirmation stayed required, F-03 stayed
+off, CAPTCHA and SMTP stayed untouched.
+
+### Etapa 12B.4d1 — dedicated production Turnstile widget created
+
+A new Cloudflare Turnstile widget, `moneiro-prod-auth`, was created
+manually by the product owner in the Cloudflare dashboard (guided by
+this agent, executed entirely by the product owner — the widget's Site
+Key and Secret Key are shown once, by Cloudflare, only to whoever creates
+it, and were never requested or displayed here). Configuration, verified
+read-only afterward via `wrangler turnstile widget list` (a list
+response that never includes the secret, by Cloudflare's own API design):
+mode `managed`, domain `moneiro.app` exclusively, `clearance_level:
+no_clearance` (pre-clearance off). An anti-duplicate check (same command)
+confirmed zero pre-existing widgets before creation. This widget is
+separate from, and has no relationship to, the Turnstile widget already
+active on `moneiro-dev` (§ 5S.3c) — a distinct pair of keys for a
+distinct project.
+
+### Etapa 12B.4d2 — CAPTCHA wired end-to-end, one discrepancy caught and corrected
+
+Two manual steps, each executed by the product owner: (1) Supabase
+Dashboard, `moneiro-prod` → Authentication → Bot and Abuse Protection —
+CAPTCHA enabled, provider Cloudflare Turnstile, the new widget's Secret
+Key entered directly (never seen by this agent); (2) GitHub → repository
+→ Settings → Environments → `production` → Environment variables —
+`VITE_CAPTCHA_ENABLED=true` and `VITE_TURNSTILE_SITE_KEY` (the new
+widget's Site Key). **The first read-only verification pass found both
+GitHub variables missing** — neither had actually been saved to the
+`production` Environment on the first attempt. Per this stage's own
+stop-on-discrepancy instruction, this agent did not add them itself;
+it reported the exact gap and stopped. After the product owner corrected
+it, a second verification pass confirmed: exactly 3 Environment
+variables (`CLOUDFLARE_PAGES_PROJECT_NAME`, `VITE_CAPTCHA_ENABLED`,
+`VITE_TURNSTILE_SITE_KEY`); `VITE_CAPTCHA_ENABLED` exactly `"true"`;
+`VITE_TURNSTILE_SITE_KEY` non-empty and matching the real Turnstile
+sitekey format (`^0x...`) via a pattern-match boolean check that never
+printed the value itself; repository-level secrets/variables still empty
+(`0`/`0`); Environment secrets unchanged (`CLOUDFLARE_ACCOUNT_ID`,
+`CLOUDFLARE_API_TOKEN` only); `cloudflare-pages.yml` still zero runs.
+Supabase's own Auth config was independently re-confirmed
+(`security_captcha_enabled: true`, `security_captcha_provider:
+"turnstile"`, secret presence-only boolean `true` — value, length,
+prefix never read or shown).
+
+### Etapa 12B.5a — Edge Function/secrets billing-dependency audit (read-only)
+
+A fresh, direct re-grep of `supabase/functions/*/index.ts` (not merely a
+recollection of the § 5S.26/12B.1 audit) confirmed exactly 3 files
+reference any `LEMON_SQUEEZY_*` environment variable: `checkout-create`,
+`portal-link`, `lemon-squeezy-webhook`. `delete-account` — despite
+reading the `billing_customers`/`subscriptions` tables directly via SQL
+for its tombstoning step — reads zero `LEMON_SQUEEZY_*` variable itself,
+confirming it has no billing-*provider* dependency, only a dependency on
+already-migrated schema. This produced the split acted on in 12B.5b:
+`fx-rates`/`export-household`/`account-deletion-status`/`delete-account`
+independent of the billing provider; `checkout-create`/`portal-link`/
+`lemon-squeezy-webhook` blocked on the Live Mode question
+(`docs/billing-architecture.md`'s new entry); `fxmockprovider-localtest`
+never deployed to any real project, per its own long-standing rule.
+
+### Etapa 12B.5b — non-billing Edge Functions deployed, secrets set
+
+Three secrets, set in a single `supabase secrets set NAME=VALUE ...`
+call (confirmed `"count":3` in the response): `MONEIRO_ALLOWED_ORIGINS=
+https://moneiro.app`; `MONEIRO_APP_VERSION=0.1.0` (read directly from
+`package.json`'s own `"version"` field, not typed from memory);
+`MONEIRO_DELETION_TOMBSTONE_SECRET`, generated inside a single shell
+invocation (`openssl rand -base64 32`) and consumed directly by the same
+`secrets set` call — the value was never assigned to a variable printed
+afterward, never written to any file, and does not appear in this
+document or anywhere else. A pre-existing `SUPABASE_DB_URL` secret was
+found already present (Supabase's own platform-auto-provisioned secret,
+confirmed unreferenced by any function in this codebase) — left
+untouched.
+
+Four functions deployed via `supabase functions deploy <name> --use-api`
+(server-side bundling — no Docker involved), one at a time, each exactly
+once: `fx-rates`, `export-household`, `account-deletion-status`,
+`delete-account`. All four came back `"status":"ACTIVE"`,
+`"verify_jwt":true` (the correct default — none of the four needed
+`--no-verify-jwt`). Post-deploy verification: `secrets list` (names
+only) showed exactly the 3 new secrets plus Supabase's standard
+auto-provided set (`SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `SUPABASE_JWKS`,
+`SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_SECRET_KEYS`) — zero
+`LEMON_SQUEEZY_*`, zero anything Paddle-related; `functions list` showed
+exactly these 4, `ACTIVE`. A safe live HTTP check against each deployed
+function's real URL — an `OPTIONS` CORS preflight (no auth needed) and a
+`POST` with no `Authorization` header (expects `401`, creates nothing) —
+returned `204`/`401` for all four, confirming each is genuinely live,
+CORS-correct for the `moneiro.app` origin, and fails closed without a
+valid session, without ever creating data or requiring a real user.
+
+The CLI's local `link` state was pointed at `moneiro-prod` for the
+duration of each of these five sub-stages and explicitly restored to
+`moneiro-dev` (verified via `supabase/.temp/project-ref`) at the end of
+each. Every temporary credential file (a distinct `*.local`-gitignored
+file per sub-stage) was deleted immediately after use; every temporary
+access token was revoked by the product owner and reported back, not
+independently re-verified (revocation happens entirely in the Supabase
+dashboard, outside this agent's read access — same limitation noted in
+§ 5S.26).
+
+### Billing provider blocker (Lemon Squeezy Live Mode) — cross-reference only
+
+Lemon Squeezy Live Mode activation is currently blocked — Lemon Squeezy
+cited the account's country of residence (Moldova), a claim that appears
+to contradict their own published supported-countries list; the
+dispute is open and unresolved. Exploratory-only Paddle onboarding has
+begun; no migration decision has been made. This is a billing-provider
+fact, not a security/infrastructure one — the full detail lives in
+`docs/billing-architecture.md`'s own new entry, not duplicated here.
+
+### Verdict
+
+**Etapa 12B.4c-12B.5b — all COMPLETE as scoped. Production Auth (Site
+URL, redirects, password policy, CAPTCHA) and 4 of 8 Edge Functions
+(everything independent of the billing provider) are now live on
+`moneiro-prod`. The remaining 3 billing-specific functions, their
+secrets, F-03/Supabase Pro, SMTP, the first Cloudflare deploy, and
+DNS/domain attachment all remain open — the billing-specific functions
+additionally blocked on the unresolved Lemon Squeezy Live Mode dispute,
+tracked in `docs/billing-architecture.md`, not by anything this project's
+own code or infrastructure controls.**

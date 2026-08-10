@@ -325,6 +325,14 @@ stops short of deciding them.
    Full detail: `docs/deploy-runbook.md`, `docs/security.md` § 5S.25.
 9. **Lemon Squeezy Live Mode activation timing** — a separate, explicit
    business decision, independent of and later than everything above.
+   **BLOCKED as of Etapa 12B.5**: Lemon Squeezy has communicated Live Mode
+   is unavailable for this store's country of residence (Moldova), a
+   claim that appears to contradict Lemon Squeezy's own public
+   supported-countries list. A dispute/clarification is open and
+   unresolved. Exploratory-only Paddle onboarding has begun in parallel
+   — **no billing-provider migration decision has been made.** Full
+   detail: `docs/billing-architecture.md`'s own dedicated entry
+   (Etapa 12B.5 section).
 
 ## 7. Etapele rămase (7B–12)
 
@@ -1577,6 +1585,55 @@ security suites (105 tests), zero known regressions. No further
   policy, CAPTCHA, SMTP, and F-03 to `moneiro-prod`'s actual remote Auth
   config remains dashboard-controlled future work — this stage only
   fixed the local/tracked lag and documented the exact target values.
+
+#### Etapa 12B.4c — Auth config applied (Site URL, redirects, password policy) — **COMPLETE**
+- **Scop**: apply the exact values 12B.4b derived to `moneiro-prod`'s
+  real remote Auth config, via the smallest possible change.
+- **Rezultat**: a single `PATCH` (confirmed a genuine partial update
+  before use — omitted fields untouched) set `site_url`, `uri_allow_list`
+  (the two exact, non-wildcard redirect paths), and `password_min_length`
+  (8). Every other field — signup enabled, email confirmation required,
+  F-03 off, JWT expiry, rate limits, CAPTCHA, SMTP — verified identical
+  before and after. Full detail: `docs/security.md` § 5S.27.
+- **Ce rămâne**: CAPTCHA, SMTP, F-03.
+
+#### Etapa 12B.4d1/12B.4d2 — production Turnstile widget + CAPTCHA wired — **COMPLETE**
+- **Scop**: a dedicated Cloudflare Turnstile widget for `moneiro.app`,
+  connected to `moneiro-prod`'s Auth CAPTCHA setting and to the GitHub
+  `production` Environment's `VITE_*` variables.
+- **Rezultat**: widget `moneiro-prod-auth` (mode `managed`, domain
+  `moneiro.app` exclusively, pre-clearance off) created manually by the
+  product owner, anti-duplicate-checked first — Site Key/Secret Key never
+  seen by this agent. Supabase Auth CAPTCHA enabled, provider `turnstile`,
+  secret configured (presence-only verified). GitHub `production` now has
+  `VITE_CAPTCHA_ENABLED=true` and a validly-formatted
+  `VITE_TURNSTILE_SITE_KEY` — **the first verification pass found both
+  missing** (not yet saved by the product owner); reported as a
+  discrepancy rather than silently fixed, corrected by the product owner,
+  then reverified clean. Full detail: `docs/security.md` § 5S.27.
+- **Ce rămâne**: SMTP, F-03.
+
+#### Etapa 12B.5a/12B.5b — non-billing Edge Functions deployed — **COMPLETE**
+- **Scop**: deploy exactly the Edge Functions and secrets independent of
+  the billing provider, leaving every Lemon-Squeezy-specific function and
+  secret untouched pending the Live Mode blocker (below).
+- **Rezultat**: a fresh source re-check confirmed exactly 3 functions
+  (`checkout-create`, `portal-link`, `lemon-squeezy-webhook`) reference
+  any `LEMON_SQUEEZY_*` variable; `delete-account` reads billing tables
+  directly but zero billing-provider secret, so it joined the
+  independent set. Three secrets set in one call
+  (`MONEIRO_ALLOWED_ORIGINS`, `MONEIRO_APP_VERSION` from `package.json`,
+  a freshly-generated `MONEIRO_DELETION_TOMBSTONE_SECRET` never written
+  to disk or displayed). Four functions deployed without Docker
+  (`--use-api`): `fx-rates`, `export-household`, `account-deletion-status`,
+  `delete-account` — all `ACTIVE`, `verify_jwt=true`. Live HTTP checks
+  (`OPTIONS`→204, unauthenticated `POST`→401) confirmed all four
+  genuinely live and fail-closed, zero data created. Full detail:
+  `docs/security.md` § 5S.27.
+- **Ce rămâne**: `checkout-create`/`portal-link`/`lemon-squeezy-webhook`
+  and their secrets stay undeployed — blocked on the Lemon Squeezy Live
+  Mode dispute, not a technical gap. See `docs/billing-architecture.md`'s
+  own entry and Decision log #9 above.
 
 ### Etapa 12 — Production deploy & Live Mode
 - **Scop**: everything that is inherently external/cost/deploy-gated:

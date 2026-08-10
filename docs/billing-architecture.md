@@ -854,3 +854,50 @@ contract is. This is tracked as an external blocker, not a code gap.
 6. Every one of the above stays in **Test Mode** — Live Mode requires its
    own separate, explicit authorization and is not covered by this
    checklist.
+
+## Etapa 12B.5 — Live Mode activation blocker (Lemon Squeezy residency), Paddle exploration — **UNRESOLVED, NO MIGRATION DECISION**
+
+**Status: Lemon Squeezy Live Mode activation for this store is currently
+blocked. Lemon Squeezy has communicated that Live Mode is unavailable
+because of the account's country of residence (Moldova) — a statement
+that appears to contradict Lemon Squeezy's own public list of supported
+countries, which includes Moldova. This contradiction has not been
+resolved; a separate dispute/clarification with Lemon Squeezy is pending
+and outstanding as of this entry. Independently, and not as a reaction to
+this specific blocker being confirmed as permanent, exploratory onboarding
+with Paddle (an alternative merchant-of-record provider) has begun.
+**No decision to migrate billing providers has been made.** This entry
+records the blocker and the exploratory state — it authorizes nothing.**
+
+### What this means for Etapa 12B
+
+Every Edge Function, secret, and database column that is Lemon-Squeezy-
+specific (`checkout-create`, `portal-link`, `lemon-squeezy-webhook`;
+`LEMON_SQUEEZY_*` secrets; `billing_customers.ls_customer_id`,
+`subscriptions.ls_subscription_id`, and similar already-migrated schema —
+see `docs/security.md` for the full production migration record) stays
+exactly as built and **is not deployed to `moneiro-prod`** while this
+blocker is open. Every function and secret independent of the billing
+provider (`fx-rates`, `export-household`, `account-deletion-status`,
+`delete-account`, and their three custom non-billing secrets) has already
+been deployed — full detail: `docs/security.md` § 5S.27.
+
+### What is explicitly not decided or authorized by this entry
+
+- Whether Moneiro ultimately stays on Lemon Squeezy (pending the
+  residency dispute's outcome) or migrates to Paddle.
+- Any Paddle integration code, Paddle secrets, or a Paddle-equivalent
+  Edge Function — none exist; Paddle involvement to date is account/
+  onboarding exploration only, outside this codebase.
+- Any Lemon Squeezy Live Mode activation, charge, or store configuration
+  change.
+- A timeline for resolution — the dispute's outcome is outside this
+  project's control.
+
+### Why this belongs in this document, not just the roadmap
+
+This is a billing-provider-specific blocker, not a generic launch
+blocker — `docs/launch-roadmap.md` Decision log #9 (Lemon Squeezy Live
+Mode activation timing) is updated to point here for the detail, per
+this document's own existing role as the authoritative source for every
+billing-provider fact in this project.
