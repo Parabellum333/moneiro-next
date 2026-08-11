@@ -1524,6 +1524,59 @@ security suites (105 tests), zero known regressions. No further
   separate, explicit approval. Full detail: `docs/security.md` § 5S.26
   (corrected entry) and § 5S.28 (resolved DNS-association flag).
 
+#### Etapa 12A.4 — GitHub Environment `VITE_SUPABASE_URL`/`VITE_SUPABASE_PUBLISHABLE_KEY` configured — **COMPLETE**
+- **Scop**: fill the two `VITE_*` values Etapa 12A.3 found missing,
+  sourced from the real `moneiro-prod` Supabase project, local-only
+  automation (a temporary, gitignored access-token file the product owner
+  filled in manually, deleted immediately after use).
+- **Rezultat**: `VITE_SUPABASE_URL=https://ociywxvfqklyvzqlpeab.supabase.co`
+  and the project's `type: "publishable"` key (never `anon`/`service_role`/
+  `secret` — verified by the Management API's own explicit type field)
+  set as GitHub `production` Environment variables via the GitHub API.
+  Both Cloudflare secrets confirmed unchanged (identical timestamps).
+  Temporary token file and all cached key material deleted; no Supabase
+  CLI session was ever created (raw `curl` + Bearer token only).
+
+#### Etapa 12A.5 — local production-equivalent build preflight — **COMPLETE (read-only + local build, no deploy)**
+- **Scop**: prove the real `production` Environment configuration
+  actually builds correctly — same guard, same install/build sequence as
+  `cloudflare-pages.yml` — before ever attempting a real deploy.
+- **Rezultat**: `scripts/ci/guardDeployConfig.mjs` passed with the real
+  `VITE_*` values; `npm ci` + `npm run build` succeeded; `dist/` verified
+  for `index.html`/`_headers`, correct CSP, correct PWA manifest/service
+  worker, SPA fallback (Cloudflare's own documented default: no top-level
+  `404.html` present), zero secrets/`moneiro-dev`/real placeholder values
+  in the bundle. Lint, typecheck, `npm test` (1914/1917, 3 known skips),
+  `test:scripts` (185/185), and the audit-baseline gate all green. `dist/`
+  and all temporary files deleted afterward.
+
+#### Etapa 12A.6a — production/preview disambiguation in the deploy workflow — **COMPLETE, LOCAL-ONLY, ZERO DISPATCH**
+- **Scop**: `wrangler pages deploy`'s own docs never specified what
+  `--branch` resolves to when omitted (confirmed absent from official
+  Cloudflare documentation during this etapa), and this Cloudflare
+  project's configured Production branch (`production`) does not match
+  this repository's only branch (`master`) — an ambiguity the original
+  Etapa 12A.1 workflow never made explicit. Eliminate it, fail-closed,
+  and prepare a safe first real preview deploy — no dispatch, no remote
+  change.
+- **Rezultat**: a new required `target` input (`preview`/`production`,
+  defaulting to the safe `preview`) drives an explicit `--branch`
+  (`prelaunch-validation` or `production`, never the undocumented
+  default), guarded by a target-validity check and **distinct
+  confirmation phrases per target** (wrong phrase for the selected target
+  refuses the run). Per Cloudflare's own documented behavior, a
+  `prelaunch-validation` deploy can never affect `moneiro.app`,
+  `www.moneiro.app`, or the bare `moneiro.pages.dev`. All Etapa 12A.1
+  guards (branch/SHA/required-config) kept unchanged.
+  `scripts/ci/cloudflarePagesWorkflow.test.ts` grew 34→47 tests;
+  `docs/deploy-runbook.md` § 4 rewritten into a two-phase preview-then-
+  production sequence, restating that neither target opens public signup.
+  Full detail: `docs/security.md` § 5S.29.
+- **Ce rămâne**: the actual first dispatch (`target: preview`), its own
+  separate, explicit approval — not implied by this etapa. F-03/Supabase
+  Pro (Decision log #6) remains untouched and open; a successful preview
+  or production deploy does not and must not open public signup.
+
 ### Etapa 12B — Supabase production project
 
 #### Etapa 12B.1 — audit and deploy plan — **COMPLETE (read-only)**
@@ -1746,23 +1799,23 @@ security suites (105 tests), zero known regressions. No further
 
 ## 8. Next immediately-implementable gate
 
-**Editorial note (added Etapa 12A.1, updated Etapa 12A.3 — docs-only
-reconciliation): this section is a running historical narrative that was
-never updated past Etapa 10C — it does not mention Etapa 11A, 11B.1,
-11B.2/11B.2a, 12A.1, 12A.2a/12A.2b, or 12A.3, despite its own title. It is
-kept as-written below for its historical detail (Etapa 7B–10C), but it is
-NOT the authoritative pointer for "what's next" as of this etapa. § 5 (the
-P0/P1 blocker table) and § 7 ("Etapele rămase") are current through Etapa
-12A.3 and are the sections to trust for present state. As of Etapa 12A.3:
-a pre-existing Cloudflare Pages project (`moneiro` — see
-`docs/security.md` § 5S.26's corrected entry) and the GitHub `production`
-Environment's secrets/most variables are both confirmed to already exist;
-the next immediately-implementable gate is filling the two still-missing
-required variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`)
-ahead of the first real guarded deploy (`docs/deploy-runbook.md` §§ 3-4)
-— each its own separate, explicit approval — with F-03/Supabase Pro
-activation (Decision log #6) as the other open Etapa 12 prerequisite,
-independent of hosting.**
+**Editorial note (added Etapa 12A.1, updated Etapa 12A.6a): this section
+is a running historical narrative that was never updated past Etapa 10C —
+it does not mention Etapa 11A, 11B.1, 11B.2/11B.2a, 12A.1, 12A.2a/12A.2b,
+or 12A.3-12A.6a, despite its own title. It is kept as-written below for
+its historical detail (Etapa 7B–10C), but it is NOT the authoritative
+pointer for "what's next" as of this etapa. § 5 (the P0/P1 blocker table)
+and § 7 ("Etapele rămase") are current through Etapa 12A.6a and are the
+sections to trust for present state. As of Etapa 12A.6a: the Cloudflare
+project (`moneiro`), GitHub `production` Environment (all required
+secrets/variables, including both `VITE_SUPABASE_*` values), and the
+deploy workflow's production/preview disambiguation are all in place and
+locally validated (`docs/security.md` §§ 5S.26/5S.29) — the next
+immediately-implementable gate is the first real dispatch itself,
+`target: preview` (`docs/deploy-runbook.md` § 4a), its own separate,
+explicit approval, with F-03/Supabase Pro activation (Decision log #6) as
+the other open Etapa 12 prerequisite, independent of hosting and not
+resolved by any deploy, preview or production.**
 
 **Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
 truthfulness, camera-policy validation, and placeholder-page visibility —

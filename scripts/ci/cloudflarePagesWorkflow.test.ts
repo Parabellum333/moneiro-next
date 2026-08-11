@@ -53,6 +53,23 @@ describe('required workflow_dispatch inputs', () => {
   it('declares a required "sha" input', () => {
     expect(onBlock).toMatch(/sha:\s*\n(\s*description:.*\n)?\s*required:\s*true/)
   })
+  it('declares a required "target" input, type choice', () => {
+    expect(onBlock).toMatch(/target:\s*\n(\s*description:.*\n)?\s*type:\s*choice/)
+  })
+})
+
+describe('target input — Etapa 12A.6a production/preview disambiguation', () => {
+  const targetBlock = onBlock.slice(onBlock.indexOf('target:'), onBlock.indexOf('confirm:'))
+
+  it('offers exactly the two options preview and production', () => {
+    expect(targetBlock).toMatch(/options:\s*\n\s*-\s*preview\s*\n\s*-\s*production/)
+  })
+  it('defaults to "preview" — production is never the accidental/no-input outcome', () => {
+    expect(targetBlock).toMatch(/default:\s*preview/)
+  })
+  it('is required', () => {
+    expect(targetBlock).toMatch(/required:\s*true/)
+  })
 })
 
 describe('branch guard', () => {
@@ -62,15 +79,17 @@ describe('branch guard', () => {
 })
 
 describe('guard steps are present and precede the deploy step', () => {
+  const targetIdx = jobBlock.indexOf('Guard — target is a recognized value')
   const confirmIdx = jobBlock.indexOf('Guard — confirmation phrase')
   const branchIdx = jobBlock.indexOf('Guard — branch is really refs/heads/master')
   const shaIdx = jobBlock.indexOf('sha input matches')
+  const resolveBranchIdx = jobBlock.indexOf('Resolve the Cloudflare Pages branch for the confirmed target')
   const configIdx = jobBlock.indexOf('Guard — required production configuration')
   const buildOutputIdx = jobBlock.indexOf('Guard — build output exists')
   const deployIdx = jobBlock.indexOf('cloudflare/wrangler-action@')
 
   it('every guard step exists', () => {
-    for (const idx of [confirmIdx, branchIdx, shaIdx, configIdx, buildOutputIdx]) {
+    for (const idx of [targetIdx, confirmIdx, branchIdx, shaIdx, resolveBranchIdx, configIdx, buildOutputIdx]) {
       expect(idx).toBeGreaterThan(-1)
     }
   })
@@ -79,9 +98,57 @@ describe('guard steps are present and precede the deploy step', () => {
     expect(jobBlock.indexOf('cloudflare/wrangler-action@', deployIdx + 1)).toBe(-1)
   })
   it('every guard step appears strictly before the deploy step', () => {
-    for (const idx of [confirmIdx, branchIdx, shaIdx, configIdx, buildOutputIdx]) {
+    for (const idx of [targetIdx, confirmIdx, branchIdx, shaIdx, resolveBranchIdx, configIdx, buildOutputIdx]) {
       expect(idx).toBeLessThan(deployIdx)
     }
+  })
+  it('target validity is guarded before the confirmation-phrase guard consumes it', () => {
+    expect(targetIdx).toBeLessThan(confirmIdx)
+  })
+  it('branch resolution happens only after every input guard (target, confirm, branch, sha) has already run', () => {
+    for (const idx of [targetIdx, confirmIdx, branchIdx, shaIdx]) {
+      expect(idx).toBeLessThan(resolveBranchIdx)
+    }
+  })
+})
+
+describe('confirmation phrase is distinct per target — Etapa 12A.6a', () => {
+  const confirmStepIdx = jobBlock.indexOf('Guard — confirmation phrase matches the selected target')
+  const nextStepIdx = jobBlock.indexOf('\n      - name:', confirmStepIdx + 1)
+  const confirmStepBlock = jobBlock.slice(confirmStepIdx, nextStepIdx === -1 ? undefined : nextStepIdx)
+
+  it('the production phrase matches the original, unchanged phrase', () => {
+    expect(confirmStepBlock).toMatch(/EXPECTED='DEPLOY MONEIRO TO CLOUDFLARE PRODUCTION'/)
+  })
+  it('the preview phrase exists and is different from the production phrase', () => {
+    expect(confirmStepBlock).toMatch(/EXPECTED='DEPLOY MONEIRO PREVIEW TO CLOUDFLARE'/)
+  })
+  it('branches on the target input to pick which phrase is expected', () => {
+    expect(confirmStepBlock).toMatch(/if\s*\[\s*"\$TARGET_INPUT"\s*=\s*"production"\s*\]/)
+  })
+})
+
+describe('Cloudflare --branch is always explicit — Etapa 12A.6a, never the unspecified wrangler default', () => {
+  const resolveStepIdx = jobBlock.indexOf('Resolve the Cloudflare Pages branch for the confirmed target')
+  const deployIdx = jobBlock.indexOf('cloudflare/wrangler-action@')
+  const resolveStepBlock = jobBlock.slice(resolveStepIdx, jobBlock.indexOf('\n      - name:', resolveStepIdx + 1))
+  const deployBlock = jobBlock.slice(deployIdx)
+
+  it('the resolve-branch step has a stable step id', () => {
+    expect(resolveStepBlock).toMatch(/id:\s*resolve-branch/)
+  })
+  it('target=production resolves to branch=production (must match the Cloudflare project\'s configured Production branch)', () => {
+    expect(resolveStepBlock).toMatch(/if\s*\[\s*"\$TARGET_INPUT"\s*=\s*"production"\s*\][\s\S]*?branch=production/)
+  })
+  it('any non-production target resolves to branch=prelaunch-validation, never production', () => {
+    expect(resolveStepBlock).toMatch(/else[\s\S]*?branch=prelaunch-validation/)
+  })
+  it('the deploy command consumes the resolved branch output, never a hardcoded or omitted --branch', () => {
+    const commandLine = /command:\s*(.+)/.exec(deployBlock)
+    expect(commandLine, 'command line not found').toBeTruthy()
+    expect(commandLine![1]).toBe(
+      'pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }} --branch=${{ steps.resolve-branch.outputs.branch }}',
+    )
   })
 })
 

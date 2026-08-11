@@ -5682,8 +5682,103 @@ verified via safe fields; DNS is verified in Resend. Etapa 12B.6e —
 DEFERRED POST-DEPLOY, zero email sent, zero side effect, zero credential
 shortcut taken.** Two real operational incidents (Auto-configure's silent
 propagation delay; the duplicate root DMARC record) were found and
-reported transparently rather than glossed over. Two documentation debts
-remain open for a later reconciliation pass: `docs/deploy-runbook.md`
-§ 6's nameserver-migration framing is stale (delegation already happened),
-and the root `moneiro.app` → `moneiro.pages.dev` CNAME's exact project
-association is unconfirmed.
+reported transparently rather than glossed over. One documentation debt
+remains open for a later reconciliation pass: `docs/deploy-runbook.md`
+§ 6's nameserver-migration framing is stale (delegation already
+happened). The root `moneiro.app` → `moneiro.pages.dev` CNAME's exact
+project association, flagged as unconfirmed above, was resolved in Etapa
+12A.3 — see this section's own "Resolved" paragraph earlier in this
+entry.
+
+## 5S.29 — Etapa 12A.6a: production/preview disambiguation in the deploy workflow — LOCAL-ONLY, ZERO DISPATCH
+
+**Status: `.github/workflows/cloudflare-pages.yml` still shows zero total
+runs. This etapa is a workflow/test/docs change only — no Cloudflare
+project, DNS, Supabase, or GitHub Environment was touched, and the
+workflow was not dispatched.**
+
+**Problem.** `wrangler pages deploy`'s own command reference documents
+`--branch` only as "the name of the branch you want to deploy to" — it
+does not document what happens when `--branch` is omitted, including in
+a GitHub Actions checkout, which is a detached HEAD (no named branch).
+The workflow built in Etapa 12A.1 never passed `--branch` at all,
+relying on whatever wrangler's unspecified default resolves to. Separately,
+this Cloudflare Pages project's own configured Production branch is the
+literal string `production` (confirmed via dashboard screenshot, Etapa
+12A.3/12A.4), while this repository's only real branch is `master` — a
+mismatch between "the branch guard on this repository" (`github.ref ==
+'refs/heads/master'`) and "the Cloudflare branch a deploy is attributed
+to" that the original workflow never made explicit, and that Cloudflare's
+own docs do not resolve for the omitted-flag case. Left alone, a first
+real dispatch would have deployed to *whatever* branch wrangler infers —
+possibly matching the Production branch by coincidence, possibly not —
+with no way to know in advance which one without executing a real,
+undocumented-behavior deploy.
+
+**Fix — fail closed, never rely on the undocumented default.** A new
+required `target` input (`type: choice`, options `preview`/`production`,
+`default: preview`) drives a new `resolve-branch` step that maps
+`target: production` → `--branch=production` (must match the project's
+configured Production branch exactly) and any other value →
+`--branch=prelaunch-validation`, always passed explicitly to `wrangler
+pages deploy`. Per Cloudflare Pages' own documented behavior
+(Configuration → Preview deployments): "Any custom domains, as well as
+your `<project>.pages.dev` site, will not be affected by preview
+deployments" — confirmed via Cloudflare's official docs (fetched during
+this etapa) — so `prelaunch-validation` is guaranteed isolated from
+`moneiro.app`, `www.moneiro.app`, and the bare `moneiro.pages.dev`
+regardless of what the old, implicit default would have done.
+
+**Guard-rails against selecting `production` accidentally**, layered
+rather than single-point:
+1. `target` is a `type: choice` dropdown, not free text — no typo path
+   to an unintended value; the schema itself only allows `preview` or
+   `production`.
+2. `default: preview` — the safe option, not the live one, is what a
+   dispatch defaults to if a caller somehow omits the input.
+3. A dedicated `Guard — target is a recognized value` step still
+   independently re-validates the value server-side (never trusts the
+   UI/schema alone), before anything else runs.
+4. **Distinct confirmation phrases per target** — `DEPLOY MONEIRO TO
+   CLOUDFLARE PRODUCTION` (unchanged since Etapa 12A.1) for `production`,
+   `DEPLOY MONEIRO PREVIEW TO CLOUDFLARE` for `preview` — enforced by
+   `Guard — confirmation phrase matches the selected target`, which
+   branches on `target` to pick which phrase is required and fails closed
+   on any mismatch, including presenting the *other* target's correct
+   phrase. Selecting `production` while typing preview's phrase (or vice
+   versa) refuses the run.
+5. Every guard from Etapa 12A.1 is unchanged and still present, in the
+   same fail-closed style: branch guard (`github.ref ==
+   'refs/heads/master'`), SHA-match guard, and the required-production-
+   configuration guard (`scripts/ci/guardDeployConfig.mjs`, itself
+   unmodified this etapa — branch/target has no bearing on which
+   Cloudflare/Supabase/Sentry values are required).
+
+**Verification.** `scripts/ci/cloudflarePagesWorkflow.test.ts` grew from
+34 to 47 structural (regex-over-raw-YAML, this repo's established
+convention — see that file's own doc comment) assertions covering: the
+`target` input's shape/default/options, both confirmation phrases present
+and distinct, the `resolve-branch` step's exact target→branch mapping,
+guard step ordering (target validity gates the confirmation-phrase guard;
+branch resolution runs only after all four input guards), and the deploy
+command's exact final string (`--project-name=... --branch=${{
+steps.resolve-branch.outputs.branch }}`, never a hardcoded or omitted
+`--branch`). All existing structural invariants (action pinning,
+`contents: read`-only permissions, no Deployments-write scope, Wrangler
+version pinned to an exact release, no `continue-on-error`, npm `ci`-only,
+CSP/DNS/Supabase/Sentry-CLI/Lemon-Squeezy absent from this file) were
+re-run unmodified and still pass. Full repo-wide validation this etapa
+(lint, typecheck, `npm test`, `npm run test:scripts`, `npm run build`,
+`npm run test:security:audit-baseline`) — see the etapa's own commit for
+the exact green run.
+
+**Explicitly not done, and not implied, by this etapa**: no
+`workflow_dispatch` (preview or production), no Cloudflare/DNS/Supabase
+change, no GitHub Environment secret/variable change. F-03 (leaked-
+password protection) and Supabase Pro activation (Decision log #6,
+`docs/launch-roadmap.md` § 6) remain untouched and open — resolving the
+deploy-workflow ambiguity and proving a safe preview path does not open,
+and must never be read as opening, public signup. `docs/deploy-runbook.md`
+§ 4 now documents the two-phase preview-then-production dispatch sequence
+and restates this signup gate explicitly at the point a real deploy would
+otherwise be run.

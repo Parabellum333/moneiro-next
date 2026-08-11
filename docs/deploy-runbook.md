@@ -131,25 +131,83 @@ does not and cannot configure protection rules from within the YAML.
 
 ## 4. First deploy — **REQUIRES FRESH EXPLICIT APPROVAL**
 
+Etapa 12A.6a (`docs/security.md` § 5S.29) added an explicit `target`
+input — `preview` or `production` — to `cloudflare-pages.yml`, each
+requiring its own distinct confirmation phrase and resolving to its own
+explicit `--branch` (never the wrangler default, whose omitted-flag
+behavior Cloudflare's own command reference does not specify). **A
+`preview` run is the strongly recommended first real deploy**: it builds
+and publishes the exact same real production-equivalent config (§ 3's
+variables) but lands on an isolated `prelaunch-validation` branch/preview
+subdomain — never `moneiro.app`, `www.moneiro.app`, or the bare
+`moneiro.pages.dev` (Cloudflare Pages' own documented behavior: "Any
+custom domains, as well as your `<project>.pages.dev` site, will not be
+affected by preview deployments"). Proving the real build/deploy pipeline
+end-to-end this way, before ever selecting `production`, is the whole
+point of this etapa.
+
+**Neither target opens public signup.** F-03 (leaked-password protection)
+and Supabase Pro activation (Decision log #6, `docs/launch-roadmap.md`
+§ 6) remain open and are entirely independent of hosting — a successful
+deploy, preview or production, changes nothing about that gate. Public
+signup must stay closed (invite-only, or otherwise access-restricted at
+the application/Supabase Auth level) until that decision log entry is
+separately resolved and approved.
+
+### 4a. Preview deploy (recommended first real deploy)
+
 1. Confirm `master`'s current HEAD is the exact commit intended for
    deploy (`git rev-parse HEAD` locally, or the commit shown at the top
    of GitHub's branch view).
 2. Actions → `Cloudflare Pages (guarded, manual-only)` → **Run workflow**,
    branch `master`.
-3. `confirm`: type the exact phrase the workflow expects (see the
-   `confirm` input's own description in `cloudflare-pages.yml` — not
-   reproduced here so this file never silently drifts out of sync with
-   the workflow's own literal string; read it directly from the
-   workflow's `Run workflow` form).
-4. `sha`: paste the exact commit SHA from step 1. A mismatch refuses the
+3. `target`: select `preview`.
+4. `confirm`: type the exact preview confirmation phrase the workflow
+   expects (see the `confirm` input's own description in
+   `cloudflare-pages.yml` — not reproduced here so this file never
+   silently drifts out of sync with the workflow's own literal string;
+   read it directly from the workflow's `Run workflow` form). It is
+   different from the production phrase — using the wrong one for the
+   selected `target` refuses the run.
+5. `sha`: paste the exact commit SHA from step 1. A mismatch refuses the
    run before checkout even happens.
-5. If a `production` environment reviewer gate exists (§ 3), approve it.
-6. Watch the run. On success, the project's `*.pages.dev` URL serves the
-   new build. **Verify manually** before proceeding: the app loads, no
-   console errors, and (if Sentry was left disabled per § 3) zero network
-   requests to any `sentry.io`-matching host on normal page load —
-   the same check already proven locally in Etapa 11B.2 (`docs/security.md`
-   § 5S.23), now reconfirmed against the real deployed artifact.
+6. If a `production` environment reviewer gate exists (§ 3), approve it.
+7. Watch the run. On success, Cloudflare Pages' own deployment record
+   (the run log, or the project's Deployments tab —
+   `docs/security.md` § 5S.26) shows the preview URL: a
+   `prelaunch-validation.moneiro.pages.dev` alias or a per-deployment
+   hash URL, never a custom domain. **Verify manually**: the app loads at
+   that preview URL, no console errors, and (if Sentry was left disabled
+   per § 3) zero network requests to any `sentry.io`-matching host on
+   normal page load — the same check already proven locally in Etapa
+   11B.2 (`docs/security.md` § 5S.23), now reconfirmed against the real
+   deployed artifact.
+8. **Confirm separately, in writing**, that `moneiro.app`,
+   `www.moneiro.app`, and the bare `moneiro.pages.dev` are unaffected
+   (still serving exactly what they served before this run) — this is
+   the entire safety property this etapa exists to prove, so verify it
+   explicitly rather than assuming it from the workflow's success alone.
+
+### 4b. Production deploy — its own separate, later, explicit approval
+
+Not implied by a successful preview run, however clean. When separately
+approved:
+
+1. Same as § 4a step 1 (confirm the intended commit).
+2. Same as § 4a step 2 (Run workflow, branch `master`).
+3. `target`: select `production`.
+4. `confirm`: type the exact **production** confirmation phrase — the
+   original, unchanged phrase this workflow has used since Etapa 12A.1,
+   distinct from preview's (see `cloudflare-pages.yml`'s `confirm` input
+   description).
+5. Same as § 4a step 5 (sha).
+6. Same as § 4a step 6 (reviewer gate, if any).
+7. Watch the run. On success, the project's real domains
+   (`moneiro.app`/`www.moneiro.app`/`moneiro.pages.dev`) serve the new
+   build. **Verify manually**, same checks as § 4a step 7, against the
+   real domain this time — plus re-confirm F-03/Supabase Pro's status
+   before announcing or advertising the URL anywhere public, since a
+   production deploy by itself still does not open signup.
 
 ## 5. Attach the domain — **REQUIRES FRESH EXPLICIT APPROVAL**
 
