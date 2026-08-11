@@ -40,6 +40,46 @@ step (§ 5 below), not implied by the hosting decision itself.
 - [ ] Nothing remote has been touched. No Cloudflare authentication has
       ever occurred from this environment.
 
+## 1a. Current state — Etapa 12A.3 reconciliation (docs-only, read-only, 2026-08-11)
+
+The checklist above reflects Etapa 12A.1 only. Since then, Etapa
+12A.2a/12A.2b (retroactively documented in `docs/security.md` § 5S.26,
+now corrected — see its own correction paragraph) configured real GitHub
+Environment secrets/variables, and a **pre-existing** Cloudflare Pages
+project was confirmed via a read-only dashboard audit. This section
+records that confirmed state; it does not itself authorize any of the
+remaining steps below, and no remote action was taken to produce it.
+
+- **§ 2 (create the project) is already satisfied, but not as written**:
+  exactly one Cloudflare Pages project exists in the account, named
+  **`moneiro`** (not a name chosen by following this runbook — the
+  original Etapa 12A.2a report recorded `moneiro-web`, an inventory/
+  naming error corrected in `docs/security.md` § 5S.26). It is Direct
+  Upload, has four historical successful production deployments (most
+  recent: a "maintenance mode" build), and already has `moneiro.app` /
+  `www.moneiro.app` attached as **Active**, SSL-enabled custom domains —
+  so § 5 (attach the domain) is also already satisfied on this project,
+  though not through this runbook's own sequence, and not proven to
+  correspond to a deploy of this repository's code (its most recent
+  deployments predate or coincide with this repository's first commit,
+  2026-07-22).
+- **§ 3 (GitHub Environment) is partially satisfied**: both secrets
+  (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) exist, and the
+  variables `CLOUDFLARE_PAGES_PROJECT_NAME` (confirmed `moneiro`),
+  `VITE_CAPTCHA_ENABLED` (`true`), and `VITE_TURNSTILE_SITE_KEY` are all
+  set. **Still missing**, per a read-only audit against
+  `scripts/ci/guardDeployConfig.mjs`'s required-value list:
+  `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` — both
+  unconditionally required; the guarded workflow would fail closed on
+  this step today. `VITE_SENTRY_ENABLED`/`VITE_SENTRY_DSN` are correctly
+  still unset, per this runbook's own § 7 gate.
+- **No code change needed to target `moneiro`**: `cloudflare-pages.yml`'s
+  deploy step and the config guard both read `CLOUDFLARE_PAGES_PROJECT_NAME`
+  from the GitHub variable at run time, not a hardcoded name.
+- This reconciliation is docs-only and read-only: no project was created,
+  no domain was (re)attached, no secret/variable was set, and the
+  workflow was not dispatched.
+
 ## 2. Create the Cloudflare Pages project — **REQUIRES FRESH EXPLICIT APPROVAL**
 
 Manual, in the Cloudflare dashboard (not automated by this repository):

@@ -1473,6 +1473,57 @@ security suites (105 tests), zero known regressions. No further
   production activation, the rollback drill, and public launch — each its
   own separate, explicit approval.
 
+#### Etapa 12A.3 — Cloudflare inventory reconciliation (docs-only, read-only) — **COMPLETE**
+- **Scop**: reconcile the entry above against a real Cloudflare dashboard
+  check, prompted by the product owner reporting no `moneiro-web` project
+  visible in their account. Strictly local-only/docs-only: no deploy, no
+  DNS, no domain (re)attachment, no secret/variable write, no
+  `workflow_dispatch`.
+- **Rezultat — correction, not disappearance**: the project name recorded
+  above, `moneiro-web`, was never confirmed by a live dashboard check at
+  the time that entry was written — an inventory/naming error in this
+  report, not a project that was created and later vanished. A
+  dashboard-confirmed, read-only audit (product owner screenshots,
+  2026-08-11) shows exactly **one** Cloudflare Pages project in the
+  account: **`moneiro`** — Direct Upload, no Git repository, custom
+  domains `moneiro.app` and `www.moneiro.app` (both **Active**, SSL
+  enabled) plus `moneiro.pages.dev`, and **four** historical successful
+  production deployments, the most recent deploying a "maintenance mode"
+  build — this explains the public `503` observed against `moneiro.app`
+  in earlier read-only checks as a deliberate deployed state, not a
+  missing/broken deployment. The GitHub `production` Environment variable
+  `CLOUDFLARE_PAGES_PROJECT_NAME` is now confirmed, via the GitHub API,
+  set to `moneiro` (`updated_at: 2026-08-11T13:53:52Z`), not
+  `moneiro-web`. Whether this `moneiro` project's four existing
+  deployments originate from this repository is **not established**:
+  their timestamps (20-22 days before this audit) predate or coincide
+  with this repository's own first commit (`b337831`, 2026-07-22,
+  "initialize clean Moneiro application"), and no `wrangler.toml` or
+  deploy script producing them exists anywhere in this repository's
+  tracked git history.
+- **Audit VITE_* read-only (no value set)**: against
+  `scripts/ci/guardDeployConfig.mjs`'s own required-value list, the
+  GitHub `production` Environment has `VITE_CAPTCHA_ENABLED=true` and its
+  required pair `VITE_TURNSTILE_SITE_KEY` (both present, both pass the
+  guard's shape checks) — but is still **missing** `VITE_SUPABASE_URL`
+  and `VITE_SUPABASE_PUBLISHABLE_KEY`, both unconditionally required.
+  Running the guarded workflow today would fail closed at the "required
+  production configuration" guard step before any build or deploy is
+  attempted. `VITE_SENTRY_ENABLED`/`VITE_SENTRY_DSN` remain correctly
+  unset, matching `docs/deploy-runbook.md` § 3's explicit instruction to
+  leave Sentry disabled until § 7 is separately approved — not a gap.
+  Separately confirmed: `.github/workflows/cloudflare-pages.yml` and
+  `scripts/ci/guardDeployConfig.mjs` both read
+  `CLOUDFLARE_PAGES_PROJECT_NAME` from the GitHub variable at run time
+  (`--project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}`) rather
+  than hardcoding a project name — both already target `moneiro` with
+  **zero code changes needed**.
+- **Ce rămâne**: unchanged from the entry above — F-03/Supabase Pro
+  (Decision log #6) remains untouched and open; the first real guarded
+  deploy still needs the two missing `VITE_*` values, each its own
+  separate, explicit approval. Full detail: `docs/security.md` § 5S.26
+  (corrected entry) and § 5S.28 (resolved DNS-association flag).
+
 ### Etapa 12B — Supabase production project
 
 #### Etapa 12B.1 — audit and deploy plan — **COMPLETE (read-only)**
@@ -1695,18 +1746,23 @@ security suites (105 tests), zero known regressions. No further
 
 ## 8. Next immediately-implementable gate
 
-**Editorial note (added Etapa 12A.1, fixing a stale gap): this section is
-a running historical narrative that was never updated past Etapa 10C — it
-does not mention Etapa 11A, 11B.1, 11B.2/11B.2a, or 12A.1, despite its own
-title. It is kept as-written below for its historical detail (Etapa
-7B–10C), but it is NOT the authoritative pointer for "what's next" as of
-this etapa. § 5 (the P0/P1 blocker table) and § 7 ("Etapele rămase") are
-current through Etapa 12A.1 and are the sections to trust for present
-state. As of Etapa 12A.1: the next immediately-implementable gate is
-Cloudflare project creation and GitHub Environment/secrets configuration
-(`docs/deploy-runbook.md` §§ 2-3) — each its own separate, explicit
-approval — with F-03/Supabase Pro activation (Decision log #6) as the
-other open Etapa 12 prerequisite, independent of hosting.**
+**Editorial note (added Etapa 12A.1, updated Etapa 12A.3 — docs-only
+reconciliation): this section is a running historical narrative that was
+never updated past Etapa 10C — it does not mention Etapa 11A, 11B.1,
+11B.2/11B.2a, 12A.1, 12A.2a/12A.2b, or 12A.3, despite its own title. It is
+kept as-written below for its historical detail (Etapa 7B–10C), but it is
+NOT the authoritative pointer for "what's next" as of this etapa. § 5 (the
+P0/P1 blocker table) and § 7 ("Etapele rămase") are current through Etapa
+12A.3 and are the sections to trust for present state. As of Etapa 12A.3:
+a pre-existing Cloudflare Pages project (`moneiro` — see
+`docs/security.md` § 5S.26's corrected entry) and the GitHub `production`
+Environment's secrets/most variables are both confirmed to already exist;
+the next immediately-implementable gate is filling the two still-missing
+required variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`)
+ahead of the first real guarded deploy (`docs/deploy-runbook.md` §§ 3-4)
+— each its own separate, explicit approval — with F-03/Supabase Pro
+activation (Decision log #6) as the other open Etapa 12 prerequisite,
+independent of hosting.**
 
 **Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
 truthfulness, camera-policy validation, and placeholder-page visibility —

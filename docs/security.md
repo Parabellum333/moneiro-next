@@ -5127,6 +5127,60 @@ Etapa 11B.2 (§ 5S.22) — same name, two different platforms, no technical
 conflict, flagged here for reader clarity only (already noted in
 § 5S.24).
 
+**Correction (Etapa 12A.3 — Cloudflare inventory reconciliation, docs-only,
+read-only, 2026-08-11):** the project name in this entry, `moneiro-web`,
+was never confirmed by a live Cloudflare dashboard check — an
+inventory/naming error in this report, not a project that existed and
+later disappeared. A read-only dashboard audit (product owner screenshots
+of the account's Workers & Pages overview and the project's own
+Deployments/Metrics/Custom domains/Settings tabs) confirms the account
+holds exactly **one** Cloudflare Pages project: **`moneiro`**. It is
+Direct Upload (no Git repository connected), serves custom domains
+`moneiro.app` and `www.moneiro.app` (both **Active**, SSL enabled) plus
+`moneiro.pages.dev`, has **four** historical production deployments all
+showing successful status, and its current live deployment's source is
+labeled "Enable maintenance mode" — deployed 20 days before this audit,
+which explains the public `503` response documented elsewhere in this
+file as an earlier finding: a deliberate maintenance state, not a missing
+or failed deployment. Cloudflare Pages Metrics for the last 24 hours show
+real traffic (627 successful requests, 0 errors), confirming the project
+is genuinely live, not dormant.
+
+The GitHub `production` Environment variable `CLOUDFLARE_PAGES_PROJECT_NAME`
+is now confirmed, via the GitHub API, set to `moneiro`
+(`updated_at: 2026-08-11T13:53:52Z`) — not `moneiro-web` as this entry
+originally recorded. Both `.github/workflows/cloudflare-pages.yml` and
+`scripts/ci/guardDeployConfig.mjs` read this variable at run time rather
+than hardcoding a project name, so **no code change is required** for a
+future guarded deploy to target `moneiro`.
+
+Whether `moneiro`'s four existing deployments originate from this
+repository is **not established** by this reconciliation. Their
+timestamps (20-22 days before this audit) predate or coincide with this
+repository's first commit (`b337831`, 2026-07-22, "initialize clean
+Moneiro application"), and no `wrangler.toml` or deploy script producing
+them exists anywhere in this repository's tracked git history — they most
+likely predate this repository's own clean-slate reset. This
+reconciliation is strictly docs-only and read-only: no Cloudflare project
+was created, no domain was attached or reattached, no secret or variable
+was set or changed, and `.github/workflows/cloudflare-pages.yml` was not
+dispatched.
+
+A read-only audit of the GitHub `production` Environment against
+`scripts/ci/guardDeployConfig.mjs`'s own required-value list found two of
+five unconditionally-required values still missing: `VITE_SUPABASE_URL`
+and `VITE_SUPABASE_PUBLISHABLE_KEY`. Present and passing:
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (secrets, presence-only
+confirmed — values are not readable via the API),
+`CLOUDFLARE_PAGES_PROJECT_NAME=moneiro`, and the conditionally-required
+pair `VITE_CAPTCHA_ENABLED=true` / `VITE_TURNSTILE_SITE_KEY` (a
+real-shaped Turnstile site key is set). `VITE_SENTRY_ENABLED`/
+`VITE_SENTRY_DSN` remain correctly unset, matching
+`docs/deploy-runbook.md` § 3's own instruction to leave Sentry disabled
+until § 7 is separately approved. No value was set by this audit —
+read-only only. F-03/Supabase Pro (Decision log #6,
+`docs/launch-roadmap.md` § 6) remains untouched and open.
+
 ### Etapa 12B.1 — Supabase production audit (read-only, no project existed yet)
 
 A full static audit of `supabase/migrations/` (38 files, filename-ordered),
@@ -5554,6 +5608,18 @@ generic domain, **not** that it is specifically attached to the
 and requires its own separate, read-only dashboard check, not performed
 here. A `pay.moneiro.app` subdomain (billing/checkout-related, pre-
 existing) was also noted and left untouched, out of scope.
+
+**Resolved (Etapa 12A.3, docs-only reconciliation, 2026-08-11):** the
+separate, read-only dashboard check this paragraph called for has now
+been performed (product owner screenshots of the Cloudflare Pages
+project's Deployments/Custom domains/Settings tabs). It confirms the
+account holds exactly one Cloudflare Pages project, named **`moneiro`**
+(not `moneiro-web` — see § 5S.26's own corrected entry), with
+`moneiro.app` and `www.moneiro.app` both listed as **Active** custom
+domains with SSL enabled directly on that project. This settles the
+domain-association question this paragraph left open: the root CNAME
+does reach a real, specifically-attached Cloudflare Pages project — just
+not the one originally named in Etapa 12A.2a's report.
 
 Final state, publicly verified: all 4 Resend-required records
 (DKIM, SPF TXT, SPF MX, DMARC-auth) resolve correctly; root MX/SPF/A
