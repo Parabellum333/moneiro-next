@@ -5452,3 +5452,172 @@ DNS/domain attachment all remain open — the billing-specific functions
 additionally blocked on the unresolved Lemon Squeezy Live Mode dispute,
 tracked in `docs/billing-architecture.md`, not by anything this project's
 own code or infrastructure controls.**
+
+## 5S.28 — Etapa 12B.6a-e: production SMTP (Resend), DNS records, Custom SMTP configured — real test DEFERRED post-deploy
+
+**Status: `moneiro-prod`'s Auth mailer is now Resend (Custom SMTP), the
+sending domain `auth.moneiro.app` is DNS-verified, and configuration was
+confirmed via safe, non-secret fields only. No real end-to-end test email
+has been sent yet — the one attempt made was correctly rejected by
+CAPTCHA before any user was created or any email dispatched, and this
+entry authorizes no further attempt. No API key, SMTP password, or any
+other credential value is recorded anywhere in this entry.**
+
+### 12B.6a — provider audit (read-only)
+
+Resend Free selected over two researched alternatives — Postmark
+(100 msg/month free tier, never expires, but no meaningful cost/setup
+advantage over Resend at this scale) and Amazon SES (cheapest per-message
+cost, but requires manual "production access" approval, gated behind
+having SPF/DKIM/DMARC already configured, plus an initial 200/day
+sandbox restricted to pre-verified recipients — meaningfully more
+onboarding friction than Resend for a project this size). Full citations
+in the 12B.6a turn's own report (Resend/Postmark/AWS SES official pricing
+and docs pages, not reproduced here to avoid staleness). Local inspection
+confirmed the app's own email-triggering surface: `signUp`/
+`resendVerification` (`/auth/verify-email`) and `requestPasswordReset`
+(`/auth/reset-password`) only — `config.toml`'s `double_confirm_changes`
+setting is currently inert (no email-change UI flow exists in this
+codebase yet).
+
+### 12B.6b — Resend account and domain created
+
+A Resend account (Free, $0) was created manually by the product owner,
+and the sending domain `auth.moneiro.app` (region: Ireland) added —
+`Sending` enabled, `Receiving` left disabled, no Auto-configure/Verify
+pressed at this stage. Resend generated 4 DNS records (DKIM TXT, SPF
+TXT+MX, and an optional DMARC TXT) — inventoried by type/name/purpose
+only; no value was written to any tracked file at this stage, per this
+sub-etapa's own instruction.
+
+### 12B.6c1 — DNS preflight (public, zero authentication)
+
+Public DNS lookups (Cloudflare's own DoH resolver, zero credentials)
+established the real starting state: `moneiro.app`'s nameservers are
+**already** Cloudflare's (`ryleigh.ns.cloudflare.com`,
+`tom.ns.cloudflare.com`) — a fact `docs/deploy-runbook.md` § 6 and
+Decision log #8 had assumed was still a future step; noted here for
+reconciliation, not corrected in those documents by this entry. The root
+domain already carries a Namecheap Private Email MX/SPF setup (unrelated
+to and unaffected by anything in this sub-etapa). `auth.moneiro.app` was
+completely empty. Zero conflicts existed for any of Resend's 4 target
+hostnames. The DMARC record name Resend displayed (`_dmarc`, without the
+`.auth` suffix the other three records had) was flagged as a genuine
+ambiguity, not resolved by assumption — left for the product owner to
+clarify before applying anything.
+
+### 12B.6c2 — DNS records applied, with two real, honestly-reported incidents
+
+**Clarification received**: `_dmarc` is relative to the verified domain
+`auth.moneiro.app`, so the correct Cloudflare-zone-relative name is
+`_dmarc.auth` (→ `_dmarc.auth.moneiro.app`), not the bare root.
+
+**Incident 1 — Resend's Cloudflare "Auto configure" OAuth integration
+failed silently on its first attempt**: after authorization, no records
+appeared in Cloudflare (confirmed both via public DNS and directly in
+the Cloudflare dashboard) for over 20+ seconds — well beyond what a
+same-provider (Cloudflare-hosted zone, Cloudflare's own resolver) change
+should take. A second Auto-configure attempt was initiated per the
+product owner's explicit one-more-try authorization; its Cloudflare
+consent screen revealed the first attempt had **in fact succeeded**,
+just with a longer-than-expected propagation delay — the second attempt
+was proposing to delete-and-recreate the exact same 3 records (MX/DKIM
+TXT/SPF TXT) already correctly in place. The product owner correctly
+chose **Cancel** rather than authorize an unnecessary delete-and-recreate
+of records already live. Zero duplicate records resulted. DMARC was never
+part of Resend's Auto-configure batch in either attempt — it is not
+offered through that flow at all, confirmed from the Cloudflare consent
+screen's own record list (3 records, never 4).
+
+**Incident 2 — the manually-added DMARC record appeared twice**: after
+adding `_dmarc.auth.moneiro.app` by hand in the Cloudflare dashboard, a
+second, functionally-identical TXT record (`v=DMARC1; p=none;`) appeared
+at the bare root `_dmarc.moneiro.app`, which every prior check (this
+sub-etapa's own baseline included) had confirmed empty. The exact
+mechanism is unconfirmed — this agent never had Cloudflare write access
+at any point in this sub-etapa (only public, unauthenticated DNS
+lookups), so it could not have created it. **Explicit product-owner
+decision: kept, not deleted** — `p=none` is monitoring-only (no
+quarantine/reject), so it introduces DMARC visibility for the
+pre-existing Namecheap-sent root mail (which had none before) rather
+than any blocking risk. **Flagged for a later, real verification**: does
+this permissive root DMARC record actually produce correct SPF/DKIM
+alignment results when inspected in a real received email's headers —
+not assumed here.
+
+A further, unrelated discovery surfaced while reviewing the full
+Cloudflare record list: `moneiro.app`'s root **is** a `CNAME` to
+`moneiro.pages.dev`, **Proxied** — per the product owner's own explicit
+correction, this proves only that the root points at Cloudflare Pages'
+generic domain, **not** that it is specifically attached to the
+`moneiro-web` project from Etapa 12A.2a; that association is unconfirmed
+and requires its own separate, read-only dashboard check, not performed
+here. A `pay.moneiro.app` subdomain (billing/checkout-related, pre-
+existing) was also noted and left untouched, out of scope.
+
+Final state, publicly verified: all 4 Resend-required records
+(DKIM, SPF TXT, SPF MX, DMARC-auth) resolve correctly; root MX/SPF/A
+unchanged throughout every incident.
+
+### 12B.6d — Supabase Custom SMTP configured
+
+Both the Resend API key and every Supabase SMTP field (including the
+password) were entered directly by the product owner in their respective
+dashboards — never through this agent, matching the credential-handling
+pattern used for every other secret in Etapa 12B. Verified afterward via
+the Management API, non-secret fields only: `smtp_host: smtp.resend.com`,
+`smtp_port: 465`, `smtp_user: resend`, `smtp_admin_email:
+no-reply@auth.moneiro.app`, `smtp_sender_name: Moneiro`,
+`smtp_max_frequency: 60` (seconds — Supabase's own post-custom-SMTP
+default, up from the built-in mailer's far stricter 2/hour). `smtp_pass`
+presence confirmed as a boolean only — value, length, and prefix never
+read.
+
+### 12B.6e — real test email attempt: CAPTCHA correctly blocked it — DEFERRED POST-DEPLOY
+
+A single real-signup attempt (`POST /auth/v1/signup`, using only the
+`anon`/publishable key — the `service_role` key was deliberately never
+fetched, retrieved, or used anywhere in this sub-etapa) to the product
+owner's own real email address was rejected: `HTTP 400`,
+`error_code: captcha_failed`. **Zero user was created, zero email was
+sent** — the security control built in Etapa 12B.4d1/12B.4d2
+(`security_captcha_enabled: true`) correctly rejected an unauthenticated,
+non-browser signup attempt with no Turnstile token, exactly as designed.
+The single-email authorization this sub-etapa carried was therefore never
+consumed.
+
+**Verdict: DEFERRED POST-DEPLOY.** No workaround was taken — `service_role`
+was not fetched, CAPTCHA was not disabled, and no second attempt was made.
+The real end-to-end SMTP test (exactly one email) will be re-attempted
+after the first real Cloudflare deploy, through the live `moneiro.app`
+application, where a human can actually solve the real Turnstile widget
+in a browser — the only way to exercise this path without either
+touching `service_role` or weakening a security control this project
+deliberately built.
+
+### Cleanup, every sub-stage
+
+Every temporary credential file (`.supabase-smtp-test.local` and its
+per-sub-stage predecessors) was deleted; every temporary scratchpad JSON
+file holding API responses (including the one briefly holding the
+`api-keys` list, which contains `service_role` alongside `anon` in the
+same payload) was deleted immediately after the one non-secret field
+(`anon`'s value) was extracted — confirmed via Node.js JSON parsing
+rather than fragile regex, after an initial regex-based extraction
+attempt failed harmlessly (extracted nothing, touched nothing) and was
+corrected. The Supabase CLI's local `link` state was not touched in this
+sub-etapa (only direct Management/Auth API calls were used, no `link`
+performed) — `moneiro-dev` remained the local link throughout, unchanged.
+
+### Verdict
+
+**Etapa 12B.6a-12B.6d — COMPLETE. Production SMTP is fully configured and
+verified via safe fields; DNS is verified in Resend. Etapa 12B.6e —
+DEFERRED POST-DEPLOY, zero email sent, zero side effect, zero credential
+shortcut taken.** Two real operational incidents (Auto-configure's silent
+propagation delay; the duplicate root DMARC record) were found and
+reported transparently rather than glossed over. Two documentation debts
+remain open for a later reconciliation pass: `docs/deploy-runbook.md`
+§ 6's nameserver-migration framing is stale (delegation already happened),
+and the root `moneiro.app` → `moneiro.pages.dev` CNAME's exact project
+association is unconfirmed.

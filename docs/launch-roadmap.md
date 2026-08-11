@@ -1635,6 +1635,41 @@ security suites (105 tests), zero known regressions. No further
   Mode dispute, not a technical gap. See `docs/billing-architecture.md`'s
   own entry and Decision log #9 above.
 
+#### Etapa 12B.6a-d — production SMTP (Resend) configured, domain verified — **COMPLETE**
+- **Scop**: replace `moneiro-prod`'s built-in mailer (2 emails/hour) with
+  a real SMTP provider before any public signup traffic.
+- **Rezultat**: Resend Free selected (over Postmark/AWS SES, researched
+  and cited); account created, sending domain `auth.moneiro.app`
+  DNS-verified (DKIM/SPF/DMARC); Supabase Custom SMTP configured
+  (`smtp.resend.com:465`, sender `no-reply@auth.moneiro.app` /
+  `Moneiro`) — API key and SMTP password entered directly by the product
+  owner in each respective dashboard, never through this agent. Two real
+  incidents during DNS setup (Resend's Cloudflare Auto-configure silently
+  delayed on its first attempt; a duplicate root DMARC record of
+  unconfirmed origin, kept by explicit product-owner decision since it's
+  monitoring-only) were found and reported, not hidden. Full detail:
+  `docs/security.md` § 5S.28.
+- **Ce rămâne**: a real end-to-end test email (12B.6e, below) and
+  reconciling two documentation staleness items § 5S.28 flagged
+  (`docs/deploy-runbook.md` § 6's nameserver framing; the root CNAME's
+  exact Cloudflare Pages project association).
+
+#### Etapa 12B.6e — real SMTP test — **DEFERRED POST-DEPLOY**
+- **Scop**: send exactly one real email through the newly-configured SMTP
+  to confirm end-to-end delivery.
+- **Rezultat**: the one authorized attempt (a direct `signup` API call
+  using only the public `anon` key) was correctly rejected by CAPTCHA
+  (`error_code: captcha_failed`) before any user was created or email
+  sent — the Etapa 12B.4d1/12B.4d2 security control working exactly as
+  designed against a non-browser caller. No workaround was taken:
+  `service_role` was never fetched or used, CAPTCHA was not disabled, no
+  second attempt was made. Zero email consumed from the single-email
+  authorization.
+- **Ce rămâne**: re-attempt exactly once, after the first real Cloudflare
+  deploy, through the live `moneiro.app` app, solving the real Turnstile
+  widget in an actual browser — the only path that neither touches
+  `service_role` nor weakens CAPTCHA.
+
 ### Etapa 12 — Production deploy & Live Mode
 - **Scop**: everything that is inherently external/cost/deploy-gated:
   Cloudflare (or chosen host) + DNS setup, a real Supabase production
