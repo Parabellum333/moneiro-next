@@ -5909,3 +5909,126 @@ does not authorize, and must not be read as authorizing, a production
 dispatch or any remaining Etapa 12 blocker (F-03/Supabase Pro, the
 deferred real SMTP retest, Sentry production activation, Lemon Squeezy
 Live Mode).
+
+## 5S.32 — Etapa 12C.1/12C.2a: Supabase Pro preflight (read-only) and invite-only beta architecture audit — BLOCKED / DEFERRED POST-PREMIUM, PRE-BETA
+
+**Status: zero Supabase upgrade, zero cost, zero Auth change, zero code
+change. Both sub-etapas below were read-only/audit-only; this entry (part
+of Etapa 12C.2b's documentation reconciliation) is itself docs-only.**
+
+### Etapa 12C.1 — Supabase Pro preflight (read-only)
+
+A read-only preflight for a possible upgrade of the `Moneiro Production`
+organization (id `qwwkjmxbmqjqzjgtkblx`, owning `moneiro-prod`, ref
+`ociywxvfqklyvzqlpeab`) to Supabase Pro, to close F-03, without activating
+anything. Current official pricing was re-confirmed against
+`supabase.com/pricing` (fetched live): **$25/month, organization-level
+billing** (not per-project), **$10/month compute credit included** (one
+Micro instance), **PITR a separate $100/month/7-day-retention add-on**
+(not included) — unchanged from the Etapa 12B.1 citation. Confirmed
+structurally that `Moneiro Production` is a wholly separate organization
+from `Parabellum333's Org` (id `iakjsoykplwivubyvwap`, owning
+`moneiro-dev`/`saveflow`/`agos-green-erp`) — Supabase's own
+organization-scoped billing model means an upgrade of one cannot bill or
+affect the other. A real environment limitation was found and reported,
+not glossed over: this session's connected Supabase MCP token only has
+access to `Parabellum333's Org` — `list_organizations`/`list_projects`
+via that connection do not return `Moneiro Production` or `moneiro-prod`
+at all, so this session could not read that organization's live
+dashboard/billing state directly; that verification remains the product
+owner's own manual step. A full F-03 technical activation plan was
+documented (`PATCH /v1/projects/{ref}/config/auth` with
+`password_hibp_enabled: true` via the Management API, or the equivalent
+Dashboard toggle — the same endpoint already proven as a genuine partial
+update in Etapa 12B.4c, § 5S.27; a before/after read-only verification;
+a synthetic-user test plan — one known-compromised password rejected,
+one strong synthetic password accepted, CAPTCHA still enforced; a
+cleanup step). A step-by-step manual checkpoint (open the correct
+organization, verify the project, verify the displayed amount, select
+Pro) was handed to the product owner, explicitly stopping **before**
+payment confirmation. Zero upgrade, zero cost, zero Auth change.
+
+### Etapa 12C.2a — invite-only beta architecture audit
+
+**Scop**: design and build a local, fail-closed `VITE_PUBLIC_SIGNUP_ENABLED`
+gate plus the supporting Cloudflare deploy-guard wiring, so a future beta
+could run invite-only on Supabase Free without F-03. The etapa's own
+instructions required a code+docs audit of the existing auth/invite
+architecture *before* any implementation, with an explicit instruction to
+stop after the audit if administrative invites turn out incompatible with
+the current architecture or need a major unforeseen change.
+
+**The audit found exactly that — confirmed directly from the installed
+`@supabase/auth-js` SDK's own source and doc comments** (`node_modules/
+@supabase/auth-js/dist/module/`), not assumed and not sourced from
+third-party content:
+
+1. `GoTrueAdminApi.js`'s own JSDoc for `inviteUserByEmail` states: *"Note
+   that PKCE is not supported when using inviteUserByEmail. This is
+   because the browser initiating the invite is often different from the
+   browser accepting the invite..."* — this app's Supabase client is
+   configured PKCE-only (`src/lib/supabase/client.ts`, `flowType:
+   'pkce'`), with no alternate flow path.
+2. `GoTrueClient.js`'s session-exchange code (`_exchangeCodeForSession`,
+   `_initialize`) only emits the `PASSWORD_RECOVERY` event when
+   `redirectType`/`type` is exactly `'recovery'`; any other value —
+   including `'invite'` — emits `SIGNED_IN` instead.
+3. `ResetPasswordPage`/`AuthProvider` gate the entire "set a new
+   password" UI **exclusively** on having observed `PASSWORD_RECOVERY`
+   (the `isRecovery` state, `recoverySession.ts`) — an invited user would
+   land as an ordinary `SIGNED_IN` session and see the "link expired,
+   request a new one" panel instead of a working password-set form.
+4. Zero invite-acceptance route or page exists anywhere in `src/`
+   (confirmed by an exhaustive case-insensitive grep for "invite" across
+   the entire source tree — zero matches).
+5. A known, still-open upstream issue (`supabase/supabase#45210`)
+   independently confirms Supabase itself provides no first-class
+   session marker distinguishing an invite/recovery session from an
+   ordinary sign-in, and recommends only ad hoc application-level
+   workarounds (cookies, `user_metadata`, or a dedicated table) — each
+   its own security-sensitive design decision, not a drop-in fix.
+
+Zero code was written; zero file was changed; this sub-etapa is
+audit-only, confirmed by `git status` showing no tracked modification at
+its conclusion.
+
+**Explicit non-decisions, preserved for a future etapa** — deliberately
+not resolved here:
+- PKCE will **not** be disabled solely to make invites work — that is a
+  broader authentication security-posture change, not a narrow fix, and
+  is out of scope for a decision made in passing.
+- `user_metadata` **cannot** be used as evidence that a session came from
+  a real invite, because it is writable by the authenticated user
+  themselves — it proves nothing about provenance.
+- A real future fix must use genuinely server-side-controlled state
+  (e.g. `app_metadata`, settable only via `service_role`/an Edge
+  Function, or a dedicated database record checked server-side) — the
+  exact mechanism is deliberately left undecided here; it is its own
+  future architecture/security decision.
+- `VITE_PUBLIC_SIGNUP_ENABLED` was **not** implemented — no env flag, no
+  gating code, no test, in this or any prior etapa.
+
+**Verdict: ETAPA 12C.2a BLOCKED / DEFERRED POST-PREMIUM, PRE-BETA.** This
+blocks only the opening of any public or invite-only beta signup — it
+does **not** block Moneiro Premium 1.0 development (`docs/launch-roadmap.md`
+§ 9), which is orthogonal application/UI/UX work with no dependency on
+Auth/signup/Supabase-plan state.
+
+### Product owner's decision (recorded in Etapa 12C.2b)
+
+Following 12C.1's preflight and 12C.2a's audit, the product owner decided:
+Moneiro **stays on Supabase Free for now** — Supabase Pro and
+`password_hibp_enabled=true` are **not** activated. Public signup **stays
+closed**. The invite-only flow is **not** implemented now (superseded by
+12C.2a's finding — it would need the unresolved architecture decision
+above first, regardless). A public or invite-only beta will begin **only
+after Moneiro Premium 1.0** (`docs/launch-roadmap.md` § 9). The
+production site (`moneiro.app`/`www.moneiro.app`/`moneiro.pages.dev`)
+**stays in maintenance mode** until a separate, later, explicit approval.
+This blocker does **not** block Moneiro Premium 1.0 development.
+
+**Remote/cost gates**: none for either sub-etapa or this reconciliation —
+12C.1 was read-only (official pricing pages, and Supabase MCP
+`list_organizations`/`list_organizations`/`list_projects`/`get_organization`,
+all read-only calls, zero write); 12C.2a was a code/doc audit only, zero
+repository change; this entry is documentation only.

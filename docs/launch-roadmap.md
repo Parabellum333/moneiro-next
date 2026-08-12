@@ -1860,28 +1860,111 @@ security suites (105 tests), zero known regressions. No further
   action, documented afterward in security.md/billing-architecture.md
   following their existing formats.
 
+#### Etapa 12C.1 — Supabase Pro preflight (read-only) — **COMPLETE, ZERO COST — SUPERSEDED BY THE PRODUCT OWNER'S DECISION BELOW**
+- **Scop**: a strictly read-only preflight for upgrading the `Moneiro
+  Production` organization to Supabase Pro, to close F-03, without
+  activating anything or spending anything.
+- **Rezultat**: current official pricing re-confirmed ($25/month,
+  organization-level billing, $10/month compute credit included, PITR a
+  separate $100/month/7-day-retention add-on — unchanged from the Etapa
+  12B.1 citation); confirmed structurally that `Moneiro Production` is a
+  wholly separate organization from `Parabellum333's Org`
+  (`moneiro-dev`/`saveflow`/`agos-green-erp`'s own organization), so an
+  upgrade of one cannot bill or affect the other; a real environment
+  limitation reported (this session's Supabase MCP connection cannot see
+  `Moneiro Production` at all — that org's live dashboard state needs the
+  product owner's own separate login); a full F-03 Management-API/Dashboard
+  activation plan documented, unexecuted; a step-by-step manual checkpoint
+  handed to the product owner, stopping explicitly before payment
+  confirmation. Full detail: `docs/security.md` § 5S.32.
+- **Ce rămâne**: superseded by the product owner's decision recorded under
+  Etapa 12C.2b below — Free stays the plan for now; this preflight remains
+  valid reference material for whenever Pro is revisited.
+
+#### Etapa 12C.2a — invite-only beta architecture audit — **BLOCKED / DEFERRED POST-PREMIUM, PRE-BETA**
+- **Scop**: build a local, fail-closed `VITE_PUBLIC_SIGNUP_ENABLED` gate
+  and Cloudflare deploy-guard wiring for a future Supabase-Free,
+  invite-only beta — but only after a mandatory code+docs audit of the
+  existing auth/invite architecture, with an explicit instruction (this
+  etapa's own) to stop after the audit if administrative invites turn out
+  incompatible with the current architecture or need a major unforeseen
+  change.
+- **Rezultat**: the audit found exactly that, confirmed directly from the
+  installed `@supabase/auth-js` SDK's own source, not assumed: (1)
+  `inviteUserByEmail`'s own JSDoc states PKCE is not supported for admin
+  invites, while this app's Supabase client is PKCE-only; (2) the SDK
+  only emits `PASSWORD_RECOVERY` when the link's type is exactly
+  `'recovery'` — an invite link's type (`'invite'`) emits `SIGNED_IN`
+  instead; (3) `ResetPasswordPage`/`AuthProvider` gate the entire
+  password-set UI exclusively on `PASSWORD_RECOVERY` having been
+  observed, so an invited user would see "link expired" instead of a
+  working form; (4) zero invite-acceptance route exists anywhere in
+  `src/`; (5) a known, open upstream Supabase issue
+  (`supabase/supabase#45210`) independently confirms no first-class
+  session marker distinguishes invite/recovery/ordinary-sign-in sessions.
+  Zero code was written, zero file was changed — audit only. Full detail,
+  including the explicit non-decisions preserved for a future etapa (PKCE
+  will not be dropped just for this; `user_metadata` cannot serve as
+  authorization evidence; a real fix needs server-side-controlled state
+  such as `app_metadata` or a dedicated table, mechanism still open):
+  `docs/security.md` § 5S.32.
+- **Ce rămâne**: this blocks only opening a public or invite-only beta
+  signup — it does **not** block Moneiro Premium 1.0 development (§ 9,
+  below). Re-opening it is its own future etapa, gated on an explicit
+  architecture/security decision for invite-session handling.
+
+### Etapa 12C.2b — documentation reconciliation and handoff to Moneiro Premium 1.0 — **COMPLETE**
+- **Scop**: formally record 12C.1/12C.2a's outcome and the product
+  owner's resulting decision; hand off the next authorizable etapa to
+  Moneiro Premium 1.0 (§ 9). Documentation only.
+- **Decizia proprietarului, consemnată aici**: Moneiro rămâne pe Supabase
+  Free acum; Supabase Pro și `password_hibp_enabled=true` nu se
+  activează; signup-ul public rămâne închis; fluxul invite-only nu se
+  implementează acum (oricum blocat de 12C.2a); beta publică începe doar
+  după Moneiro Premium 1.0; producția rămâne în maintenance mode până la
+  o aprobare separată; blocajul invitațiilor **nu** blochează dezvoltarea
+  Premium. Full detail: `docs/security.md` § 5S.32.
+- **Rezultat**: one commit, `docs(roadmap): defer invite-only beta and
+  hand off to Premium`. Zero Supabase/Cloudflare/DNS/Sentry/billing
+  contact; zero code change.
+
 ## 8. Next immediately-implementable gate
 
 **Editorial note (added Etapa 12A.1, updated Etapa 12A.6a, updated Etapa
-12A.6c): this section is a running historical narrative that was never
-updated past Etapa 10C — it does not mention Etapa 11A, 11B.1,
-11B.2/11B.2a, 12A.1, 12A.2a/12A.2b, or 12A.3 onward, despite its own
-title. It is kept as-written below for its historical detail (Etapa
-7B–10C), but it is NOT the authoritative pointer for "what's next" as of
-this etapa. § 5 (the P0/P1 blocker table) and § 7 ("Etapele rămase") are
-current through Etapa 12A.6c and are the sections to trust for present
-state. As of Etapa 12A.6c: the first real Cloudflare Pages dispatch has
-run (`target: preview`, run `31549063804`, success — Etapa 12A.6b) and
-its deployment has been independently, read-only verified — correct
-security headers, PWA assets, SPA routing, `moneiro-prod` wiring, zero
-secret-shaped values, production untouched (`docs/security.md` §§
-5S.30/5S.31). A **production** dispatch remains its own separate, later,
-explicit approval (`docs/deploy-runbook.md` § 4b) — not implied by any
-of the above. The next open Etapa 12 prerequisites, all independent of
-hosting and unresolved by any deploy: F-03/Supabase Pro activation
-(Decision log #6), the deferred real SMTP retest (Etapa 12B.6e), Sentry
-production activation (Decision log #7), and Lemon Squeezy Live Mode
-(Decision log #9).**
+12A.6c, updated Etapa 12C.2b): this section is a running historical
+narrative that was never updated past Etapa 10C — it does not mention
+Etapa 11A, 11B.1, 11B.2/11B.2a, 12A.1, 12A.2a/12A.2b, or 12A.3 onward,
+despite its own title. It is kept as-written below for its historical
+detail (Etapa 7B–10C), but it is NOT the authoritative pointer for
+"what's next" as of this etapa. § 5 (the P0/P1 blocker table) and § 7
+("Etapele rămase") are current through Etapa 12C.2b and are the sections
+to trust for present state. As of Etapa 12A.6c: the first real Cloudflare
+Pages dispatch has run (`target: preview`, run `31549063804`, success —
+Etapa 12A.6b) and its deployment has been independently, read-only
+verified — correct security headers, PWA assets, SPA routing,
+`moneiro-prod` wiring, zero secret-shaped values, production untouched
+(`docs/security.md` §§ 5S.30/5S.31). A **production** dispatch remains its
+own separate, later, explicit approval (`docs/deploy-runbook.md` § 4b) —
+not implied by any of the above.
+
+**As of Etapa 12C.2b, the product owner has made an explicit decision**:
+Moneiro stays on Supabase Free for now; Supabase Pro and
+`password_hibp_enabled=true` are not activated (Etapa 12C.1's preflight,
+`docs/security.md` § 5S.32, remains valid reference for later); public
+signup stays closed; the invite-only beta flow is not implemented now —
+Etapa 12C.2a's own audit found it genuinely incompatible with this
+codebase's PKCE-only Supabase client and its `PASSWORD_RECOVERY`-only
+password-set gate, needing its own future architecture/security decision
+(`docs/security.md` § 5S.32); a public or invite-only beta begins only
+after Moneiro Premium 1.0 (§ 9, below); production stays in maintenance
+mode pending a separate, later, explicit approval. **This blocker does
+not block Moneiro Premium 1.0 development** — Premium 1.0 is the next
+authorizable etapa (§ 9), entirely orthogonal to Auth/signup/Supabase-plan
+state. Etapa 12 (production deploy & Live Mode) itself remains open and
+unclosed for its own separate remaining actions — a production dispatch,
+DNS, Sentry activation, and Lemon Squeezy Live Mode all still require
+their own separate, later, explicit approvals, independent of Premium
+1.0's development and not blocked by it either.**
 
 **Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
 truthfulness, camera-policy validation, and placeholder-page visibility —
@@ -2102,3 +2185,51 @@ errors. `docs/security.md` §§ 5S.17-5S.18 and this document's own § 7
 Etapa 10C entries record the full detail. **Etapa 10 as a whole is now
 complete and fully GitHub-verified; nothing from its original scope
 remains open.**
+
+## 9. Moneiro Premium 1.0 — Baseline Audit & Implementation Roadmap (next authorizable etapa)
+
+**Added Etapa 12C.2b. This section is a scope definition for the next
+authorizable etapa only — it is NOT a detailed implementation plan, does
+NOT authorize any application/UI change, and was written without touching
+any code.** It exists so the product owner has a concrete, boundaried
+target to authorize next, given Etapa 12C.2b's own decision (§ 8, above)
+that a public or invite-only beta is deferred until after this work, not
+before it — Premium 1.0 development itself has no dependency on
+Supabase Pro, F-03, signup, or invites being resolved first.
+
+A future baseline-audit etapa for Moneiro Premium 1.0 must cover, at
+minimum:
+
+1. **Full UI/UX overhaul**: a modern, premium look; a coherent
+   desktop/mobile experience; accessibility; zero placeholders or inert
+   controls anywhere in the shipped product.
+2. **Today**: a clear financial dashboard — safe-to-spend, alerts,
+   obligations, and the important actions a user needs to see first.
+3. **Moneiro AI / Ask Moneiro**: a financial assistant, privacy-first by
+   design, zero destructive financial action without explicit
+   confirmation, with its architecture and real running costs evaluated
+   *before* any implementation begins.
+4. **Reports**: professional financial reports, filters and comparisons,
+   a professional Excel export.
+5. **Documents**: organizing statements, receipts, and financial
+   documents, coherently integrated with the existing import/OCR
+   pipeline.
+6. **Simple and Advanced modes**: Simple for users who want an easy
+   experience, Advanced for detailed financial features — without
+   duplicating business logic between the two.
+7. **Free/Pro**: a clear delineation of which features sit where; the
+   existing entitlements system must be audited against it; Live Mode
+   billing activation stays explicitly out of scope for this etapa.
+8. **Archive/Restore**: inventory every domain where archiving has no
+   matching restore path — transactions especially — and settle on
+   coherent, intentional behavior before Premium is considered complete.
+9. **i18n, RTL, security, performance, PWA, and QA**: all must be
+   preserved and extended, with zero regression against the current
+   baseline this document (§ 1-§ 8) and `docs/security.md` already
+   establish.
+
+**Explicitly not done by this section**: no detailed implementation plan,
+no file/component inventory, no cost/timeline estimate, no code or
+application change of any kind. The baseline audit itself — reading the
+current app end-to-end against these nine areas and producing that
+detailed plan — is its own future, separately-authorized etapa.
