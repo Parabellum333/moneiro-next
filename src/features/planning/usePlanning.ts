@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
+import { detectTimeZone } from '@/lib/regions/timezones'
 import {
   createRule,
   generateOccurrences,
@@ -107,16 +108,63 @@ export function useOccurrences() {
   })
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+/** Reads a date's calendar-day parts in a given IANA zone — never via a
+ * locale-formatted string (locale output isn't a guaranteed-stable shape),
+ * always via `formatToParts` so year/month/day are read directly. */
+function calendarDateInZone(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/**
+ * Today's calendar date (`YYYY-MM-DD`), timezone-aware.
+ *
+ * Premium 1.0 Gate 1 — this used to be `new Date().toISOString().slice(0,
+ * 10)`, which is always the UTC calendar day, regardless of the user. Near
+ * midnight in any zone west or east of UTC that silently disagreed with the
+ * user's own day, and Today/Safe-to-Spend's period boundaries inherited the
+ * same drift.
+ *
+ * `timeZone` should be the household's own `profiles.timezone` wherever
+ * that's available — the Today/Safe-to-Spend flow passes it explicitly; it
+ * is the deliberately stored "reporting day" for financial data, not
+ * necessarily wherever the device physically is right now. Omitted (every
+ * other existing call site, and any transient state before a profile has
+ * loaded) falls back to the browser's own resolved zone (`detectTimeZone()`
+ * — the same helper onboarding's own timezone field already defaults to),
+ * still a real IANA zone, never a silent UTC guess. Only if resolving the
+ * date in a zone genuinely fails (a corrupted/invalid stored IANA string)
+ * does this fall back one step further: first to the browser zone, then to
+ * UTC only as the last, purely technical resort.
+ */
+export function todayISO(timeZone?: string): string {
+  const now = new Date()
+  const zone = timeZone && timeZone.trim() ? timeZone : detectTimeZone()
+  try {
+    return calendarDateInZone(now, zone)
+  } catch {
+    try {
+      return calendarDateInZone(now, detectTimeZone())
+    } catch {
+      return now.toISOString().slice(0, 10)
+    }
+  }
 }
 
 /**
  * Deterministically generates occurrences for the interval the UI needs (no
  * cron, no auto-payments). Runs once per rule-set + horizon, then refreshes the
- * occurrence list.
+ * occurrence list. `today` defaults to `todayISO()` but callers that already
+ * computed a timezone-aware "today" for the same flow (e.g. Safe-to-Spend)
+ * should pass it explicitly, so both stay derived from the exact same value.
  */
-export function useEnsureHorizon(days = 62) {
+export function useEnsureHorizon(days = 62, today: string = todayISO()) {
   const household = useHousehold()
   const rules = useRecurringRules()
   const queryClient = useQueryClient()
@@ -125,7 +173,7 @@ export function useEnsureHorizon(days = 62) {
     .map((r) => r.id)
     .sort()
     .join(',')
-  const until = addDays(todayISO(), days)
+  const until = addDays(today, days)
   return useQuery({
     queryKey: ['ensure-horizon', household.data, ids, until],
     enabled: Boolean(household.data) && active.length > 0,

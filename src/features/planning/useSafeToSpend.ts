@@ -51,15 +51,21 @@ export interface SafeToSpend {
  * `computeSafeToSpend`. Money stays as decimal strings throughout.
  */
 export function useSafeToSpend(): SafeToSpend {
-  const today = todayISO()
   const household = useHousehold()
   const profile = useProfile()
+  // Premium 1.0 Gate 1 — the household's own stored reporting timezone is
+  // the primary source for "today"; `todayISO()` falls back to the browser's
+  // zone on its own while the profile is still loading (never a silent UTC
+  // guess). Every other input to this flow (the horizon, upcoming bills,
+  // budget-reserve range) derives from this exact same value, never a fresh
+  // `todayISO()` call of its own.
+  const today = todayISO(profile.data?.timezone ?? undefined)
   const accounts = useAccounts()
   const rules = useRecurringRules()
   const occurrences = useOccurrences()
   const debts = useDebts()
   const reserved = useAccountReserved()
-  useEnsureHorizon(62)
+  useEnsureHorizon(62, today)
 
   const base = profile.data?.base_currency ?? null
 
