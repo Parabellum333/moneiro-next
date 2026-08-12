@@ -1577,6 +1577,69 @@ security suites (105 tests), zero known regressions. No further
   Pro (Decision log #6) remains untouched and open; a successful preview
   or production deploy does not and must not open public signup.
 
+#### Etapa 12A.6b — first real Cloudflare Pages preview dispatch — **EXECUTED, PREVIEW ONLY**
+- **Scop**: execute the `target: preview` dispatch 12A.6a prepared and
+  left as the next open gate — the first time `cloudflare-pages.yml` has
+  ever run.
+- **Rezultat**: exactly one dispatch, run `31549063804` (branch `master`,
+  `target: preview`, `sha: 53d5c5eb06953ca747396b9fd6cce34e40509faf` — the
+  same commit CI run `31512674322` and E2E run `31512674324` had already
+  confirmed green on). Every guard (target validity, confirmation phrase,
+  branch, sha, required production configuration) passed in order, the
+  real build ran with production-equivalent `VITE_*` configuration, and
+  the Direct Upload deploy succeeded — `conclusion: success` end to end,
+  81 seconds. The preview is reachable at
+  `https://prelaunch-validation.moneiro.pages.dev` (the project's
+  configured preview alias) and at a per-deployment hash URL,
+  `https://60593e25.moneiro.pages.dev`. Full detail: `docs/security.md`
+  § 5S.30.
+- **Ce rămâne**: independent, read-only public verification of what this
+  dispatch actually deployed (Etapa 12A.6c, below) and, separately, a
+  still entirely unauthorized `target: production` dispatch.
+
+#### Etapa 12A.6c — local read-only validation of the preview deployment — **COMPLETE**
+- **Scop**: verify, strictly read-only, that the real preview deployment
+  from 12A.6b actually serves a correct Moneiro build — security headers,
+  PWA assets, SPA routing, `moneiro-prod` configuration, absence of any
+  secret-shaped value — and that production remains untouched. A prior
+  attempt at this same validation, in a cloud-hosted Claude Code Web
+  session, failed on every public-URL check identically: that session's
+  own outbound `HTTPS_PROXY` returned HTTP 403 for the two preview
+  domains specifically — an egress restriction of that cloud container,
+  confirmed unrelated to Cloudflare, DNS, or this application (the
+  workflow run itself had already completed `success` on the
+  Cloudflare/GitHub side, independent of what any later check could
+  reach). This etapa ran on the product owner's own local machine,
+  outside that proxy, and completed the same checks successfully.
+- **Rezultat**: both preview URLs return HTTP 200 and serve
+  byte-identical Moneiro app HTML/JS/CSS (confirmed via matching `ETag`s
+  across `/`, the JS bundle, the CSS bundle, and `manifest.webmanifest` —
+  proving both URLs serve the exact same deployment/build). The full
+  expected security-header set is present on every response type
+  checked; hashed assets cache as `immutable`, `manifest.webmanifest` and
+  `sw.js` cache as `no-cache` with correct `Content-Type`s; the SPA
+  fallback (`/app/today`) returns 200 and serves the app shell, not a
+  404. The deployed bundle is wired to `moneiro-prod`'s real Supabase
+  project (`ociywxvfqklyvzqlpeab.supabase.co`) with a
+  `sb_publishable_`-prefixed key present (key value itself not
+  reproduced in documentation, per this project's standing rule against
+  copying credential-shaped strings into docs) — and contains zero
+  `moneiro-dev`, zero `service_role`, zero `sb_secret_` followed by a
+  value, zero legacy signed JWT, and zero real Sentry DSN anywhere in the
+  bundle (Sentry's only bundle presence is the literal empty
+  `VITE_SENTRY_DSN`/`VITE_SENTRY_ENABLED` placeholders — still fully
+  disabled). `moneiro.app`, `www.moneiro.app`, and `moneiro.pages.dev`
+  were all reconfirmed still serving the "Under maintenance" page,
+  byte-for-byte unaffected by the preview dispatch. Full detail:
+  `docs/security.md` § 5S.31.
+- **Ce rămâne**: a production dispatch remains its own separate, later,
+  explicit approval (`docs/deploy-runbook.md` § 4b) — not implied by
+  this etapa. F-03/Supabase Pro activation (Decision log #6), the
+  deferred real SMTP retest (Etapa 12B.6e), Sentry production activation
+  (Decision log #7), and Lemon Squeezy Live Mode (Decision log #9) all
+  remain open, unresolved, and untouched by this etapa. Etapa 12 as a
+  whole is **not** complete.
+
 ### Etapa 12B — Supabase production project
 
 #### Etapa 12B.1 — audit and deploy plan — **COMPLETE (read-only)**
@@ -1799,23 +1862,26 @@ security suites (105 tests), zero known regressions. No further
 
 ## 8. Next immediately-implementable gate
 
-**Editorial note (added Etapa 12A.1, updated Etapa 12A.6a): this section
-is a running historical narrative that was never updated past Etapa 10C —
-it does not mention Etapa 11A, 11B.1, 11B.2/11B.2a, 12A.1, 12A.2a/12A.2b,
-or 12A.3-12A.6a, despite its own title. It is kept as-written below for
-its historical detail (Etapa 7B–10C), but it is NOT the authoritative
-pointer for "what's next" as of this etapa. § 5 (the P0/P1 blocker table)
-and § 7 ("Etapele rămase") are current through Etapa 12A.6a and are the
-sections to trust for present state. As of Etapa 12A.6a: the Cloudflare
-project (`moneiro`), GitHub `production` Environment (all required
-secrets/variables, including both `VITE_SUPABASE_*` values), and the
-deploy workflow's production/preview disambiguation are all in place and
-locally validated (`docs/security.md` §§ 5S.26/5S.29) — the next
-immediately-implementable gate is the first real dispatch itself,
-`target: preview` (`docs/deploy-runbook.md` § 4a), its own separate,
-explicit approval, with F-03/Supabase Pro activation (Decision log #6) as
-the other open Etapa 12 prerequisite, independent of hosting and not
-resolved by any deploy, preview or production.**
+**Editorial note (added Etapa 12A.1, updated Etapa 12A.6a, updated Etapa
+12A.6c): this section is a running historical narrative that was never
+updated past Etapa 10C — it does not mention Etapa 11A, 11B.1,
+11B.2/11B.2a, 12A.1, 12A.2a/12A.2b, or 12A.3 onward, despite its own
+title. It is kept as-written below for its historical detail (Etapa
+7B–10C), but it is NOT the authoritative pointer for "what's next" as of
+this etapa. § 5 (the P0/P1 blocker table) and § 7 ("Etapele rămase") are
+current through Etapa 12A.6c and are the sections to trust for present
+state. As of Etapa 12A.6c: the first real Cloudflare Pages dispatch has
+run (`target: preview`, run `31549063804`, success — Etapa 12A.6b) and
+its deployment has been independently, read-only verified — correct
+security headers, PWA assets, SPA routing, `moneiro-prod` wiring, zero
+secret-shaped values, production untouched (`docs/security.md` §§
+5S.30/5S.31). A **production** dispatch remains its own separate, later,
+explicit approval (`docs/deploy-runbook.md` § 4b) — not implied by any
+of the above. The next open Etapa 12 prerequisites, all independent of
+hosting and unresolved by any deploy: F-03/Supabase Pro activation
+(Decision log #6), the deferred real SMTP retest (Etapa 12B.6e), Sentry
+production activation (Decision log #7), and Lemon Squeezy Live Mode
+(Decision log #9).**
 
 **Etapa 7B and 7B.1 are both executed** (headers/CSP, documentation
 truthfulness, camera-policy validation, and placeholder-page visibility —

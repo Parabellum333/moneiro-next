@@ -154,7 +154,19 @@ signup must stay closed (invite-only, or otherwise access-restricted at
 the application/Supabase Auth level) until that decision log entry is
 separately resolved and approved.
 
-### 4a. Preview deploy (recommended first real deploy)
+### 4a. Preview deploy (recommended first real deploy) — **EXECUTED (Etapa 12A.6b), VERIFIED (Etapa 12A.6c)**
+
+Run `31549063804` (branch `master`, `target: preview`, `sha:
+53d5c5eb06953ca747396b9fd6cce34e40509faf`) completed successfully — the
+only dispatch this workflow has ever had. Steps 7 and 8 below were both
+independently confirmed, read-only, in a separate local session (Etapa
+12A.6c, after a prior cloud-hosted attempt was blocked only by that
+container's own network egress restriction, unrelated to Cloudflare or
+this application): the preview URLs serve a real, correctly-configured
+Moneiro build, and `moneiro.app`/`www.moneiro.app`/`moneiro.pages.dev`
+were unaffected. Full detail: `docs/security.md` §§ 5S.30/5S.31,
+`docs/launch-roadmap.md` § 7's Etapa 12A.6b/12A.6c entries. The
+procedure below is kept as-written for any future preview redeploy.
 
 1. Confirm `master`'s current HEAD is the exact commit intended for
    deploy (`git rev-parse HEAD` locally, or the commit shown at the top

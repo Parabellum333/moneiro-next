@@ -5782,3 +5782,130 @@ and must never be read as opening, public signup. `docs/deploy-runbook.md`
 § 4 now documents the two-phase preview-then-production dispatch sequence
 and restates this signup gate explicitly at the point a real deploy would
 otherwise be run.
+
+## 5S.30 — Etapa 12A.6b: first real Cloudflare Pages preview dispatch — EXECUTED, PREVIEW ONLY
+
+**Status: `.github/workflows/cloudflare-pages.yml` now shows exactly one
+total run — `31549063804`, `target: preview`, `completed`/`success`. No
+second dispatch has occurred. `moneiro.app`, `www.moneiro.app`, and the
+bare `moneiro.pages.dev` were never touched by this run, per Cloudflare
+Pages' own documented preview-deployment isolation already cited in
+§ 5S.29.**
+
+**What ran.** A `workflow_dispatch` on branch `master`, `target: preview`,
+`sha: 53d5c5eb06953ca747396b9fd6cce34e40509faf` — the same commit CI
+(run `31512674322`) and E2E (run `31512674324`) had already confirmed
+green on. Every job step ran and succeeded, in this exact order: `Guard —
+target is a recognized value`, `Guard — confirmation phrase matches the
+selected target`, `Guard — branch is really refs/heads/master`, `Guard —
+sha input matches the commit this run actually targets`, `Resolve the
+Cloudflare Pages branch for the confirmed target` (resolved to
+`prelaunch-validation`, per § 5S.29's mapping), `Checkout`, `Set up Node`,
+`Guard — required production configuration is present and plausible`,
+`Install dependencies`, `Build (production, real VITE_ configuration)`,
+`Guard — build output exists at dist/`, `Deploy to Cloudflare Pages
+(Direct Upload)`. Job conclusion: `success`. Total run time: 81 seconds
+(`2026-08-12T00:07:20Z` → `2026-08-12T00:08:41Z` UTC).
+
+**Result.** The preview build is reachable at
+`https://prelaunch-validation.moneiro.pages.dev` (the project's
+configured preview alias) and at a per-deployment hash URL,
+`https://60593e25.moneiro.pages.dev`.
+
+**Explicitly not done, and not implied, by this etapa**: no `target:
+production` dispatch, no DNS/Cloudflare custom-domain change, no GitHub
+Environment secret/variable write (this run only *read* the
+already-configured `production` Environment's secrets/variables, exactly
+as `cloudflare-pages.yml` has always done — nothing was set or changed by
+this etapa). Independent, read-only public verification of what this
+dispatch actually deployed is Etapa 12A.6c (§ 5S.31, below) — this
+entry records only the dispatch/workflow-run evidence itself.
+
+## 5S.31 — Etapa 12A.6c: local read-only validation of the preview deployment — COMPLETE
+
+**Status: strictly read-only. Zero `workflow_dispatch`, zero Cloudflare
+API write, zero DNS write, zero Supabase contact, zero GitHub Environment
+change, zero tracked-file modification. `.claude/` — the sole untracked
+path in the working tree — was not opened, read, or modified.**
+
+**Why this etapa exists as its own entry.** A prior attempt at this same
+validation ran in a cloud-hosted Claude Code Web session. Every public-URL
+check in that session (plain HTTPS `GET` requests to the two preview
+domains below) failed identically, with the session's own outbound
+`HTTPS_PROXY` returning HTTP 403 for those specific domains. That is an
+egress restriction of that cloud container, confirmed to be unrelated to
+Cloudflare, DNS, or this application — the workflow run itself (§ 5S.30)
+had already completed with `conclusion: success` on the Cloudflare/GitHub
+side regardless of what any later local check could or couldn't reach.
+This session ran on the product owner's own local machine, outside that
+proxy, and repeated the identical checks successfully.
+
+**Preflight (re-)confirmed**: branch `master`; HEAD
+`53d5c5eb06953ca747396b9fd6cce34e40509faf`; HEAD identical to
+`origin/master` after a read-only `git fetch`; zero tracked
+modifications; CI `31512674322` and E2E `31512674324` both
+`completed`/`success` with `headSha` matching; `cloudflare-pages.yml`
+confirmed to have exactly one total run (`31549063804`); zero
+`queued`/`in_progress` workflow runs of any kind.
+
+**Preview verification** (`https://prelaunch-validation.moneiro.pages.dev`
+and `https://60593e25.moneiro.pages.dev`, both domains checked
+independently):
+- Both return HTTP `200` and serve byte-identical Moneiro app markup
+  (`<title>Moneiro</title>`, `<div id="root">`) — confirmed by direct
+  `diff`.
+- Full expected security-header set present on every response checked
+  (`/`, hashed JS/CSS, `manifest.webmanifest`, `sw.js`, `/app/today`):
+  `content-security-policy`, `strict-transport-security`,
+  `x-frame-options: DENY`, `x-content-type-options: nosniff`,
+  `permissions-policy`.
+- Hashed build assets (`assets/index-*.js`, `assets/index-*.css`) return
+  200 with `Cache-Control: public, max-age=31536000, immutable`;
+  `manifest.webmanifest` returns 200 with
+  `Content-Type: application/manifest+json`; `sw.js` returns 200 with
+  `Cache-Control: no-cache`.
+- SPA fallback verified: `/app/today` returns 200 and serves the same
+  app-shell HTML as `/` (identical `ETag`) — not a 404.
+- The two preview URLs were cross-checked against each other and found to
+  share identical `ETag`s on `/`, the JS asset, the CSS asset, and
+  `manifest.webmanifest` — confirming both serve the exact same
+  deployment/build, not two different artifacts.
+
+**Configuration verified in the real, deployed JS bundle** (not `dist/`
+locally — the actual bytes served from the preview URL): the bundle
+contains `ociywxvfqklyvzqlpeab.supabase.co` (`moneiro-prod`'s own project
+ref, per Etapa 12B.2) and a key with the `sb_publishable_` prefix — this
+document does not reproduce the key's full value, since a publishable key
+being *present* is what matters here, not its literal bytes; it is
+unambiguously a publishable key, never `service_role`/secret-shaped.
+
+**Absence confirmed by a full-bundle search**: zero occurrences of
+`moneiro-dev`, `service_role`, `sb_secret_` followed by any value, any
+legacy signed JWT (`eyJ...` three-segment token), or any real Sentry DSN.
+The bundle's only Sentry-related strings are the literal, empty
+`VITE_SENTRY_DSN:""` / `VITE_SENTRY_ENABLED:""` build-time placeholders —
+consistent with Sentry remaining fully disabled pending Decision log #7's
+still-open, separately-gated production-activation step (§ 5S.23/§
+5S.24). The bundle's only `localhost` occurrences are generic
+`supabase-js` SDK internals (a default fallback URL string and a
+hostname-classification regex used for cookie-domain logic) — library
+code, not this app's runtime configuration; no operational pointer to a
+local server exists anywhere in the shipped bundle.
+
+**Production reconfirmed unaffected**: `https://moneiro.app`,
+`https://www.moneiro.app`, and `https://moneiro.pages.dev` all still
+return `503` with `Retry-After: 86400`, `Cache-Control: no-store,
+no-cache, must-revalidate`, and `X-Robots-Tag: noindex, nofollow`,
+serving the same "Moneiro — Under maintenance" page as before Etapa
+12A.6b's dispatch — the preview deploy did not promote, and cannot by
+Cloudflare's own design promote, anything to these domains.
+
+**Explicitly not done, and not implied, by this etapa**: no
+`workflow_dispatch` of any kind, no retry/redeploy, no production deploy,
+no Cloudflare/DNS/GitHub Environment/Supabase write, no signup/CAPTCHA/
+SMTP test, no Sentry event, no Docker/local Supabase. This etapa closes
+the read-only verification loop for Etapa 12A.6b's dispatch only — it
+does not authorize, and must not be read as authorizing, a production
+dispatch or any remaining Etapa 12 blocker (F-03/Supabase Pro, the
+deferred real SMTP retest, Sentry production activation, Lemon Squeezy
+Live Mode).
