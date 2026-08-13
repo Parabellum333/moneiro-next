@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithProviders } from '@/test/render'
+import { expectNoA11yViolations } from './a11y'
+
+/** Premium 1.0 Gate 4b — structural a11y for a real empty state: Money with
+ *  zero accounts (EmptyState + a real "add first account" CTA). */
+
+// t returns its key so the name assertion below is language-independent.
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
+}))
+vi.mock('@/features/profile/useProfile', () => ({
+  useProfile: () => ({ data: { base_currency: 'RON' } }),
+}))
+const inertMutation = { mutateAsync: vi.fn(), mutate: vi.fn(), isPending: false, isError: false }
+vi.mock('@/features/finance/useFinance', () => ({
+  useAccounts: () => ({ data: [], isLoading: false, isPending: false }),
+  useHousehold: () => ({ data: 'household-1', isLoading: false }),
+  // AccountWizard (rendered inert/closed inside MoneyPage) calls these
+  // unconditionally — it has its own dedicated behavioral suite
+  // (AccountWizard.test.tsx), not re-tested here.
+  useCreateAccount: () => inertMutation,
+  useCreateAccountWithDebt: () => inertMutation,
+  useCreateAccountWithSavings: () => inertMutation,
+}))
+// AccountWizard's entitlement pre-check goes through usePlanLimitGate →
+// useEntitlements → useHousehold/an RPC — mocked directly to avoid chasing
+// that whole chain for a component that stays closed throughout this test.
+vi.mock('@/features/billing/usePlanLimitGate', () => ({
+  usePlanLimitGate: () => ({ checkActiveCount: () => true, handleError: () => false, dialogProps: null }),
+}))
+
+describe('a11y — Money empty state (zero accounts)', () => {
+  it('renders the empty state with a real, accessible primary action', async () => {
+    const { MoneyPage } = await import('@/features/money/MoneyPage')
+    const { container } = renderWithProviders(<MoneyPage />)
+    await waitFor(() => screen.getByRole('heading', { level: 1 }))
+
+    const cta = screen.getByRole('button', { name: 'money:account.addFirst' })
+    expect(cta).toBeInTheDocument()
+
+    await expectNoA11yViolations(container, 'empty:Money')
+  })
+})

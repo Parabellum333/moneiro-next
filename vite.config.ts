@@ -173,6 +173,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    // Premium 1.0 Gate 4b — emits dist/.vite/manifest.json, the real
+    // source->output import graph (entry, static imports, dynamic imports,
+    // CSS) for scripts/checkBundleBudget.mjs to read. A build artifact only
+    // (gitignored, like the rest of dist/) — does not change any runtime
+    // behavior, is not precached by vite-plugin-pwa (globPatterns above only
+    // matches js/css/html/ico/svg under dist's asset output, and manifest.json
+    // is neither; confirmed against a real build during this gate).
+    manifest: true,
+  },
   test: {
     globals: true,
     environment: 'jsdom',

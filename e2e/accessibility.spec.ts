@@ -1,0 +1,274 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test, expect } from '@playwright/test'
+import type { Page, TestInfo } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import type { NodeResult, Result } from 'axe-core'
+
+/**
+ * Premium 1.0 Gate 4b — real-Chromium accessibility guardrail, complementing
+ * (not duplicating) the Vitest/jsdom scans in src/test/a11y*.test.tsx. Runs
+ * against the same policy: critical/serious always fail; moderate/minor are
+ * compared against the shared, versioned baseline
+ * (src/test/a11yBaseline.json) — a brand-new finding, or more occurrences
+ * than the baseline's `maxCount`, fails. No layout-dependent rule is ever
+ * disabled here (unlike jsdom) — real Chromium has real layout, so
+ * `color-contrast`/`target-size` run for real. See
+ * docs/ui-quality-guardrails.md for the full policy.
+ *
+ * Zero remote pages, zero real auth, zero PII — every surface is reached
+ * through the existing dev-only harness pattern
+ * (`import.meta.env.DEV || VITE_E2E`, see src/app/routes.tsx), the same
+ * mechanism every other file in this directory already uses.
+ *
+ * Only 2 of the 6 configured projects run this spec (desktop-1440,
+ * phone-390) — a representative desktop and mobile viewport, not all six
+ * (see the `beforeEach` skip guard below).
+ */
+
+interface BaselineEntry {
+  environment: 'jsdom' | 'chromium'
+  surface: string
+  viewport: string | null
+  rule: string
+  target: string
+  impact: 'moderate' | 'minor'
+  maxCount: number
+  reason: string
+  owner: string
+  removeByGate: string
+}
+
+const baselinePath = join(dirname(fileURLToPath(import.meta.url)), '../src/test/a11yBaseline.json')
+const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as BaselineEntry[]
+
+function targetOf(node: NodeResult): string {
+  return Array.isArray(node.target) ? node.target.join(' ') : String(node.target)
+}
+
+function formatResult(surface: string, result: Result): string {
+  const nodes = [...result.nodes]
+    .sort((a, b) => targetOf(a).localeCompare(targetOf(b)))
+    .map((n) => `    - target: ${targetOf(n)}\n      summary: ${(n.failureSummary ?? '(no summary)').replace(/\n/g, ' ')}`)
+    .join('\n')
+  return `[${surface}] ${result.id} (impact: ${result.impact ?? 'unknown'})\n  ${result.help} — ${result.helpUrl}\n${nodes}`
+}
+
+/** A baseline entry applies to this scan only if its (optional) `viewport`
+ *  matches the Playwright project actually running — a `null` viewport
+ *  means "reproduces identically on every scanned viewport". */
+function baselineFor(surface: string, rule: string, viewport: string): BaselineEntry | undefined {
+  return baseline.find(
+    (e) => e.environment === 'chromium' && e.surface === surface && e.rule === rule && (e.viewport === null || e.viewport === viewport),
+  )
+}
+
+/**
+ * Scans the full page (or `selector`, if given) with `@axe-core/playwright`
+ * and enforces the same critical/serious-fails, moderate/minor-vs-baseline
+ * policy as the Vitest helper (src/test/a11y.ts) — a distinct
+ * implementation, not a shared import, since Playwright specs run as plain
+ * Node scripts outside Vite's module graph (no existing e2e/ spec imports
+ * from src/ today).
+ */
+async function checkA11y(page: Page, surface: string, projectName: string, selector?: string): Promise<void> {
+  let builder = new AxeBuilder({ page })
+  if (selector) builder = builder.include(selector)
+  const results = await builder.analyze()
+  const violations = [...results.violations].sort((a, b) => a.id.localeCompare(b.id))
+
+  const blocking: string[] = []
+  const warnings: string[] = []
+
+  for (const result of violations) {
+    const impact = result.impact
+    if (impact === 'critical' || impact === 'serious') {
+      blocking.push(formatResult(surface, result))
+      continue
+    }
+    const ruleImpact: 'moderate' | 'minor' = impact === 'moderate' ? 'moderate' : 'minor'
+    const entry = baselineFor(surface, result.id, projectName)
+    const count = result.nodes.length
+
+    if (!entry) {
+      blocking.push(`${formatResult(surface, result)}\n  ** NEW finding, not in the baseline. **`)
+      continue
+    }
+    if (entry.impact !== ruleImpact) {
+      blocking.push(`${formatResult(surface, result)}\n  ** impact changed from the baseline (${entry.impact} -> ${ruleImpact}). **`)
+      continue
+    }
+    if (count > entry.maxCount) {
+      blocking.push(`${formatResult(surface, result)}\n  ** ${count} occurrence(s) exceeds the baseline's maxCount of ${entry.maxCount}. **`)
+      continue
+    }
+    warnings.push(
+      `${formatResult(surface, result)}\n  (baselined: ${count}/${entry.maxCount}, known target: ${entry.target}, owner: ${entry.owner} — target removal: ${entry.removeByGate})`,
+    )
+  }
+
+  if (warnings.length > 0) {
+    console.warn(`[a11y] ${surface}: ${warnings.length} baselined moderate/minor finding(s), not blocking:\n\n${warnings.join('\n\n')}`)
+  }
+  if (blocking.length > 0) {
+    throw new Error(`[a11y] ${surface}: ${blocking.length} blocking finding(s):\n\n${blocking.join('\n\n')}`)
+  }
+}
+
+const DESKTOP_PROJECT = 'desktop-1440'
+const MOBILE_PROJECT = 'phone-390'
+
+/**
+ * Only 2 of the 6 configured Playwright projects run these scans — a
+ * representative desktop and mobile viewport, not all six. `test.beforeEach`
+ * can't express this (Playwright requires its first argument to use the
+ * fixture object-destructuring pattern, e.g. `{}`, which ESLint's
+ * `no-empty-pattern` then rejects) — so every test below starts with this
+ * call instead, using the `testInfo` fixture it already destructures.
+ */
+function skipUnlessProject(testInfo: TestInfo, project: string): void {
+  test.skip(testInfo.project.name !== project, `a11y scans run only on ${DESKTOP_PROJECT}/${MOBILE_PROJECT}, not all six projects`)
+}
+
+test.describe('accessibility — AppShell chrome (desktop)', () => {
+  test('Sidebar renders with an accessible nav and keyboard-reachable links, no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.goto('/dev/app-shell')
+    const nav = page.locator('aside nav[aria-label]')
+    await expect(nav).toBeVisible()
+    const firstLink = nav.locator('a').first()
+    await expect(firstLink).toHaveCount(1)
+
+    // Keyboard reachability: the first nav link is reachable by keyboard
+    // alone. `aria-current="page"` on the active link is real React Router
+    // NavLink behavior already proven with a real route match in
+    // src/test/a11yShell.test.tsx — this dev-only harness is mounted at
+    // /dev/app-shell, not at any of NAV_ITEMS' real /app/* paths, so it
+    // never has an "active" link of its own to assert against here.
+    await firstLink.focus()
+    await expect(firstLink).toBeFocused()
+
+    await checkA11y(page, 'pw:AppShell-desktop', testInfo.project.name)
+  })
+})
+
+test.describe('accessibility — AppShell chrome (mobile)', () => {
+  test('mobile bottom navigation, closed: no blocking a11y findings, no unintended horizontal overflow', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await page.goto('/dev/app-shell')
+    const bottomNav = page.locator('nav[aria-label]').last()
+    await expect(bottomNav).toBeVisible()
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+    expect(overflow, 'unexpected horizontal overflow at a small viewport').toBe(false)
+
+    await checkA11y(page, 'pw:AppShell-mobile-closed', testInfo.project.name)
+  })
+
+  test('header menu sheet ("More"): opens with focus moved in, closes with Escape and restores focus, no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await page.goto('/dev/app-shell')
+    // The header hamburger is the only button in the mobile top bar.
+    const headerMenuButton = page.locator('header button')
+    await headerMenuButton.click()
+
+    const sheet = page.locator('[role="dialog"]')
+    await expect(sheet).toBeVisible()
+    await expect(page.locator('body')).toHaveJSProperty('style.overflow', 'hidden')
+
+    // Focus moved into the sheet.
+    const focusInSheet = await page.evaluate(() => document.querySelector('[role="dialog"]')?.contains(document.activeElement))
+    expect(focusInSheet, 'focus did not move into the menu sheet on open').toBe(true)
+
+    await checkA11y(page, 'pw:AppShell-mobile-more-open', testInfo.project.name)
+
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    const restored = await page.evaluate(() => document.activeElement === document.querySelector('header button'))
+    expect(restored, 'focus was not restored to the menu button after closing').toBe(true)
+  })
+})
+
+/**
+ * OnboardingPage.tsx always renders its primary step-action button
+ * (Continue/Finish) as the LAST <button> inside <main> — the Back button, if
+ * any, comes first in DOM order. A structural, locale-independent way to
+ * find it, since the label itself is real, non-mocked, translated copy
+ * ("Continue"/"Continuă", "Finish"/"Finalizează") that this test must not
+ * hardcode in one language.
+ */
+function primaryStepButton(page: Page) {
+  return page.locator('main button').last()
+}
+
+test.describe('accessibility — onboarding (desktop)', () => {
+  test('step 1 (profile): no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.goto('/dev/onboarding')
+    await expect(primaryStepButton(page)).toBeVisible()
+    await checkA11y(page, 'pw:Onboarding-step1', testInfo.project.name)
+  })
+
+  test('step 2 (region form): every select is labeled, errors are associated with fields, no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.goto('/dev/onboarding')
+    await primaryStepButton(page).click()
+
+    // A real, representative form surface — every select below has a real
+    // <label>, confirmed structurally by the a11y scan itself.
+    await expect(page.locator('select, [role="combobox"]').first()).toBeVisible()
+    await checkA11y(page, 'pw:Onboarding-step2-form', testInfo.project.name)
+  })
+
+  test('final step (preferences + summary): no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.goto('/dev/onboarding')
+    await primaryStepButton(page).click()
+
+    // Fill every required region field with its first real option so the
+    // wizard actually advances to step 3 (index 0 in each <select> is the
+    // localized placeholder, per onboarding/options.ts).
+    const selects = page.locator('select')
+    const count = await selects.count()
+    for (let i = 0; i < count; i++) {
+      await selects.nth(i).selectOption({ index: 1 })
+    }
+    await primaryStepButton(page).click()
+
+    await expect(page.getByRole('switch')).toBeVisible()
+    await checkA11y(page, 'pw:Onboarding-step3-final', testInfo.project.name)
+  })
+})
+
+test.describe('accessibility — Modal (real layout: color-contrast, target-size)', () => {
+  test('a real open modal (reused from e2e/modal-scroll.spec.ts\'s own harness): no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.goto('/dev/modal-scroll')
+    await page.getByTestId('open-modal').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    // Scoped to the dialog itself: /dev/modal-scroll is a bare test harness
+    // page (not real product UI), so its own ambient landmark structure is
+    // out of scope here — only the Modal's own contents (already used in
+    // real product pages behind real landmarks) are this test's concern.
+    await checkA11y(page, 'pw:Modal', testInfo.project.name, '[role="dialog"]')
+  })
+})
+
+test.describe('accessibility — reduced motion', () => {
+  test('prefers-reduced-motion: reduce collapses transition/animation duration to (near-)zero on a real element', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/dev/app-shell')
+    // Any Sidebar nav link carries `transition-colors duration-150` — this
+    // dev harness never has an "active" one of its own (see the Sidebar
+    // test above), so the first link stands in for the check.
+    const firstLink = page.locator('aside nav[aria-label] a').first()
+    const duration = await firstLink.evaluate((el) => getComputedStyle(el).transitionDuration)
+    // global.css's `prefers-reduced-motion: reduce` block forces
+    // animation/transition duration to ~0 — this is a smoke/regression
+    // guardrail against that rule regressing, not a full audit of every
+    // animated surface.
+    expect(duration.split(',').every((d) => parseFloat(d) <= 0.01)).toBe(true)
+  })
+})

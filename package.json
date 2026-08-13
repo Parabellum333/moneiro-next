@@ -30,7 +30,12 @@
     "test:e2e:captcha": "playwright test --config playwright.captcha.config.ts",
     "test:e2e:captcha-local": "node scripts/run-captcha-local-e2e.mjs",
     "test:e2e:dev-auth": "node scripts/run-dev-auth-e2e.mjs",
-    "test:e2e:account-deletion-local": "node scripts/run-account-deletion-local-e2e.mjs"
+    "test:e2e:account-deletion-local": "node scripts/run-account-deletion-local-e2e.mjs",
+    "test:a11y": "vitest run src/test/a11y",
+    "test:e2e:a11y": "playwright test e2e/accessibility.spec.ts",
+    "bundle:check": "node scripts/bundle/checkBundleBudget.mjs",
+    "test:bundle-budget": "npm run build && npm run bundle:check",
+    "verify:ui-guardrails": "npm run test:a11y && npm run test:scripts && npm run test:bundle-budget && npm run test:e2e:a11y"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -49,6 +54,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@playwright/test": "^1.49.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
@@ -61,6 +67,7 @@
     "@typescript-eslint/parser": "^8.18.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "axe-core": "4.13.0",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",

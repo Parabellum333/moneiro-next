@@ -1,0 +1,98 @@
+[
+  {
+    "environment": "jsdom",
+    "surface": "shell:AppShell",
+    "viewport": null,
+    "rule": "landmark-unique",
+    "target": ".overflow-y-auto",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "Sidebar.tsx and MobileNavigation.tsx both render a <nav aria-label={t('navigation:primary')}> — genuinely unique in any real browser, since Tailwind's `hidden lg:flex`/`lg:hidden` breakpoint classes remove one of them from the accessibility tree via display:none at any given viewport width. jsdom does not evaluate @media queries for layout, so this Vitest scan (which renders the full AppShell) sees both simultaneously — a test-environment artifact, not a real duplicate-landmark bug. Verified absent in the real-browser Playwright a11y scan (e2e/accessibility.spec.ts, pw:AppShell-desktop / pw:AppShell-mobile-closed), which runs against one real viewport at a time.",
+    "owner": "test-environment artifact — no production owner; revisit only if jsdom gains real @media support",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "jsdom",
+    "surface": "empty:Money",
+    "viewport": null,
+    "rule": "heading-order",
+    "target": "h3",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "REAL finding, not a jsdom artifact: EmptyState.tsx hardcodes its own title as an <h3> (src/components/ui/EmptyState.tsx), and MoneyPage.tsx's only preceding heading is its page <h1> — the level jumps from 1 to 3 with no <h2> in between. EmptyState is a shared primitive used across many pages this way, so the same jump will reproduce on every empty state reachable directly from a page's own <h1>. Not fixed here per Gate 4b's explicit rule (a moderate finding is baselined, not silently patched into production UI) — a real fix belongs to the Gate 5+ UI overhaul, e.g. giving EmptyState a configurable heading level or introducing a page-level <h2> wrapper section.",
+    "owner": "src/components/ui/EmptyState.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:AppShell-desktop",
+    "viewport": "desktop-1440",
+    "rule": "page-has-heading-one",
+    "target": "html",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "REAL finding, verified in a real Chromium browser (e2e/accessibility.spec.ts), not a jsdom artifact: HouseholdGate.tsx's isPending/isLoading branch (src/components/routing/HouseholdGate.tsx:60-67) renders only a role=\"status\" spinner with a sr-only 'Loading' label — no heading at all — while <Outlet/> (and any page <h1> it would render) is not yet mounted. This dev-only harness's household query never resolves (real fetch against a placeholder Supabase URL, VITE_SUPABASE_URL=https://placeholder.supabase.co, per playwright.config.ts's webServer env), so the page is stuck on this pending state for the whole scan. In real production the same gap exists but is transient (typically well under a second on a real session), while every dev/e2e harness reachable through AppShell (not just this one) will show it indefinitely. Not fixed here per Gate 4b's explicit rule (a moderate finding is baselined, not silently patched into production UI) — a real fix belongs to a later gate, e.g. giving the pending state its own visually-hidden <h1> tied to the destination page's title.",
+    "owner": "src/components/routing/HouseholdGate.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:AppShell-mobile-closed",
+    "viewport": "phone-390",
+    "rule": "page-has-heading-one",
+    "target": "html",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "Same root cause as the pw:AppShell-desktop entry above (HouseholdGate.tsx's pending state has no heading) — reproduced on the phone-390 project as well, since it is viewport-independent.",
+    "owner": "src/components/routing/HouseholdGate.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:Onboarding-step1",
+    "viewport": "desktop-1440",
+    "rule": "region",
+    "target": ".py-4",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "REAL finding, verified in a real Chromium browser: OnboardingPage.tsx's top logo bar (`<div className=\"flex items-center px-4 py-4 sm:px-6\">`, src/features/onboarding/OnboardingPage.tsx) sits directly inside the page's root <div>, outside any landmark region (no <header>, no role=\"banner\"). Reproduces identically on every onboarding step since the logo bar is rendered once, outside the per-step <Card>.",
+    "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:Onboarding-step2-form",
+    "viewport": "desktop-1440",
+    "rule": "region",
+    "target": ".py-4",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "Same root cause and same element as the pw:Onboarding-step1 entry above (OnboardingPage.tsx's logo bar is rendered once, outside the per-step <Card>) — reproduced on step 2 (the region form) as well.",
+    "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:Onboarding-step3-final",
+    "viewport": "desktop-1440",
+    "rule": "region",
+    "target": ".py-4",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "Same root cause and same element as the pw:Onboarding-step1 entry above (OnboardingPage.tsx's logo bar is rendered once, outside the per-step <Card>) — reproduced on step 3 (the final/preferences step) as well.",
+    "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  },
+  {
+    "environment": "chromium",
+    "surface": "pw:Onboarding-step3-final",
+    "viewport": "desktop-1440",
+    "rule": "heading-order",
+    "target": "h3",
+    "impact": "moderate",
+    "maxCount": 1,
+    "reason": "REAL finding, the same pattern as the empty:Money/heading-order entry above: OnboardingPage.tsx's StepPreferences renders the step's own <h1> (via StepHeader) followed later by a hardcoded <h3> for the 'Summary' card title (src/features/onboarding/OnboardingPage.tsx), skipping <h2>.",
+    "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
+    "removeByGate": "Gate 26"
+  }
+]

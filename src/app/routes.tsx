@@ -421,6 +421,25 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     path: '/dev/transaction-edit',
     element: gate(<TransactionEditHarness />),
   })
+
+  // Premium 1.0 Gate 4b — the real AppShell chrome (Sidebar, MobileNavigation,
+  // skip link, header menu sheet), exercised without real auth for
+  // e2e/accessibility.spec.ts. `/app` itself sits behind `ProtectedRoute`
+  // (real session required); this route renders the identical `AppShell` +
+  // `TodayPage` pairing directly, unguarded — Sidebar/MobileNavigation don't
+  // depend on auth/household state at all (only the nested Outlet content,
+  // gated separately by AppShell's own HouseholdGate, does).
+  routes.push({
+    path: '/dev/app-shell',
+    element: <AppShell />,
+    children: [{ index: true, element: <TodayPage /> }],
+  })
+
+  const OnboardingHarness = named(
+    () => import('@/features/dev/OnboardingHarness'),
+    'OnboardingHarness',
+  )
+  routes.push({ path: '/dev/onboarding', element: gate(<OnboardingHarness />) })
 }
 
 routes.push({ path: '*', element: <NotFoundPage /> })

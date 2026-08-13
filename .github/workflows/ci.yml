@@ -95,6 +95,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Bundle budget check (Premium 1.0 Gate 4b)
+        # Checks the artifacts of the Build step directly (dist/.vite/manifest.json)
+        # — deliberately no second build. Fails only on a real threshold breach;
+        # see scripts/bundle/bundle-budget-baseline.json for the approved
+        # thresholds and docs/ui-quality-guardrails.md for the methodology.
+        run: npm run bundle:check
+
       - name: npm audit (baseline-gated, read-only)
         # Never `npm audit fix`. Fails only on a genuinely NEW finding or
         # an existing one escalating in severity — never on the 4
