@@ -7,7 +7,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const mockUseProfileToday = vi.fn(() => '2026-07-10')
-vi.mock('../usePlanning', () => ({
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => mockUseProfileToday(),
 }))
 

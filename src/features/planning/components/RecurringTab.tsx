@@ -23,6 +23,7 @@ import {
   useCategories,
   useAccounts,
 } from '@/features/finance/useFinance'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
   useEnsureHorizon,
   useMarkOccurrencePaid,
@@ -58,7 +59,10 @@ export function RecurringTab() {
   const occurrences = useOccurrences()
   const accounts = useAccounts()
   const categories = useCategories()
-  useEnsureHorizon(62)
+  // Premium 1.0 Gate 1d — the same household day useSafeToSpend uses, so
+  // occurrence classification (planned/overdue) is consistent across the app.
+  const today = useProfileToday()
+  useEnsureHorizon(62, today)
   const setStatus = useSetRuleStatus()
   const markPaid = useMarkOccurrencePaid()
   const markSkipped = useMarkOccurrenceSkipped()
@@ -80,7 +84,6 @@ export function RecurringTab() {
 
   const allRules = rules.data ?? []
   const cats = categories.data ?? []
-  const today = new Date().toISOString().slice(0, 10)
   const ruleById = new Map(allRules.map((r) => [r.id, r]))
 
   const openNew = () => { setEditing(null); setFormOpen(true) }

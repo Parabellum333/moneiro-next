@@ -12,6 +12,7 @@ import {
 } from '@/features/finance/money'
 import { daysBetween, estimateInterest } from '@/features/finance/interestEstimate'
 import type { AccountView } from '@/features/finance/model'
+import { useProfileTodayField } from '@/features/profile/useProfileToday'
 import type { DebtDetailView } from '../model'
 import { useRecordDebtPayment } from '../usePlanning'
 
@@ -65,7 +66,7 @@ export function DebtPaymentModal({ open, onClose, account, debt, accounts, inten
   const [fee, setFee] = useState('')
   const [principalDebt, setPrincipalDebt] = useState('')
   const [rate, setRate] = useState('')
-  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [paymentDate, setPaymentDate] = useProfileTodayField()
   const [fulfills, setFulfills] = useState(intent === 'scheduled')
   const [notes, setNotes] = useState('')
   const [advanced, setAdvanced] = useState(false)

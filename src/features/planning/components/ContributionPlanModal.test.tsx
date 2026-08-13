@@ -13,9 +13,12 @@ vi.mock('@/features/finance/useFinance', () => ({
 }))
 
 const createMutateAsync = vi.fn().mockResolvedValue('rule-1')
-const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useCreateRule: () => ({ mutateAsync: createMutateAsync, isPending: false }),
+}))
+
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => mockUseProfileToday(),
 }))
 

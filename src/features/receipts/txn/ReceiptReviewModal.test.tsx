@@ -1,5 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { ToastProvider } from '@/components/ui'
@@ -28,10 +28,16 @@ vi.mock('@/features/billing/components/PlanLimitDialog', () => ({
   PlanLimitDialog: (props: { feature: string }) => <div data-testid="plan-limit-dialog">{props.feature}</div>,
 }))
 
+const mockUseProfile = vi.fn<() => { data: { timezone: string } | undefined; isLoading: boolean }>(() => ({ data: { timezone: 'UTC' }, isLoading: false }))
+vi.mock('@/features/profile/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}))
+
 beforeEach(() => {
   gate.checkActiveCount.mockReset().mockReturnValue(true)
   gate.handleError.mockReset().mockReturnValue(false)
   gate.dialogProps = null
+  mockUseProfile.mockReset().mockReturnValue({ data: { timezone: 'UTC' }, isLoading: false })
 })
 
 const ev = { line: 0, lineText: 'x', rule: 'r' }
@@ -213,5 +219,92 @@ describe('ReceiptReviewModal — entitlement limit gate (6A.3b, receipt OCR)', (
     await walkToConfirm(user)
     await user.click(screen.getByTestId('receipt-save'))
     await waitFor(() => expect(screen.getByTestId('receipt-save-anyway')).toBeInTheDocument())
+  })
+})
+
+const dateField = () => screen.getByTestId('receipt-date')
+
+describe('ReceiptReviewModal — Premium 1.0 Gate 1d (OCR-absent date falls back to the profile day; OCR dates are never overridden)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-06-15T11:00:00.000Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('defaults the date to the household reporting day when OCR found no date candidate', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    renderModal(vi.fn())
+    // 11:00 UTC on 2026-06-15 is already 2026-06-16 in Pacific/Kiritimati (UTC+14).
+    expect(dateField()).toHaveValue('2026-06-16')
+  })
+
+  it('the fallback date remains fully editable', () => {
+    renderModal(vi.fn())
+    fireEvent.change(dateField(), { target: { value: '2020-03-15' } })
+    expect(dateField()).toHaveValue('2020-03-15')
+  })
+
+  it('self-corrects the untouched fallback date once the profile finishes loading, without resetting the step or other fields', async () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    const d = draft()
+    const { rerender } = render(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={d} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[account]} categories={[category]} baseCurrency="MDL" profileCurrency="MDL" onSaved={vi.fn()} makeRequestId={() => 'req-1'} recordFn={vi.fn()} />
+      </ToastProvider>,
+    )
+    fireEvent.change(screen.getByTestId('receipt-merchant'), { target: { value: 'Edited Merchant' } })
+    expect(dateField()).toHaveValue('2026-06-15')
+
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={d} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[account]} categories={[category]} baseCurrency="MDL" profileCurrency="MDL" onSaved={vi.fn()} makeRequestId={() => 'req-1'} recordFn={vi.fn()} />
+      </ToastProvider>,
+    )
+    await waitFor(() => expect(dateField()).toHaveValue('2026-06-16'))
+    expect(screen.getByTestId('receipt-merchant')).toHaveValue('Edited Merchant')
+  })
+
+  it('never overwrites the fallback date once the user has edited it, even if the profile resolves afterwards', () => {
+    const d = draft()
+    const { rerender } = render(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={d} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[account]} categories={[category]} baseCurrency="MDL" profileCurrency="MDL" onSaved={vi.fn()} makeRequestId={() => 'req-1'} recordFn={vi.fn()} />
+      </ToastProvider>,
+    )
+    fireEvent.change(dateField(), { target: { value: '2020-01-01' } })
+
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={d} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[account]} categories={[category]} baseCurrency="MDL" profileCurrency="MDL" onSaved={vi.fn()} makeRequestId={() => 'req-1'} recordFn={vi.fn()} />
+      </ToastProvider>,
+    )
+    expect(dateField()).toHaveValue('2020-01-01')
+  })
+
+  it('a date detected by OCR is used verbatim and is never overridden by the profile day', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    const withOcrDate: ReceiptOcrResult = { ...draft(), date: { value: { iso: '2026-07-20', ambiguous: false, rawText: '20.07.2026', confidence: 0.8, evidence: ev }, confidence: 0.8, evidence: [ev], reason: '', source: 'printed' } }
+    render(
+      <ToastProvider dismissLabel="close">
+        <ReceiptReviewModal open onClose={vi.fn()} draft={withOcrDate} imageSha256={'a'.repeat(64)} householdId="hh" accounts={[account]} categories={[category]} baseCurrency="MDL" profileCurrency="MDL" onSaved={vi.fn()} makeRequestId={() => 'req-1'} recordFn={vi.fn()} />
+      </ToastProvider>,
+    )
+    expect(dateField()).toHaveValue('2026-07-20')
+  })
+
+  it('the (possibly fallback-defaulted) date is what gets persisted as the transaction date', async () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    const user = userEvent.setup({ delay: null })
+    const calls: RecordReceiptInput[] = []
+    const recordFn = vi.fn(async (i: RecordReceiptInput) => { calls.push(i); return { receiptId: 'r1', transactionId: 't1', duplicate: 'none' as const } })
+    renderModal(recordFn)
+    await walkToConfirm(user)
+    await user.click(screen.getByTestId('receipt-save'))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.receiptDate).toBe('2026-06-16')
   })
 })

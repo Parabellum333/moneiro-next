@@ -10,7 +10,7 @@ import {
   projectSavingsByDate,
 } from '../domain/savingsProjectionEngine'
 import type { Compounding, ContributionFrequency, RateKind } from '../domain/savingsProjectionEngine'
-import { useProfileToday } from '../usePlanning'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 
 interface Props {
   open: boolean

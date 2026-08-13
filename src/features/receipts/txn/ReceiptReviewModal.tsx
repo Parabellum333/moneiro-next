@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
 import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
@@ -7,6 +7,7 @@ import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRa
 import type { FxRateProvider } from '@/features/fx/fxService'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import { categoryLabel } from '@/features/finance/model'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { tk } from '@/i18n/tk'
 import type { ReceiptOcrResult } from '../ocr/ocrTypes'
 import { ReceiptChargeField } from './ReceiptChargeField'
@@ -56,8 +57,23 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
   const doRecord = recordFn ?? record.mutateAsync
   const planLimitGate = usePlanLimitGate()
 
-  const initial = useMemo(() => toReceiptReview(draft, { profileCurrency }), [draft, profileCurrency])
+  // Premium 1.0 Gate 1d — the household reporting day, used ONLY as the
+  // fallback when OCR found no date (`initial.context.dateFromOcr` is
+  // false). Deliberately excluded from the `initial` memo's own deps: were
+  // `today` a dep, the reset-on-open effect below (which fires on ANY
+  // `initial` change, even while the modal stays open) would wipe the whole
+  // in-progress form — step, charge, typed fields — every time the day
+  // rolls over or the profile finishes loading. Instead the effect further
+  // down re-applies just `today` to `form.date`, only while the fallback is
+  // still in use and the user hasn't edited the date themselves.
+  const today = useProfileToday()
+  const initial = useMemo(
+    () => toReceiptReview(draft, { profileCurrency, today }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft, profileCurrency],
+  )
   const [form, setForm] = useState<ReceiptReviewState>(initial.state)
+  const dateTouched = useRef(false)
   const [step, setStep] = useState<Step>('receipt')
   const [charge, setCharge] = useState<ReceiptChargeChoice | null>(null)
   const [baseChoice, setBaseChoice] = useState<FxRateChoice | null>(null)
@@ -79,11 +95,25 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
       setDupWarning(false)
       setSubmitting(false)
       setError(null)
+      dateTouched.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial])
 
+  // Premium 1.0 Gate 1d — keeps the fallback date following the household
+  // day (e.g. once the profile finishes loading) while the user hasn't
+  // edited it. Never runs once a real OCR date was used (`dateFromOcr`).
+  useEffect(() => {
+    if (initial.context.dateFromOcr) return
+    if (dateTouched.current) return
+    setForm((f) => (f.date === today ? f : { ...f, date: today }))
+  }, [today, initial])
+
   const set = <K extends keyof ReceiptReviewState>(k: K, v: ReceiptReviewState[K]) => setForm((f) => ({ ...f, [k]: v }))
+  const setDate = (v: string) => {
+    dateTouched.current = true
+    set('date', v)
+  }
 
   const account = accounts.find((a) => a.id === form.accountId)
   const accountCurrency = account?.currency ?? ''
@@ -209,7 +239,7 @@ export function ReceiptReviewModal({ open, onClose, draft, imageSha256, househol
         {step === 'receipt' && (
           <div className="flex flex-col gap-3" data-testid="receipt-step-receipt">
             <Input label={t('receipts:review.merchant')} value={form.merchant} onChange={(e) => set('merchant', e.target.value)} data-testid="receipt-merchant" />
-            <Input label={t('receipts:review.date')} type="date" value={form.date} onChange={(e) => set('date', e.target.value)} data-testid="receipt-date" hint={initial.context.ambiguousDate ? t('receipts:review.ambiguousDate') : undefined} />
+            <Input label={t('receipts:review.date')} type="date" value={form.date} onChange={(e) => setDate(e.target.value)} data-testid="receipt-date" hint={initial.context.ambiguousDate ? t('receipts:review.ambiguousDate') : undefined} />
             <Input label={t('receipts:review.currency')} value={form.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} data-testid="receipt-currency" hint={initial.context.ambiguousCurrency ? t('receipts:review.ambiguousCurrency') : undefined} />
             {initial.context.currencyAlternatives.length > 0 && (
               <div className="flex flex-wrap gap-2">

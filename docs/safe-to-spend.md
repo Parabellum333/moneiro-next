@@ -125,14 +125,17 @@ If `raw` is negative, we **never invent a positive number**: the result shown is
 `today` (the `YYYY-MM-DD` anchor for the horizon, the budget-reserve month
 range, and every due-date comparison above) is computed **once**, before
 `computeSafeToSpend` runs, by `todayISO()`
-(`src/features/planning/usePlanning.ts`) — never inside the pure formula
-itself, which only ever compares the strings it's given.
+(`src/lib/regions/timezones.ts` as of Premium 1.0 Gate 1d — see
+[`docs/date-time-contract.md`](./date-time-contract.md) for the full
+app-wide contract) — never inside the pure formula itself, which only ever
+compares the strings it's given.
 
 - **Primary source**: the household's own stored `profiles.timezone` (an
   IANA zone, set once during onboarding and editable in Settings) —
   deliberately the household's chosen *reporting* day, not necessarily
   wherever a given device physically is right now. `useSafeToSpend()` reads
-  it via `useProfile()` and passes it to `todayISO(profile.data?.timezone)`.
+  it via `useProfileToday()` (`src/features/profile/useProfileToday.ts`),
+  which composes `useProfile()` with `todayISO(profile.data?.timezone)`.
 - **Fallback**: while the profile is still loading, or for the rare legacy
   row with no stored timezone, `todayISO()` falls back to the browser's own
   resolved zone (`detectTimeZone()`, the same helper onboarding's own

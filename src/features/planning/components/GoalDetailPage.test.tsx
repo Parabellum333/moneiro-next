@@ -46,6 +46,8 @@ vi.mock('../usePlanning', () => ({
   useSaveGoal: planning.useSaveGoal,
   useReserveFunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useArchiveReserveEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => planning.useProfileToday(),
 }))
 

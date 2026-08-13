@@ -12,9 +12,12 @@ vi.mock('@/features/finance/useFinance', () => ({
   useTransactions: () => mockUseTransactions(),
 }))
 
-const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useSetCategoryEssential: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => mockUseProfileToday(),
 }))
 

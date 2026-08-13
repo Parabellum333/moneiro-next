@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useProfile } from '@/features/profile/useProfile'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useAccounts, useHousehold } from '@/features/finance/useFinance'
 import {
   useAccountReserved,
   useDebts,
   useEnsureHorizon,
   useOccurrences,
-  useProfileToday,
   useRecurringRules,
 } from './usePlanning'
 import { budgetReservesInRange } from './budgetService'

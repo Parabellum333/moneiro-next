@@ -9,10 +9,13 @@ vi.mock('react-i18next', () => ({
 
 const reserveMock = vi.fn().mockResolvedValue('e1')
 const releaseMock = vi.fn().mockResolvedValue('e2')
-const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useReserveFunds: () => ({ mutateAsync: reserveMock, isPending: false }),
   useReleaseFunds: () => ({ mutateAsync: releaseMock, isPending: false }),
+}))
+
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => mockUseProfileToday(),
 }))
 

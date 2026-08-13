@@ -4,7 +4,8 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
-import { useCreateRule, useProfileToday } from '../usePlanning'
+import { useProfileToday } from '@/features/profile/useProfileToday'
+import { useCreateRule } from '../usePlanning'
 import type { SavingsGoalView } from '../model'
 
 interface Props {

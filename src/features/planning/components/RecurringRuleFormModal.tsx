@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,6 +8,7 @@ import { tk } from '@/i18n/tk'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { FREQUENCIES } from '../model'
 import type { RecurringKind, RecurringRuleView } from '../model'
 import { useCreateRule, useRecurringRules, useUpdateRule } from '../usePlanning'
@@ -28,10 +29,6 @@ const schema = z.object({
 })
 type FormValues = z.input<typeof schema>
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 interface Props {
   open: boolean
   onClose: () => void
@@ -48,13 +45,22 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
   const planLimitGate = usePlanLimitGate()
   const [kind, setKind] = useState<RecurringKind>(rule?.kind ?? 'expense')
 
+  // Premium 1.0 Gate 1d — same rationale as TransactionFormModal: a stable
+  // snapshot feeds `values:` (react-hook-form resets the whole form when
+  // that object's content changes), and the effect below self-corrects just
+  // `startDate`, only for a NEW rule and only while untouched. An existing
+  // rule always keeps its own `rule.start_date` — never overwritten.
+  const today = useProfileToday()
+  const [initialToday] = useState(today)
+
   const {
     register,
     handleSubmit,
     watch,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
@@ -66,10 +72,17 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
       merchant: rule?.merchant ?? '',
       description: rule?.description ?? '',
       frequency: rule?.frequency ?? 'monthly',
-      startDate: rule?.start_date ?? today(),
+      startDate: rule?.start_date ?? initialToday,
       endDate: rule?.end_date ?? '',
     },
   })
+
+  useEffect(() => {
+    if (rule) return
+    if (dirtyFields.startDate) return
+    setValue('startDate', today, { shouldDirty: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today, rule])
 
   const accountOptions = accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
   const categoryOptions = useMemo(

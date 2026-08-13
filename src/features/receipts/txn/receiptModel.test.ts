@@ -32,6 +32,7 @@ describe('toReceiptReview', () => {
     expect(state.items[0]!.lineTotal).toBe('60.00')
     expect(context.currencyAlternatives).toContain('RON')
     expect(context.totalAlternatives).toContain('120.00')
+    expect(context.dateFromOcr).toBe(true)
   })
 
   it('flags ambiguity and falls back to the profile currency + today when absent', () => {
@@ -45,6 +46,27 @@ describe('toReceiptReview', () => {
     expect(context.ambiguousDate).toBe(true)
     expect(context.ambiguousCurrency).toBe(true)
     expect(context.lowConfidence).toBe(true)
+    // OCR found only an ambiguous/incomplete date candidate (no iso, no
+    // y/m/d) — `state.date` came from the `today` fallback, not OCR.
+    expect(context.dateFromOcr).toBe(false)
+  })
+
+  it('Premium 1.0 Gate 1d: dateFromOcr is false when OCR found no date candidate at all, using the injected fallback', () => {
+    const { state, context } = toReceiptReview(
+      draft({ date: undefined }),
+      { profileCurrency: 'MDL', today: '2026-06-16' },
+    )
+    expect(state.date).toBe('2026-06-16')
+    expect(context.dateFromOcr).toBe(false)
+  })
+
+  it('Premium 1.0 Gate 1d: a y/m/d-only OCR date candidate (no iso) still counts as dateFromOcr — never overridden by the fallback', () => {
+    const { state, context } = toReceiptReview(
+      draft({ date: { value: { year: 2026, month: 3, day: 5, ambiguous: false, rawText: '05.03.2026', confidence: 0.7, evidence: ev }, confidence: 0.7, evidence: [ev], reason: '', source: 'printed' } }),
+      { profileCurrency: 'MDL', today: '2026-06-16' },
+    )
+    expect(state.date).toBe('2026-03-05')
+    expect(context.dateFromOcr).toBe(true)
   })
 })
 

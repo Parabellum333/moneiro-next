@@ -4,6 +4,7 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { normalizeAmountInput } from '@/features/finance/money'
 import type { AccountView } from '@/features/finance/model'
+import { useProfileTodayField } from '@/features/profile/useProfileToday'
 import type { ChargeKind } from '../model'
 import { useRecordCardCharge } from '../usePlanning'
 
@@ -22,7 +23,7 @@ export function CardChargeModal({ open, onClose, account }: Props) {
   const [requestId] = useState(() => crypto.randomUUID())
   const [kind, setKind] = useState<ChargeKind>('interest')
   const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useProfileTodayField()
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
 

@@ -32,7 +32,7 @@ vi.mock('../usePlanning', async (importOriginal) => {
   }
 })
 
-const { todayISO } = await import('../usePlanning')
+const { todayISO } = await import('@/lib/regions/timezones')
 const { GoalsTodayCard } = await import('./GoalsTodayCard')
 
 const account: AccountView = {

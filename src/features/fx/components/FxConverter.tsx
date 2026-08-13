@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, RefreshCw } from 'lucide-react'
 import { Alert, Button, Input, Select } from '@/components/ui'
 import { formatMoney, normalizeAmountInput } from '@/features/finance/money'
+import { useProfileTodayField } from '@/features/profile/useProfileToday'
 import { useFxConversion } from '../useFxConversion'
 import type { FxRateProvider } from '../fxService'
 import type { FxTaxResidency } from '../types'
@@ -21,7 +22,9 @@ interface Props {
   /** Injectable for tests/harness; defaults to the edge-function provider. */
   provider?: FxRateProvider
   residency?: FxTaxResidency
-  /** Prefilled today (injectable so the harness is deterministic). */
+  /** Fixes the initial date (injectable so the harness is deterministic).
+   *  Left unset in production: the field then defaults to — and keeps
+   *  following, while untouched — the household reporting day. */
   today?: string
 }
 
@@ -31,7 +34,7 @@ export function FxConverter({ provider, residency, today }: Props) {
   const [amount, setAmount] = useState('100')
   const [from, setFrom] = useState('EUR')
   const [to, setTo] = useState('USD')
-  const [date, setDate] = useState(() => today ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useProfileTodayField(today)
 
   const run = () => void convert({ amount: normalizeAmountInput(amount), base: from, quote: to, date, residency, source: 'AUTO' })
   const swap = () => {

@@ -8,9 +8,28 @@ import type { ReactNode } from 'react'
 // 1) is provable at the integration level, not just by code inspection.
 const ensureHorizonCalls = vi.hoisted(() => [] as Array<[number, string]>)
 
+// `todayISO`'s own internal fallback call to `detectTimeZone` is a
+// same-module reference that `importOriginal()` + spread cannot intercept
+// (it would keep resolving to the real `detectTimeZone`, not this mock) —
+// so this provides a self-contained reimplementation that explicitly routes
+// through `mockDetectTimeZone`, mirroring the real fallback chain exactly.
 const mockDetectTimeZone = vi.fn(() => 'UTC')
 vi.mock('@/lib/regions/timezones', () => ({
   detectTimeZone: () => mockDetectTimeZone(),
+  todayISO: (timeZone?: string, now: Date = new Date()) => {
+    const format = (zone: string) =>
+      new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(now)
+        .reduce((acc, p) => (p.type === 'year' || p.type === 'month' || p.type === 'day' ? { ...acc, [p.type]: p.value } : acc), {} as Record<string, string>)
+    const zone = timeZone && timeZone.trim() ? timeZone : mockDetectTimeZone()
+    let parts: Record<string, string>
+    try {
+      parts = format(zone)
+    } catch {
+      parts = format(mockDetectTimeZone())
+    }
+    return `${parts.year}-${parts.month}-${parts.day}`
+  },
 }))
 
 const mockUseProfile = vi.fn()
@@ -43,7 +62,7 @@ vi.mock('./usePlanning', async (importOriginal) => {
 })
 
 const { useSafeToSpend } = await import('./useSafeToSpend')
-const { todayISO } = await import('./usePlanning')
+const { todayISO } = await import('@/lib/regions/timezones')
 
 function wrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {

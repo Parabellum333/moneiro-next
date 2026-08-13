@@ -8,9 +8,12 @@ vi.mock('react-i18next', () => ({
 }))
 
 const mutateAsync = vi.fn().mockResolvedValue('id')
-const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useRecordSavingsInterest: () => ({ mutateAsync, isPending: false, isError: false }),
+}))
+
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
+vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => mockUseProfileToday(),
 }))
 

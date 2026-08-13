@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal } from '@/components/ui'
 import { normalizeAmountInput } from '@/features/finance/money'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useCreateAdjustment } from '../useReconciliation'
 
 interface Props {
@@ -16,10 +17,22 @@ interface Props {
 export function AdjustmentModal({ open, onClose, reconciliationId, suggestedAmount }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const create = useCreateAdjustment()
+  const today = useProfileToday()
   const [amount, setAmount] = useState(suggestedAmount)
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDateState] = useState(today)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  // Premium 1.0 Gate 1d — `dateTouched` tracks user edits within the CURRENT
+  // open session only: the reseed-on-reopen effect below clears it every
+  // time the modal actually transitions closed→open, same as `amount` and
+  // `reason`. While untouched, the second effect keeps `date` following the
+  // household day (the loading→loaded self-correction).
+  const dateTouched = useRef(false)
+  const setDate = (next: string): void => {
+    dateTouched.current = true
+    setDateState(next)
+  }
 
   // Reseed the form only on an actual closed→open transition, from the CURRENT
   // suggestedAmount. A suggestedAmount change while the modal stays open must not
@@ -28,12 +41,19 @@ export function AdjustmentModal({ open, onClose, reconciliationId, suggestedAmou
   useEffect(() => {
     if (open && !wasOpen.current) {
       setAmount(suggestedAmount)
-      setDate(new Date().toISOString().slice(0, 10))
+      setDateState(today)
+      dateTouched.current = false
       setReason('')
       setError(null)
     }
     wasOpen.current = open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, suggestedAmount])
+
+  useEffect(() => {
+    if (dateTouched.current) return
+    setDateState(today)
+  }, [today])
 
   const submit = async () => {
     const value = normalizeAmountInput(amount)

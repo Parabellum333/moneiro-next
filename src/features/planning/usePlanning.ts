@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
-import { useProfile } from '@/features/profile/useProfile'
-import { detectTimeZone } from '@/lib/regions/timezones'
+import { todayISO } from '@/lib/regions/timezones'
 import {
   createRule,
   generateOccurrences,
@@ -107,73 +106,6 @@ export function useOccurrences() {
     queryFn: () => listOccurrences(id!),
     enabled: Boolean(id),
   })
-}
-
-/** Reads a date's calendar-day parts in a given IANA zone — never via a
- * locale-formatted string (locale output isn't a guaranteed-stable shape),
- * always via `formatToParts` so year/month/day are read directly. */
-function calendarDateInZone(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${get('year')}-${get('month')}-${get('day')}`
-}
-
-/**
- * Today's calendar date (`YYYY-MM-DD`), timezone-aware.
- *
- * Premium 1.0 Gate 1 — this used to be `new Date().toISOString().slice(0,
- * 10)`, which is always the UTC calendar day, regardless of the user. Near
- * midnight in any zone west or east of UTC that silently disagreed with the
- * user's own day, and Today/Safe-to-Spend's period boundaries inherited the
- * same drift.
- *
- * `timeZone` should be the household's own `profiles.timezone` wherever
- * that's available — the Today/Safe-to-Spend flow passes it explicitly; it
- * is the deliberately stored "reporting day" for financial data, not
- * necessarily wherever the device physically is right now. Omitted (every
- * other existing call site, and any transient state before a profile has
- * loaded) falls back to the browser's own resolved zone (`detectTimeZone()`
- * — the same helper onboarding's own timezone field already defaults to),
- * still a real IANA zone, never a silent UTC guess. Only if resolving the
- * date in a zone genuinely fails (a corrupted/invalid stored IANA string)
- * does this fall back one step further: first to the browser zone, then to
- * UTC only as the last, purely technical resort.
- */
-export function todayISO(timeZone?: string): string {
-  const now = new Date()
-  const zone = timeZone && timeZone.trim() ? timeZone : detectTimeZone()
-  try {
-    return calendarDateInZone(now, zone)
-  } catch {
-    try {
-      return calendarDateInZone(now, detectTimeZone())
-    } catch {
-      return now.toISOString().slice(0, 10)
-    }
-  }
-}
-
-/**
- * The single "today" (`YYYY-MM-DD`) every Planning/Today consumer should
- * read — Premium 1.0 Gate 1b. Composes `useProfile()` with `todayISO()` so
- * every call site shares the exact same profile-timezone-first, browser-
- * zone-fallback, UTC-last-resort rule, instead of each hand-rolling
- * `todayISO(profile.data?.timezone ?? undefined)` itself. Recomputed on
- * every render, same as `todayISO()` itself — never memoized across
- * renders, so a component that stays mounted across a real calendar-day
- * rollover still picks up the new day the next time anything causes it to
- * re-render (the pre-existing, documented limitation is only that nothing
- * *forces* that re-render purely because midnight passed — see
- * `docs/safe-to-spend.md`, unchanged by this gate).
- */
-export function useProfileToday(): string {
-  const profile = useProfile()
-  return todayISO(profile.data?.timezone ?? undefined)
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, PiggyBank, Archive } from 'lucide-react'
 import {
@@ -17,6 +17,7 @@ import { formatMoney, isPositiveAmount, normalizeAmountInput, sumAmounts } from 
 import { categoryLabel } from '@/features/finance/model'
 import { useCategories } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import {
@@ -26,10 +27,6 @@ import {
   useCreatePeriod,
   useUpsertAllocation,
 } from '../usePlanning'
-
-function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7)
-}
 
 export function BudgetTab() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
@@ -42,7 +39,21 @@ export function BudgetTab() {
   const archivePeriod = useArchivePeriod()
   const planLimitGate = usePlanLimitGate()
 
-  const [month, setMonth] = useState(currentMonth())
+  // Premium 1.0 Gate 1d — defaults to the household's current month, same
+  // self-correcting-while-untouched treatment as useProfileTodayField, but
+  // at month granularity: manual month navigation (the Input below) is a
+  // deliberate choice that must never be overwritten once made.
+  const todayMonth = useProfileToday().slice(0, 7)
+  const [month, setMonthState] = useState(todayMonth)
+  const monthTouched = useRef(false)
+  useEffect(() => {
+    if (monthTouched.current) return
+    setMonthState(todayMonth)
+  }, [todayMonth])
+  const setMonth = (next: string): void => {
+    monthTouched.current = true
+    setMonthState(next)
+  }
   const [allocOpen, setAllocOpen] = useState(false)
   const [allocCategory, setAllocCategory] = useState('')
   const [allocAmount, setAllocAmount] = useState('')

@@ -8,11 +8,11 @@ import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, toMinorUnits } from '@/features/finance/money'
 import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
   useArchiveReserveEvent,
   useGoalReserved,
   useGoals,
-  useProfileToday,
   useRecurringRules,
   useReserveEvents,
   useSaveGoal,

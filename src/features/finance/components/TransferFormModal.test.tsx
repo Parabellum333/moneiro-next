@@ -8,6 +8,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }))
 
+const mockUseProfile = vi.fn<() => { data: { base_currency: string; timezone: string } | undefined; isLoading: boolean }>(() => ({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false }))
+vi.mock('@/features/profile/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}))
+
 type WriteFn = (payload: unknown) => Promise<void>
 
 const createTransfer = {
@@ -90,6 +95,7 @@ beforeEach(() => {
   updateTransfer.mutateAsync = vi.fn<WriteFn>(async () => {})
   updateTransfer.isPending = false
   updateTransfer.isError = false
+  mockUseProfile.mockReset().mockReturnValue({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false })
 })
 
 describe('TransferFormModal — feedback after editing (F-05)', () => {
@@ -126,5 +132,68 @@ describe('TransferFormModal — feedback after editing (F-05)', () => {
 
     await waitFor(() => expect(createTransfer.mutateAsync).toHaveBeenCalledTimes(1))
     expect(screen.queryByText('money:txn.saved')).not.toBeInTheDocument()
+  })
+})
+
+describe('TransferFormModal — Premium 1.0 Gate 1d (create-mode date defaults from profile timezone)', () => {
+  it('defaults occurredAt to the household reporting day from profiles.timezone, not a fixed/browser value', () => {
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    renderModal(null)
+    expect((dateField() as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('the default date remains fully editable', () => {
+    renderModal(null)
+    fireEvent.change(dateField(), { target: { value: '2020-03-15' } })
+    expect(dateField()).toHaveValue('2020-03-15')
+  })
+
+  it('self-corrects the untouched default once the profile finishes loading, without resetting any other field the user already typed', async () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    const onClose = vi.fn()
+    const { rerender } = renderWithProviders(
+      <TransferFormModal open onClose={onClose} accounts={accounts} txn={null} />,
+    )
+    await userEvent.type(fromAmountField(), '42')
+
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(<TransferFormModal open onClose={onClose} accounts={accounts} txn={null} />)
+
+    await waitFor(() => expect(fromAmountField()).toHaveValue('42'))
+  })
+
+  it('never overwrites the date once the user has edited it, even if the profile resolves afterwards', async () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    const onClose = vi.fn()
+    const { rerender } = renderWithProviders(
+      <TransferFormModal open onClose={onClose} accounts={accounts} txn={null} />,
+    )
+    fireEvent.change(dateField(), { target: { value: '2020-01-01' } })
+    expect(dateField()).toHaveValue('2020-01-01')
+
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(<TransferFormModal open onClose={onClose} accounts={accounts} txn={null} />)
+    expect(dateField()).toHaveValue('2020-01-01')
+  })
+
+  it('editing an existing transfer never changes its own stored date, regardless of the profile timezone', () => {
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    renderModal(transfer)
+    expect(dateField()).toHaveValue('2026-05-08')
+  })
+
+  it('a caller-supplied initialValues.occurredAt (e.g. "use this contribution") is respected as a fixed prefill and never overwritten by the profile day', () => {
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    const onClose = vi.fn()
+    renderWithProviders(
+      <TransferFormModal
+        open
+        onClose={onClose}
+        accounts={accounts}
+        txn={null}
+        initialValues={{ occurredAt: '2025-11-20' }}
+      />,
+    )
+    expect(dateField()).toHaveValue('2025-11-20')
   })
 })

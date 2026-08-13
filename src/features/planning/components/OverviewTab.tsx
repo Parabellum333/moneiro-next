@@ -1,20 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useDebts, useBudgetPeriods, useRecurringRules } from '../usePlanning'
 import { SafeToSpendCard } from './SafeToSpendCard'
-
-function currentMonthFirst(): string {
-  return `${new Date().toISOString().slice(0, 7)}-01`
-}
 
 export function OverviewTab() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
   const rules = useRecurringRules()
   const periods = useBudgetPeriods()
   const debts = useDebts()
+  // Premium 1.0 Gate 1d — the same household month BudgetTab defaults to.
+  const currentMonthFirst = `${useProfileToday().slice(0, 7)}-01`
 
   const activeRules = (rules.data ?? []).filter((r) => r.status === 'active').length
-  const budgetActive = (periods.data ?? []).some((p) => p.month === currentMonthFirst() && p.status === 'active')
+  const budgetActive = (periods.data ?? []).some((p) => p.month === currentMonthFirst && p.status === 'active')
   const activeDebts = (debts.data ?? []).filter((d) => !d.is_archived).length
 
   const stats: { label: string; value: string }[] = [

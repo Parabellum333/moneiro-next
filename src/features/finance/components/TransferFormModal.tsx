@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
 import type { AccountView, TransactionView } from '../model'
 import { useCreateTransfer, useUpdateTransfer } from '../useFinance'
@@ -25,10 +26,6 @@ const schema = z
     message: 'money:validation.sameAccount',
   })
 type FormValues = z.input<typeof schema>
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 /** Prefill for the transfer form — used by goal "Add money", savings transfer and
  *  the simulator "use this contribution". Never executes automatically; the user
@@ -67,10 +64,22 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
   const createTransfer = useCreateTransfer()
   const updateTransferMutation = useUpdateTransfer()
   const editing = txn != null
+  // A caller-supplied prefill date (e.g. "use this contribution" from the
+  // savings simulator) is as deliberate as an existing entity's own date —
+  // never silently overridden by the profile-day self-correction below.
+  const hasFixedDate = editing || initialValues?.occurredAt != null
   const [failure, setFailure] = useState<string | null>(null)
 
   const preTo = txn?.to_account_id ?? initialValues?.toAccountId ?? defaultToAccountId ?? accounts[1]?.id ?? ''
   const preFrom = txn?.account_id ?? initialValues?.fromAccountId ?? accounts.find((a) => a.id !== preTo)?.id ?? ''
+
+  // Premium 1.0 Gate 1d — see TransactionFormModal's identical comment: a
+  // stable snapshot feeds `values:` (react-hook-form resets the whole form
+  // when that object's content changes), and the effect below self-corrects
+  // just the one field via `setValue`, only while untouched and only when
+  // there is no fixed date to respect.
+  const today = useProfileToday()
+  const [initialToday] = useState(today)
 
   const {
     register,
@@ -78,7 +87,8 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
     watch,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
@@ -86,10 +96,17 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
       toAccountId: preTo,
       fromAmount: txn?.amount ?? initialValues?.fromAmount ?? '',
       toAmount: txn?.to_amount ?? '',
-      occurredAt: txn?.occurred_at ?? initialValues?.occurredAt ?? today(),
+      occurredAt: txn?.occurred_at ?? initialValues?.occurredAt ?? initialToday,
       description: txn?.description ?? initialValues?.description ?? '',
     },
   })
+
+  useEffect(() => {
+    if (hasFixedDate) return
+    if (dirtyFields.occurredAt) return
+    setValue('occurredAt', today, { shouldDirty: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today, hasFixedDate])
 
   const [fxChoice, setFxChoice] = useState<FxRateChoice | null>(null)
 
@@ -251,7 +268,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
             <FxRateSelector
               base={fromAccount.currency}
               quote={toAccount.currency}
-              date={occurredAt || today()}
+              date={occurredAt || today}
               onChange={setFxChoice}
             />
           )}

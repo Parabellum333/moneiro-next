@@ -23,14 +23,24 @@ vi.mock('@/features/finance/useFinance', () => ({
   useAccounts: () => ({ data: [] }),
 }))
 
+const mockUseProfileToday = vi.fn(() => '2026-06-16')
+vi.mock('@/features/profile/useProfileToday', () => ({
+  useProfileToday: () => mockUseProfileToday(),
+}))
+
 const planning = vi.hoisted(() => ({
   rulesData: [] as { id: string; status: string; kind: string; merchant: string | null; category_id: string | null; frequency: string; next_due_date: string | null; amount: string; currency: string }[],
+  occurrencesData: [] as { id: string; rule_id: string; due_date: string; status: string }[],
   useSetRuleStatus: vi.fn(),
+  ensureHorizonCalls: [] as Array<[number, string]>,
 }))
 vi.mock('../usePlanning', () => ({
   useRecurringRules: () => ({ data: planning.rulesData, isLoading: false, isPending: false, isError: false }),
-  useOccurrences: () => ({ data: [] }),
-  useEnsureHorizon: () => ({}),
+  useOccurrences: () => ({ data: planning.occurrencesData }),
+  useEnsureHorizon: (days: number, today: string) => {
+    planning.ensureHorizonCalls.push([days, today])
+    return {}
+  },
   useSetRuleStatus: planning.useSetRuleStatus,
   useMarkOccurrencePaid: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkOccurrenceSkipped: () => ({ mutate: vi.fn(), isPending: false }),
@@ -56,7 +66,10 @@ beforeEach(() => {
   gate.handleError.mockReset().mockReturnValue(false)
   gate.dialogProps = null
   planning.rulesData = []
+  planning.occurrencesData = []
+  planning.ensureHorizonCalls = []
   planning.useSetRuleStatus.mockReset().mockReturnValue({ mutate: vi.fn(), isPending: false })
+  mockUseProfileToday.mockReset().mockReturnValue('2026-06-16')
 })
 
 describe('RecurringTab — entitlement limit gate (6A.3b, recurring rules reactivate)', () => {
@@ -120,5 +133,36 @@ describe('RecurringTab — entitlement limit gate (6A.3b, recurring rules reacti
 
     expect(mutate).toHaveBeenCalledWith({ id: 'r1', status: 'suspended' })
     expect(gate.checkActiveCount).not.toHaveBeenCalled()
+  })
+})
+
+describe('RecurringTab — Premium 1.0 Gate 1d (occurrence classification uses the same "today" as Safe-to-Spend)', () => {
+  it('passes the profile-timezone "today" to useEnsureHorizon — never a second, independent computation', () => {
+    mockUseProfileToday.mockReturnValue('2026-06-16')
+    render(<RecurringTab />)
+
+    expect(planning.ensureHorizonCalls).toHaveLength(1)
+    expect(planning.ensureHorizonCalls[0]).toEqual([62, '2026-06-16'])
+  })
+
+  it('a planned occurrence due exactly on "today" (from useProfileToday()) is classified as planned, not overdue', () => {
+    mockUseProfileToday.mockReturnValue('2026-06-16')
+    planning.rulesData = [activeRule('r1')]
+    planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
+
+    render(<RecurringTab />)
+
+    expect(screen.getByText('planning:recurring.statusPlanned')).toBeInTheDocument()
+    expect(screen.queryByText('planning:recurring.statusOverdue')).not.toBeInTheDocument()
+  })
+
+  it('the exact same occurrence becomes overdue once "today" (household day) moves past its due date — proving the classification follows the profile day, not a fixed/browser day', () => {
+    mockUseProfileToday.mockReturnValue('2026-06-17')
+    planning.rulesData = [activeRule('r1')]
+    planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
+
+    render(<RecurringTab />)
+
+    expect(screen.getByText('planning:recurring.statusOverdue')).toBeInTheDocument()
   })
 })

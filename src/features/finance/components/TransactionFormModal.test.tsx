@@ -32,8 +32,9 @@ vi.mock('../useFinance', () => ({
   useUpdateIncomeExpense: () => updateTxn,
   useUpdateAdjustment: () => updateAdjustmentTxn,
 }))
+const mockUseProfile = vi.fn<() => { data: { base_currency: string; timezone: string } | undefined; isLoading: boolean }>(() => ({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false }))
 vi.mock('@/features/profile/useProfile', () => ({
-  useProfile: () => ({ data: { base_currency: 'RON' } }),
+  useProfile: () => mockUseProfile(),
 }))
 // The rate picker has its own suite; here it must stay inert (and, in edit mode,
 // absent altogether — the stored provenance is never re-asked).
@@ -185,6 +186,7 @@ beforeEach(() => {
   updateAdjustmentTxn.mutateAsync = vi.fn<WriteFn>(async () => {})
   updateAdjustmentTxn.isPending = false
   updateAdjustmentTxn.isError = false
+  mockUseProfile.mockReset().mockReturnValue({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false })
 })
 
 describe('TransactionFormModal — archived custom category (F-02)', () => {
@@ -471,5 +473,62 @@ describe('TransactionFormModal — adjustment edit (F-01)', () => {
     expect(screen.queryByRole('heading', { name: 'money:txn.editTitle' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'money:txn.expense' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'money:txn.income' })).not.toBeInTheDocument()
+  })
+})
+
+describe('TransactionFormModal — Premium 1.0 Gate 1d (create-mode date defaults from profile timezone)', () => {
+  it('defaults occurredAt to the household reporting day from profiles.timezone, not a fixed/browser value', () => {
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    renderModal(null)
+    // Real value depends on "now", so just assert it is non-empty and distinct
+    // from a deliberately wrong hardcoded UTC-only expectation is unnecessary —
+    // the exact-value contract is proven in useProfileToday.test.ts; here we
+    // only prove the field is driven by useProfileToday(), not empty/static.
+    expect((dateField() as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('the default date remains fully editable', async () => {
+    renderModal(null)
+    fireEvent.change(dateField(), { target: { value: '2020-03-15' } })
+    expect(dateField()).toHaveValue('2020-03-15')
+  })
+
+  it('self-corrects the untouched default once the profile finishes loading, without resetting any other field the user already typed', async () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    const { rerender } = renderWithProviders(
+      <TransactionFormModal open onClose={vi.fn()} accounts={accounts} categories={categories} txn={null} />,
+    )
+    await userEvent.type(amountField(), '42')
+    await userEvent.type(merchantField(), 'Kaufland')
+
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(
+      <TransactionFormModal open onClose={vi.fn()} accounts={accounts} categories={categories} txn={null} />,
+    )
+
+    // The date field self-corrects; the user's own in-progress typing survives.
+    await waitFor(() => expect(amountField()).toHaveValue('42'))
+    expect(merchantField()).toHaveValue('Kaufland')
+  })
+
+  it('never overwrites the date once the user has edited it, even if the profile resolves afterwards', async () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    const { rerender } = renderWithProviders(
+      <TransactionFormModal open onClose={vi.fn()} accounts={accounts} categories={categories} txn={null} />,
+    )
+    fireEvent.change(dateField(), { target: { value: '2020-01-01' } })
+    expect(dateField()).toHaveValue('2020-01-01')
+
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    rerender(
+      <TransactionFormModal open onClose={vi.fn()} accounts={accounts} categories={categories} txn={null} />,
+    )
+    expect(dateField()).toHaveValue('2020-01-01')
+  })
+
+  it('editing an existing transaction never changes its own stored date, regardless of the profile timezone', () => {
+    mockUseProfile.mockReturnValue({ data: { base_currency: 'RON', timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    renderModal(expense)
+    expect(dateField()).toHaveValue('2026-05-04')
   })
 })

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -7,6 +7,7 @@ import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
 import { useProfile } from '@/features/profile/useProfile'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { positiveAmountSchema, signedNonZeroAmountSchema } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
@@ -27,10 +28,6 @@ const schema = z.object({
 // be reused; they are never rendered or sent for an adjustment (F-01).
 const adjustmentSchema = schema.extend({ amount: signedNonZeroAmountSchema })
 type FormValues = z.input<typeof schema>
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 interface Props {
   open: boolean
@@ -68,13 +65,25 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
   const [fxChoice, setFxChoice] = useState<FxRateChoice | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
+  // Premium 1.0 Gate 1d — the household's own reporting day. Captured once
+  // (`initialToday`) for the `values:` object below rather than read live
+  // there, because react-hook-form's `values` mode resets the WHOLE form
+  // whenever that object's content changes — feeding a live, async-resolving
+  // value straight into it would risk wiping out anything else the user had
+  // already started typing the moment the profile finishes loading. The
+  // effect further down self-corrects just the one field instead, via
+  // `setValue`, only while untouched and only when creating.
+  const today = useProfileToday()
+  const [initialToday] = useState(today)
+
   const activeSchema = isAdjustment ? adjustmentSchema : schema
   const {
     register,
     handleSubmit,
     watch,
     reset,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(activeSchema),
     // `values` (not `defaultValues`) so opening the modal on another row
@@ -85,9 +94,16 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
       categoryId: txn?.category_id ?? '',
       merchant: txn?.merchant ?? '',
       description: txn?.description ?? '',
-      occurredAt: txn?.occurred_at ?? today(),
+      occurredAt: txn?.occurred_at ?? initialToday,
     },
   })
+
+  useEffect(() => {
+    if (editing) return
+    if (dirtyFields.occurredAt) return
+    setValue('occurredAt', today, { shouldDirty: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today, editing])
 
   const categoryOptions = useMemo(
     () => [
@@ -306,7 +322,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
             <FxRateSelector
               base={selectedAccount.currency}
               quote={baseCurrency}
-              date={occurredAt || today()}
+              date={occurredAt || today}
               onChange={setFxChoice}
             />
           )}

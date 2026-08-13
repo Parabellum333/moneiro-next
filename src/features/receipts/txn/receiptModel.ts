@@ -54,6 +54,11 @@ export interface ReceiptDraftContext {
   ambiguousCurrency: boolean
   lowConfidence: boolean
   ocrLocale: string | null
+  /** True when `state.date` came from the OCR draft itself — never true for
+   *  the `today` fallback. Callers must never overwrite a real OCR date, and
+   *  may only keep re-deriving the fallback (e.g. once the household
+   *  timezone resolves) while this is false. */
+  dateFromOcr: boolean
 }
 
 function two(n: number): string {
@@ -87,7 +92,8 @@ export function toReceiptReview(
   const tax = result.taxes[0]?.value.amount ?? ''
   const currency = result.currency?.value ?? result.total?.value.currency ?? opts.profileCurrency
   const dc = result.date?.value
-  const date = dateFromCandidate(dc?.iso, dc?.year, dc?.month, dc?.day) ?? isoToday(opts.today)
+  const ocrDate = dateFromCandidate(dc?.iso, dc?.year, dc?.month, dc?.day)
+  const date = ocrDate ?? isoToday(opts.today)
 
   const items: ReceiptItemDraft[] = result.items.slice(0, 200).map((it) => ({
     description: it.description.value,
@@ -121,6 +127,7 @@ export function toReceiptReview(
     ambiguousCurrency: result.warnings.some((w) => w.code === 'ambiguous_currency'),
     lowConfidence: result.overallConfidence < 0.5,
     ocrLocale: result.selectedLanguage ?? null,
+    dateFromOcr: ocrDate != null,
   }
   return { state, context }
 }
