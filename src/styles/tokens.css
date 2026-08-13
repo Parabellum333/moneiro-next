@@ -14,7 +14,18 @@
   /* Text — bleumarin / navy */
   --color-ink: 15 34 66; /* #0F2242 — 14.3:1 on canvas */
   --color-ink-muted: 71 90 120; /* #475A78 — 5.6:1 on surface */
-  --color-ink-subtle: 104 122 150; /* #687A96 — 4.5:1 on surface */
+  /* #60708A — Gate 4c: darkened from #687A96, whose real measured contrast
+     was only ~4.36:1 on surface (below WCAG AA's 4.5:1 for normal text; the
+     prior comment's "4.5:1" claim was wrong, not just optimistic — proven by
+     a real-Chromium axe scan). Verified via the WCAG relative-luminance
+     formula against every real neutral background this token renders on:
+     ~5.02:1 on surface (#FFFFFF), ~4.68:1 on canvas (#F4F7FC), ~4.55:1 on
+     surface-muted (#F0F4FA) — all ≥4.5:1, surface comfortably past the
+     ~4.75:1 target margin. surface-muted is the tightest real case (lowest
+     luminance of the three), so it sets the floor. Stays lighter (higher
+     luminance) than --color-ink-muted, preserving the ink > ink-muted >
+     ink-subtle contrast hierarchy. */
+  --color-ink-subtle: 96 112 138;
 
   /* Primary action — cobalt */
   --color-primary: 30 79 214; /* #1E4FD6 — 5.3:1 with white text */
