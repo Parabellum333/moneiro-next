@@ -8,6 +8,18 @@ interface EmptyStateProps {
   description?: ReactNode
   /** Primary + secondary actions, already localized. */
   actions?: ReactNode
+  /**
+   * The heading level for `title`. Defaults to `3`, correct for the common
+   * case — an empty state nested under a section's own `h2` (e.g. a Plans
+   * tab, RecurringTab's occurrence list). Pass `2` when this empty state is
+   * the first heading after a page's own `h1`, with no section `h2` in
+   * between (e.g. MoneyPage's zero-accounts state) — passing the wrong
+   * level for a given placement is a real `heading-order` a11y defect (see
+   * `docs/ui-quality-guardrails.md`'s baseline history), not a styling
+   * choice, so choose it by what precedes this component in the real page,
+   * not by what "looks right".
+   */
+  headingLevel?: 2 | 3
   className?: string
 }
 
@@ -16,8 +28,10 @@ export function EmptyState({
   title,
   description,
   actions,
+  headingLevel = 3,
   className,
 }: EmptyStateProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <div
       className={cn(
@@ -32,7 +46,7 @@ export function EmptyState({
         </span>
       )}
       <div className="flex max-w-md flex-col gap-2">
-        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <Heading className="text-base font-semibold text-ink">{title}</Heading>
         {description && <p className="text-sm text-ink-muted">{description}</p>}
       </div>
       {actions && (

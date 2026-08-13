@@ -105,21 +105,33 @@ and it prints a full totals-by-impact/by-environment summary. The baseline
 never hides a finding from the log — a passing test still prints every
 baselined warning it hit.
 
-### Known moderate findings (current baseline, 8 entries)
+### Known moderate findings (current baseline, 7 entries)
 
 | Surface | Rule | Real bug or test artifact | Owner |
 |---|---|---|---|
 | `shell:AppShell` (jsdom) | `landmark-unique` | **jsdom artifact** — jsdom doesn't evaluate `@media`, so both the desktop and mobile `<nav>` render simultaneously; verified absent in the real Chromium scan | none — revisit only if jsdom gains real `@media` support |
-| `empty:Money` (jsdom) | `heading-order` | **Real** — `EmptyState.tsx` hardcodes `<h3>`, skipping `<h2>` after a page's `<h1>` | `EmptyState.tsx` — Gate 5+ UI overhaul |
 | `pw:AppShell-desktop` / `pw:AppShell-mobile-closed` (Chromium) | `page-has-heading-one` | **Real** — `HouseholdGate.tsx`'s pending state renders only a spinner, no heading, while data loads | `HouseholdGate.tsx` — Gate 5+ UI overhaul |
 | `pw:Onboarding-step1/2/3` (Chromium) | `region` | **Real** — `OnboardingPage.tsx`'s logo bar sits outside any landmark | `OnboardingPage.tsx` — Gate 5+ UI overhaul |
 | `pw:Onboarding-step3-final` (Chromium) | `heading-order` | **Real** — the step's summary card title is a hardcoded `<h3>` after the step's own `<h1>` | `OnboardingPage.tsx` — Gate 5+ UI overhaul |
 
-All eight are `removeByGate: "Gate 26"` — Gate 26 re-evaluates this whole
+All seven are `removeByGate: "Gate 26"` — Gate 26 re-evaluates this whole
 policy and either fixes each finding in production UI or re-justifies
 keeping it baselined. **None of these are fixed in Gate 4b/4c** — fixing a
 moderate finding is production UI work, explicitly out of scope for a
 guardrail-adding gate.
+
+**`empty:Money`/`heading-order` — fixed in Gate 5, removed from the
+baseline.** `EmptyState.tsx` gained a `headingLevel?: 2 | 3` prop (default
+`3`, unchanged for every other consumer); `MoneyPage.tsx`'s call site
+(the one with a proven finding) now passes `headingLevel={2}`, since its
+`EmptyState` directly follows the page's own `<h1>` with no `<h2>` between
+them. Re-scanned after the fix: the finding no longer reproduces — removed
+from `src/test/a11yBaseline.json` as a genuinely-fixed entry, not silently
+dropped. `StatementsListPage.tsx` and `PagePlaceholder.tsx` have the same
+structural pattern (h1 directly followed by their own `EmptyState`) but
+were **not** touched in Gate 5 — no baseline entry proved them, and fixing
+un-proven surfaces is outside a guardrails gate's scope; noted here for a
+future gate to verify and fix if real.
 
 ## Dev-only test routes and their isolation from production
 

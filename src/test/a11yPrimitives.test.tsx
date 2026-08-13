@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Wallet } from 'lucide-react'
-import { Alert, Button, EmptyState, Input, Modal } from '@/components/ui'
+import { Alert, BackLink, Button, EmptyState, ErrorState, Input, LinkButton, LoadingState, Modal, PageHeader } from '@/components/ui'
 import { expectNoA11yViolations } from './a11y'
 
 /**
@@ -43,7 +44,7 @@ describe('a11y — UI primitives', () => {
     await expectNoA11yViolations(container, 'primitive:Alert')
   })
 
-  it('EmptyState (with an icon and a primary action)', async () => {
+  it('EmptyState (with an icon and a primary action, default headingLevel=3)', async () => {
     const { container } = render(
       <EmptyState
         icon={Wallet}
@@ -55,6 +56,66 @@ describe('a11y — UI primitives', () => {
     await expectNoA11yViolations(container, 'primitive:EmptyState')
     // Empty-state CTA must have a real accessible name.
     screen.getByRole('button', { name: 'Add account' })
+    expect(screen.getByRole('heading', { level: 3 })).toBeInTheDocument()
+  })
+
+  it('EmptyState (headingLevel=2, directly after a page h1 — Gate 5 MoneyPage fix)', async () => {
+    const { container } = render(
+      <div>
+        <h1>Accounts</h1>
+        <EmptyState title="No accounts yet" headingLevel={2} />
+      </div>,
+    )
+    await expectNoA11yViolations(container, 'primitive:EmptyState-h2')
+    expect(screen.getByRole('heading', { level: 2, name: 'No accounts yet' })).toBeInTheDocument()
+  })
+
+  it('PageHeader (title, description, actions)', async () => {
+    const { container } = render(
+      <PageHeader
+        title="Accounts"
+        description="Manage your accounts and balances."
+        actions={<Button>Add account</Button>}
+      />,
+    )
+    await expectNoA11yViolations(container, 'primitive:PageHeader')
+    expect(screen.getByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
+  })
+
+  it('BackLink (real navigation, decorative icon)', async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <BackLink to="/app/money">Back to accounts</BackLink>
+      </MemoryRouter>,
+    )
+    await expectNoA11yViolations(container, 'primitive:BackLink')
+  })
+
+  it('LinkButton (real navigation, button-styled)', async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LinkButton to="/app/settings">Open settings</LinkButton>
+      </MemoryRouter>,
+    )
+    await expectNoA11yViolations(container, 'primitive:LinkButton')
+  })
+
+  it('ErrorState (retry button + link action)', async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ErrorState title="Failed to load" onRetry={() => {}} retryLabel="Try again" linkTo="/app/today" linkLabel="Go home">
+          Please try again.
+        </ErrorState>
+      </MemoryRouter>,
+    )
+    await expectNoA11yViolations(container, 'primitive:ErrorState')
+    screen.getByRole('button', { name: 'Try again' })
+    screen.getByRole('link', { name: 'Go home' })
+  })
+
+  it('LoadingState (status region with a real label)', async () => {
+    const { container } = render(<LoadingState label="Loading your accounts" />)
+    await expectNoA11yViolations(container, 'primitive:LoadingState')
   })
 
   it('Modal (title, close button, body, footer)', async () => {

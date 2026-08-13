@@ -2466,3 +2466,49 @@ s-a limitat strict la rezultatul `git status --short`.
   contact remote în afara rulărilor CI/E2E declanșate automat de push.
 - **Următorul gate** (Gate 5 — AppShell/navigație/redesign) **nu este
   autorizat automat** de această consemnare.
+
+## 12. Moneiro Premium 1.0 — Gate 5: Design Foundation — **COMPLETE**
+
+**Starting HEAD**: `10b047beae9b7366bcb202e164a084e5ef4afcb7`
+(`test(ui): add accessibility and bundle guardrails`), branch `master`.
+
+Fundație vizuală light-only: tokens semantice, typography/spacing/radii/
+shadows/focus/motion documentate, șase primitive UI noi/consolidate. Nu
+redesenează nicio pagină, nu reconstruiește AppShell, nu activează Simple/
+Advanced. Detalii complete în
+[`docs/ui-design-foundations.md`](./ui-design-foundations.md).
+
+- **Doi finding-uri WCAG AA reale, descoperite prin audit manual (nu de
+  axe) și remediate la nivel de token**: `--color-positive` (`#0D9488` →
+  `#0B7970`) și `--color-warning` (`#B47600` → `#996500`) — ambele
+  foloseau text normal/mediu-bold (Badge, TransactionList, StatementLineItem,
+  SavingsTab, etc., text-sm/text-base) sub 4.5:1 pe fundalurile lor reale
+  (surface și propriile `-soft`). Remediate prin aceeași metodă de
+  întunecare minimă care păstrează hue-ul, folosită deja la Gate 4c pentru
+  `ink-subtle`. `--color-ink-subtle` (`#60708A`) rămâne exact neatins.
+- **Finding-ul `empty:Money`/`heading-order` (Gate 4b) eliminat real**:
+  `EmptyState.tsx` a primit un prop `headingLevel?: 2 | 3` (implicit `3`,
+  neschimbat pentru toți ceilalți consumatori); `MoneyPage.tsx` folosește
+  acum `headingLevel={2}`. Re-scanat — finding-ul nu mai reproduce.
+  Intrarea a fost ștearsă din `src/test/a11yBaseline.json` — baseline-ul
+  final are 7 intrări moderate, nu 8. Celelalte 7 intrări rămân neatinse.
+- **Primitive noi în `src/components/ui/`**: `PageHeader`, `BackLink`,
+  `LinkButton` (+ `buttonStyles.ts` — sursă comună cu `Button`), `ErrorState`,
+  `LoadingState`. Consolidate, nu noi: `EmptyState` (heading level
+  configurabil), `Skeleton` (deja corect, doar testat/documentat). `Button`
+  documentat ca fiind deja `ActionButton`-ul cerut — fără duplicat.
+  `Card`+`CardHeader` documentate ca fiind deja `SectionCard`-ul cerut.
+  `StatCard` amânat — dovadă insuficientă (un singur consumator real
+  găsit, nu minimum trei).
+- **Zero migrare de consumatori**, cu o singură excepție strict necesară:
+  `MoneyPage.tsx`'s apel `<EmptyState>`, pentru eliminarea demonstrată a
+  finding-ului `heading-order` de mai sus.
+- **Zero dependință nouă, lockfile neschimbat.**
+- **Zero prag bundle modificat** — baseline-ul Gate 4 (591.366 bytes total
+  app JS gzip etc.) a rămas neatins; toate metricile Gate 5 verificate
+  împotriva lui, sub warning.
+- **Neatins**: AppShell, navigația, Simple/Advanced, business logic,
+  formulele financiare, Supabase/migrations/RLS, dark mode, deploy,
+  workflow-uri CI/E2E.
+- **`.claude/`**: necitit, nemodificat, verificat numai prin
+  `git status --short`.

@@ -69,6 +69,12 @@ export function MoneyPage() {
           icon={Wallet}
           title={t('money:account.emptyTitle')}
           description={t('money:account.emptyBody')}
+          // This EmptyState directly follows the page's own <h1> (no <h2>
+          // in between) — headingLevel={2} eliminates the real
+          // heading-order defect this exact placement caused (Gate 4b's
+          // baselined `empty:Money`/`heading-order` finding). See
+          // EmptyState's own headingLevel doc comment.
+          headingLevel={2}
           actions={
             <Button
               size="lg"

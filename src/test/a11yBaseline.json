@@ -12,18 +12,6 @@
     "removeByGate": "Gate 26"
   },
   {
-    "environment": "jsdom",
-    "surface": "empty:Money",
-    "viewport": null,
-    "rule": "heading-order",
-    "target": "h3",
-    "impact": "moderate",
-    "maxCount": 1,
-    "reason": "REAL finding, not a jsdom artifact: EmptyState.tsx hardcodes its own title as an <h3> (src/components/ui/EmptyState.tsx), and MoneyPage.tsx's only preceding heading is its page <h1> — the level jumps from 1 to 3 with no <h2> in between. EmptyState is a shared primitive used across many pages this way, so the same jump will reproduce on every empty state reachable directly from a page's own <h1>. Not fixed here per Gate 4b's explicit rule (a moderate finding is baselined, not silently patched into production UI) — a real fix belongs to the Gate 5+ UI overhaul, e.g. giving EmptyState a configurable heading level or introducing a page-level <h2> wrapper section.",
-    "owner": "src/components/ui/EmptyState.tsx maintainer — Gate 5+ UI overhaul",
-    "removeByGate": "Gate 26"
-  },
-  {
     "environment": "chromium",
     "surface": "pw:AppShell-desktop",
     "viewport": "desktop-1440",

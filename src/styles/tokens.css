@@ -34,14 +34,36 @@
   --color-primary-contrast: 255 255 255;
 
   /* Progress / positive — turquoise */
-  --color-positive: 13 148 136; /* #0D9488 — 3.9:1 large / used with dark text on soft */
+  /* #0B7970 — Gate 5: darkened from #0D9488, whose real measured contrast
+     for normal-weight text was only ~3.74:1 on surface and ~3.24:1 on
+     positive-soft (both below WCAG AA's 4.5:1) — the old comment's "3.9:1
+     large" was true only for large/bold text, but `text-positive` is used
+     at text-sm/text-base with font-medium/font-semibold across 13 real
+     files (Badge, TransactionList, StatementLineItem, SavingsTab, TodayPage,
+     etc.) — well under the 18.66px-bold "large text" threshold, so the
+     stricter 4.5:1 applies. Verified via the WCAG relative-luminance
+     formula: ~4.56:1 on positive-soft (the tightest real background),
+     ~5.27:1 on surface, ~4.91:1 on canvas — all ≥4.5:1. */
+  --color-positive: 11 121 112;
   --color-positive-soft: 213 245 241; /* #D5F5F1 */
   --color-positive-contrast: 255 255 255;
 
   /* Warning — yellow (attention only) */
-  --color-warning: 180 118 0; /* #B47600 — accessible amber for text/icon */
+  /* #996500 — Gate 5: darkened from #B47600, whose real measured contrast
+     for normal-weight text was only ~3.80:1 on surface and ~3.48:1 on
+     warning-soft (both below 4.5:1) — same root cause as `--color-positive`
+     above (real usages, e.g. Badge/ConfigGate/LegalDraftPage/ReconcilePage,
+     are text-xs/text-sm, not large/bold). Verified: ~4.57:1 on warning-soft
+     (tightest), ~4.98:1 on surface, ~4.64:1 on canvas — all ≥4.5:1.
+     `--color-warning-contrast` (dark ink for a solid warning fill) is
+     unused by any real consumer today (no `bg-warning` fill exists in the
+     codebase, only `bg-warning-soft`) — its own contrast against this
+     darker `--color-warning` was not re-verified, since nothing renders
+     that pairing; re-check it first if a solid warning fill is ever
+     introduced. */
+  --color-warning: 153 101 0;
   --color-warning-soft: 254 245 214; /* #FEF5D6 */
-  --color-warning-contrast: 44 32 0; /* dark ink for on-yellow fills */
+  --color-warning-contrast: 44 32 0; /* dark ink for on-yellow fills — see note above, unused today */
 
   /* Danger — red (real problems only) */
   --color-danger: 197 42 47; /* #C52A2F — 5.1:1 with white text */
