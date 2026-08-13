@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
 
 const mockDetectTimeZone = vi.fn(() => 'UTC')
 vi.mock('@/lib/regions/timezones', () => ({
   detectTimeZone: () => mockDetectTimeZone(),
 }))
 
-// Imported after the mock above so `todayISO()`'s no-argument/invalid-zone
+const mockUseProfile = vi.fn()
+vi.mock('@/features/profile/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}))
+
+// Imported after the mocks above so `todayISO()`'s no-argument/invalid-zone
 // fallback path resolves through `mockDetectTimeZone`, never the browser's
 // real zone — the whole point is that these tests must not depend on
 // whichever machine happens to run them.
-const { todayISO } = await import('./usePlanning')
+const { todayISO, useProfileToday } = await import('./usePlanning')
 
 function at(iso: string, run: () => void) {
   vi.useFakeTimers()
@@ -23,6 +29,7 @@ function at(iso: string, run: () => void) {
 
 beforeEach(() => {
   mockDetectTimeZone.mockReset().mockReturnValue('UTC')
+  mockUseProfile.mockReset().mockReturnValue({ data: { timezone: 'UTC' }, isLoading: false })
 })
 
 afterEach(() => {
@@ -114,6 +121,63 @@ describe('todayISO — timezone-aware calendar day', () => {
     mockDetectTimeZone.mockReturnValue('Also/NotAZone')
     at('2026-06-15T12:00:00.000Z', () => {
       expect(todayISO('Not/AZone')).toBe('2026-06-15')
+    })
+  })
+})
+
+describe('useProfileToday — the shared "today" every Planning/Today consumer reads', () => {
+  it('reads profiles.timezone when the profile has loaded with a real value', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Pacific/Kiritimati' }, isLoading: false })
+    at('2026-06-15T11:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toBe('2026-06-16')
+      expect(result.current).toBe(todayISO('Pacific/Kiritimati'))
+    })
+  })
+
+  it('falls back to the browser-detected zone while the profile is still loading', () => {
+    mockUseProfile.mockReturnValue({ data: undefined, isLoading: true })
+    mockDetectTimeZone.mockReturnValue('America/New_York')
+    at('2026-06-15T02:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toBe('2026-06-14')
+      expect(mockDetectTimeZone).toHaveBeenCalled()
+    })
+  })
+
+  it('falls back to the browser-detected zone when the stored timezone is null/absent (legacy profile row)', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: null }, isLoading: false })
+    mockDetectTimeZone.mockReturnValue('America/New_York')
+    at('2026-06-15T02:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toBe('2026-06-14')
+    })
+  })
+
+  it('falls back to the browser-detected zone when the stored timezone is not a real IANA zone', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Not/AZone' }, isLoading: false })
+    mockDetectTimeZone.mockReturnValue('UTC')
+    at('2026-06-15T12:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toBe('2026-06-15')
+      expect(mockDetectTimeZone).toHaveBeenCalled()
+    })
+  })
+
+  it('falls back to raw UTC as the last resort when both the profile and the browser zone are invalid', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'Not/AZone' }, isLoading: false })
+    mockDetectTimeZone.mockReturnValue('Also/NotAZone')
+    at('2026-06-15T12:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toBe('2026-06-15')
+    })
+  })
+
+  it('always returns the exact YYYY-MM-DD shape', () => {
+    mockUseProfile.mockReturnValue({ data: { timezone: 'UTC' }, isLoading: false })
+    at('2026-01-05T10:00:00.000Z', () => {
+      const { result } = renderHook(() => useProfileToday())
+      expect(result.current).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     })
   })
 })

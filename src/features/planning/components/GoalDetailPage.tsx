@@ -12,11 +12,11 @@ import {
   useArchiveReserveEvent,
   useGoalReserved,
   useGoals,
+  useProfileToday,
   useRecurringRules,
   useReserveEvents,
   useSaveGoal,
 } from '../usePlanning'
-import { todayISO } from '../usePlanning'
 import type { GoalStatus } from '../model'
 import { computeGoalProgress } from '../domain/goalProgress'
 import { goalProjection } from '../domain/savingsProjectionEngine'
@@ -49,6 +49,9 @@ export function GoalDetailPage() {
   const save = useSaveGoal()
   const archiveEvent = useArchiveReserveEvent()
   const planLimitGate = usePlanLimitGate()
+  // Premium 1.0 Gate 1b — the household's own reporting day for the
+  // target-periods projection below.
+  const today = useProfileToday()
 
   const [editOpen, setEditOpen] = useState(false)
   const [reserveModal, setReserveModal] = useState<ReserveMode | null>(null)
@@ -101,7 +104,7 @@ export function GoalDetailPage() {
   const targetPeriods = goal.target_date
     ? Math.max(1, (() => {
         const [ty, tm] = goal.target_date.split('-').map(Number)
-        const [ny, nm] = todayISO().split('-').map(Number)
+        const [ny, nm] = today.split('-').map(Number)
         return (ty! - ny!) * 12 + (tm! - nm!)
       })())
     : null

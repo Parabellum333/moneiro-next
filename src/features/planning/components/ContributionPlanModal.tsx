@@ -4,7 +4,7 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
-import { useCreateRule, todayISO } from '../usePlanning'
+import { useCreateRule, useProfileToday } from '../usePlanning'
 import type { SavingsGoalView } from '../model'
 
 interface Props {
@@ -25,10 +25,14 @@ export function ContributionPlanModal({ open, onClose, goal }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const accounts = useAccounts()
   const create = useCreateRule()
+  // Premium 1.0 Gate 1b — defaults to the household's own reporting day, not
+  // the browser's; this seeds a real recurring rule whose occurrences feed
+  // Safe-to-Spend's plannedContributions.
+  const today = useProfileToday()
   const [sourceId, setSourceId] = useState('')
   const [amount, setAmount] = useState('')
   const [frequency, setFrequency] = useState<string>('monthly')
-  const [startDate, setStartDate] = useState(todayISO())
+  const [startDate, setStartDate] = useState(today)
   const [includeInSts, setIncludeInSts] = useState('true')
   const [error, setError] = useState<string | null>(null)
   const submitting = useRef(false)

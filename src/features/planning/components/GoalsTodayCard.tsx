@@ -5,10 +5,9 @@ import { Target, PiggyBank, ArrowRight } from 'lucide-react'
 import { Card } from '@/components/ui'
 import { formatMoney } from '@/features/finance/money'
 import { useAccounts, useSavings } from '@/features/finance/useFinance'
-import { useGoalReserved, useGoals } from '../usePlanning'
+import { useGoalReserved, useGoals, useProfileToday } from '../usePlanning'
 import { computeGoalProgress } from '../domain/goalProgress'
 import { addDays } from '../safeToSpend'
-import { todayISO } from '../usePlanning'
 import type { SavingsGoalView } from '../model'
 
 const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 }
@@ -22,6 +21,10 @@ export function GoalsTodayCard() {
   const reservedTotals = useGoalReserved()
   const accounts = useAccounts()
   const savings = useSavings()
+  // Premium 1.0 Gate 1b — the same household-timezone "today" SafeToSpendCard
+  // uses, so the two cards rendered together on /app/today never disagree on
+  // what day it is.
+  const today = useProfileToday()
 
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
   const reservedByGoal = useMemo(
@@ -45,9 +48,9 @@ export function GoalsTodayCard() {
   }, [goals.data])
 
   // A deposit maturing within 60 days.
-  const horizon = addDays(todayISO(), 60)
+  const horizon = addDays(today, 60)
   const nearDeposit = (savings.data ?? []).find(
-    (s) => !s.is_archived && s.maturity_date && s.maturity_date >= todayISO() && s.maturity_date <= horizon,
+    (s) => !s.is_archived && s.maturity_date && s.maturity_date >= today && s.maturity_date <= horizon,
   )
   const depositAccount = nearDeposit ? accountById.get(nearDeposit.account_id) : null
 

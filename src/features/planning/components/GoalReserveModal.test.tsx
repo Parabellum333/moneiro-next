@@ -9,10 +9,11 @@ vi.mock('react-i18next', () => ({
 
 const reserveMock = vi.fn().mockResolvedValue('e1')
 const releaseMock = vi.fn().mockResolvedValue('e2')
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useReserveFunds: () => ({ mutateAsync: reserveMock, isPending: false }),
   useReleaseFunds: () => ({ mutateAsync: releaseMock, isPending: false }),
-  todayISO: () => '2026-07-10',
+  useProfileToday: () => mockUseProfileToday(),
 }))
 
 import { GoalReserveModal } from './GoalReserveModal'
@@ -20,7 +21,11 @@ import { GoalReserveModal } from './GoalReserveModal'
 const goal = { id: 'g1', currency: 'RON', funding_mode: 'virtual_reserve' } as SavingsGoalView
 
 describe('GoalReserveModal', () => {
-  beforeEach(() => { reserveMock.mockClear(); releaseMock.mockClear() })
+  beforeEach(() => {
+    reserveMock.mockClear()
+    releaseMock.mockClear()
+    mockUseProfileToday.mockReset().mockReturnValue('2026-07-10')
+  })
 
   it('reserves with the correct payload', async () => {
     render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="reserve" accountOptions={[{ value: 'a1', label: 'A1' }]} />)
@@ -28,6 +33,15 @@ describe('GoalReserveModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'savings:goal.reserveNow' }))
     await waitFor(() => expect(reserveMock).toHaveBeenCalledTimes(1))
     expect(reserveMock).toHaveBeenCalledWith({ goalId: 'g1', accountId: 'a1', amount: '300', occurredAt: '2026-07-10', note: null })
+  })
+
+  it('Premium 1.0 Gate 1b — stamps occurredAt with whatever day useProfileToday() (the household\'s own reporting day) resolves to, not a fixed value', async () => {
+    mockUseProfileToday.mockReturnValue('2026-11-30')
+    render(<GoalReserveModal open onClose={vi.fn()} goal={goal} mode="reserve" accountOptions={[{ value: 'a1', label: 'A1' }]} />)
+    fireEvent.change(screen.getByLabelText('savings:goal.amount'), { target: { value: '50' } })
+    await userEvent.click(screen.getByRole('button', { name: 'savings:goal.reserveNow' }))
+    await waitFor(() => expect(reserveMock).toHaveBeenCalledTimes(1))
+    expect(reserveMock).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: '2026-11-30' }))
   })
 
   it('requires a positive amount', async () => {

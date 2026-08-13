@@ -8,9 +8,10 @@ vi.mock('react-i18next', () => ({
 }))
 
 const mutateAsync = vi.fn().mockResolvedValue('id')
+const mockUseProfileToday = vi.fn(() => '2026-07-10')
 vi.mock('../usePlanning', () => ({
   useRecordSavingsInterest: () => ({ mutateAsync, isPending: false, isError: false }),
-  todayISO: () => '2026-07-10',
+  useProfileToday: () => mockUseProfileToday(),
 }))
 
 import { RecordInterestModal } from './RecordInterestModal'
@@ -22,7 +23,10 @@ function setup() {
 }
 
 describe('RecordInterestModal', () => {
-  beforeEach(() => mutateAsync.mockClear())
+  beforeEach(() => {
+    mutateAsync.mockClear()
+    mockUseProfileToday.mockReset().mockReturnValue('2026-07-10')
+  })
 
   it('records a simple net amount as gross with no tax or fee', async () => {
     setup()
@@ -37,6 +41,17 @@ describe('RecordInterestModal', () => {
       eventDate: '2026-07-10',
       note: null,
     })
+  })
+
+  it('Premium 1.0 Gate 1b — defaults eventDate to whatever useProfileToday() (the household\'s own reporting day) resolves to, and the user can still edit it', async () => {
+    mockUseProfileToday.mockReturnValue('2026-11-30')
+    setup()
+    expect(screen.getByLabelText('common:dueDate')).toHaveValue('2026-11-30')
+    fireEvent.change(screen.getByLabelText('common:dueDate'), { target: { value: '2026-11-15' } })
+    fireEvent.change(screen.getByLabelText('savings:interest.net'), { target: { value: '20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'common:save' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ eventDate: '2026-11-15' }))
   })
 
   it('computes the live net in advanced mode (gross − tax − fee)', async () => {

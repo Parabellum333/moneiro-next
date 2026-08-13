@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
-import { useReleaseFunds, useReserveFunds, todayISO } from '../usePlanning'
+import { useProfileToday, useReleaseFunds, useReserveFunds } from '../usePlanning'
 import type { SavingsGoalView } from '../model'
 
 export type ReserveMode = 'reserve' | 'release'
@@ -33,6 +33,9 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'savings'])
   const reserve = useReserveFunds()
   const release = useReleaseFunds()
+  // Premium 1.0 Gate 1b — the reserve/release event is stamped with the
+  // household's own reporting day, not the browser's.
+  const today = useProfileToday()
   const [accountId, setAccountId] = useState(accountOptions[0]?.value ?? '')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -51,7 +54,7 @@ export function GoalReserveModal({ open, onClose, goal, mode, accountOptions }: 
     }
     submitting.current = true
     try {
-      const input = { goalId: goal.id, accountId, amount: amt, occurredAt: todayISO(), note: null }
+      const input = { goalId: goal.id, accountId, amount: amt, occurredAt: today, note: null }
       if (mode === 'reserve') await reserve.mutateAsync(input)
       else await release.mutateAsync(input)
       onClose()

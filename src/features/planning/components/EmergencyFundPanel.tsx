@@ -5,11 +5,10 @@ import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import { useCategories, useTransactions } from '@/features/finance/useFinance'
-import { useSetCategoryEssential } from '../usePlanning'
+import { useProfileToday, useSetCategoryEssential } from '../usePlanning'
 import { computeEmergencyFund } from '../domain/emergencyFund'
 import type { SavingsGoalView } from '../model'
 import { addDays } from '../safeToSpend'
-import { todayISO } from '../usePlanning'
 
 interface Props {
   goal: SavingsGoalView
@@ -30,6 +29,9 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
   const categories = useCategories()
   const transactions = useTransactions()
   const setEssential = useSetCategoryEssential()
+  // Premium 1.0 Gate 1b — the 90-day lookback window starts from the
+  // household's own reporting day, not the browser's.
+  const today = useProfileToday()
   const [manual, setManual] = useState('')
   const [manageOpen, setManageOpen] = useState(false)
 
@@ -38,7 +40,7 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
   const essentialCategories = (categories.data ?? []).filter((c) => c.is_essential && !c.is_archived)
 
   const result = useMemo(() => {
-    const since = addDays(todayISO(), -WINDOW_MONTHS * 30)
+    const since = addDays(today, -WINDOW_MONTHS * 30)
     const expenses = (transactions.data ?? [])
       .filter((x) => x.type === 'expense' && !x.is_archived && x.occurred_at >= since)
       .map((x) => ({
@@ -56,7 +58,7 @@ export function EmergencyFundPanel({ goal, current, canWrite }: Props) {
       currencyDecimals: decimals,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactions.data, categories.data, goal.emergency_months, current, manual])
+  }, [transactions.data, categories.data, goal.emergency_months, current, manual, today])
 
   return (
     <Card elevation="plain" className="flex flex-col gap-3 p-4">

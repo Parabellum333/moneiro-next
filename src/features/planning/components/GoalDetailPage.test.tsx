@@ -36,6 +36,7 @@ vi.mock('@/features/profile/useProfile', () => ({
 const planning = vi.hoisted(() => ({
   goalsData: [] as Record<string, unknown>[],
   useSaveGoal: vi.fn(),
+  useProfileToday: vi.fn(() => '2026-07-30'),
 }))
 vi.mock('../usePlanning', () => ({
   useGoals: () => ({ data: planning.goalsData, isLoading: false, isError: false }),
@@ -45,7 +46,7 @@ vi.mock('../usePlanning', () => ({
   useSaveGoal: planning.useSaveGoal,
   useReserveFunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useArchiveReserveEvent: () => ({ mutate: vi.fn(), isPending: false }),
-  todayISO: () => '2026-07-30',
+  useProfileToday: () => planning.useProfileToday(),
 }))
 
 import { GoalDetailPage } from './GoalDetailPage'
@@ -72,6 +73,7 @@ beforeEach(() => {
   gate.dialogProps = null
   planning.goalsData = []
   planning.useSaveGoal.mockReset().mockReturnValue({ mutate: vi.fn(), isPending: false })
+  planning.useProfileToday.mockReset().mockReturnValue('2026-07-30')
 })
 
 describe('GoalDetailPage — entitlement limit gate (6A.3b, goals reactivate)', () => {
@@ -137,5 +139,32 @@ describe('GoalDetailPage — entitlement limit gate (6A.3b, goals reactivate)', 
 
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ goalId: 'g1', status: 'paused' }), undefined)
     expect(gate.checkActiveCount).not.toHaveBeenCalled()
+  })
+})
+
+describe('GoalDetailPage — Premium 1.0 Gate 1b (targetPeriods derives from useProfileToday())', () => {
+  it('the recommended-contribution projection changes when useProfileToday() resolves to a different day, proving targetPeriods derives from it, not the browser clock', () => {
+    planning.goalsData = [{ ...goal('g1', 'active'), target_date: '2027-01-01', target_amount: '1200' }]
+
+    planning.useProfileToday.mockReturnValue('2026-07-01') // 6 months out
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/app/plans/goals/g1']}>
+        <GoalDetailPage />
+      </MemoryRouter>,
+    )
+    const nearValue = screen.getByText('savings:goal.recommendedContribution').nextSibling?.textContent
+    unmount()
+
+    planning.useProfileToday.mockReturnValue('2026-12-01') // 1 month out
+    render(
+      <MemoryRouter initialEntries={['/app/plans/goals/g1']}>
+        <GoalDetailPage />
+      </MemoryRouter>,
+    )
+    const farValue = screen.getByText('savings:goal.recommendedContribution').nextSibling?.textContent
+
+    expect(nearValue).toBeTruthy()
+    expect(farValue).toBeTruthy()
+    expect(nearValue).not.toBe(farValue)
   })
 })

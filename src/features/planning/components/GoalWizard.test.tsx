@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AccountView } from '@/features/finance/model'
 
@@ -22,8 +22,13 @@ vi.mock('@/features/billing/components/PlanLimitDialog', () => ({
 vi.mock('@/features/finance/useFinance', () => ({
   useAccounts: () => ({ data: [account] }),
 }))
+// Premium 1.0 Gate 1b — this file lets `useProfileToday()` run for real (see
+// the `../usePlanning` mock below), so `useProfile()` needs a deterministic
+// `timezone` here too, or `useProfileToday()` would fall through to the real
+// browser zone and make date-sensitive assertions depend on the host/CI
+// machine's own timezone.
 vi.mock('@/features/profile/useProfile', () => ({
-  useProfile: () => ({ data: { base_currency: 'RON' } }),
+  useProfile: () => ({ data: { base_currency: 'RON', timezone: 'UTC' } }),
 }))
 
 const planning = vi.hoisted(() => ({
@@ -144,5 +149,59 @@ describe('GoalWizard — entitlement limit gate (6A.3b, goals create)', () => {
 
     expect(gate.checkActiveCount).not.toHaveBeenCalled()
     expect(mutateAsync).toHaveBeenCalled()
+  })
+})
+
+describe('GoalWizard — Premium 1.0 Gate 1b (today from useProfileToday(), not the browser clock)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('the recommended-contribution projection changes with the system date, proving targetPeriods derives from useProfileToday()', async () => {
+    const renderWithDate = async (iso: string) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.setSystemTime(new Date(iso))
+      const user = userEvent.setup({ delay: null })
+      const { unmount } = render(<GoalWizard open onClose={vi.fn()} goal={null} />)
+      await user.type(screen.getByLabelText('savings:goal.name'), 'New car')
+      await user.type(screen.getByLabelText('savings:goal.target'), '1200')
+      fireEvent.change(screen.getByLabelText('savings:goal.targetDate'), { target: { value: '2027-01-01' } })
+      await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // goal → funding
+      await user.selectOptions(screen.getByLabelText('savings:goal.dedicatedAccount'), 'acc-1')
+      await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // funding → review
+      const value = screen.getByText('savings:goal.recommendedContribution').nextSibling?.textContent
+      unmount()
+      vi.useRealTimers()
+      return value
+    }
+
+    const sixMonthsOut = await renderWithDate('2026-07-01T12:00:00.000Z')
+    const oneMonthOut = await renderWithDate('2026-12-01T12:00:00.000Z')
+
+    expect(sixMonthsOut).toBeTruthy()
+    expect(oneMonthOut).toBeTruthy()
+    expect(sixMonthsOut).not.toBe(oneMonthOut)
+  })
+
+  it('stamps the optional initial reservation with useProfileToday(), not the browser day', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-30T23:30:00.000Z')) // UTC calendar day 2026-11-30
+    const user = userEvent.setup({ delay: null })
+    const reserveMutateAsync = vi.fn().mockResolvedValue('event-1')
+    planning.useReserveFunds.mockReturnValue({ mutateAsync: reserveMutateAsync, isPending: false })
+    planning.useSaveGoal.mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue('goal-1'), isError: false, isPending: false })
+
+    render(<GoalWizard open onClose={vi.fn()} goal={null} />)
+    await user.type(screen.getByLabelText('savings:goal.name'), 'Rainy day')
+    await user.type(screen.getByLabelText('savings:goal.target'), '500')
+    await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // goal → funding
+    await user.selectOptions(screen.getByLabelText('savings:goal.fundingMode'), 'virtual_reserve')
+    await user.selectOptions(screen.getByLabelText('savings:goal.reserveFromAccount'), 'acc-1')
+    await user.type(screen.getByLabelText('savings:goal.initialReserve'), '100')
+    await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // funding → review
+    await user.click(screen.getByRole('button', { name: 'common:save' }))
+
+    await waitFor(() => expect(reserveMutateAsync).toHaveBeenCalledTimes(1))
+    expect(reserveMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: '2026-11-30' }))
   })
 })

@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useHousehold } from '@/features/finance/useFinance'
 import {
-  todayISO,
   useAccountReserved,
   useDebts,
   useEnsureHorizon,
   useOccurrences,
+  useProfileToday,
   useRecurringRules,
 } from './usePlanning'
 import { budgetReservesInRange } from './budgetService'
@@ -53,13 +53,12 @@ export interface SafeToSpend {
 export function useSafeToSpend(): SafeToSpend {
   const household = useHousehold()
   const profile = useProfile()
-  // Premium 1.0 Gate 1 — the household's own stored reporting timezone is
-  // the primary source for "today"; `todayISO()` falls back to the browser's
-  // zone on its own while the profile is still loading (never a silent UTC
-  // guess). Every other input to this flow (the horizon, upcoming bills,
-  // budget-reserve range) derives from this exact same value, never a fresh
-  // `todayISO()` call of its own.
-  const today = todayISO(profile.data?.timezone ?? undefined)
+  // Premium 1.0 Gate 1b — `useProfileToday()` is the shared abstraction every
+  // Planning/Today consumer reads (profiles.timezone first, browser zone
+  // while the profile loads, UTC only as a last resort). Every other input
+  // to this flow (the horizon, upcoming bills, budget-reserve range) derives
+  // from this exact same value, never a fresh computation of its own.
+  const today = useProfileToday()
   const accounts = useAccounts()
   const rules = useRecurringRules()
   const occurrences = useOccurrences()

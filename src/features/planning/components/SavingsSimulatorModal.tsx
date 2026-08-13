@@ -10,7 +10,7 @@ import {
   projectSavingsByDate,
 } from '../domain/savingsProjectionEngine'
 import type { Compounding, ContributionFrequency, RateKind } from '../domain/savingsProjectionEngine'
-import { todayISO } from '../usePlanning'
+import { useProfileToday } from '../usePlanning'
 
 interface Props {
   open: boolean
@@ -30,6 +30,9 @@ const CONTRIB_FREQS: ContributionFrequency[] = ['weekly', 'biweekly', 'monthly']
  *  transaction and never changes safe-to-spend. */
 export function SavingsSimulatorModal({ open, onClose, account, detail, onUseContribution }: Props) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
+  // Premium 1.0 Gate 1b — the simulation's default start date is the
+  // household's own reporting day.
+  const today = useProfileToday()
   const [tool, setTool] = useState<Tool>('simulate')
   const decimals = currencyDecimals(account.currency)
   const money = (v: string) => formatMoney(v, account.currency, i18n.language)
@@ -43,7 +46,7 @@ export function SavingsSimulatorModal({ open, onClose, account, detail, onUseCon
   const [contribFreq, setContribFreq] = useState<ContributionFrequency>('monthly')
   const [contribution, setContribution] = useState('')
   const [timing, setTiming] = useState<'begin' | 'end'>('end')
-  const [startDate, setStartDate] = useState(todayISO())
+  const [startDate, setStartDate] = useState(today)
   const [months, setMonths] = useState('12')
 
   const [withdrawAmount, setWithdrawAmount] = useState(account.balance)

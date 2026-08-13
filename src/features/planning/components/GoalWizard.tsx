@@ -7,8 +7,7 @@ import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import { useAccounts } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
-import { useSaveGoal, useReserveFunds, useGoals } from '../usePlanning'
-import { todayISO } from '../usePlanning'
+import { useProfileToday, useSaveGoal, useReserveFunds, useGoals } from '../usePlanning'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import {
@@ -41,6 +40,9 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
   const accounts = useAccounts()
   const profile = useProfile()
   const base = profile.data?.base_currency ?? null
+  // Premium 1.0 Gate 1b — the household's own reporting day, used for the
+  // target-periods projection and the optional initial reservation's date.
+  const today = useProfileToday()
   const save = useSaveGoal()
   const reserve = useReserveFunds()
   const goals = useGoals()
@@ -90,7 +92,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
     let targetPeriods: number | null = null
     if (d.targetDate) {
       const [ty, tm] = d.targetDate.split('-').map(Number)
-      const [ny, nm] = todayISO().split('-').map(Number)
+      const [ny, nm] = today.split('-').map(Number)
       targetPeriods = Math.max(1, (ty! - ny!) * 12 + (tm! - nm!))
     }
     const proj = goalProjection(
@@ -103,7 +105,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
       targetPeriods,
     )
     return { progress, required: proj.requiredPerPeriod, targetPeriods }
-  }, [d, linkedAccount, reservedTotal, decimals])
+  }, [d, linkedAccount, reservedTotal, decimals, today])
 
   const submit = async () => {
     setError(null)
@@ -152,7 +154,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
           goalId,
           accountId: d.linkedAccountId,
           amount: normalizeAmountInput(d.initialReserve),
-          occurredAt: todayISO(),
+          occurredAt: today,
           note: null,
         })
       }

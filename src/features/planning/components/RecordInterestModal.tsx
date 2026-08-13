@@ -4,7 +4,7 @@ import { Alert, Button, Input, Modal } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, fromMinorUnits, normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
 import type { AccountView } from '@/features/finance/model'
-import { useRecordSavingsInterest, todayISO } from '../usePlanning'
+import { useProfileToday, useRecordSavingsInterest } from '../usePlanning'
 
 interface Props {
   open: boolean
@@ -22,12 +22,14 @@ type Mode = 'simple' | 'advanced'
 export function RecordInterestModal({ open, onClose, account }: Props) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const record = useRecordSavingsInterest()
+  // Premium 1.0 Gate 1b — defaults to the household's own reporting day.
+  const today = useProfileToday()
   const [mode, setMode] = useState<Mode>('simple')
   const [net, setNet] = useState('')
   const [gross, setGross] = useState('')
   const [withholding, setWithholding] = useState('')
   const [fee, setFee] = useState('')
-  const [date, setDate] = useState(todayISO())
+  const [date, setDate] = useState(today)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const submitting = useRef(false)

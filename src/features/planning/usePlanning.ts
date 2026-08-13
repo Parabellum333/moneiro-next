@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
+import { useProfile } from '@/features/profile/useProfile'
 import { detectTimeZone } from '@/lib/regions/timezones'
 import {
   createRule,
@@ -155,6 +156,24 @@ export function todayISO(timeZone?: string): string {
       return now.toISOString().slice(0, 10)
     }
   }
+}
+
+/**
+ * The single "today" (`YYYY-MM-DD`) every Planning/Today consumer should
+ * read — Premium 1.0 Gate 1b. Composes `useProfile()` with `todayISO()` so
+ * every call site shares the exact same profile-timezone-first, browser-
+ * zone-fallback, UTC-last-resort rule, instead of each hand-rolling
+ * `todayISO(profile.data?.timezone ?? undefined)` itself. Recomputed on
+ * every render, same as `todayISO()` itself — never memoized across
+ * renders, so a component that stays mounted across a real calendar-day
+ * rollover still picks up the new day the next time anything causes it to
+ * re-render (the pre-existing, documented limitation is only that nothing
+ * *forces* that re-render purely because midnight passed — see
+ * `docs/safe-to-spend.md`, unchanged by this gate).
+ */
+export function useProfileToday(): string {
+  const profile = useProfile()
+  return todayISO(profile.data?.timezone ?? undefined)
 }
 
 /**
