@@ -2233,3 +2233,66 @@ no file/component inventory, no cost/timeline estimate, no code or
 application change of any kind. The baseline audit itself — reading the
 current app end-to-end against these nine areas and producing that
 detailed plan — is its own future, separately-authorized etapa.
+
+## 10. Moneiro Premium 1.0 — Gate 3: Product Contract & Information Architecture — **DOCS-ONLY, COMPLETE, AWAITING OWNER DECISION**
+
+**Starting HEAD**: `4be08779200664a32cfa377c062f4e148b86440f`
+(`test(profile): cover profile read and update contracts`), branch `master`.
+
+- **Scop**: define the product contract and information architecture for
+  Moneiro Premium 1.0 — section roles, desktop/mobile navigation, page
+  hierarchy, Simple/Advanced Mode, direct-route behavior, mandatory surface
+  states, canonical terminology, accessibility rules, and the Free/Pro vs
+  Simple/Advanced relationship — so Gates 5–13 can implement UI without
+  re-deriving product structure. This is item 1 ("Full UI/UX overhaul")
+  and item 6 ("Simple and Advanced modes") of § 9's nine-area scope,
+  narrowed here to product contract and navigation specifically — not the
+  full nine-area audit in one pass.
+- **Tip**: strictly local, read-only against code, docs-only for output.
+  Zero UI implementation, zero route change, zero AppShell change, zero
+  Simple/Advanced implementation, zero deploy, zero cost, zero remote
+  contact.
+- **Rezultat**: `docs/premium-product-contract.md` (new) — the full 17-
+  section contract (product scope, principles, current route inventory
+  confirmed directly against `src/app/routes.tsx`/`navigation.ts`/every
+  main page component, two navigation-architecture variants with a
+  recommendation, per-section contracts for Today/Money/Plans/Documents/
+  Reports/Ask Moneiro/Settings, a Simple-vs-Advanced feature matrix, direct-
+  route behavior rules, desktop/mobile navigation specs, information-
+  hierarchy rules, a mandatory-states matrix, canonical terminology (with
+  ambiguous terms flagged, not silently resolved), accessibility rules, a
+  Free/Pro-vs-Simple/Advanced independence matrix, a feature-flag/
+  placeholder inventory, explicit non-goals, and 7 decisions for the product
+  owner).
+- **Real gaps confirmed during inspection, not previously documented as
+  navigation/IA gaps**: `/app/money` has no transaction ledger anywhere in
+  the app outside Today's 6-row preview (confirmed by an exhaustive grep for
+  every `TransactionList` call site); `/app/help` has no desktop entry point
+  at all (present only in the mobile header menu sheet, absent from
+  `Sidebar.tsx`); `simple_mode` is a stored profile field with zero
+  functional effect anywhere in the app today; "Pause"/"Restore" terminology
+  is inconsistent with what's actually shipped (`recurring.suspend`, and
+  restore exists only for a skipped recurring occurrence, not for any
+  archived account/category/debt/savings product — consistent with, and not
+  a new finding beyond, this document's own already-tracked § 9 item 8).
+- **Recomandările principale** (all explicitly non-approved, see this
+  document's own § 17): evolve the existing sidebar+bottom-bar navigation
+  pattern rather than rebuild it; add a real Transactions tab to Money;
+  swap the mobile bottom bar's AI slot for Settings; regroup Settings under
+  Profile/Region/Simple-Advanced/Plan/Privacy&Security/Help/Legal headings;
+  a single primary rule for direct Advanced-route access from Simple Mode
+  (redirect-with-message, one justified read-only exception for a user's
+  own existing-record detail pages); keep the shipped `Moneiro AI` name over
+  the brief's own working title `Ask Moneiro`.
+- **UI implementation explicitly blocked pending the product owner's
+  decision** on `docs/premium-product-contract.md` § 17's 7 items —
+  Gates 5+ may not build AppShell, navigation, or Simple/Advanced against
+  this contract until that decision is made. This gate itself implements
+  nothing.
+- **Neatins**: `docs/security.md`, `docs/date-time-contract.md`, all code,
+  config, package files, migrations, workflows, invite-only/maintenance-mode
+  state (both remain exactly as recorded in § 7 "Etapa 12C.2b" above).
+- **Remote/cost gates**: none — fully local, zero Supabase/Cloudflare/
+  Sentry/billing contact, zero deploy, zero dependency change.
+- **Rezultat**: one commit, `docs(premium): define product and navigation
+  contract`.
