@@ -12,6 +12,13 @@ app already matches the target, that is stated as fact. Where it doesn't, the
 gap is named explicitly and a recommendation is made — recommendations are
 never self-approving; see § 17.
 
+**Gate 3a, 2026-08-13 — owner decision closure.** All seven decisions in
+§ 17 are now `OWNER APPROVED`. This is a decision record only — Gate 3a
+changed no code, route, or component. Implementation (AppShell, navigation,
+Simple/Advanced) is not complete and is not started; it remains Gate 4+'s
+own, separately-authorized work. See § 17 for the exact approved contract
+of each decision and the consolidated handoff findings.
+
 ---
 
 ## 1. Scopul produsului
@@ -859,6 +866,14 @@ Explicit, per the prompt's own list, each confirmed against current reality:
 
 ## 17. Decizii necesare de la proprietar
 
+**Status: all seven decisions below are `OWNER APPROVED — Gate 3a,
+2026-08-13`.** Each entry keeps its original § 3 (Gate 3) question/options/
+recommendation/argument as historical argumentation, followed by the
+owner's exact approved contract. **Approval is a decision record only —
+nothing in this document or in Gate 3a changed any code, route, or
+component.** Implementation is Gate 4+'s job, gated on its own separate
+authorization; see the closing note after decision 7.
+
 ### 1. Arhitectura navigației desktop
 **Întrebarea**: keep evolving the current persistent sidebar, or rebuild as
 top header navigation?
@@ -869,6 +884,22 @@ header bar (Variant B, § 4).
 "10-year-old to 80-year-old" clarity requirement than a horizontal tab strip.
 **Efect asupra etapelor următoare**: (A) means Gates 5+ do a visual/spacing
 refresh of `Sidebar.tsx`; (B) means a ground-up rebuild with new tests.
+
+**OWNER APPROVED — Gate 3a, 2026-08-13**: **Varianta A** — sidebar
+persistent, evoluat din AppShell-ul existent. Contract obligatoriu pentru
+Gates 5+:
+- se reutilizează infrastructura actuală (`Sidebar.tsx`, `AppShell.tsx`),
+  nu se reconstruiește de la zero;
+- sidebar-ul rămâne accesibil, responsive și keyboard-friendly (păstrează
+  skip link, `focus-visible`, landmarks — § 8, § 13);
+- destinația activă rămâne clar vizibilă (accent bar + culoare, ca azi);
+- Settings și Profile sunt accesibile clar (§ 8 propune un rezumat profil/
+  plan lângă sign-out — rămâne propunere, nu implementare);
+- o stare collapsed/expanded poate exista **numai** dacă rămâne accesibilă
+  și persistă predictibil (nu se pierde la reload/navigare) — nicio decizie
+  obligă introducerea ei;
+- **nu** se înlocuiește cu un header orizontal desktop (Varianta B, respinsă);
+- **nu se modifică încă implementarea** — acest gate rămâne docs-only.
 
 ### 2. Arhitectura navigației mobile
 **Întrebarea**: keep the bottom-bar + FAB + menu-sheet hybrid, and if so,
@@ -883,6 +914,31 @@ read-only AI assistant that isn't even visible in production today.
 `navigation.ts` edits; (C) is a full rebuild affecting every mobile user's
 muscle memory.
 
+**OWNER APPROVED — Gate 3a, 2026-08-13**: **model hibrid** — bottom
+navigation + FAB pentru acțiunea financiară principală + More sheet pentru
+destinațiile secundare. Structura țintă exactă pentru Gates 5+:
+- **Bottom navigation (maximum 4 destinații persistente)**: 1. Today ·
+  2. Money · 3. Plans · 4. Settings.
+- **FAB**: Add transaction rămâne acțiunea principală; dacă FAB-ul deschide
+  un action sheet, acesta poate include și celelalte acțiuni financiare deja
+  aprobate (transfer, cont nou), dar tranzacția rămâne acțiunea principală,
+  nu una dintre mai multe opțiuni egale.
+- **More** (sheet-ul existent, `MOBILE_MENU`): Documents · Reports ·
+  Moneiro AI · Help · orice altă destinație secundară aprobată în acest
+  document.
+- **Reguli**: maximum patru destinații persistente plus FAB (confirmă și
+  formalizează recomandarea (A) de mai sus — Today/Money/Plans/Settings,
+  identic cu ce propusese acest document); `Moneiro AI` nu mai ocupă slotul
+  principal din bottom bar existent azi; eliminarea slotului AI din bottom
+  bar **nu** înseamnă dezactivarea funcției (rămâne complet funcțională din
+  More, § 5 Ask Moneiro / Moneiro AI); Settings devine accesibil direct din
+  bara principală (închide și golul confirmat la § 3/§ 9 — Help rămâne însă
+  în More, nu în bara principală, spre deosebire de Settings); More trebuie
+  să fie accesibil printr-un control clar (butonul hamburger existent) și
+  să păstreze focusul la deschidere/închidere (extensie a regulii de focus
+  restoration deja existente pentru modale, § 13).
+- **Nu se implementează încă modificarea** — acest gate rămâne docs-only.
+
 ### 3. Lista Simple/Advanced
 **Întrebarea**: approve the § 6 matrix as the Gates 5+ implementation target?
 **Opțiuni**: (A) approve as proposed · (B) approve with named changes ·
@@ -893,6 +949,30 @@ from the prompt's own suggested list; every entry has a stated reason.
 **Efect**: (A) lets Gates 5+ start implementing mode-gating directly against
 § 6; (B)/(C) require a revision pass on this document before implementation
 starts.
+
+**OWNER APPROVED — Gate 3a, 2026-08-13**: **matricea din § 6 este aprobată**
+ca target de implementare pentru Gates 5+, cu următoarele reguli obligatorii
+reconfirmate explicit (identice cu § 2 și § 6 din acest document — nu sunt
+reguli noi, sunt reconfirmate ca parte a deciziei):
+- Simple Mode trebuie să rămână o aplicație complet funcțională pentru
+  gestionarea banilor — minimum: Today; accounts; transactions; transfer
+  simplu; budgets de bază; recurring de bază; goals; Documents; Settings
+  esențiale;
+- Advanced poate expune suplimentar: FX converter avansat; statements;
+  reconciliation; debt contracts; filtre complexe; configurări avansate
+  pentru budget/recurring; rapoarte detaliate; alte funcții marcate explicit
+  Advanced în matricea § 6;
+- Simple nu șterge date; Simple nu oprește reguli recurente existente;
+  Simple nu schimbă formule financiare (Safe-to-Spend, dobândă, FX rămân
+  identice indiferent de mod);
+- Advanced nu schimbă RLS sau autorizarea;
+- funcțiile ascunse în Simple își păstrează datele — trecerea în Advanced
+  le afișează exact cum erau;
+- Free/Pro și Simple/Advanced rămân axe independente (§ 14);
+- `simple_mode` **nu** este și nu devine un mecanism de securitate/
+  autorizare;
+- orice neclaritate față de matricea din § 6, descoperită în Gates 5+, se
+  raportează explicit proprietarului — nu se reinterpretează unilateral.
 
 ### 4. Comportamentul rutelor Advanced în Simple Mode
 **Întrebarea**: approve the § 7 rule (redirect-with-message default, read-
@@ -905,6 +985,31 @@ to your own data" without making Simple Mode meaningless via a known URL.
 **Efect**: (A) is a moderate implementation (two behaviors, one exception
 rule); (B) is simpler to build but risks feeling like data loss; (C)
 undermines Simple Mode's own purpose.
+
+**OWNER APPROVED — Gate 3a, 2026-08-13**: regula principală din § 7 este
+aprobată, cu detalii suplimentare obligatorii pentru Gates 5+:
+- **Regula principală**: redirect către secțiunea părinte disponibilă +
+  mesaj accesibil care explică faptul că funcția este disponibilă în
+  Advanced Mode + acțiune clară pentru schimbarea modului (un tap/click,
+  nu un drum separat prin Settings) + fără redirect loop; ruta solicitată
+  inițial poate fi păstrată pentru a reveni la ea automat după schimbarea
+  modului, **dacă acest lucru se poate face sigur** (fără a expune date/
+  acțiuni neautorizate în tranziție) — nu este obligatoriu dacă siguranța
+  nu poate fi garantată.
+- **Excepția** (§ 7's read-only exception): o pagină de detaliu pentru o
+  înregistrare proprie a utilizatorului poate fi afișată read-only, dar
+  numai dacă **toate** condițiile de mai jos sunt îndeplinite: (a)
+  ascunderea ei ar împiedica accesul utilizatorului la propriile date; (b)
+  nu expune funcții neautorizate; (c) acțiunile Advanced sunt ascunse sau
+  dezactivate, cu o explicație vizibilă a motivului; (d) există o cale de
+  navigare înapoi sigură; (e) comportamentul este testat explicit înainte
+  de a fi considerat complet.
+- **Free/Pro rămâne complet separat**: o funcție Advanced nu devine automat
+  Pro; o funcție Pro nu devine automat Advanced; server-side entitlement
+  (`usePlanLimitGate`, `get_household_entitlements()`) rămâne singura
+  autoritate pentru limite Free/Pro; mesajele "Switch to Advanced" și
+  "Upgrade to Pro" trebuie să rămână vizual și textual distincte — niciodată
+  confundate.
 
 ### 5. Organizarea Money
 **Întrebarea**: approve adding a real Transactions tab to `/app/money` (the
@@ -923,6 +1028,31 @@ justify for a finance app.
 `TransactionList`); (B) requires re-deciding ownership of debt/savings data
 display; (C) is zero work here but a known gap at launch.
 
+**OWNER APPROVED — Gate 3a, 2026-08-13**: Money va avea un tab/subspațiu
+real **Transactions** — auditul a confirmat că lista completă lipsește
+astăzi. Organizarea țintă obligatorie pentru Gates 5+:
+- **Accounts** — lista actuală, neschimbată ca funcție;
+- **Transactions** — ledger real, filtrabil (contul confirmat lipsă, § 3/§ 5);
+- **Transfers** — acțiune de transfer în contextul potrivit (nu neapărat tab
+  separat — un transfer rămâne un tip de tranzacție, vizibil filtrat în
+  Transactions, exact cum tratează deja modelul de date);
+- **Categories** — gestionare secundară (rămâne acțiune/subpagină, nu tab
+  principal, ca azi);
+- acces clar către detaliile unui cont și tranzacțiile asociate lui
+  (`AccountDetailPage` capătă propria listă de tranzacții per cont);
+- **filtre și search** — amânate pentru etapa dedicată de implementare, nu
+  se proiectează exhaustiv aici;
+- **responsive**: master-detail pe desktop (listă + detaliu unul lângă
+  altul, când lățimea permite), flux secvențial pe mobil (listă → tap →
+  ecran de detaliu), conform § 10.
+- **Debts rămâne în Plans**; **Savings rămâne în Plans** — arhitectura
+  reală confirmată (§ 3, § 5) nu se schimbă;
+- **statements și reconciliation** rămân accesibile din Money, dar pot fi
+  marcate Advanced (§ 6);
+- **converter-ul** poate fi o acțiune/subsecțiune Advanced (§ 6);
+- **nu se mută încă fișiere, rute sau componente** — acest gate rămâne
+  docs-only.
+
 ### 6. Organizarea Settings
 **Întrebarea**: approve the § 5 Settings regrouping (Profile / Region &
 language / Simple-Advanced / Plan / Privacy & security (Export + Delete
@@ -936,6 +1066,34 @@ confirmed "Help has no desktop entry point" gap (§ 3) with a one-line fix
 (a link from Settings), which is low-risk and clearly beneficial.
 **Efect**: (A)/(B) are cosmetic regrouping + a small link addition; (C)
 leaves the confirmed Help-reachability gap unresolved.
+
+**OWNER APPROVED — Gate 3a, 2026-08-13**: Settings va fi regrupat exact în
+cele 7 grupuri de mai jos pentru Gates 5+:
+
+1. **Profile** — display name; informațiile personale deja existente.
+2. **Region & language** — country; tax residence; language; currency;
+   timezone (deja grupate azi, formalizate aici).
+3. **Simple/Advanced Mode** — selectorul de mod; o explicație clară a
+   efectului (ce se schimbă, § 6); confirmarea explicită, vizibilă în UI,
+   că datele nu sunt șterse la schimbarea modului.
+4. **Plan & billing** — Free/Pro; limitele reale (§ 14); manage
+   subscription/portal, când e disponibil (deja există, `PlanSection.tsx`).
+5. **Privacy & security** — export (existent, `ExportSection.tsx`); account
+   deletion (existent, `DeleteAccountSection.tsx`); orice control de
+   sesiune/securitate deja existent; preferințe reale legate de
+   confidențialitate — **nu se inventează controale noi fără infrastructură
+   sau roadmap**.
+6. **Help & support** — Help (`/app/help`, închide golul de acces desktop
+   confirmat la § 3); contact/support (nu există încă — doar loc rezervat,
+   nu se construiește acum); ghidare de accesibilitate deja existentă.
+7. **Legal & about** — Terms, Privacy, Refund (paginile publice existente,
+   linkuite, nu duplicate); app/version/about, dacă e disponibil (nu există
+   azi — loc rezervat, nu se construiește acum).
+
+**Nu se inventează setări fără infrastructură sau roadmap** — orice element
+de mai sus care nu există încă în cod (contact/support, app/version/about)
+rămâne exact ce este: un loc rezervat în organizare, nu o funcție nouă
+aprobată implicit.
 
 ### 7. Numele final afișat: `Ask Moneiro` versus `Moneiro AI`
 **Întrebarea**: which name ships in Premium 1.0?
@@ -953,6 +1111,54 @@ to surface rather than silently resolve.
 (and any future locale) before or alongside Gates 5+'s Ask Moneiro build;
 (B) requires no change at all — the string already exists and is already
 correct.
+
+**OWNER APPROVED — Gate 3a, 2026-08-13**: numele oficial și unic al
+destinației este **`Moneiro AI`**. Reguli obligatorii pentru Gates 5+:
+- **navigation label**: `Moneiro AI`;
+- **page title**: `Moneiro AI`;
+- **documentația de produs**: folosește exclusiv `Moneiro AI`;
+- **i18n canonical term**: `Moneiro AI` (deja `navigation:ai`,
+  `src/i18n/locales/en/navigation.ts:10` — neschimbat de acest gate);
+- `Ask Moneiro` **nu** devine un al doilea nume al funcției — rămâne
+  respins ca nume oficial;
+- formulări precum "Ask Moneiro AI about your finances" **pot** fi folosite
+  ca îndemn/microcopy în interiorul paginii (un verb de acțiune, nu un nume
+  de destinație) — permis explicit, distinct de numele oficial de mai sus;
+- **nu se redenumesc** codul, ruta (`/app/ai`) sau cheile i18n
+  (`navigation:ai` etc.) în acest gate — numele era deja corect, nu e nevoie
+  de nicio schimbare de cod;
+- furnizorul AI **rămâne neselectat** — nu este parte din această decizie;
+- Moneiro AI **rămâne read-only** în Premium 1.0 (§ 5, § 16) — nicio
+  acțiune financiară executabilă prin AI;
+- **implementarea rămâne blocată** până la gate-urile proprii de
+  securitate, cost și evaluare a furnizorului (`docs/launch-roadmap.md` § 9
+  item 3) — această decizie aprobă doar numele, nu declanșează construirea
+  funcției.
+
+---
+
+## Findings pentru handoff (consemnate, neremediate în Gate 3a)
+
+Reconfirmate din § 3/§ 5/§ 11, consolidate aici explicit pentru Gates 5+ —
+niciunul nu este rezolvat de acest gate:
+
+- `/app/money` nu are încă lista completă Transactions (§ 3, § 5, decizia 5).
+- `/app/help` nu are un punct de acces desktop clar (§ 3) — decizia 6
+  adaugă un link din Settings ca remediu propus, neconstruit încă.
+- `/app/reports` este placeholder (§ 3, § 15).
+- `/app/ai` (Moneiro AI) este placeholder (§ 3, § 15, decizia 7).
+- `/app/documents` este feature-flagged, real doar când flag-ul e activ
+  (§ 3, § 15).
+- Today și Money nu au astăzi toate stările obligatorii distincte (lipsește
+  o stare de eroare dedicată pe fiecare — § 11).
+
+Acestea rămân scope pentru gate-urile ulterioare (Gate 4+), nu sunt
+remediate în Gate 3a.
+
+**Gate 4 este următorul gate autorizabil** pentru implementarea navigației/
+AppShell/Simple-Advanced pe baza deciziilor de mai sus — necesită propria
+autorizare separată, explicită. Nimic din Gate 3a nu implementează, nu
+modifică AppShell-ul, rutele, sau codul de navigație.
 
 ---
 

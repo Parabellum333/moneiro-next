@@ -2296,3 +2296,53 @@ detailed plan — is its own future, separately-authorized etapa.
   Sentry/billing contact, zero deploy, zero dependency change.
 - **Rezultat**: one commit, `docs(premium): define product and navigation
   contract`.
+
+### Gate 3a — Owner decision closure — **DOCS-ONLY, COMPLETE**
+
+**Starting HEAD**: `732e2da429b95a2d1b2a58011d4070b83301a626`
+(`docs(premium): define product and navigation contract`), branch `master`.
+
+- **Scop**: record the product owner's explicit decisions on Gate 3's own
+  § 17 (7 items), closing Gate 3 as a decision and formally unblocking
+  Gate 4 as the next authorizable etapa. Documentation only.
+- **Tip**: strictly local, docs-only, no implementation, no code/route/
+  config change, no deploy, no remote contact, no cost.
+- **Deciziile aprobate, pe scurt** (full contract in
+  `docs/premium-product-contract.md` § 17, each marked `OWNER APPROVED —
+  Gate 3a, 2026-08-13`):
+  1. **Desktop nav**: Varianta A — sidebar persistent, evoluat, nu
+     reconstruit.
+  2. **Mobile nav**: model hibrid — bottom bar cu exact 4 destinații
+     (Today, Money, Plans, Settings) + FAB (Add transaction) + More sheet
+     (Documents, Reports, Moneiro AI, Help); AI iese din bara principală
+     fără a fi dezactivat.
+  3. **Simple/Advanced**: matricea din § 6 aprobată ca target, cu
+     contractul obligatoriu reconfirmat (fără pierdere de date, formule
+     identice, RLS/entitlements independente de `simple_mode`).
+  4. **Rute Advanced directe din Simple**: redirect-cu-mesaj ca regulă
+     principală, cu o excepție read-only strict condiționată pentru
+     paginile de detaliu ale propriilor înregistrări; mesajele
+     "Switch to Advanced" și "Upgrade to Pro" rămân distincte.
+  5. **Money**: tab real Transactions aprobat (lipsă confirmată azi);
+     Debts/Savings rămân în Plans; master-detail pe desktop, flux
+     secvențial pe mobil.
+  6. **Settings**: regrupare în exact 7 secțiuni — Profile, Region &
+     language, Simple/Advanced Mode, Plan & billing, Privacy & security,
+     Help & support, Legal & about.
+  7. **Numele AI**: `Moneiro AI` este numele oficial unic (navigație, titlu
+     pagină, documentație, cheie i18n) — `Ask Moneiro` rămâne permis doar
+     ca microcopy/îndemn, nu ca nume; furnizorul rămâne neselectat,
+     funcția rămâne read-only și blocată până la gate-urile ei proprii.
+- **Gate 3 este acum închis ca decizie** — toate cele 7 puncte din § 17 au
+  status `OWNER APPROVED`. Nimic din Gate 3a nu a implementat, modificat
+  sau construit AppShell/navigația/Simple-Advanced — rămân exact ce erau
+  înainte de acest gate.
+- **Gate 4 poate începe separat**, ca propria sa etapă, cu propria
+  autorizare explicită — nu este autorizat automat de această consemnare.
+- **Neatins**: `docs/security.md`, `docs/date-time-contract.md`, tot codul,
+  config, package files, migrations, workflows; maintenance mode și
+  invite-only rămân exact ca în § 7 "Etapa 12C.2b" — neatinse.
+- **Remote/cost gates**: none — fully local, zero remote contact, zero
+  deploy, zero dependency change.
+- **Rezultat**: one commit, `docs(premium): record owner navigation
+  decisions`.
