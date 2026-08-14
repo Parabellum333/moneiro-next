@@ -2512,3 +2512,56 @@ Advanced. Detalii complete în
   workflow-uri CI/E2E.
 - **`.claude/`**: necitit, nemodificat, verificat numai prin
   `git status --short`.
+
+## 13. Moneiro Premium 1.0 — Gate 6: UI Pattern Consolidation, Lot 1 — **COMPLETE**
+
+**Starting HEAD**: `448af6cce57beb3411244584e7f6cd74ffdcca62`
+(`feat(ui): establish Premium design foundations`), branch `master`.
+
+Primul lot controlat de adopție a primitivelor Gate 5 — refactor, nu
+redesign. Detalii complete în
+[`docs/ui-design-foundations.md`](./ui-design-foundations.md).
+
+- **8 fișiere de producție migrate** (sub limita de 10): toate cele opt
+  duplicate reale `BackLink` găsite (auditul Gate 6 a găsit 5 în plus față
+  de cele 3 „cunoscute" din Gate 5 — pattern byte-identic, ratat de
+  auditul anterior) + `PageHeader` adoptat în exact 2 dintre ele
+  (`AccountDetailPage.tsx`, `DebtContractPage.tsx`), unde structura
+  header-ului se potrivea exact.
+- **Corecție factuală asupra unei afirmații greșite din Gate 5**: raportul
+  Gate 5 afirmase că `GoalDetailPage.tsx` folosea o rută ruptă cu
+  backslash-uri (`\app\plans?tab=goals`). Reverificare directă în Gate 6:
+  fals — fișierul folosea deja `/app/plans?tab=goals`, slash-uri corecte.
+  Corectat explicit în `docs/ui-design-foundations.md`, nu lăsat să
+  rămână ca eroare nedescoperită.
+- **PageHeader corectat pentru paritate exactă** înainte de adopție (zero
+  consumatori încă îl foloseau, deci zero risc de regresie): eliminat un
+  `gap-1` speculativ, adăugat `shrink-0` pe zona de acțiuni — acum
+  identic cu markup-ul real original.
+- **Un pattern lăsat neacomodat**: `FxConverterPage.tsx`/`CategoriesPage.tsx`
+  au un header real diferit (fără acțiuni, `gap-1` direct) — nemigrat, nu
+  s-a lărgit API-ul `PageHeader` pentru o diferență cosmetică de 4px.
+- **ErrorState/LoadingState**: neadoptate nicăieri în acest lot —
+  `HouseholdGate.tsx`/`ProfileGate.tsx` confirmate în afara scope-ului
+  (adiacente AppShell); celelalte cazuri reale (`AccountDetailPage`/
+  `DebtContractPage`'s "not found" Alert, `GoalDetailPage`'s buton de
+  retry în interiorul Alert-ului) nu se potrivesc natural contractului
+  `ErrorState` — lăsate neschimbate, nu forțate.
+- **Test structural nou**: `src/test/backLinkConsolidation.test.ts` —
+  dovedește static că `BackLink` este definit exact o singură dată în tot
+  `src/`.
+- **Baseline a11y neschimbat**: 7 intrări moderate, identice cu finalul
+  Gate 5 (AppShell/HouseholdGate/Onboarding rămân în afara scope-ului).
+  Critical 0, serios 0, zero finding nou.
+- **Bundle**: toate metricile sub warning, creștere ~0% față de baseline-ul
+  Gate 4 (neschimbat, nu a fost actualizat). Numărul de chunk-uri s-a
+  schimbat marginal (+2, restructurare benignă de Rollup ca efect al
+  eliminării codului duplicat) — fără impact asupra pragurilor.
+- **Zero dependință nouă, package.json/package-lock.json neschimbate.**
+- **Neatins**: AppShell, navigation.ts, Simple/Advanced, Reports/AI/Documents,
+  Today/Money/Plans (redesign), servicii/hooks/queries/mutations/RPC/
+  Supabase, migrations, workflow-uri CI/E2E, pragurile/baseline-ul bundle.
+- **`.claude/`**: necitit, nemodificat, verificat numai prin
+  `git status --short`.
+- **Backlog explicit pentru Gate 6b** (neautorizat, nemarcat ca început):
+  vezi `docs/ui-design-foundations.md` § "Backlog for Gate 6b".

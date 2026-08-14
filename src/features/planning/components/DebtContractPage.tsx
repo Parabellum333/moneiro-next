@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, FileText } from 'lucide-react'
-import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
+import { FileText } from 'lucide-react'
+import { Alert, BackLink, Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, sumAmounts, toMinorUnits } from '@/features/finance/money'
 import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
@@ -55,7 +55,7 @@ export function DebtContractPage() {
   if (!account) {
     return (
       <div className="flex flex-col gap-4">
-        <BackLink />
+        <BackLink to="/app/plans?tab=debts">{t('debts:contract.backToDebts')}</BackLink>
         <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
     )
@@ -82,20 +82,22 @@ export function DebtContractPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink />
+      <BackLink to="/app/plans?tab=debts">{t('debts:contract.backToDebts')}</BackLink>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{account.name}</h1>
-          <p className="text-sm text-ink-muted">
+      <PageHeader
+        title={account.name}
+        description={
+          <>
             {t(`money:accountType.${account.type}`)}
             {account.institution ? ` · ${account.institution}` : ''}
-          </p>
-        </div>
-        <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => setEditOpen(true)}>
-          {debt?.contract_status === 'complete' ? t('debts:contract.editContract') : t('debts:contract.addContract')}
-        </Button>
-      </header>
+          </>
+        }
+        actions={
+          <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => setEditOpen(true)}>
+            {debt?.contract_status === 'complete' ? t('debts:contract.editContract') : t('debts:contract.addContract')}
+          </Button>
+        }
+      />
 
       {/* Balance + key terms (real data). */}
       <Card elevation="plain" className="flex flex-col gap-2 p-4">
@@ -209,14 +211,5 @@ function MissingData({ missing }: { missing: string[] }) {
         ))}
       </ul>
     </Alert>
-  )
-}
-function BackLink() {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
-  return (
-    <Link to="/app/plans?tab=debts" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-      {t('debts:contract.backToDebts')}
-    </Link>
   )
 }

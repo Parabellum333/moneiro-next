@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Scale } from 'lucide-react'
-import { Alert, Badge, Button, Input, Skeleton } from '@/components/ui'
+import { Scale } from 'lucide-react'
+import { Alert, BackLink, Badge, Button, Input, Skeleton } from '@/components/ui'
 import { useAccounts, useCategories, useHousehold, useTransactions } from '@/features/finance/useFinance'
 import {
   useReconciliationItems,
@@ -97,13 +97,7 @@ export function StatementImportDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/app/money/statements"
-        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-        {t('reconciliation:detail.back')}
-      </Link>
+      <BackLink to="/app/money/statements">{t('reconciliation:detail.back')}</BackLink>
 
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">

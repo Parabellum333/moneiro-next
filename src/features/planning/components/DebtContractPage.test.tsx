@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+
+/**
+ * Premium 1.0 Gate 6 — behavioral coverage for the BackLink/PageHeader
+ * migration (this page had no prior test file). Focused on the migrated
+ * controls' contract, not full page business logic.
+ */
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
+}))
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return { ...actual, useParams: () => ({ accountId: 'a1' }) }
+})
+
+const finance = vi.hoisted(() => ({
+  accountsData: [] as Record<string, unknown>[],
+}))
+vi.mock('@/features/finance/useFinance', () => ({
+  useAccounts: () => ({ data: finance.accountsData, isLoading: false, isPending: false }),
+  useHouseholdRole: () => ({ data: 'owner' }),
+}))
+vi.mock('../usePlanning', () => ({
+  useDebts: () => ({ data: [] }),
+  useDebtPayments: () => ({ data: [] }),
+  useRatePeriods: () => ({ data: [] }),
+  // DebtPaymentHistory (rendered inside a Section below the header) and
+  // ContractModal (rendered inert/closed) both call these unconditionally
+  // — each has its own dedicated behavioral suite.
+  useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
+  useSaveDebtContract: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+import { DebtContractPage } from './DebtContractPage'
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={['/app/plans/debt/a1']}>
+      <DebtContractPage />
+    </MemoryRouter>,
+  )
+}
+
+describe('DebtContractPage — BackLink (not-found branch)', () => {
+  it('renders a real link back to the debts tab with the correct destination and accessible name', () => {
+    finance.accountsData = []
+    renderPage()
+    const link = screen.getByRole('link', { name: 'debts:contract.backToDebts' })
+    expect(link.tagName).toBe('A')
+    expect(link).toHaveAttribute('href', '/app/plans?tab=debts')
+  })
+
+  it('is keyboard-focusable', () => {
+    finance.accountsData = []
+    renderPage()
+    const link = screen.getByRole('link', { name: 'debts:contract.backToDebts' })
+    link.focus()
+    expect(link).toHaveFocus()
+  })
+})
+
+describe('DebtContractPage — PageHeader (found branch)', () => {
+  const account = {
+    id: 'a1', name: 'Car loan', type: 'loan', currency: 'RON',
+    initial_balance: '0', institution: 'Test Bank', include_in_net_worth: true,
+    is_liability: true, available_for_spending: false, is_archived: false,
+    balance: '-5000.00', overdraft_limit: null,
+  }
+
+  it('renders exactly one h1 with the account name, plus the BackLink, no duplicate heading', () => {
+    finance.accountsData = [account]
+    renderPage()
+    const headings = screen.getAllByRole('heading', { level: 1 })
+    expect(headings).toHaveLength(1)
+    expect(headings[0]).toHaveTextContent('Car loan')
+    screen.getByRole('link', { name: 'debts:contract.backToDebts' })
+  })
+
+  it('renders the contract action as a real button with an accessible name', () => {
+    finance.accountsData = [account]
+    renderPage()
+    const action = screen.getByRole('button', { name: 'debts:contract.addContract' })
+    expect(action.tagName).toBe('BUTTON')
+  })
+})

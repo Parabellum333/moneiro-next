@@ -5,8 +5,8 @@ import type { TFunction } from 'i18next'
 
 /** A `t` bound to this page's namespaces — helpers receive it from the component. */
 type RecT = TFunction<['common', 'navigation', 'errors', 'accessibility', 'reconciliation']>
-import { ArrowLeft, CheckCircle2, RotateCcw, Scale } from 'lucide-react'
-import { Alert, Button, Card, Input, Skeleton } from '@/components/ui'
+import { CheckCircle2, RotateCcw, Scale } from 'lucide-react'
+import { Alert, BackLink, Button, Card, Input, Skeleton } from '@/components/ui'
 import { useAccounts } from '@/features/finance/useFinance'
 import { formatMoney } from '@/features/finance/money'
 import { formatDate } from '@/i18n/format'
@@ -82,13 +82,7 @@ export function ReconcilePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to={`/app/money/${account.id}`}
-        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-        {t('reconciliation:actions.back')}
-      </Link>
+      <BackLink to={`/app/money/${account.id}`}>{t('reconciliation:actions.back')}</BackLink>
 
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('reconciliation:reconcile.title')}</h1>

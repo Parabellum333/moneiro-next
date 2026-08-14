@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import {
   Alert,
+  BackLink,
   Badge,
   Button,
   Card,
@@ -94,13 +94,7 @@ export function CategoriesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/app/money"
-        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-        {t('money:categoryManager.back')}
-      </Link>
+      <BackLink to="/app/money">{t('money:categoryManager.back')}</BackLink>
 
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">

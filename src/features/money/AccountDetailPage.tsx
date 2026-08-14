@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Archive, FileUp, Pencil, Scale } from 'lucide-react'
-import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
+import { Archive, FileUp, Pencil, Scale } from 'lucide-react'
+import { Alert, BackLink, Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui'
 import { useAccounts, useArchiveAccount, useSavings } from '@/features/finance/useFinance'
 import { useDebts } from '@/features/planning/usePlanning'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
@@ -54,7 +54,7 @@ export function AccountDetailPage() {
   if (!account) {
     return (
       <div className="flex flex-col gap-4">
-        <BackLink />
+        <BackLink to="/app/money">{t('money:detail.back')}</BackLink>
         <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
     )
@@ -66,37 +66,39 @@ export function AccountDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink />
+      <BackLink to="/app/money">{t('money:detail.back')}</BackLink>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{account.name}</h1>
-          <p className="text-sm text-ink-muted">
+      <PageHeader
+        title={account.name}
+        description={
+          <>
             {t(`money:accountType.${account.type}`)}
             {account.institution ? ` · ${account.institution}` : ''}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="secondary"
-            leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => setEditOpen(true)}
-          >
-            {t('common:edit')}
-          </Button>
-          {!account.is_archived && (
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="secondary"
-              leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
-              onClick={() =>
-                archive.mutate(account.id, { onSuccess: () => navigate('/app/money') })
-              }
+              leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
+              onClick={() => setEditOpen(true)}
             >
-              {t('money:account.archive')}
+              {t('common:edit')}
             </Button>
-          )}
-        </div>
-      </header>
+            {!account.is_archived && (
+              <Button
+                variant="secondary"
+                leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
+                onClick={() =>
+                  archive.mutate(account.id, { onSuccess: () => navigate('/app/money') })
+                }
+              >
+                {t('money:account.archive')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <Card elevation="plain" className="flex flex-col gap-1 p-4">
         <span className="text-sm text-ink-muted">
@@ -178,18 +180,5 @@ function TermsSection({ title, children }: { title: string; children: React.Reac
       <h2 className="text-lg font-semibold text-ink">{title}</h2>
       {children}
     </section>
-  )
-}
-
-function BackLink() {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
-  return (
-    <Link
-      to="/app/money"
-      className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-    >
-      <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-      {t('money:detail.back')}
-    </Link>
   )
 }

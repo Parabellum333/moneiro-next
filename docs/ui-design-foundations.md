@@ -319,20 +319,113 @@ reproduces. Removed from `src/test/a11yBaseline.json` — the baseline is now
 - **Does not add dark mode or a theme switcher.**
 - **Does not change any business logic, financial formula, or Supabase/migration/RLS config.**
 
-## Handoff to Gate 6
+## Handoff to Gate 6 — as originally written (Gate 5)
 
-Gate 6 owns: migrating the three hand-written `BackLink`s (one of which,
-`GoalDetailPage.tsx`, uses a broken `to="\app\plans?tab=goals"` path with
-backslashes instead of forward slashes — a real, separate bug the migration
-should fix, noted here rather than fixed in this gate since it's a page
-change, not a token/primitive one); migrating `RouteFallback.tsx` and
-`HouseholdGate.tsx`'s pending branch to `LoadingState`; migrating
-`HouseholdGate.tsx`/`ProfileGate.tsx` to `ErrorState`; migrating
-`CtaLink.tsx`'s call sites to `LinkButton` (or formally retiring `CtaLink`
-in its favor); adopting `PageHeader` across real pages; evaluating
-`StatementsListPage.tsx`/`PagePlaceholder.tsx` for the same
-`EmptyState`-heading-order pattern noted but not fixed here; building
+Gate 6 owns: migrating the three hand-written `BackLink`s; migrating
+`RouteFallback.tsx` and `HouseholdGate.tsx`'s pending branch to
+`LoadingState`; migrating `HouseholdGate.tsx`/`ProfileGate.tsx` to
+`ErrorState`; migrating `CtaLink.tsx`'s call sites to `LinkButton` (or
+formally retiring `CtaLink` in its favor); adopting `PageHeader` across real
+pages; evaluating `StatementsListPage.tsx`/`PagePlaceholder.tsx` for the
+same `EmptyState`-heading-order pattern noted but not fixed here; building
 `StatCard` once a second/third real consumer exists.
+
+**Correction**: this section originally also claimed
+`GoalDetailPage.tsx` used a broken `to="\app\plans?tab=goals"` path with
+backslashes. That claim was **wrong** — a re-verification during Gate 6
+(direct `grep` of the real file) found `to="/app/plans?tab=goals"`, correct
+forward slashes, no bug. Corrected here rather than silently left standing;
+see Gate 6's own report for the full account of the error.
+
+## Gate 6 — Lot 1 adoption (BackLink + PageHeader)
+
+Executed a controlled first lot: 8 production files migrated, 1 commit,
+0 business-logic changes. Full detail in this gate's final report; summary
+below.
+
+### BackLink — all known duplicates eliminated (8, not 3)
+
+Gate 5's own audit only named three duplicates. Gate 6's audit found five
+more with the byte-identical hand-written pattern (`<Link>` + rtl-flipped
+`ArrowLeft` + the same className string) that Gate 5 missed. All eight are
+now the shared primitive — `src/test/backLinkConsolidation.test.ts` proves
+`BackLink` is defined exactly once in the whole `src/` tree:
+
+- `src/features/money/AccountDetailPage.tsx` (originally known)
+- `src/features/planning/components/DebtContractPage.tsx` (originally known)
+- `src/features/planning/components/GoalDetailPage.tsx` (originally known)
+- `src/features/fx/pages/FxConverterPage.tsx` (found in Gate 6)
+- `src/features/money/CategoriesPage.tsx` (found in Gate 6)
+- `src/features/reconciliation/pages/StatementImportDetailPage.tsx` (found in Gate 6)
+- `src/features/reconciliation/pages/StatementImportPage.tsx` (found in Gate 6)
+- `src/features/reconciliation/pages/ReconcilePage.tsx` (found in Gate 6)
+
+### PageHeader — adopted where the shape matches exactly, deferred otherwise
+
+Adopted in `AccountDetailPage.tsx` and `DebtContractPage.tsx` only — both
+had the identical `<header><h1>…</h1><p>…</p>{actions}</header>` shape
+`PageHeader` was designed against. **Primitive fixed for exact parity**:
+Gate 5's `PageHeader` had spent a `gap-1` on the title/description wrapper
+and no `shrink-0` on the actions wrapper — neither matched the two real
+consumers' original markup exactly (0 gap between title/description;
+`shrink-0` preventing two action buttons from compressing the title). Fixed
+in `PageHeader.tsx` itself before migrating (zero adoption existed yet, so
+zero regression risk) rather than accepting a small unintended spacing
+diff.
+
+**Real limitation discovered, not accommodated**: `FxConverterPage.tsx` and
+`CategoriesPage.tsx` have a *different* real header shape —
+`<header className="flex flex-col gap-1"><h1>…</h1><p>…</p></header>`, no
+actions, `gap-1` applied directly (not via an inner wrapper div). Forcing
+this through `PageHeader` would mean either accepting a visible spacing
+diff or adding a second spacing variant to the primitive for a 4px
+cosmetic difference. Left as hand-written headers, backlogged (see below)
+— not migrated, not accommodated by widening `PageHeader`'s API.
+`GoalDetailPage.tsx`'s header renders `Badge`s under the `h1`, not a
+description paragraph or actions — genuinely different content, correctly
+left un-migrated (only its `BackLink` was).
+
+### Text-link reclassified as real navigation, left un-migrated
+
+`ReconcilePage.tsx` has a second `<Link>` ("view import", no icon,
+plain-text styled, not button-styled) alongside its migrated `BackLink`.
+Real navigation (case 1 in the semantic matrix), but it fits neither
+`BackLink` (no back/icon semantic) nor `LinkButton` (not styled as a
+button — `LinkButton` always renders full button chrome, which would be a
+real, unintended visual change here). Left as a plain `<Link>`, backlogged.
+
+### Backlog for Gate 6b (not started, not authorized)
+
+- **PageHeader**: `FxConverterPage.tsx`, `CategoriesPage.tsx` (needs a
+  decision: accept the primitive's spacing, or give it a documented
+  `tight`/no-description-gap variant), plus every other real page header
+  not yet audited (MoneyPage, StatementsListPage, CategoriesPage's second
+  header, etc.).
+- **ErrorState**: `HouseholdGate.tsx`, `ProfileGate.tsx` (Gate 6 confirmed
+  these are out of scope — bundled with AppShell per this gate's own
+  instructions); `AccountDetailPage.tsx`/`DebtContractPage.tsx`'s "not
+  found" `Alert` (no title, no retry — doesn't fit `ErrorState`'s contract
+  without a structural change); `GoalDetailPage.tsx`'s `isError` branch
+  (retry button rendered *inside* the Alert's own children, a different
+  layout than `ErrorState`'s fixed alert-then-action-row structure).
+- **LoadingState**: `RouteFallback.tsx`, `HouseholdGate.tsx`'s pending
+  branch — both out of scope this gate (AppShell-adjacent).
+- **Text navigation**: `ReconcilePage.tsx`'s "view import" link (see
+  above). The remaining `ArrowLeft`-adjacent patterns were individually
+  checked and are correctly **not** in this backlog: `CropOverlay.tsx`'s
+  `ArrowLeft` is a keyboard-event key-name string (`e.key === 'ArrowLeft'`),
+  not the icon, unrelated entirely; `ReceiptScanModal.tsx` and
+  `ReceiptReviewModal.tsx` already use `<Button leadingIcon={<ArrowLeft
+  .../>}>` correctly (a real wizard step-back action, no stable URL
+  destination — case 4 in the semantic matrix, already done right);
+  `AddFlow.tsx`'s local `BackButton` is a real `<button>` for the exact
+  same reason (in-modal step-back, not a page navigation) — visually
+  similar to `BackLink` by design, but migrating it to `BackLink` would be
+  wrong (it would turn a stateful wizard step into a broken URL
+  navigation). None of these three are duplicates of the `BackLink` bug;
+  correctly left as-is.
+- **Text action**: not audited this gate — deferred.
+- **CtaLink → LinkButton**: not started (public pages, separate scope).
 
 ## Relationship to Gate 4's guardrails
 

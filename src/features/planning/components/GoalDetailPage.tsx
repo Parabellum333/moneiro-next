@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowLeftRight } from 'lucide-react'
-import { Alert, Badge, Button, Card, Modal, Skeleton } from '@/components/ui'
+import { ArrowLeftRight } from 'lucide-react'
+import { Alert, BackLink, Badge, Button, Card, Modal, Skeleton } from '@/components/ui'
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, toMinorUnits } from '@/features/finance/money'
@@ -78,7 +78,7 @@ export function GoalDetailPage() {
   if (goals.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <BackLink />
+        <BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink>
         <Alert tone="danger" title={t('common:errorTitle')}>
           <Button variant="secondary" onClick={() => goals.refetch()}>{t('common:retry')}</Button>
         </Alert>
@@ -86,7 +86,7 @@ export function GoalDetailPage() {
     )
   }
   if (!goal) {
-    return <div className="flex flex-col gap-4"><BackLink /><Alert tone="warning">{t('savings:goal.notFound')}</Alert></div>
+    return <div className="flex flex-col gap-4"><BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink><Alert tone="warning">{t('savings:goal.notFound')}</Alert></div>
   }
 
   const progress = computeGoalProgress({
@@ -157,7 +157,7 @@ export function GoalDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink />
+      <BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
@@ -314,13 +314,4 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">{label}</dt><dd className="font-medium text-ink">{value}</dd></div>
-}
-function BackLink() {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
-  return (
-    <Link to="/app/plans?tab=goals" className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      <ArrowLeft className="h-4 w-4 rtl-flip" aria-hidden="true" />
-      {t('savings:goal.backToGoals')}
-    </Link>
-  )
 }
