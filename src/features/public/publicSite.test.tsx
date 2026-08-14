@@ -265,6 +265,64 @@ describe('marketing CTAs never trigger anonymous checkout, and public pages neve
   })
 })
 
+// --- Gate 6b — CtaLink → LinkButton migration parity -------------------------
+describe('LinkButton-based CTAs (post Gate 6b CtaLink migration) behave identically to real navigation', () => {
+  it('the PublicLayout desktop and mobile "Get started free" CTAs are real links (not nested interactive elements), focusable, and full-width on mobile', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <PublicLayout>
+        <p>page body</p>
+      </PublicLayout>,
+    )
+
+    const desktopCta = screen.getByRole('link', { name: 'Get started free' })
+    expect(desktopCta.tagName).toBe('A')
+    expect(desktopCta).toHaveAttribute('href', '/auth/sign-up')
+    expect(within(desktopCta).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(desktopCta).queryByRole('link')).not.toBeInTheDocument()
+
+    desktopCta.focus()
+    expect(desktopCta).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const dialog = await screen.findByRole('dialog')
+    const mobileCta = within(dialog).getByRole('link', { name: 'Get started free' })
+    expect(mobileCta.tagName).toBe('A')
+    expect(mobileCta).toHaveAttribute('href', '/auth/sign-up')
+    expect(mobileCta.className).toMatch(/\bw-full\b/)
+
+    await user.click(mobileCta)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('the Pricing page Free/Pro CTAs render distinct secondary/primary variants and both target sign-up', () => {
+    renderWithProviders(<PricingPage />)
+    const main = screen.getByRole('main')
+    const freeCta = within(main).getByRole('link', { name: 'Get started free' })
+    const proCta = within(main).getByRole('link', { name: 'Create an account to upgrade' })
+    expect(freeCta).toHaveAttribute('href', '/auth/sign-up')
+    expect(proCta).toHaveAttribute('href', '/auth/sign-up')
+    expect(freeCta.className).not.toEqual(proCta.className)
+  })
+
+  it('the Home page hero, plans, and final CTAs are all real links with a stable accessible name and destination', () => {
+    renderWithProviders(<HomePage />)
+    const main = screen.getByRole('main')
+    const heroPrimary = within(main).getByRole('link', { name: 'Get started free' })
+    expect(heroPrimary.tagName).toBe('A')
+    expect(heroPrimary).toHaveAttribute('href', '/auth/sign-up')
+
+    const pricingCtas = within(main).getAllByRole('link', { name: 'See pricing' })
+    expect(pricingCtas.length).toBeGreaterThanOrEqual(1)
+    for (const link of pricingCtas) {
+      expect(link).toHaveAttribute('href', '/pricing')
+    }
+
+    expect(within(main).getByRole('link', { name: 'Compare Free and Pro' })).toHaveAttribute('href', '/pricing')
+    expect(within(main).getByRole('link', { name: 'Create your free account' })).toHaveAttribute('href', '/auth/sign-up')
+  })
+})
+
 // --- 10. Reports/AI/Documents are never promoted as active on the landing ---
 describe('the landing page never presents Reports, AI, or Documents as active features', () => {
   it('the rendered Home page text contains no whole-word mention of Reports, AI, or Documents', () => {

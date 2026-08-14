@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
+import { LinkButton } from '@/components/ui'
 import { PublicLayout } from './PublicLayout'
-import { CtaLink } from './CtaLink'
 import { usePageMeta } from './usePageMeta'
 
 /**
@@ -45,12 +45,12 @@ export function HomePage() {
         </h1>
         <p className="max-w-2xl text-lg text-ink-muted">{t('home.hero.subtitle')}</p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <CtaLink to="/auth/sign-up" variant="primary">
+          <LinkButton to="/auth/sign-up" variant="primary">
             {t('home.hero.ctaPrimary')}
-          </CtaLink>
-          <CtaLink to="/pricing" variant="secondary">
+          </LinkButton>
+          <LinkButton to="/pricing" variant="secondary">
             {t('home.hero.ctaSecondary')}
-          </CtaLink>
+          </LinkButton>
         </div>
       </section>
 
@@ -73,17 +73,17 @@ export function HomePage() {
       <section className="mx-auto w-full max-w-4xl px-4 py-16 text-center sm:px-6">
         <h2 className="mb-3 text-2xl font-semibold text-ink">{t('home.plansTitle')}</h2>
         <p className="mb-6 text-ink-muted">{t('home.plansBody')}</p>
-        <CtaLink to="/pricing" variant="secondary">
+        <LinkButton to="/pricing" variant="secondary">
           {t('home.plansCta')}
-        </CtaLink>
+        </LinkButton>
       </section>
 
       <section className="border-t border-border bg-surface">
         <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4 py-16 text-center sm:px-6">
           <h2 className="text-2xl font-semibold text-ink">{t('home.finalCtaTitle')}</h2>
-          <CtaLink to="/auth/sign-up" variant="primary">
+          <LinkButton to="/auth/sign-up" variant="primary">
             {t('home.finalCta')}
-          </CtaLink>
+          </LinkButton>
         </div>
       </section>
     </PublicLayout>

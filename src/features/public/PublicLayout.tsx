@@ -3,12 +3,11 @@ import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Menu, X } from 'lucide-react'
-import { IconButton, Logo, Portal } from '@/components/ui'
+import { IconButton, LinkButton, Logo, Portal } from '@/components/ui'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { useFocusTrap } from '@/lib/useFocusTrap'
 import { useScrollLock } from '@/lib/useScrollLock'
 import { cn } from '@/lib/cn'
-import { CtaLink } from './CtaLink'
 import { PUBLIC_FOOTER_NAV, PUBLIC_HEADER_NAV } from './publicNavigation'
 import { InstallAppButton } from '@/features/pwa/InstallAppButton'
 
@@ -112,9 +111,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             >
               {t('nav.signIn')}
             </Link>
-            <CtaLink to="/auth/sign-up" variant="primary">
+            <LinkButton to="/auth/sign-up" variant="primary">
               {t('nav.getStarted')}
-            </CtaLink>
+            </LinkButton>
           </div>
 
           <IconButton
@@ -200,9 +199,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 >
                   {t('nav.signIn')}
                 </Link>
-                <CtaLink to="/auth/sign-up" variant="primary" fullWidth onClick={closeMenu}>
+                <LinkButton to="/auth/sign-up" variant="primary" fullWidth onClick={closeMenu}>
                   {t('nav.getStarted')}
-                </CtaLink>
+                </LinkButton>
               </div>
             </div>
           </div>

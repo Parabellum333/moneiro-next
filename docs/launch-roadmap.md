@@ -2565,3 +2565,59 @@ redesign. Detalii complete în
   `git status --short`.
 - **Backlog explicit pentru Gate 6b** (neautorizat, nemarcat ca început):
   vezi `docs/ui-design-foundations.md` § "Backlog for Gate 6b".
+
+## 14. Moneiro Premium 1.0 — Gate 6b: Remove Duplicate Public CTA Link — **COMPLETE**
+
+**Starting HEAD**: `995a55275a30249ddd096d177aa65ada4a947184`
+(`refactor(ui): consolidate shared page patterns`, Gate 6), branch `master`.
+
+**Gate 6-R** (audit read-only, între Gate 6 și Gate 6b, fără commit propriu)
+a găsit `CtaLink` (`src/features/public/CtaLink.tsx`) drept un al doilea
+duplicat real al `LinkButton`, neacoperit de auditul propriu al Gate 6
+(care a prioritizat `BackLink`/`PageHeader` conform scope-ului său
+explicit). Verdictul Gate 6-R a corectat astfel concluzia inițială "Gate 6
+complet, fără alt backlog în scope" în "Gate 6 Lot 1 complet, Gate 6b
+necesar" — o corecție de verdict, nu o rescriere a istoricului Gate 6
+însuși (secțiunea 13 de mai sus rămâne neschimbată, inclusiv corecția
+privind presupusul backslash din `GoalDetailPage.tsx`).
+
+Gate 6b a eliminat acest ultim duplicat justificat din scope:
+
+- **3 fișiere consumatoare migrate, 8 call-site-uri**: `HomePage.tsx` (4),
+  `PricingPage.tsx` (2), `PublicLayout.tsx` (2) — `CtaLink` → `LinkButton`,
+  zero schimbare de comportament (destinație, variantă, `fullWidth`,
+  `onClick`, nume accesibil, ordine DOM identice).
+- **`src/features/public/CtaLink.tsx` eliminat.** `LinkButton.tsx` **nu** a
+  fost modificat (comentariul său de documentație rămâne, deliberat, cu o
+  referință acum perimată la "Gate 6's job" — notat, nu corectat, conform
+  listei explicite de fișiere neatinse a acestei porți).
+- **Linkuri text legitime neatinse**: `/refund` din `PricingPage.tsx`,
+  logo/sign-in/nav/footer din `PublicLayout.tsx` — nicio regulă globală
+  "fără `<Link>`" nu a fost impusă.
+- **Test structural extins, nu duplicat**: `src/test/backLinkConsolidation.test.ts`
+  a primit un bloc nou `CtaLink elimination (Gate 6b)` — dovedește static
+  eliminarea fișierului, absența oricărei definiții/referințe `CtaLink`
+  (cu excepția comentariului din `LinkButton.tsx`), adopția `LinkButton` în
+  cei trei consumatori, și persistența linkurilor text legitime.
+- **Teste comportamentale**: 3 teste noi în `publicSite.test.tsx` (CTA-uri
+  desktop/mobil ca elemente `<a>` reale, fără elemente interactive
+  imbricate, `fullWidth` pe varianta mobilă; variante `primary`/`secondary`
+  distincte pe Pricing; destinații stabile pe Home) — cele 81 de teste
+  preexistente au trecut neschimbate înainte și după migrare (paritate
+  comportamentală puternică, întrucât interoghează după rol/`href`, agnostic
+  la implementarea `CtaLink` vs. `LinkButton`).
+- **Baseline a11y neschimbat**: 7 intrări moderate, 0 noi, critical 0,
+  serios 0.
+- **Bundle**: toate metricile PASS; JS total gzip 577.52 KiB față de
+  baseline-ul neschimbat 577.51 KiB (+0.0%, reducere marginală benignă din
+  fișierul șters — baseline-ul nu a fost actualizat).
+- **Zero dependință nouă, package.json/package-lock.json neschimbate.**
+- **Neatins**: `LinkButton.tsx`, `buttonStyles`, `tokens.css`, AppShell,
+  navigation, rute, pagini auth, `PageHeader`, `ErrorState`, `LoadingState`,
+  Supabase, migrations, workflow-uri CI/E2E, pragurile/baseline-ul bundle.
+- **`.claude/`**: necitit, nemodificat, verificat numai prin
+  `git status --short`.
+
+**Gate 6 este acum închis** — nu mai există niciun duplicat justificat,
+neautorizat, în scope-ul Gate 6/6b. **Gate 7 devine următoarea etapă
+autorizabilă** (neînceput, neautorizat de acest raport).

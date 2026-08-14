@@ -425,7 +425,8 @@ real, unintended visual change here). Left as a plain `<Link>`, backlogged.
   navigation). None of these three are duplicates of the `BackLink` bug;
   correctly left as-is.
 - **Text action**: not audited this gate — deferred.
-- **CtaLink → LinkButton**: not started (public pages, separate scope).
+- ~~**CtaLink → LinkButton**: not started (public pages, separate scope).~~
+  **Done in Gate 6b** — see "Gate 6b — CtaLink → LinkButton elimination" below.
 
 ## Relationship to Gate 4's guardrails
 
@@ -438,3 +439,47 @@ Playwright scan (`e2e/accessibility.spec.ts`, unchanged surfaces, unchanged
 baselined findings). The bundle-budget checker (`scripts/bundle/checkBundleBudget.mjs`)
 ran against the unchanged Gate 4 baseline — see this gate's final report
 for the exact before/after numbers.
+
+## Gate 6b — CtaLink → LinkButton elimination
+
+Gate 6-R's read-only audit found `CtaLink.tsx` (`src/features/public/`) was a
+second, genuine `LinkButton` duplicate that Gate 6's own audit had not
+covered (Gate 6 prioritized `BackLink`/`PageHeader` per its own scope).
+Byte-identical rendered classes for both variants actually used
+(`LinkButton`'s extra `disabled:*` classes are inert on an `<a>`), so the
+migration was a pure, zero-behavior-change refactor.
+
+Migrated in exactly 3 consumers, 8 call-sites:
+
+- `src/features/public/HomePage.tsx` (4 call-sites: hero primary/secondary,
+  plans section, final CTA)
+- `src/features/public/PricingPage.tsx` (2 call-sites: Free/Pro plan CTAs;
+  the separate `/refund` plain-text `<Link>` was left untouched — it was
+  never `CtaLink`)
+- `src/features/public/PublicLayout.tsx` (2 call-sites: desktop header CTA,
+  mobile menu CTA — `fullWidth` and `onClick={closeMenu}` preserved exactly
+  on the mobile one)
+
+`src/features/public/CtaLink.tsx` deleted. `src/components/ui/LinkButton.tsx`
+was **not** modified — its doc comment still says "migrating it to this
+primitive is Gate 6's job, not this gate's," which is now stale (Gate 6b did
+the migration Gate 6 deferred); left as-is per Gate 6b's explicit
+do-not-modify list on that file, noted here rather than silently fixed.
+
+Legitimate plain text-links in the same three files were confirmed
+unchanged and remain unrestricted — this was never a blanket "no `<Link>`"
+migration: `PricingPage.tsx`'s `/refund` link, and `PublicLayout.tsx`'s
+logo link, desktop sign-in link, nav/`NavLink`s, and footer links all still
+render as plain `<Link>`/`<NavLink>`, not `LinkButton`.
+
+`src/test/backLinkConsolidation.test.ts` (Gate 6's structural test) was
+extended, not duplicated, with a `CtaLink elimination (Gate 6b)` block:
+proves `CtaLink.tsx` no longer exists, `CtaLink` is defined nowhere in
+`src/`, `CtaLink` is referenced nowhere except `LinkButton.tsx`'s own stale
+doc-comment mention, the three consumers import and render `LinkButton`,
+and the surviving plain text-links in those files are untouched.
+
+a11y baseline unchanged (7 moderate entries, 0 new). Bundle: all metrics
+PASS; total app JS gzip 577.52 KiB vs. the unchanged 577.51 KiB baseline
+(+0.0%, a rounding-level benign reduction from the deleted file, not a
+baseline update).

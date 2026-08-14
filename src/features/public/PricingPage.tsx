@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { FREE_PLAN_LIMITS, PRO_PRICE_USD } from '@/features/billing/pricing'
 import { formatCurrency } from '@/i18n/format'
+import { LinkButton } from '@/components/ui'
 import { PublicLayout } from './PublicLayout'
-import { CtaLink } from './CtaLink'
 import { usePageMeta } from './usePageMeta'
 
 /**
@@ -52,9 +52,9 @@ export function PricingPage() {
               </p>
             </div>
             <p className="text-sm text-ink-subtle">{t('pricing.noTrial')}</p>
-            <CtaLink to="/auth/sign-up" variant="secondary">
+            <LinkButton to="/auth/sign-up" variant="secondary">
               {t('pricing.ctaFree')}
-            </CtaLink>
+            </LinkButton>
           </div>
 
           <div className="flex flex-col gap-4 rounded-xl border-2 border-primary bg-surface p-6">
@@ -68,9 +68,9 @@ export function PricingPage() {
               </p>
             </div>
             <p className="text-sm text-ink-subtle">{t('pricing.householdBenefit')}</p>
-            <CtaLink to="/auth/sign-up" variant="primary">
+            <LinkButton to="/auth/sign-up" variant="primary">
               {t('pricing.ctaPro')}
-            </CtaLink>
+            </LinkButton>
           </div>
         </div>
 
