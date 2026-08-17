@@ -105,20 +105,56 @@ and it prints a full totals-by-impact/by-environment summary. The baseline
 never hides a finding from the log — a passing test still prints every
 baselined warning it hit.
 
-### Known moderate findings (current baseline, 7 entries)
+### Known moderate findings (current baseline, 4 entries)
 
 | Surface | Rule | Real bug or test artifact | Owner |
 |---|---|---|---|
-| `shell:AppShell` (jsdom) | `landmark-unique` | **jsdom artifact** — jsdom doesn't evaluate `@media`, so both the desktop and mobile `<nav>` render simultaneously; verified absent in the real Chromium scan | none — revisit only if jsdom gains real `@media` support |
-| `pw:AppShell-desktop` / `pw:AppShell-mobile-closed` (Chromium) | `page-has-heading-one` | **Real** — `HouseholdGate.tsx`'s pending state renders only a spinner, no heading, while data loads | `HouseholdGate.tsx` — Gate 5+ UI overhaul |
 | `pw:Onboarding-step1/2/3` (Chromium) | `region` | **Real** — `OnboardingPage.tsx`'s logo bar sits outside any landmark | `OnboardingPage.tsx` — Gate 5+ UI overhaul |
 | `pw:Onboarding-step3-final` (Chromium) | `heading-order` | **Real** — the step's summary card title is a hardcoded `<h3>` after the step's own `<h1>` | `OnboardingPage.tsx` — Gate 5+ UI overhaul |
 
-All seven are `removeByGate: "Gate 26"` — Gate 26 re-evaluates this whole
+All four are `removeByGate: "Gate 26"` — Gate 26 re-evaluates this whole
 policy and either fixes each finding in production UI or re-justifies
 keeping it baselined. **None of these are fixed in Gate 4b/4c** — fixing a
 moderate finding is production UI work, explicitly out of scope for a
 guardrail-adding gate.
+
+**Three entries fixed in Gate 7a (Responsive App Shell), removed from the
+baseline — real semantic fixes, not disabled rules or raised thresholds:**
+
+- **`shell:AppShell` (jsdom) / `landmark-unique` — fixed.** `Sidebar.tsx`'s
+  `<nav>` and `MobileNavigation.tsx`'s `<nav>` used the identical
+  `navigation:primary` accessible name; jsdom doesn't evaluate `@media`, so
+  a full-`AppShell` jsdom scan saw both simultaneously with the same
+  role+name, tripping `landmark-unique`. Gate 7a §7's own requirement
+  ("label-uri distincte pentru navigația desktop/mobile") already called
+  for distinct names regardless of this finding — `MobileNavigation.tsx`
+  now uses its own `navigation:primaryMobile` key. Distinct accessible
+  names make the two landmarks unique by axe's own rule even when jsdom
+  fails to hide one of them via CSS, so the jsdom-only artifact is gone as
+  a side effect of a real, independently-motivated fix — re-scanned after
+  the change: the finding no longer reproduces.
+- **`pw:AppShell-desktop` / `pw:AppShell-mobile-closed` (Chromium) /
+  `page-has-heading-one` — fixed.** `HouseholdGate.tsx`'s pending branch
+  (`isPending`/`isLoading`) previously rendered only a spinner with a
+  sr-only label, no heading — while `<Outlet/>` (and any page `<h1>` it
+  would render) hadn't mounted yet. Added a `<h1 className="sr-only">` to
+  that branch, reusing the existing `common:loading` copy (no invented
+  string, no document-title infrastructure needed since this generic label
+  applies regardless of destination). Mutually exclusive with every real
+  page heading (the branch returns before `children` ever renders), so
+  there is never a heading-order collision. Verified with a real Playwright
+  run against both `desktop-1440` and `phone-390`: zero baselined-warning
+  output where the finding previously printed every run.
+
+**Considered, not fixed — `HouseholdGate.tsx`'s pending state was NOT
+migrated to the shared `LoadingState` primitive in Gate 7a**, despite the
+apparent overlap: `LoadingState`'s spinner is a fixed `text-ink-subtle`,
+while this gate's own spinner is `text-primary` — a real, unaudited-away
+visual difference, and Gate 7a's scope doesn't permit modifying
+`LoadingState.tsx` to add a color override just to make this one migration
+exact (`RouteFallback.tsx`'s own spinner already matches `LoadingState`'s
+color with no such gap and also wasn't migrated, since its `min-h-[40vh]`
+container sizing has no equivalent override on the primitive either).
 
 **`empty:Money`/`heading-order` — fixed in Gate 5, removed from the
 baseline.** `EmptyState.tsx` gained a `headingLevel?: 2 | 3` prop (default

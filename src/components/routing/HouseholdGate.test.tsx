@@ -62,7 +62,13 @@ describe('HouseholdGate', () => {
     state.household.isPending = true
     renderGate()
     expect(screen.queryByText('APP CONTENT')).not.toBeInTheDocument()
-    expect(screen.getByText('common:loading')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    // Gate 7a — a real sr-only <h1> is present during this pending state
+    // (the page otherwise has no level-1 heading yet, since <Outlet/> has
+    // not mounted): both it and the spinner's own sr-only label reuse the
+    // same 'common:loading' copy, so two elements legitimately match here.
+    expect(screen.getAllByText('common:loading')).toHaveLength(2)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('common:loading')
   })
 
   it('shows a real, retryable error (no permanent skeleton, no SQL details) on failure', () => {

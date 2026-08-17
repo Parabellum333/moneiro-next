@@ -14,5 +14,6 @@ export default {
   menu: 'Menu',
   add: 'Add',
   primary: 'Primary navigation',
+  primaryMobile: 'Primary navigation (mobile)',
   sections: 'Sections',
 } as const

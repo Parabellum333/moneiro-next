@@ -14,5 +14,6 @@ export default {
   menu: 'Meniu',
   add: 'Adaugă',
   primary: 'Navigare principală',
+  primaryMobile: 'Navigare principală (mobil)',
   sections: 'Secțiuni',
 } as const

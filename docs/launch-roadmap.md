@@ -2621,3 +2621,276 @@ Gate 6b a eliminat acest ultim duplicat justificat din scope:
 **Gate 6 este acum închis** — nu mai există niciun duplicat justificat,
 neautorizat, în scope-ul Gate 6/6b. **Gate 7 devine următoarea etapă
 autorizabilă** (neînceput, neautorizat de acest raport).
+
+## 15. Moneiro Premium 1.0 — Gate 7a: Responsive App Shell — **LOCAL PREVIEW, AWAITING OWNER VISUAL APPROVAL, NECOMIS**
+
+**Starting HEAD**: `2d144175c266fb37e0780ad0c4b077703c95da82`
+(`refactor(ui): replace duplicate public CTA links`, Gate 6b), branch
+`master`.
+
+**Necomis, nepushed.** Implementare locală a celor șapte decizii OWNER
+APPROVED din Gate 3a (`docs/premium-product-contract.md` §17), evoluând
+infrastructura existentă (`AppShell.tsx`, `Sidebar.tsx`,
+`MobileNavigation.tsx`, `navigation.ts`) — fără reconstrucție, fără
+arhitectură nouă. Detalii complete în
+[`docs/ui-design-foundations.md`](./ui-design-foundations.md) § "Gate 7a —
+Responsive App Shell" și [`docs/ui-quality-guardrails.md`](./ui-quality-guardrails.md).
+
+- **Desktop (decizia 1)**: `NAV_ITEMS` (ordinea fixă de 7 destinații)
+  neschimbată; fără stare collapsed (nu exista înainte, nu a fost adăugată
+  speculativ). **Golul confirmat Help fără acces desktop** (§3/§17 din
+  contract) închis — link nou în footer-ul `Sidebar.tsx`, deliberat în
+  afara `NAV_ITEMS` (ordinea de 7 rămâne fixă) și fără nicio modificare în
+  `SettingsPage.tsx` (redesign intern Settings interzis explicit în scope-ul
+  acestei porți).
+- **Mobil (decizia 2)**: bara inferioară e acum exact Today/Money/Plans/
+  Settings (Settings nu mai e gated de niciun flag, deci exact patru
+  destinații în orice build) + FAB neschimbat; sheet-ul More conține acum
+  Documents/Reports/Moneiro AI/Help (Settings mutat afară, AI mutat
+  înăuntru — rămâne gated exact ca înainte, `showPlaceholderPages`).
+- **Nume oficial confirmat**: `Moneiro AI` era deja stringul real
+  (`navigation:ai`) — nicio schimbare de cod necesară, decizia 7 e deja
+  satisfăcută.
+- **Landmark-uri distincte (§7)**: cheie i18n nouă
+  `navigation:primaryMobile` pentru `MobileNavigation`, `Sidebar` păstrează
+  `navigation:primary` — ca efect secundar, elimină real (nu doar
+  baseline-uit) finding-ul jsdom `landmark-unique`.
+- **Focus la schimbarea rutei (§8)**: hook local nou în `AppShell.tsx`
+  (`useRouteChangeFocus`, neexportat), `<main>` capătă `tabIndex={-1}`;
+  dovedit cu un test care efectuează o navigare reală prin click (nu mock).
+- **Heading semantics (§10)**: `<h1>` sr-only adăugat în starea pending a
+  `HouseholdGate.tsx` — elimină real finding-ul `page-has-heading-one`
+  (verificat cu Playwright real pe desktop-1440 și phone-390). Migrarea
+  completă la `LoadingState` **nu** s-a făcut — audit a găsit o diferență
+  reală de culoare a spinner-ului (`text-primary` vs. `text-ink-subtle`
+  fix în primitivă), în afara scope-ului acestei porți.
+- **Baseline a11y**: 7 → 4 intrări moderate (3 eliminate prin fix real, nu
+  prin dezactivare/wildcard/prag ridicat); critical 0, serios 0, zero
+  finding nou. Cele 4 rămase (Onboarding) neatinse.
+- **Bundle**: toate metricile PASS, baseline-ul neschimbat.
+- **Capturi generate** (în afara repo-ului, `%TEMP%\moneiro-gate7-preview\`,
+  neurmărite de git): `desktop-today-1440.png`, `desktop-money-1440.png`,
+  `mobile-today-390.png`, `mobile-settings-390.png`,
+  `mobile-more-open-390.png`, `tablet-shell-768.png`. Starea "activă" din
+  capturile desktop/mobile a fost simulată prin manipulare DOM la momentul
+  capturii (`/dev/app-shell` nu se potrivește cu niciun URL real `/app/*`,
+  deci `NavLink`-ul nu marchează nimic activ acolo în mod natural — limitare
+  deja documentată în comentariul propriu al `e2e/accessibility.spec.ts`) —
+  nicio sursă de cod nu a fost modificată pentru a produce acest efect
+  vizual.
+- **Zero dependință nouă, zero rută dev nouă, zero commit, zero push, zero
+  contact cu servicii de producție.**
+- **`.claude/`**: necitit, nemodificat, verificat numai prin
+  `git status --short`.
+
+Nu declară Gate 7 complet. Nu declară Gate 8 autorizat. Worktree-ul rămâne
+intenționat cu modificările Gate 7a necomise.
+
+### Gate 7a.1 — corecții vizuale (necomis)
+
+Patru probleme reale, demonstrate de capturile Gate 7a, corectate fără a
+atinge nicio decizie Gate 3a §17:
+
+- **Active state mobil invizibil** → indicator real (pill + culoare, nu doar
+  culoare) plus un mecanism real/determinist (`?context=` → context React
+  → `NavItemLink`, un drop-in pentru `NavLink` — un al doilea `Router`
+  imbricat nu este suportat de react-router, confirmat din sursă).
+- **Contur albastru uriaș pe `<main>`** → `focus:outline-none` fără
+  `focus-visible:outline` (main nu e niciodată un tab stop real); focus
+  management-ul la navigare rămâne neschimbat, doar inelul vizual a fost
+  eliminat.
+- **Preview fără conținut reprezentativ** → `AppShellPreviewHarness.tsx`
+  nou (dev-only, aceeași izolare ca orice alt harness), seed direct al
+  cache-ului household (zero contact Supabase/backend), conținut fixture
+  static. A introdus și apoi corectat o regresie reală proprie
+  (`heading-order`, h1→h3 fără h2) — prinsă de scanarea Playwright reală,
+  nu livrată; baseline-ul a11y rămâne la 4 intrări moderate.
+- **Documents enabled/disabled** → două capturi separate, două procese
+  server locale distincte (flag setat doar la pornire, niciodată la
+  runtime), plus `DocumentsPage.test.tsx` nou (comportament direct-route
+  în ambele stări, netes tat anterior).
+
+Capturi noi: `%TEMP%\moneiro-gate7-preview-v2\` (8 fișiere, în afara
+repo-ului). Validare completă rulată din nou după corecții: lint,
+typecheck, `npm test` (212 fișiere/2166 teste), build, bundle-budget
+checker — toate PASS; a11y Playwright real (desktop-1440 + phone-390) —
+zero finding nou, zero regresie. Zero dependință nouă, zero rută dev nouă
+(harness-ul e tot `/dev/app-shell`), zero commit, zero push.
+
+`.claude/`: necitit, nemodificat, verificat numai prin `git status --short`.
+
+Nu declară Gate 7 complet. Nu declară owner approval. Worktree-ul rămâne
+necomis.
+
+### Gate 7a.2 — fix scroll header mobil + audit izolare NavItemLink (necomis)
+
+**Cauză confirmată prin reproducere directă în Chromium real**: `main.focus()`
+simplu declanșează scroll-ul implicit al browser-ului cu exact înălțimea
+header-ului mobil (56px), ascunzându-l — independent de momentul apelului.
+Un factor secundar identificat (nu corectat separat): StrictMode (dev-only)
+dublează invocarea efectelor, anulând garda `isFirstRender` — documentat,
+dev-only, neatinge producția.
+
+**Fix**: `focus({ preventScroll: true })` — focus real păstrat, scroll
+neschimbat. Verificat direct: `scrollY` rămâne `0`, `document.activeElement`
+devine totuși `<main>`.
+
+**Harness restructurat** pentru testare E2E reală: `/dev/app-shell` →
+`/dev/app-shell/:context?` (segment real de rută, nu query param — necesar
+pentru ca `useRouteChangeFocus` să se declanșeze real la comutare de
+context). Tot un singur prefix de rută dev, nicio rută nouă.
+
+**Audit izolare NavItemLink (§5, toate cele 7 condiții demonstrate automat)**:
+fără provider, comportament identic cu `NavLink`; `/app/today?context=/app/settings`
+păstrează Today activ; `NavItemLink.tsx` nu citește niciun query param;
+`ActivePathOverrideProvider` folosit real doar în harness; build-ul de
+producție conține zero cod din harness (verificat prin grep pe `dist/`
+real, nu doar prin test); `devRoutesIsolation.test.ts` verde;
+zero posibilitate de falsificare a active state-ului prin query în
+aplicația reală. **Concluzie: infrastructura a fost păstrată** — toate
+cele 7 condiții demonstrate fără complexitate suplimentară.
+
+Capturi noi: `%TEMP%\moneiro-gate7-preview-v3\` (7 fișiere). Măsurători
+directe pentru primele trei: `window.scrollY === 0`, header vizibil
+(`top: 0`), `document.activeElement` = `MAIN#main-content`, pathname real.
+
+Validare completă rulată din nou: lint, typecheck, `npm test` (212
+fișiere/2177 teste), build, bundle-budget checker, a11y Playwright real pe
+desktop-1440/phone-390/tablet-768 — toate PASS, zero finding nou, baseline
+a11y neschimbat la 4 intrări moderate. Zero dependință nouă, zero rută dev
+nouă, zero commit, zero push.
+
+`.claude/`: necitit, nemodificat, verificat numai prin `git status --short`.
+
+Nu declară Gate 7 complet. Nu declară owner approval. Worktree-ul rămâne
+necomis.
+
+### Gate 7a.3 — footer sidebar desktop persistent pe pagini lungi (necomis)
+
+**Cauză confirmată prin reproducere directă**: `<aside>` nu avea propria
+constrângere de înălțime — se întindea (`align-items: stretch`) la
+înălțimea completă a conținutului din `<main>`. Pe o pagină de 1440px la
+un viewport de 900px: `<aside>` avea înălțimea 1440 (nu 900), Ajutor la
+`top: 1340`, Deconectare la `top: 1384` — ambele complet sub viewport, la
+`scrollY: 0`.
+
+**Fix**: `lg:sticky lg:top-0 lg:h-screen lg:h-dvh` pe `<aside>` (doar la
+breakpoint-ul `lg:`, zero schimbare sub el). `h-screen` înainte de
+`h-dvh` — fallback real prin cascada CSS, nu presupunere. Structura
+internă (`nav flex-1 overflow-y-auto`, footer acum explicit `shrink-0`)
+era deja corectă din Gate 7a.
+
+**Verificat direct**: după fix, `<aside>` = 900 (nu 1440); Ajutor/Deconectare
+în viewport; după scroll de 400px, `<aside>` neschimbat (`top: 0`, aceeași
+înălțime), `<main>` s-a deplasat real. La 1024×600: Ajutor/Deconectare tot
+în viewport, tastatura (Tab) ajunge la Ajutor.
+
+**Teste noi**: `Sidebar.test.tsx` (structural, clase sticky/height) +
+`e2e/sidebar-persistence.spec.ts` nou (Chromium real: desktop 1440×900 la
+scroll 0 și după scroll, desktop 1024×600 cu tastatură, regresie
+mobile-390/tablet-768 — sidebar rămâne `toBeHidden()`).
+
+Capturi noi: `%TEMP%\moneiro-gate7-preview-v4\` (4 fișiere). Măsurători
+directe pentru primele trei (viewport, scrollY, rect sidebar/Help/Logout)
+incluse în draft.
+
+Validare completă: lint, typecheck, `npm test` (212 fișiere/2179 teste),
+build, bundle-budget checker, a11y Playwright real pe
+desktop-1440/phone-390/tablet-768 — toate PASS, zero finding nou, baseline
+a11y neschimbat la 4 intrări moderate. Zero dependință nouă, zero rută dev
+nouă, zero regresie mobilă, zero commit, zero push.
+
+`.claude/`: necitit, nemodificat, verificat numai prin `git status --short`.
+
+Nu declară Gate 7 complet. Nu declară owner approval. Worktree-ul rămâne
+necomis.
+
+## 16. Moneiro Premium 1.0 — Gate 7b: Finalizare, commit și CI — **OWNER VISUAL APPROVED — 2026-08-18**
+
+**Starting HEAD**: `2d144175c266fb37e0780ad0c4b077703c95da82`
+(`refactor(ui): replace duplicate public CTA links`), branch `master`.
+
+Proprietarul a verificat și aprobat preview-ul vizual Gate 7 (capturile v4:
+`desktop-long-top-1440.png`, `desktop-long-scrolled-1440.png`,
+`desktop-short-height-1024x600.png`, `mobile-today-control-390.png`,
+împreună cu v3: active states mobile, header mobil, More enabled/disabled,
+scroll bottom, tabletă). **OWNER VISUAL APPROVED — 2026-08-18.** Gate 7b
+finalizează documentația, rulează validarea completă și creează exact un
+commit — designul aprobat nu a mai fost modificat vizual/runtime în acest
+gate; singurele schimbări permise sunt documentație, corecții de test/
+comentariu fără efect runtime, sau remedierea unei erori descoperite de
+validarea finală.
+
+Consolidare a întregului arc Gate 7 (7a → 7a.1 → 7a.2 → 7a.3), detalii
+complete în fiecare secțiune proprie de mai sus și în
+[`docs/ui-design-foundations.md`](./ui-design-foundations.md):
+
+**Contract desktop final**: sidebar persistent (`sticky top-0 h-screen
+h-dvh`), ordinea fixă Today/Money/Plans/Documents/Reports/Moneiro AI/
+Settings (§8 Gate 3a, neschimbată), Help și Deconectare în footer-ul
+sidebarului (`shrink-0`, sub `nav flex-1 overflow-y-auto`), footer
+persistent pe pagini lungi (Gate 7a.3), active state cu accent bar + fundal
++ culoare (nu doar culoare).
+
+**Contract mobil final**: bottom bar exact Today/Money/Plans/Settings
+(Gate 3a §17 decizia 2), FAB Add transaction neschimbat, trigger More în
+header, More conține Documents (condiționat de `receiptScanEnabled`),
+Reports/Moneiro AI (condiționate de `showPlaceholderPages`), Help
+(necondiționat), Deconectare separat, header rămâne vizibil după
+route-change focus (Gate 7a.2), active state cu pill + culoare (Gate
+7a.1), spațiu sigur pentru conținut deasupra bottom bar/FAB.
+
+**Focus/scroll final**: `main.focus({ preventScroll: true })` la
+schimbarea reală de rută (Gate 7a.2) — `scrollY` neschimbat, conturul
+vizual mare eliminat (`focus:outline-none`, fără `focus-visible:outline`
+pe `main`, Gate 7a.1), controalele interactive reale își păstrează propriul
+`focus-visible:outline`.
+
+**Feature flags**: `receiptScanEnabled` (Documents), `showPlaceholderPages`
+(Reports/Moneiro AI) — comportament neschimbat de Gate 7, doar demonstrat
+prin capturi în ambele stări (Gate 7a.1).
+
+**NavItemLink/harness — izolare producție reconfirmată** înainte de
+commit: fără provider, comportament identic `NavLink`; `/app/today?context=/app/settings`
+păstrează Today activ, Settings inactiv (test explicit, verde); query-ul
+`context` nu este citit de `Sidebar`/`MobileNavigation`/`AppShell`; build-ul
+de producție conține zero cod din harness (confirmat prin grep pe `dist/`
+real); `/dev/app-shell/:context?` rămâne dev/E2E-only
+(`devRoutesIsolation.test.ts` verde); zero bypass de autentificare/
+securitate; zero contact backend; zero date reale în fixture.
+
+**a11y**: 7 → 4 intrări moderate (3 eliminate prin fix real: `landmark-unique`
+jsdom via label-uri distincte desktop/mobil; `page-has-heading-one` ×2 via
+`<h1>` sr-only real în starea pending a `HouseholdGate`). Cele 4 rămase
+sunt exclusiv Onboarding (`region` × 3, `heading-order` × 1),
+neatinse, în afara scope-ului Gate 7. Critical 0, serios 0, zero finding
+nou pe tot parcursul Gate 7a → 7a.3.
+
+**Harness-ul `/dev/app-shell/:context?` este strict dev-only** — absent
+din orice build de producție (`import.meta.env.DEV || VITE_E2E`), nu
+persistă date reale, nu contactează Supabase. **Capturile (v1–v4) nu sunt
+și nu vor fi versionate** — au fost generate exclusiv în directoare
+`%TEMP%\moneiro-gate7-preview*\`, în afara repository-ului, verificat la
+fiecare gate din acest arc.
+
+**Nu se modifică deciziile Gate 3a.** **Simple Mode rămâne inactiv,
+neimplementat.** **Documents/Reports/Moneiro AI rămân neimplementate** —
+Gate 7 a atins exclusiv shell-ul/navigația, nu conținutul real al acestor
+secțiuni.
+
+Validarea finală completă, stage-ul explicit, commit-ul exact
+(`feat(ui): rebuild responsive application shell`), push-ul și
+monitorizarea CI/E2E sunt documentate în raportul final al acestei porți
+(consemnat de agent, nu în acest fișier — istoricul de commit/CI rămâne
+autoritatea Git/GitHub, nu o duplicare aici).
+
+**Gate 7 este finalizat numai după ce commit-ul de mai sus există real în
+`git log` și CI/E2E ajung `completed/success`** — acest paragraf singur nu
+constituie finalizarea. **Gate 8 nu este autorizat sau început de acest
+gate.**
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 7
+(7a → 7a.1 → 7a.2 → 7a.3 → 7b), verificat exclusiv prin
+`git status --short`. Incidentul istoric `.claude/launch.json` (creat
+temporar și șters înainte de orice commit, în timpul tentativei originale
+Gate 4b) rămâne corect consemnat mai sus, neschimbat.

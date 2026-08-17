@@ -483,3 +483,465 @@ a11y baseline unchanged (7 moderate entries, 0 new). Bundle: all metrics
 PASS; total app JS gzip 577.52 KiB vs. the unchanged 577.51 KiB baseline
 (+0.0%, a rounding-level benign reduction from the deleted file, not a
 baseline update).
+
+## Gate 7a — Responsive App Shell (local implementation, preview only)
+
+**Not committed, not pushed at the time this section was written** — later
+committed together with 7a.1/7a.2/7a.3 in Gate 7b's single finalization
+commit, after owner visual approval (2026-08-18). A local implementation
+against Gate 3a §17's
+seven OWNER APPROVED decisions, awaiting owner visual sign-off before Gate
+7b (commit/push) is authorized. Evolves the existing `AppShell.tsx`/
+`Sidebar.tsx`/`MobileNavigation.tsx` per decision 1 — no rebuild, no new
+architecture.
+
+### Desktop sidebar (decision 1)
+
+Unchanged: `NAV_ITEMS`' fixed 7-item order (Today, Money, Plans, Documents,
+Reports, Moneiro AI, Settings), active-state accent bar, no collapsed state
+(none existed before Gate 7a; none was added — a collapse toggle is only
+justified "if it remains accessible and predictable," and adding one
+speculatively fails that bar).
+
+**Real gap closed**: Help had no desktop entry point at all before Gate 7a
+(`docs/premium-product-contract.md` §3/§17 handoff finding). Added as a
+second, smaller footer link in `Sidebar.tsx` (above sign-out), using the
+already-exported `HELP_ITEM` from `navigation.ts` — deliberately **not**
+added to `NAV_ITEMS` itself (would have changed the fixed 7-item order/count
+Gate 3a §8 locked), and deliberately not built by editing `SettingsPage.tsx`
+(Gate 7a's scope forbids any Settings-internals redesign; the contract's own
+"link from Settings" remedy proposal is Settings' own future gate, not this
+one's — the Sidebar footer is squarely "AppShell and its subcomponents").
+
+### Mobile bottom bar + More sheet (decision 2)
+
+`MOBILE_SECONDARY` changed from `[plans, ai?]` to `[plans, settings]` —
+Settings is never build-flag-gated, so the bar is now unconditionally
+exactly Today, Money, Plans, Settings (plus the FAB), never a fifth slot.
+`MOBILE_MENU` changed from `[documents?, reports?, settings, help]` to
+`[documents?, reports?, ai?, help]` — Settings moved out (now in the primary
+bar, not duplicated), Moneiro AI moved in (still flag-gated exactly as
+before — `showPlaceholderPages`, off in real production since `AiPage.tsx`
+is still a placeholder; Gate 7a does not touch that gating). FAB, its
+handler, and the underlying `AddFlow` are untouched — same modal, same
+transaction-primary/transfer/account options it already had.
+
+### Distinct desktop/mobile landmark names (§7)
+
+`Sidebar.tsx`'s `<nav>` and `MobileNavigation.tsx`'s `<nav>` both carried the
+identical `navigation:primary` accessible name before Gate 7a. Added a new
+`navigation:primaryMobile` key (en: "Primary navigation (mobile)", ro:
+"Navigare principală (mobil)") for `MobileNavigation` only — `Sidebar` keeps
+`navigation:primary` unchanged. This was independently required by Gate 7a
+§7 ("label-uri distincte pentru navigația desktop/mobile") and, as a side
+effect, eliminated the `shell:AppShell`/`landmark-unique` jsdom-only
+baseline entry for real (see `docs/ui-quality-guardrails.md`) — axe's
+uniqueness check is role+name, and distinct names satisfy it even when
+jsdom fails to hide one nav via CSS.
+
+### Route-change focus (§8)
+
+New, local `useRouteChangeFocus` hook in `AppShell.tsx` (not exported —
+scoped to this file only): on every pathname change (search/hash excluded,
+so a `?tab=` switch on e.g. PlansPage never steals focus), moves focus to
+`<main>`, skipping the very first render. `<main>` gained `tabIndex={-1}`
+(focusable programmatically, never a Tab stop) and
+`focus:outline-none focus-visible:outline-*` (no visible ring for
+programmatic/mouse-driven focus, a real ring for real keyboard users — same
+`focus-visible` convention used everywhere else in the app). This also
+makes the existing skip link's `href="#main-content"` jump reliably move
+real DOM focus, not just scroll position, which `tabIndex`'s absence left
+ambiguous before. Proven with a real click-driven navigation test (not a
+mock) in `src/components/layout/AppShell.test.tsx` — `MemoryRouter`
+(declarative), not `createMemoryRouter`/`RouterProvider` (Data Router),
+since Data Router navigation throws in this jsdom/Node-undici environment
+(the same documented limitation as
+`src/components/routing/RouteErrorBoundary.test.tsx`).
+
+### HouseholdGate heading semantics (§10)
+
+See `docs/ui-quality-guardrails.md`'s Gate 7a section for the full a11y
+before/after — summary: added a real sr-only `<h1>` to `HouseholdGate.tsx`'s
+pending branch (fixes `page-has-heading-one` for real, verified in
+Chromium); evaluated but did **not** migrate that branch to `LoadingState`
+(a real, unaudited-away spinner-color mismatch, `text-primary` vs.
+`LoadingState`'s fixed `text-ink-subtle`).
+
+### What Gate 7a does NOT do
+
+- Does not touch `RouteFallback.tsx` or `ProfileGate.tsx` — no
+  LoadingState-migration opportunity for either survived the parity audit
+  (`RouteFallback.tsx`: `min-h-[40vh]` container sizing has no `LoadingState`
+  override; `ProfileGate.tsx`'s pending state is unreachable from
+  `/dev/app-shell`'s own render tree, so it was outside this gate's provable
+  scope).
+- Does not activate Simple Mode, does not filter navigation by
+  `simple_mode`, does not touch entitlements or Free/Pro route behavior.
+- Does not redesign Today/Money/Plans/Settings' own internal content.
+- Does not add a tablet-specific breakpoint — `tablet-shell-768.png`
+  documents the real, unchanged current behavior (mobile pattern below
+  `lg`), per Gate 3a §4's own confirmed-not-fixed note.
+- Adds zero new dependency, zero new dev route, zero commit, zero push.
+
+## Gate 7a.1 — Visual preview corrections (local, preview only)
+
+**Not committed, not pushed at the time this section was written** — later
+committed together with 7a/7a.2/7a.3 in Gate 7b's single finalization
+commit. Corrects four real visual/methodology
+problems the Gate 7a screenshots demonstrated, without touching any
+approved Gate 3a decision.
+
+### Finding A — mobile active state was invisible/undemonstrated
+
+Root cause: `MobileNavigation`'s active indicator was color-only
+(`text-primary` vs `text-ink-muted`) — real, but too subtle to read in a
+screenshot, and Gate 7a's own screenshots simulated it via post-render DOM
+mutation (explicitly disallowed going forward). Fixed two ways:
+
+- **Real visual indicator**: a soft pill (`bg-primary-soft`, rounded)
+  behind the active icon, in addition to the existing primary-color
+  icon/label — a real shape/contrast cue, not color-only.
+- **Real, deterministic active-state mechanism**: a nested `<MemoryRouter>`
+  is not supported by react-router (confirmed from source — any
+  `<Router>`-family component throws if mounted inside another Router
+  context), so a second router couldn't isolate the preview harness's own
+  location. Built `src/components/layout/NavItemLink.tsx` — a drop-in for
+  `<NavLink>` that additionally honors an `ActivePathOverrideContext`
+  (default `null`, meaning "use real matching, byte-identical to
+  `<NavLink>`" — confirmed unused in every production call site).
+  `Sidebar`/`MobileNavigation`'s primary destination lists now use
+  `NavItemLink` instead of `NavLink`. The `/dev/app-shell` harness supplies
+  the override from its own real `?context=` query param — a genuine
+  router mechanism, not DOM manipulation.
+
+### Finding B — persistent giant blue outline on `<main>`
+
+Root cause: Chromium's `:focus-visible` heuristic treats a programmatic
+`.focus()` call on a non-interactive element (main is `tabIndex={-1}`,
+never a real Tab stop) as visible-worthy — the opposite of the assumption
+Gate 7a made. Fixed: `<main>` now uses only `focus:outline-none` (no
+`focus-visible:outline` at all) — it needs no visible ring of its own,
+since it's never part of the tab order; the skip link keeps its own
+independent, clear focus treatment (background + shadow, not
+outline-based); every real interactive control keeps its own
+`focus-visible:outline` unchanged. Route-change focus management itself
+(§8 of Gate 7a) is unchanged — only the visual ring was removed.
+
+### Finding C — preview had no representative content
+
+`/dev/app-shell` previously showed only `HouseholdGate`'s pending spinner
+forever (no real household in this unauthenticated, backend-free harness).
+Built `src/features/dev/AppShellPreviewHarness.tsx` (dev-only, gated
+identically to every other `src/features/dev/*Harness.tsx`):
+
+- Seeds the household query's cache directly (`queryClient.setQueryData`)
+  before `AppShell`'s `HouseholdGate` ever queries — zero Supabase/backend
+  contact, resolves immediately.
+- Renders static, synthetic fixture content (`PageHeader` + a real `<h2>`
+  + three `Card`s, one with a long list) — explicitly labeled as fixture
+  content, no financial figures, no username, no redesign of real
+  Today/Money/Settings pages.
+- `src/app/routes.tsx`'s existing `/dev/app-shell` registration now points
+  at this harness plus its own index-child `AppShellPreviewOutlet` (reads
+  the same `?context=` param to pick which fixture to show) — still
+  exactly one route; no new dev route was added.
+- **A real regression this fix introduced and then fixed**: the fixture's
+  `CardHeader`s render `<h3>` directly after `PageHeader`'s `<h1>`,
+  skipping `<h2>` — the exact `heading-order` pattern already flagged
+  elsewhere in the app (Gate 5's `empty:Money` fix, Onboarding's own
+  baselined finding). Caught by the real Playwright a11y run, not
+  shipped — fixed by adding a real `<h2>Preview sections</h2>` before the
+  cards. Zero new baseline entries; the a11y baseline stays at 4 moderate
+  (Onboarding only), unchanged from Gate 7a's own end state.
+
+### Finding — Documents feature-flag proof
+
+No behavior change to `receiptScanEnabled` itself. Two screenshots prove
+both real states (`mobile-more-disabled-390.png` /
+`mobile-more-enabled-390.png`, captured from two separate local dev-server
+processes — one with `VITE_RECEIPT_SCAN_ENABLED` unset, one with it set to
+`true` — never toggled at runtime). Added
+`src/features/documents/DocumentsPage.test.tsx` — direct-route behavior
+(`PagePlaceholder` vs. the real receipts list) for both states, which had
+no dedicated test file before.
+
+### New screenshots (`%TEMP%\moneiro-gate7-preview-v2\`)
+
+`desktop-today-1440.png`, `desktop-money-1440.png`, `mobile-today-390.png`,
+`mobile-settings-390.png`, `mobile-more-disabled-390.png`,
+`mobile-more-enabled-390.png`, `tablet-today-768.png`,
+`mobile-scroll-bottom-390.png` — all captured via real navigation
+(`?context=` query param, real clicks on the header menu button, real
+scroll-into-view), zero post-render DOM manipulation.
+
+### What Gate 7a.1 does NOT do
+
+- Does not change any Gate 3a §17 decision, any nav order/composition, any
+  feature-flag default.
+- Does not touch `LinkButton.tsx`/`buttonStyles`/`tokens.css`/AppShell's
+  own route-change-focus logic (only the visual ring).
+- Adds zero new dependency, zero new dev route (the harness's own module
+  split into two named exports of one file, both dynamically imported
+  under the same existing `/dev/app-shell` path), zero commit, zero push.
+
+## Gate 7a.2 — mobile header scroll fix + NavItemLink production-safety audit (local, preview only)
+
+**Not committed, not pushed at the time this section was written** — later
+committed together with 7a/7a.1/7a.3 in Gate 7b's single finalization
+commit.
+
+### Root cause (confirmed by direct reproduction in real Chromium, mobile viewport)
+
+`AppShell`'s route-change focus called plain `main.focus()`. Reproduced
+directly (`document.querySelector('main').focus()` from a clean
+`scrollY=0` state): the browser's own default scroll-into-view behavior
+scrolled the page down by **exactly the mobile header's height (56px)**,
+pushing the non-sticky header — and the More sheet trigger inside it —
+fully off-screen above the viewport. This is the browser's own focus-scroll
+heuristic, not a route-change-specific bug: it fires from any `.focus()`
+call on this element, confirmed independent of *when* it's called.
+
+A second, compounding factor was found and documented (not separately
+fixed — see below): React 18 StrictMode's dev-only double-invocation of
+effects (mount → cleanup → mount again, synchronously) defeats the
+`isFirstRender` ref guard, since the ref survives across that simulated
+remount — the first pass flips it to `false` and skips; the second pass
+sees `false` and calls focus() anyway. This is why `document.activeElement`
+was already `<main>` at `scrollY=56` on a fresh dev-server load, before any
+real navigation ever occurred. Confirmed dev-only (StrictMode's
+double-invoke is stripped from production React builds) via direct
+comparison, but `preventScroll` neutralizes its only user-visible symptom
+regardless of which path triggers it.
+
+### Fix
+
+`ref.current?.focus({ preventScroll: true })`, not plain `focus()`.
+Verified directly: from `scrollY=0`, `main.focus({preventScroll:true})`
+leaves `scrollY` at `0` while `document.activeElement` still becomes
+`<main>` — screen-reader/keyboard focus is fully preserved, the scroll
+side-effect is gone. No `scrollTo` calls added, no arbitrary timeout, no
+sticky-header workaround — the browser-native option solves the root cause
+directly.
+
+### Tests added
+
+- **jsdom/unit** (`AppShell.test.tsx`): focus is called with exactly
+  `{ preventScroll: true }` on a real route change (spy on `main.focus`,
+  asserted call args); focus is *not* re-triggered by a re-render that
+  doesn't change pathname (e.g. opening the header menu sheet); `main`
+  carries no persistent `focus-visible:outline` class; real interactive
+  controls (sidebar links) keep their own `focus-visible:outline`
+  unaffected.
+- **Real Chromium** (`e2e/accessibility.spec.ts`'s existing AppShell
+  desktop/mobile/More specs, re-run on `desktop-1440`, `phone-390`, and
+  `tablet-768` — zero new finding, baseline unchanged at 4).
+- New v3 screenshots (below) directly demonstrate `window.scrollY === 0`,
+  the header fully in-viewport, and the More trigger reachable immediately
+  after a real route change starting from the top — no manual scroll
+  repositioning before capture.
+
+### Harness restructured for real E2E route-change testing
+
+`/dev/app-shell`'s context source moved from a `?context=` query param to
+a real, optional path segment: `/dev/app-shell/:context?`. Still exactly
+one route prefix (no new dev route). This was necessary because a
+`?context=` change never touches `location.pathname`, so it could never
+exercise `useRouteChangeFocus` (which is keyed on `pathname` only) — the
+scroll bug could not have been reproduced via real navigation without this
+change. The fixture content gained a small, clearly dev-only "context
+switcher" (`<Link>`s, `data-testid="preview-switch-{context}"`) so both
+manual exploration and Playwright can trigger a genuine client-side
+pathname change while `AppShell` stays mounted — the same shape as a real
+in-app navigation.
+
+### NavItemLink production-safety audit (§5 — all 7 points demonstrated automatically)
+
+1. **Without `ActivePathOverrideProvider`, `NavItemLink` matches
+   byte-identically to `<NavLink>`** — already covered by
+   `NavItemLink.test.tsx`'s "real matching" suite (exact match, nested
+   prefix match, non-match, false-prefix-share).
+2. **`/app/today?context=/app/settings` keeps Today active, not
+   Settings** — new explicit test, confirmed: `NavItemLink` never reads
+   `location.search`, only `location.pathname` and the override context.
+3. **`NavItemLink.tsx` itself never reads any query parameter** — static
+   assertion (`useSearchParams|location\.search` absent from its source).
+4. **`ActivePathOverrideProvider` is imported/rendered only by the
+   dev-only harness** — static, whole-`src/` scan for real
+   import/JSX-usage (not a comment mention — the first version of this
+   check false-positived on `routes.tsx`'s own explanatory comment,
+   tightened to a real-usage regex).
+5. **The real production build contains zero harness code** — verified
+   two ways: `devRoutesIsolation.test.ts` (module-load-time gating) and a
+   direct `grep` over a real `npm run build` output (`dist/`) for
+   harness-unique strings (`dev-preview-household-fixture`, `Fixture card
+   A`, `AppShellPreviewHarness`) — zero matches.
+6. **`devRoutesIsolation.test.ts` stays green** — updated for the new
+   `/dev/app-shell/:context?` path string, still passing.
+7. **No query-parameter active-state spoofing in the real app** — same
+   test as point 2; `Sidebar.tsx`/`MobileNavigation.tsx` statically
+   confirmed to never read `ActivePathOverride*`/`useSearchParams`
+   themselves (only `NavItemLink` does, and only via context, never URL).
+
+**Conclusion: `NavItemLink`/`ActivePathOverrideProvider` were kept** — all
+seven safety conditions were demonstrable without additional complexity,
+so removing them per this gate's own fallback instruction was not
+warranted.
+
+### New screenshots (`%TEMP%\moneiro-gate7-preview-v3\`)
+
+`mobile-today-top-390.png`, `mobile-settings-top-390.png`,
+`tablet-today-top-768.png` (each captured via a real click on the
+harness's own context-switcher, immediately after — no manual scroll
+repositioning), `mobile-more-enabled-390.png`,
+`mobile-more-disabled-390.png` (opened directly, no manual scroll),
+`mobile-scroll-bottom-390.png` (explicit scroll-to-end, the one capture
+this gate's own instructions allow to scroll), `desktop-today-1440.png`
+(regression control — sidebar/active state unchanged from Gate 7a.1).
+
+Measured directly for the first three (via `page.evaluate`, not
+inference):
+
+| Capture | `window.scrollY` | header `top`/`bottom` | `document.activeElement` | pathname |
+|---|---|---|---|---|
+| `mobile-today-top-390` | `0` | `0` / `56` | `MAIN#main-content` | `/dev/app-shell/today` |
+| `mobile-settings-top-390` | `0` | `0` / `56` | `MAIN#main-content` | `/dev/app-shell/settings` |
+| `tablet-today-top-768` | `0` | `0` / `56` | `MAIN#main-content` | `/dev/app-shell/today` |
+
+### What Gate 7a.2 does NOT do
+
+- Does not remove or disable route-change focus — `main` still genuinely
+  receives focus on every real navigation (confirmed by both the unit spy
+  and the real-Chromium `activeElement` measurement above).
+- Does not make the header `sticky`/`fixed` to mask the symptom — the
+  header's own positioning is completely unchanged; the fix is entirely in
+  how focus is requested.
+- Does not fix React StrictMode's dev-only double-invoke defeating the
+  `isFirstRender` ref guard directly — documented as a real, understood,
+  dev-only mechanism whose only user-visible symptom (the scroll) is fully
+  neutralized by `preventScroll`; fixing the guard itself would require a
+  different one-shot-effect primitive, out of this fix's minimal scope.
+- Does not change desktop behavior at all — desktop has no non-sticky
+  header for this exact bug to affect, and `desktop-today-1440.png`
+  confirms zero regression.
+- Adds zero new dependency, zero new dev route (still `/dev/app-shell`
+  prefix), zero commit, zero push.
+
+## Gate 7a.3 — persistent desktop sidebar footer (local, preview only)
+
+**Not committed, not pushed at the time this section was written** — later
+committed together with 7a/7a.1/7a.2 in Gate 7b's single finalization
+commit, after owner visual approval (2026-08-18).
+
+### Root cause (confirmed by direct reproduction in real Chromium)
+
+`AppShell`'s outer container is a plain `flex` row (`Sidebar` + the
+content column) with no height constraint of its own. `<aside>` had no
+height rule either, so it stretched to match `<main>`'s full content
+height via `align-items: stretch` (the flex default). On a long fixture
+page (1440px document height) at a 900px viewport, this measured exactly:
+`<aside>` height `1440` (not `900`), Help at `top: 1340`/`bottom: 1384`,
+Logout at `top: 1384`/`bottom: 1428` — both fully below the viewport, at
+`scrollY: 0`. The sidebar height was following the document, not the
+viewport, exactly as suspected.
+
+### Fix
+
+`<aside>` gained `lg:sticky lg:top-0 lg:h-screen lg:h-dvh` (only at the
+`lg:` breakpoint, matching its existing `hidden ... lg:flex` pattern —
+zero change below that breakpoint). `h-screen` first, `h-dvh` after it: an
+unsupported-unit declaration is dropped by the CSS cascade, not applied,
+so this is a real fallback, not a guess — `h-dvh` wins in any browser that
+understands it, `h-screen`'s `100vh` remains the effective value
+otherwise. The sidebar's own internal structure was already `flex
+flex-col` with `nav` as `flex-1 overflow-y-auto` (from Gate 7a) — that
+existing shape is exactly right for a sticky sidebar; only the footer
+`<div>` gained an explicit `shrink-0` (belt-and-suspenders — it had no
+`flex-grow`/`flex-shrink` before, so this doesn't change layout, only
+documents the intent).
+
+Verified directly (before/after, real Chromium, 1440×900): `<aside>`
+height `1440 → 900`; Help `top: 1340 → 800`; Logout `top: 1384 → 844`
+(both now within the 900px viewport). After scrolling `window` by 400px,
+`<aside>`'s own bounding box is unchanged (still `top: 0`, still height
+`900`) while `<main>`'s top moved to `-400` — confirming the sidebar is
+genuinely pinned to the viewport, not merely re-measured coincidentally,
+and main content still scrolls normally.
+
+### Short-viewport behavior (1024×600)
+
+Same fix, verified directly: Help/Logout both land within the 600px
+viewport (`top: 500`/`544`, well under 600) with zero clipping — the
+existing `nav`'s own `overflow-y-auto` means if `NAV_ITEMS` ever grew tall
+enough to not fit, only the middle nav region would scroll internally
+while the footer (`shrink-0`) stays pinned at the sidebar's own bottom —
+Help/Logout never become unreachable. Confirmed via keyboard: Tab from the
+first sidebar link reaches the Help link within the sidebar's own tab
+order.
+
+### Tests added
+
+- **`Sidebar.test.tsx`**: structural proof the sticky/height classes
+  (`lg:sticky`, `lg:top-0`, `lg:h-screen`, `lg:h-dvh`) are present; `nav`
+  keeps `flex-1 overflow-y-auto`; the footer keeps `shrink-0`. (jsdom has
+  no real layout engine, so real bounding-box/scroll behavior is proven in
+  Playwright, not here.)
+- **New `e2e/sidebar-persistence.spec.ts`** (real Chromium, using the
+  existing `/dev/app-shell/:context` harness's genuinely-long fixture
+  content):
+  - `desktop-1440`: Help/Logout `toBeInViewport()` at `scrollY=0`;
+    `<aside>`'s bounding box top/height match the viewport exactly.
+  - `desktop-1440`, after `window.scrollTo`: sidebar's bounding box
+    unchanged; Help/Logout still `toBeInViewport()`; `<main>`'s top moved
+    (proof the fix doesn't lock body scroll); active route (`aria-current`)
+    still correct.
+  - `desktop-1440`, forced to `1024×600`: Help/Logout still in viewport;
+    real keyboard Tab-traversal reaches the Help link; zero horizontal
+    overflow.
+  - `phone-390`/`tablet-768`: `<aside>` confirmed `toBeHidden()` (excluded
+    from the accessibility tree, unchanged), the mobile header/bottom bar
+    unaffected, zero horizontal overflow.
+
+### New screenshots (`%TEMP%\moneiro-gate7-preview-v4\`)
+
+`desktop-long-top-1440.png`, `desktop-long-scrolled-1440.png`,
+`desktop-short-height-1024x600.png`, `mobile-today-control-390.png`
+(regression control — pixel-identical in structure to Gate 7a.2's own
+mobile capture).
+
+Measured directly for the first three:
+
+| Capture | viewport | `scrollY` | `<aside>` rect | Help rect | Logout rect |
+|---|---|---|---|---|---|
+| `desktop-long-top-1440` | 1440×900 | `0` | `top:0, h:900` | `top:800, bottom:844` | `top:844, bottom:888` |
+| `desktop-long-scrolled-1440` | 1440×900 | `400` | `top:0, h:900` (unchanged) | `top:800, bottom:844` (unchanged) | `top:844, bottom:888` (unchanged) |
+| `desktop-short-height-1024x600` | 1024×600 | `0` | `top:0, h:600` | `top:500, bottom:544` | `top:544, bottom:588` |
+
+### What Gate 7a.3 does NOT do
+
+- Does not change the sidebar's visual design, item order, or copy — only
+  its own positioning/height rules.
+- Does not touch `MobileNavigation.tsx` or any mobile/tablet behavior —
+  the new classes are all `lg:`-prefixed, matching the sidebar's existing
+  `hidden ... lg:flex` pattern exactly; confirmed via
+  `toBeHidden()`/zero-overflow Playwright assertions on `phone-390`/
+  `tablet-768`.
+- Does not introduce a second, permanent scrollbar — the sidebar's own
+  `nav` region only scrolls if its content genuinely exceeds the
+  available space (unchanged `overflow-y-auto`, not newly added).
+- Does not lock `body`/document scroll — `<main>` is confirmed to still
+  scroll normally (its own bounding box moves with `window.scrollTo`).
+- Adds zero new dependency, zero new dev route, zero commit, zero push.
+
+## Gate 7b — Finalization — **OWNER VISUAL APPROVED — 2026-08-18**
+
+The Gate 7 visual preview (v4 captures, plus v3's mobile active-state/More/
+scroll/tablet captures) was reviewed and approved by the owner. Gate 7b
+made no further visual or runtime design changes — its own diff is limited
+to finalizing this documentation, running the full validation suite again,
+and committing the accumulated Gate 7a → 7a.3 work as a single commit
+(`feat(ui): rebuild responsive application shell`). See
+[`docs/launch-roadmap.md`](./launch-roadmap.md) § "Gate 7b" for the full
+consolidated contract (desktop/mobile shell, focus/scroll, feature flags,
+NavItemLink isolation, a11y before/after) and this repository's own commit
+history / CI run results for the authoritative record of what shipped —
+not duplicated here to avoid this file drifting out of sync with `git log`.

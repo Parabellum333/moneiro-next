@@ -101,3 +101,55 @@ describe('NAV_ITEMS / MOBILE_* — real build output (Vitest runs with PROD=fals
     }
   })
 })
+
+/**
+ * Premium 1.0 Gate 7a — Gate 3a §17 decision 2 (OWNER APPROVED): the mobile
+ * bottom bar is exactly four persistent destinations (Today, Money, Plans,
+ * Settings), in that order, plus the FAB (not modeled here — a plain
+ * button, not a NavItem); Moneiro AI no longer occupies a bottom-bar slot
+ * and moved fully into the header menu sheet; Settings moved the other way
+ * (sheet → primary bar) and is not duplicated in the sheet.
+ */
+describe('mobile bottom bar / More sheet — Gate 7a shape (Gate 3a §17 decision 2)', () => {
+  it('the bottom bar is exactly Today, Money, Plans, Settings, in that order — never a fifth destination', () => {
+    expect([...MOBILE_PRIMARY, ...MOBILE_SECONDARY].map((i) => i.id)).toEqual([
+      'today',
+      'money',
+      'plans',
+      'settings',
+    ])
+  })
+
+  it('settings is always present in the bottom bar, in every build (never flag-gated)', () => {
+    const result = filterNavItemsForBuild(SAMPLE, {
+      showPlaceholderPages: false,
+      receiptScanEnabled: false,
+    })
+    expect(result.map((i) => i.id)).toContain('settings')
+  })
+
+  it('AI does not occupy a bottom-bar slot', () => {
+    expect([...MOBILE_PRIMARY, ...MOBILE_SECONDARY].map((i) => i.id)).not.toContain('ai')
+  })
+
+  it('settings does not appear in the More sheet (it lives in the primary bar instead, not both)', () => {
+    expect(MOBILE_MENU.map((i) => i.id)).not.toContain('settings')
+  })
+
+  it('the More sheet always ends with Help, regardless of which flag-gated items precede it', () => {
+    expect(MOBILE_MENU.at(-1)?.id).toBe('help')
+  })
+
+  it('the More sheet contains AI only when the build shows placeholder pages (never in a real production build)', () => {
+    // The real, exported MOBILE_MENU reflects this Vitest run's build flags
+    // (PROD=false, so showPlaceholderPages is true) — Vitest itself doesn't
+    // re-derive the module with different flags, so this asserts the
+    // logical rule via filterNavItemsForBuild instead of MOBILE_MENU
+    // directly, mirroring the existing NAV_ITEMS-flag tests above.
+    const prodShaped = filterNavItemsForBuild(SAMPLE, {
+      showPlaceholderPages: false,
+      receiptScanEnabled: false,
+    })
+    expect(prodShaped.map((i) => i.id)).not.toContain('ai')
+  })
+})

@@ -4,8 +4,8 @@ import type { RouteObject } from 'react-router-dom'
 /**
  * Premium 1.0 Gate 4b — automated proof that every `/dev/*` harness route
  * (including the two added for accessibility scanning,
- * `/dev/app-shell` and `/dev/onboarding`) is absent from a real production
- * build. `src/app/routes.tsx` gates its entire dev-only block behind
+ * `/dev/app-shell/:context?` and `/dev/onboarding`) is absent from a real
+ * production build. `src/app/routes.tsx` gates its entire dev-only block behind
  * `import.meta.env.DEV || import.meta.env.VITE_E2E === 'true'` at MODULE
  * LOAD TIME (a top-level `if`, not a per-render check) — a real
  * `vite build` sets `DEV: false` and never defines `VITE_E2E`, so this
@@ -34,7 +34,7 @@ describe('dev-only routes are excluded from a real production build', () => {
     vi.resetModules()
   })
 
-  it('excludes every /dev/* route (including /dev/app-shell and /dev/onboarding) when DEV=false and VITE_E2E is unset', async () => {
+  it('excludes every /dev/* route (including /dev/app-shell/:context? and /dev/onboarding) when DEV=false and VITE_E2E is unset', async () => {
     vi.stubEnv('DEV', false)
     vi.stubEnv('VITE_E2E', undefined)
     vi.resetModules()
@@ -54,7 +54,7 @@ describe('dev-only routes are excluded from a real production build', () => {
     const { router } = await import('./routes')
     const paths = collectPaths(router.routes)
 
-    expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell', '/dev/onboarding']))
+    expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell/:context?', '/dev/onboarding']))
   })
 
   it('sanity: the same routes ARE present in a normal dev server (DEV=true)', async () => {
@@ -65,6 +65,6 @@ describe('dev-only routes are excluded from a real production build', () => {
     const { router } = await import('./routes')
     const paths = collectPaths(router.routes)
 
-    expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell', '/dev/onboarding']))
+    expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell/:context?', '/dev/onboarding']))
   })
 })

@@ -66,7 +66,12 @@ export const NAV_ITEMS: NavItem[] = filterNavItemsForBuild(ALL_NAV_ITEMS, {
   receiptScanEnabled,
 })
 
-const HELP_ITEM: NavItem = {
+/**
+ * Not part of `NAV_ITEMS` by design (the fixed 7-item desktop order,
+ * unchanged by Gate 7a per Gate 3a §8) — consumed directly by `Sidebar`
+ * (desktop reachability) and `MOBILE_MENU` (the More sheet).
+ */
+export const HELP_ITEM: NavItem = {
   id: 'help',
   path: '/app/help',
   labelKey: 'help',
@@ -86,18 +91,25 @@ const maybeById = (id: string): NavItem[] => {
 }
 
 /**
- * Mobile bottom bar — up to five positions: two primary destinations, the
- * central Add button, then up to two secondary destinations. No "More" here.
- * Fewer than five when AI is hidden for this build (7B.1) — the bar still
- * lays out correctly with fewer items.
+ * Mobile bottom bar — Gate 3a §17 decision 2 (OWNER APPROVED): exactly four
+ * persistent destinations (Today, Money, Plans, Settings) plus the central
+ * Add button — never a fifth. `Moneiro AI` no longer occupies a bottom-bar
+ * slot; it remains fully reachable from `MOBILE_MENU` below. `settings` is
+ * never build-flag-gated (see `filterNavItemsForBuild`), so this list is
+ * always exactly four items, in every build.
  */
 export const MOBILE_PRIMARY: NavItem[] = [byId('today'), byId('money')]
-export const MOBILE_SECONDARY: NavItem[] = [byId('plans'), ...maybeById('ai')]
+export const MOBILE_SECONDARY: NavItem[] = [byId('plans'), byId('settings')]
 
-/** Destinations reached from the header menu sheet (mobile). */
+/**
+ * Destinations reached from the header menu sheet (mobile) — Gate 3a §17
+ * decision 2: Documents, Reports, Moneiro AI, Help. `settings` moved out of
+ * this list into the primary bar above; it is intentionally not duplicated
+ * here.
+ */
 export const MOBILE_MENU: NavItem[] = [
   ...maybeById('documents'),
   ...maybeById('reports'),
-  byId('settings'),
+  ...maybeById('ai'),
   HELP_ITEM,
 ]

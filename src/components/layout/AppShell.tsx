@@ -1,5 +1,6 @@
-import { Suspense, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Plus } from 'lucide-react'
 import { Sidebar } from './Sidebar'
@@ -14,6 +15,58 @@ import { RouteFallback } from '@/components/routing/RouteFallback'
 import { cn } from '@/lib/cn'
 
 /**
+ * Gate 7a — moves focus to `<main>` on every real route change (pathname
+ * only, never search/hash — so a tab switch via `?tab=` on e.g. PlansPage
+ * never steals focus), skipping the very first render (initial hard load
+ * already has its own natural focus position; this is for in-app SPA
+ * navigation only). Never fires on modal/sheet open — none of AppShell's
+ * own modals (AddFlow, the header menu sheet) change the URL pathname, they
+ * are local `useState` toggles. `main` carries `tabIndex={-1}` (below) so it
+ * can receive focus programmatically without becoming a permanent Tab stop.
+ *
+ * Gate 7a.2 — `focus({ preventScroll: true })`, not plain `focus()`:
+ * confirmed by direct reproduction in real Chromium (mobile viewport) that
+ * the browser's own default scroll-into-view behavior on a plain
+ * `main.focus()` call scrolls the page down by exactly the mobile header's
+ * height (56px), pushing the non-sticky header (and the More sheet
+ * trigger inside it) fully off-screen above the viewport — independent of
+ * *when* focus() fires; it is the browser's own focus-scroll heuristic,
+ * not a route-change-specific bug. `preventScroll: true` keeps the
+ * existing scroll-anchored screen-reader/keyboard focus contract (main
+ * still genuinely receives focus — confirmed unchanged by direct
+ * measurement) while leaving `window.scrollY` untouched.
+ *
+ * The `isFirstRender` ref guard above is also insufficient on its own:
+ * React 18 StrictMode's dev-only double-invocation of effects (mount →
+ * cleanup → mount again, synchronously, before paint) runs this effect
+ * body twice on the very first real mount without resetting the ref
+ * (`useRef` state survives across that simulated remount) — the first
+ * pass flips `isFirstRender.current` to `false` and skips; the second
+ * pass then sees `false` and calls focus() anyway, confirmed by direct
+ * reproduction (`document.activeElement` was already `<main>` at
+ * `scrollY=56` immediately after a fresh dev-server load, before any real
+ * navigation ever occurred). This is dev-only (StrictMode's double-invoke
+ * is stripped from production builds), but `preventScroll` neutralizes its
+ * only user-visible symptom either way — the underlying dev-mode
+ * double-focus itself is not otherwise addressed here as it would require
+ * either accepting a component remount (real, not simulated) or a
+ * different one-shot-guard primitive, out of this fix's minimal scope for
+ * a symptom that doesn't reach production.
+ */
+function useRouteChangeFocus(ref: RefObject<HTMLElement | null>): void {
+  const { pathname } = useLocation()
+  const isFirstRender = useRef(true)
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false
+      return
+    }
+    ref.current?.focus({ preventScroll: true })
+  }, [pathname, ref])
+}
+
+/**
  * Application frame: persistent sidebar on desktop/tablet, bottom navigation on
  * phones, with a shared scrollable content region. The mobile header carries a
  * menu button that opens a sheet with the secondary destinations.
@@ -23,6 +76,8 @@ export function AppShell() {
   const { signOut } = useAuth()
   const [addOpen, setAddOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  useRouteChangeFocus(mainRef)
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -45,9 +100,23 @@ export function AppShell() {
           />
         </header>
 
+        {/* Gate 7a.1 — `focus:outline-none` only, deliberately no
+            `focus-visible:outline`: Chromium's `:focus-visible` heuristic
+            treats a programmatic `.focus()` call on a non-interactive
+            element (main is never a normal Tab stop — see `tabIndex={-1}`)
+            as visible-worthy, which produced a large persistent blue
+            rectangle around the entire content region on every route
+            change. `main` itself is not an interactive control and isn't
+            part of the tab order, so it needs no visible focus ring of its
+            own; the skip link already has its own clear, independent focus
+            treatment (background + shadow, not outline-based) below, and
+            every real interactive control (links, buttons) keeps its own
+            `focus-visible:outline` untouched. */}
         <main
           id="main-content"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10"
+          ref={mainRef}
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10 focus:outline-none"
         >
           <HouseholdGate>
             <Suspense fallback={<RouteFallback />}>

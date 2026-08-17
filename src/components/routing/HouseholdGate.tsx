@@ -59,10 +59,34 @@ export function HouseholdGate({ children }: { children: ReactNode }) {
 
   if (household.isPending || household.isLoading) {
     return (
-      <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-        <span className="sr-only">{t('common:loading')}</span>
-      </div>
+      <>
+        {/* Gate 7a — real heading semantics, not a device-only workaround:
+            while this gate is pending, <Outlet/> (and any page <h1> it
+            would render) has not mounted yet, so the document has no level-1
+            heading at all. This sr-only heading is mutually exclusive with
+            every real page heading (this branch returns early, before
+            children ever render), so there is never a collision. The exact
+            destination page's title isn't available here (HouseholdGate
+            wraps every /app/* route generically) and no document-title
+            infrastructure exists yet to source one from — using the same
+            existing `common:loading` copy already used for the visible
+            label below keeps this real, not an invented string.
+
+            Not migrated to the shared `LoadingState` primitive here: a real
+            audit found its spinner is a fixed `text-ink-subtle`, while this
+            gate's own spinner is `text-primary` — a genuine visual
+            difference (RouteFallback.tsx's spinner already matches
+            LoadingState's color exactly and has no such gap, but this file
+            does), and Gate 7a's scope does not permit modifying
+            LoadingState.tsx to add a color override just to make this one
+            migration exact. Left as its own markup rather than accepting an
+            unintended color change. */}
+        <h1 className="sr-only">{t('common:loading')}</h1>
+        <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+          <span className="sr-only">{t('common:loading')}</span>
+        </div>
+      </>
     )
   }
 

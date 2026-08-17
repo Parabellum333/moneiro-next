@@ -425,14 +425,46 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   // Premium 1.0 Gate 4b — the real AppShell chrome (Sidebar, MobileNavigation,
   // skip link, header menu sheet), exercised without real auth for
   // e2e/accessibility.spec.ts. `/app` itself sits behind `ProtectedRoute`
-  // (real session required); this route renders the identical `AppShell` +
-  // `TodayPage` pairing directly, unguarded — Sidebar/MobileNavigation don't
-  // depend on auth/household state at all (only the nested Outlet content,
-  // gated separately by AppShell's own HouseholdGate, does).
+  // (real session required); this route renders the identical `AppShell`
+  // unguarded — Sidebar/MobileNavigation don't depend on auth/household
+  // state at all (only the nested Outlet content, gated separately by
+  // AppShell's own HouseholdGate, does).
+  //
+  // Gate 7a.1/7a.2 — `AppShellPreviewHarness` wraps the real `AppShell` in
+  // `ActivePathOverrideProvider`, seeded from this route's own real,
+  // optional `:context` path segment (default `today` — no `?context=`
+  // query param; Gate 7a.2 moved off query params specifically so a real
+  // client-side navigation between contexts, via the harness's own
+  // in-content context-switcher links, genuinely changes the URL pathname
+  // and exercises AppShell's real route-change focus behavior, the same
+  // shape as a real in-app navigation), so Sidebar/MobileNavigation's
+  // `NavItemLink`s (a `NavLink` drop-in, src/components/layout/NavItemLink.tsx)
+  // resolve a genuine, real active-state match — no DOM manipulation —
+  // without needing a second, nested Router (unsupported by react-router)
+  // or colliding with the real, `ProtectedRoute`-guarded `/app/*` paths.
+  // `AppShellPreviewOutlet` (this route's own index child, so it renders
+  // into AppShell's real `<Outlet/>`) reads the same path segment to pick
+  // which static fixture content to show. The harness also seeds the
+  // household query's cache directly so `HouseholdGate` resolves
+  // immediately with fixture data instead of hanging on a placeholder-URL
+  // network round-trip. Still exactly one route prefix (`/dev/app-shell`)
+  // — no new dev route was added.
+  const AppShellPreviewHarness = named(
+    () => import('@/features/dev/AppShellPreviewHarness'),
+    'AppShellPreviewHarness',
+  )
+  const AppShellPreviewOutlet = named(
+    () => import('@/features/dev/AppShellPreviewHarness'),
+    'AppShellPreviewOutlet',
+  )
   routes.push({
-    path: '/dev/app-shell',
-    element: <AppShell />,
-    children: [{ index: true, element: <TodayPage /> }],
+    path: '/dev/app-shell/:context?',
+    element: (
+      <Suspense fallback={<FullScreenLoader />}>
+        <AppShellPreviewHarness />
+      </Suspense>
+    ),
+    children: [{ index: true, element: <AppShellPreviewOutlet /> }],
   })
 
   const OnboardingHarness = named(
