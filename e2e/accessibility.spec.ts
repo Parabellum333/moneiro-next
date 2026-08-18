@@ -301,6 +301,64 @@ test.describe('accessibility — Money', () => {
 })
 
 /**
+ * Premium 1.0 Gate 9b-c-a — the reconciliation surface in real Chromium, from
+ * the deterministic dev fixtures. `color-contrast` and `target-size` run for
+ * real here, which a jsdom scan cannot do for a two-pane layout, a badge-heavy
+ * line list or a candidate inspector.
+ */
+test.describe('accessibility — Reconciliation', () => {
+  const DESKTOP_SCENARIOS = [
+    ['reconcile-overview', 'pw:Reconcile-desktop-overview'],
+    ['reconcile-suggestions', 'pw:Reconcile-desktop-suggestions'],
+    ['reconcile-partial-error', 'pw:Reconcile-desktop-partial-error'],
+    // The truncation DISCLOSURE is what a11y cares about, and
+    // `reconcile-candidates-truncated` renders the same Alert and the same
+    // count line. `reconcile-lines-truncated` renders 500 copies of a row
+    // whose a11y properties are identical to the first — scanning them adds
+    // ~30s of axe time and no coverage. Its geometry and truncation contract
+    // are fully covered in `reconciliation-experience.spec.ts`.
+    ['reconcile-candidates-truncated', 'pw:Reconcile-desktop-truncated'],
+    ['reconcile-completed', 'pw:Reconcile-desktop-completed'],
+    ['reconcile-reopen', 'pw:Reconcile-desktop-reopen'],
+    ['reconcile-start', 'pw:Reconcile-desktop-start'],
+    ['reconcile-mutation-error', 'pw:Reconcile-desktop-error'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  const MOBILE_SCENARIOS = [
+    ['reconcile-overview', 'pw:Reconcile-mobile-overview'],
+    ['reconcile-suggestions', 'pw:Reconcile-mobile-suggestions'],
+    ['reconcile-completed', 'pw:Reconcile-mobile-completed'],
+    ['reconcile-long-content', 'pw:Reconcile-mobile-long'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+})
+
+/**
  * Premium 1.0 Gate 9b-b — the three Statements surfaces in real Chromium, from
  * the deterministic dev fixtures. `color-contrast` and `target-size` run for
  * real here, which is exactly what a jsdom scan cannot do for a table, a

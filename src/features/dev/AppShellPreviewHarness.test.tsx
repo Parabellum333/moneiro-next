@@ -275,3 +275,50 @@ describe('AppShellPreviewHarness (Gate 7a.1/7a.2)', () => {
     expect(active).toHaveAttribute('href', '/app/money')
   })
 })
+
+/**
+ * Gate 9b-c-a.1, Finding B — a capture named for a dialog has to show a REAL
+ * dialog, so the reconcile preview wires the row action to the production
+ * `IgnoreLineModal` instead of an inert callback. These two tests are what
+ * stop that wiring from silently rotting back into `() => undefined`, and
+ * they pin the counter the capture pass reads to prove a withheld candidate
+ * action reaches no handler.
+ */
+describe('AppShellPreviewHarness — reconcile preview interactions (Gate 9b-c-a.1)', () => {
+  it('opens the real ignore dialog from the real row action', async () => {
+    renderHarness('/dev/app-shell/reconcile-overview')
+    const row = await screen.findByText('Fixture grocery store')
+    const card = row.closest('[data-line-id]') as HTMLElement
+    await userEvent.click(within(card).getByRole('button', { name: 'Ignore' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toBeInTheDocument()
+    // The production modal, not a stand-in: its own title and its own footer.
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+  })
+
+  it('a withheld candidate action never reaches the confirm handler', async () => {
+    renderHarness('/dev/app-shell/reconcile-suggestions')
+    const surface = await screen.findByTestId('reconcile-preview-surface')
+    expect(surface.getAttribute('data-confirm-calls')).toBe('0')
+
+    const withheld = document.querySelector(
+      '[data-candidate-eligibility="already-reconciled"] button',
+    ) as HTMLButtonElement
+    expect(withheld).toBeDisabled()
+    await userEvent.click(withheld, { pointerEventsCheck: 0 })
+
+    expect(surface.getAttribute('data-confirm-calls')).toBe('0')
+  })
+
+  it('an eligible candidate still reaches it — the counter is not inert', async () => {
+    renderHarness('/dev/app-shell/reconcile-suggestions')
+    const surface = await screen.findByTestId('reconcile-preview-surface')
+    const eligible = document.querySelector(
+      '[data-candidate-eligibility="eligible"] button',
+    ) as HTMLButtonElement
+    await userEvent.click(eligible)
+
+    await waitFor(() => expect(surface.getAttribute('data-confirm-calls')).toBe('1'))
+  })
+})

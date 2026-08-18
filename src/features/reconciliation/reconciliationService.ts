@@ -399,11 +399,23 @@ export interface CreateReconciliationInput {
   periodEnd: string | null
   importId: string | null
   note: string | null
+  /**
+   * Gate 9b-c-a — supplied by the CALLER, and stable across retries of the same
+   * intent.
+   *
+   * `account_reconciliations.client_request_id` is UNIQUE, so the database can
+   * collapse a duplicate create — but only if the retry presents the same key.
+   * Minting it here, per call, defeated that: a retry after an ambiguous
+   * failure looked like a brand-new request and created a second
+   * reconciliation. The key now belongs to the user's INTENT
+   * (`useIdempotencyKey`), not to the function call.
+   */
+  clientRequestId: string
 }
 
 export async function createReconciliation(input: CreateReconciliationInput): Promise<string> {
   const { data, error } = await getSupabaseClient().rpc('create_account_reconciliation', {
-    p_client_request_id: crypto.randomUUID(),
+    p_client_request_id: input.clientRequestId,
     p_account_id: input.accountId,
     p_opening_balance: input.openingBalance,
     p_closing_balance: input.closingBalance,

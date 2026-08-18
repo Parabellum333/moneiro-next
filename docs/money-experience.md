@@ -760,6 +760,321 @@ passed, and left it as pre-existing contention out of that gate's scope. Gate
 9b-b.2 diagnosed it properly and fixed the cause. See
 "Gate 9b-b.2 — the `onTaskUpdate` timeout" below.
 
+## Gate 9b-c-a — the reconciliation experience
+
+Rebuilds the user experience on `/app/money/:accountId/reconcile` using
+**only** the existing contracts, services, hooks, RPCs and deterministic
+matching engine. **Awaiting owner visual approval.**
+
+Nothing financial moved: no migration, no RPC added or changed, no RLS, no
+schema, no dependency. `safeToSpend.ts`, `reconciliationMath.ts`,
+`statementMatchingEngine.ts`, `reconLiveMath.ts` and `money.ts` are absent from
+this gate's diff, asserted against the real diff in
+`reconcileFinancialContract.test.ts`.
+
+### Architecture
+
+| Piece | File | Role |
+|---|---|---|
+| Container | `pages/ReconcilePage.tsx` | routing, every query, every mutation, modal state |
+| Pure view | `components/ReconcileView.tsx` | the whole surface, prop-driven |
+| Contract | `reconcileContract.ts` | lifecycle, per-status permissions, filters, breakpoint |
+| Model | `reconcileModel.ts` | pure display model — derives no money |
+| Single-flight | `useSingleFlight.ts` | one write at a time |
+| Idempotency | `useIdempotencyKey.ts` | one key per create INTENT |
+
+The container returns exactly the view, which is what the dev preview mounts —
+preview and production cannot drift.
+
+### Action → RPC matrix
+
+| Action | Hook | RPC / operation | Conditions the DATABASE enforces | Reversible |
+|---|---|---|---|---|
+| Start | `useCreateReconciliation` | `create_account_reconciliation` | `client_request_id` UNIQUE | — |
+| Confirm a match | `useProposeMatch` + `useConfirmMatch` | insert + `confirm_statement_match` | `for update`; returns early if already confirmed; effect must exist on the account; currency must equal the LINE's; compatible sign; allocation ≤ line amount | `unconfirm_statement_match` |
+| Split | `useConfirmAllocations` | `confirm_statement_allocations` | atomic, `p_client_request_id` | yes |
+| Ignore | `useIgnoreLine` | **PostgREST update** (F-9b-2) | — | Restore |
+| Restore | `useRestoreLine` | **PostgREST update** (F-9b-2) | — | Ignore |
+| Finalize | `useCompleteReconciliation` | `complete_account_reconciliation` | `for update`; returns early if already completed; only `draft`/`reopened`; zero unresolved rows; **difference recomputed in the DB and must be zero**; snapshots items; clears transactions | Reopen |
+| Reopen | `useReopenReconciliation` | `reopen_account_reconciliation` | `for update`; only `completed`; refuses if a later completed row exists; archives items | — |
+
+### Lifecycle and permissions
+
+`draft` and `reopened` are editable; `completed` is read-only — the page says
+so, drops every row action and hides Finalize. Per-row permissions follow the
+real status: a `created` row keeps no unconfirm (its transaction was created by
+the row), an `ignored` row offers only Restore, and `suggested` is treated as
+still OPEN because a suggestion is not a decision. Every status renders as a
+badge **and** a sentence, so state is never carried by colour alone.
+
+### Deterministic matching, displayed not reinterpreted
+
+The inspector shows `suggestMatches`'s own suggestions, in the engine's own
+order, with the engine's own score and reasons. It does not re-sort, re-score or
+re-filter — a display cap of 8 is the only narrowing, and it is applied after
+the ranking. A candidate that cannot be used (already reconciled) is SHOWN as
+such rather than removed — but it is **shown without being offered**: the
+one-click confirm is withheld and replaced by a clearly disabled control whose
+accessible description says why and points at Split (see Gate 9b-c-a.1,
+Finding A). Every candidate's currency and account are visible, so a
+cross-account or cross-currency row can never look eligible.
+Multi-currency is separation, never conversion: the surface reconciles one
+account in its own currency.
+
+### Truncation
+
+Gate 9b-a's `isTruncated` reaches the surface that shows the numbers. A capped
+line read renders the real cap (`RECON_LIMITS.lines` = 500 rows in the fixture),
+quotes what was LOADED rather than the cap, and switches to "showing X of the Y
+rows loaded so far". A capped candidate read is a SEPARATE admission. **A capped
+local read never disables Finalize**: `complete_account_reconciliation`
+recomputes everything in the database and is the only authority, so the surface
+warns instead of blocking.
+
+### The breakpoint, measured
+
+`content(W) = min(W − 256 sidebar, 1152 max-w-6xl) − 136 (32 padding + 104 FAB
+gutter)`:
+
+| viewport | content | list beside a 352px inspector + 24px gap |
+|---|---|---|
+| 1024 | 632px | 256px — unusable |
+| **1280** | **888px** | **512px — works** |
+| 1366 | 974px | 598px |
+| 1440 | 1016px | 640px |
+
+The split therefore needs ~736px, first available at 1280. Verified in Chromium
+at all eight widths; `mainContent` measured 1016px at 1440, matching exactly.
+
+**A real defect this found:** the single grid column defaulted to `auto`
+(max-content), so a long row pushed the track to 486px inside a 390px viewport
+and the whole page scrolled sideways. Fixed with `grid-cols-[minmax(0,1fr)]`
+plus a `min-w-0` chain, so the DESCRIPTION yields and the amount — `shrink-0
+whitespace-nowrap` — never does. Measured before/after: 502px → 390px.
+
+### Double submit, and what the tests actually prove
+
+`useSingleFlight` holds its flag in a REF, so two clicks in the same tick are
+not both admitted — a state-based `isPending` cannot promise that. Tested with
+the mutation genuinely held in flight, because an immediately-resolved promise
+makes two clicks two sequential submissions rather than a double click.
+
+**The idempotency discrepancy is fixed.** `createReconciliation` used to mint
+`crypto.randomUUID()` inside itself, per call, so a retry after an ambiguous
+failure was a new request to a UNIQUE index and created a SECOND reconciliation.
+The key now belongs to the user's INTENT (`useIdempotencyKey`, keyed on a
+signature of every business field): the same intent retried presents the same
+key, a changed intent mints a new one, and the key is released only after a
+confirmed success. No RPC, migration or schema changed — only who supplies the
+key.
+
+Stated precisely, because these are three different claims:
+
+- **Client protection — TESTED.** One write at a time; a retry reuses its key
+  and its payload byte-for-byte; a new intent gets a new key; errors surface and
+  nothing retries itself.
+- **SQL idempotency — VERIFIED STATICALLY.** `for update`, early return when
+  already in the target state, and a UNIQUE `client_request_id`, read off the
+  versioned migration in `reconcileIdempotency.test.ts`.
+- **Real PostgreSQL concurrency — NOT TESTED.** It needs an executable
+  database. Nothing here demonstrates it, and no mock is presented as if it did.
+
+### States covered
+
+Loading · account missing · no reconciliation (start) · empty · suggestions ·
+confirmed · unmatched · ignored/restored · partial failure per section ·
+mutation pending/error/success · lines truncated · candidates truncated ·
+completed/read-only · reopen available · long content · multi-currency. A
+failure in one section leaves the independent sections usable, proven both in
+jsdom and in Chromium.
+
+### F-9b-2
+
+**OPEN — deferred to Gate 11.** `ignoreLine`/`restoreLine` still write
+`bank_statement_lines.status` through PostgREST rather than an RPC. This gate
+presents them more clearly and guards them against double submit; it created no
+RPC, changed no write path and does not claim the finding fixed.
+
+### Preview
+
+Generated outside the repository in
+`%TEMP%\moneiro-gate9b-reconciliation-preview-v1\`: **33 captures +
+`capture-report.json`**, never versioned, with the archive written OUTSIDE the
+folder so it holds exactly those 34 entries and no nested archive. Report:
+`totalAssertionFailures: 0`, `totalRawIsoDatesInUi: 0`,
+`totalClippedFinancialFields: 0`, `totalClippedInteractiveElements: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, with 165 placeholder-Supabase requests
+**intercepted locally before DNS** and reported as intercepted rather than
+claimed as "zero requests".
+
+### A counting correction
+
+The Gate 9b-c-a progress report stated "5 modified + 9 new". The real Git
+inventory is **5 modified + 11 new** (before this phase); the nominal list was
+right and the count was wrong. Recorded here rather than quietly fixed.
+
+## Gate 9b-c-a.1 — the visual evidence correction
+
+Preview V1 was rejected on two findings. Both were about EVIDENCE: the surface
+had been asserted correct, and the screenshots had not proved it.
+
+### A. A refusal dressed as an ordinary action
+
+The candidate `Fixture grocery (already reconciled)` carried the same primary
+blue `Confirmă potrivirea` button as an eligible candidate. Audited against the
+engine and the database rather than against the fixture:
+
+- `buildCandidates` sets `already_reconciled` once a transaction holds a
+  CONFIRMED match on this account.
+- `confirm_statement_match` caps the confirmed total at `abs(effect)` for that
+  transaction, so a second full-amount confirm is **refused by the database**.
+
+So the button was technically active and its normal outcome was a raw DB
+rejection ("the confirmed allocation exceeds the transaction effect on this
+account") surfaced as an ordinary click — exactly the "a DB refusal must never
+become a normal UX flow" rule.
+
+**Fix — the rule now lives in one place.** `candidateEligibility()` and
+`canConfirmCandidate()` in `reconcileModel.ts` are the single source; the view
+and the container both read them, and neither re-derives the rule:
+
+- eligible → the real confirm action, enabled, unchanged;
+- already reconciled → **no confirm action at all**, replaced by a disabled
+  control (`Deja potrivită`) with `aria-describedby` pointing at a written
+  reason that names Split — the allocation editor
+  (`confirm_statement_allocations`) — as the correct surface for sharing one
+  transaction across rows;
+- the difference is carried by a dashed border and a muted ground plus the
+  written reason, **never by colour alone**;
+- `ReconcilePage` refuses an ineligible candidate too, so the guard survives a
+  future view that forgets it.
+
+Nothing in the matching engine, the score, the RPCs, the SQL or the lifecycle
+was touched: the surface stopped offering what the database was always going to
+refuse.
+
+Covered by 16 new unit/component tests, 4 new Playwright tests in real
+Chromium, and — because assertions were what V1 got wrong — by a capture-time
+probe that force-clicks the withheld control and reads the handler counter the
+preview publishes (`data-confirm-calls`), proving **0** calls.
+
+### B. Captures that did not demonstrate their own name
+
+A capture named for a state only proved the fixture CONTAINED that state
+somewhere in the DOM, usually below the fold. V2 makes the shot itself the
+evidence: every capture declares a TARGET, is scrolled to it with a REAL
+locator (including text locators — `button:text-is("Redeschide")` — measured
+through Playwright's own locator engine, not `querySelector`), and a shot whose
+target is not inside the viewport when the shutter fires **fails the run**.
+
+No DOM manipulation, no injected CSS, no hidden shell/FAB/bottom bar, no
+cropping, no post-render data change: the only click that ever happens after
+the shutter is the Finding A probe, and it happens after.
+
+`mobile-confirm-top-390` / `mobile-confirm-bottom-390` were the sharpest case.
+V1 read "confirm" as the confirmed-matches state and captured a page region;
+V2 captures a REAL dialog, opened by a real click on a real row action. That
+required the one deliberate change to the dev harness: the reconcile preview
+now mounts the production `IgnoreLineModal` instead of an inert callback, so
+the capture exercises the real focus trap, the real body scroll lock and the
+real footer. The state V1 captured under those names is not lost — it is now
+`mobile-confirmed-state-390`.
+
+### The capture report is now the audit, not a summary
+
+Per capture: `targetSelector`, `targetVisible`, `targetRect`, `targetText`,
+`targetWithinViewport`, `expectedState`, `observedState`,
+`candidateEligibility`, `confirmActionPresent`, `confirmActionDisabled`,
+`confirmProbe`, `confirmHandlerCalls`, `dialogVisible`, `dialogTitle`,
+`focusInsideDialog`, `bodyScrollLocked`, `dialogFooterVisible`,
+`pendingIndicatorVisible`, `errorMessageVisible`, `retryActionVisible`,
+`reopenActionVisible` — alongside the V1 fields.
+
+Two deliberate details: a check with nothing to check reports `null`, never
+`true` (a vacuous `every` must not read as a passed audit), and
+`retryActionVisible` excludes the always-enabled filter tabs, which would
+otherwise make it trivially true.
+
+### Preview V2
+
+Generated outside the repository in
+`%TEMP%\moneiro-gate9b-reconciliation-preview-v2\`: **35 captures +
+`capture-report.json`**, never versioned, with the archive written OUTSIDE the
+folder so it holds exactly those 36 entries and no nested archive. Report:
+`totalAssertionFailures: 0`, `totalTargetsOffScreen: 0`,
+`totalIneligibleCandidatesWithAction: 0`, `totalRawIsoDatesInUi: 0`,
+`totalClippedFinancialFields: 0`, `totalClippedInteractiveElements: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, with 175 placeholder-Supabase requests
+**intercepted locally before DNS**.
+
+**F-9b-2 remains OPEN — deferred to Gate 11.** This gate created no RPC,
+changed no write path, touched no migration, no RLS and no schema.
+
+### Owner approval
+
+`OWNER VISUAL APPROVED — 2026-08-18 — GATE 9b-c PREVIEW V2`
+
+The 35 approved captures, plus `capture-report.json`, reviewed together:
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-overview-1440.png` | 19 | `mobile-confirm-top-390.png` |
+| 2 | `desktop-start-1440.png` | 20 | `mobile-confirm-bottom-390.png` |
+| 3 | `desktop-candidates-1440.png` | 21 | `mobile-confirmed-state-390.png` |
+| 4 | `desktop-candidate-ineligible-1440.png` | 22 | `mobile-mutation-pending-390.png` |
+| 5 | `desktop-confirmed-1440.png` | 23 | `mobile-mutation-error-390.png` |
+| 6 | `desktop-partial-error-1440.png` | 24 | `mobile-empty-390.png` |
+| 7 | `desktop-truncated-lines-1440.png` | 25 | `mobile-ignored-390.png` |
+| 8 | `desktop-truncated-candidates-1440.png` | 26 | `mobile-completed-390.png` |
+| 9 | `desktop-completed-readonly-1440.png` | 27 | `mobile-reopen-390.png` |
+| 10 | `desktop-reopen-1440.png` | 28 | `mobile-long-content-390.png` |
+| 11 | `desktop-layout-1280.png` | 29 | `mobile-multicurrency-390.png` |
+| 12 | `desktop-layout-1366.png` | 30 | `mobile-complete-320.png` |
+| 13 | `desktop-short-height-1024x600.png` | 31 | `mobile-complete-430.png` |
+| 14 | `mobile-overview-top-390.png` | 32 | `tablet-overview-top-768.png` |
+| 15 | `mobile-overview-middle-390.png` | 33 | `tablet-overview-bottom-768.png` |
+| 16 | `mobile-overview-bottom-390.png` | 34 | `tablet-candidates-768.png` |
+| 17 | `mobile-candidates-top-390.png` | 35 | `tablet-completed-768.png` |
+| 18 | `mobile-candidates-bottom-390.png` |  |  |
+
+What the owner review confirmed, capture by capture:
+
+- the `already_reconciled` candidate is **correctly blocked** — no confirm
+  action, a disabled control with a written reason, and a capture-time
+  force-click probe reading `confirmHandlerCalls: 0`;
+- the confirmation dialog is a **real dialog**, opened by a real click, with a
+  real focus trap, a real body scroll lock and its footer and both actions
+  visible;
+- pending, error and reopen are **visible in the frame**, not merely present in
+  the DOM: `pendingIndicatorVisible`, `errorMessageVisible`,
+  `retryActionVisible`, `reopenActionVisible`;
+- zero clipped financial fields, zero clipped interactive controls, zero
+  horizontal overflow, zero raw ISO date on screen, zero FAB intersections;
+- **zero successful external requests** — 175 placeholder-Supabase calls
+  intercepted locally before DNS, and every other host aborted.
+
+**A container difference, not a content difference.** This document and the
+capture run describe a `.zip`; the artefact actually delivered to the owner was
+`moneiro-gate9b-reconciliation-preview-v2.7z`. The verified contents are the
+same — 35 PNGs + `capture-report.json`, 36 files, no nested archive. Recorded
+here rather than silently reconciled.
+
+**Still open, and not claimed otherwise:**
+
+- **F-9b-2 stays `OPEN — deferred to Gate 11`**: `ignoreLine`/`restoreLine`
+  still write `bank_statement_lines.status` through PostgREST. This gate
+  presents and guards them; it created no RPC and does not declare the finding
+  fixed.
+- **Real PostgreSQL concurrency remains UNTESTED.** The client-side protection
+  is tested and the SQL idempotency is verified statically from the versioned
+  migration, but proving the database's own concurrent behaviour needs an
+  executable database, and no mock is presented as if it did.
+
+Captures, archives and `capture-report.json` stay in `%TEMP%` and are **never**
+versioned.
+
 ## Gate 9b-b.2 — owner approval, and the `onTaskUpdate` timeout
 
 ### Owner approval

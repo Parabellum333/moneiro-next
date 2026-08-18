@@ -3601,3 +3601,231 @@ ambele ies cu cod 0, fără eroare RPC. Livrat ca commit separat,
 
 `.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-b.2, observat
 exclusiv prin `git status --short`.
+
+## Gate 9b-c-a — Reconciliation experience, preview V1 (2026-08-18)
+
+**MOD: implementare + teste + preview vizual. Fără stage, commit sau push.
+Oprire pentru OWNER VISUAL APPROVAL.**
+
+Reface experiența pe `/app/money/:accountId/reconcile` folosind **exclusiv**
+contractele, serviciile, hook-urile, RPC-urile și motorul determinist deja
+existente. Zero migration, zero RPC nou sau modificat, zero RLS/schemă, zero
+dependency. `safeToSpend.ts`, `reconciliationMath.ts`,
+`statementMatchingEngine.ts`, `reconLiveMath.ts` și `money.ts` lipsesc din
+diff-ul acestui gate — demonstrat pe diff-ul real în
+`reconcileFinancialContract.test.ts`. Detaliile complete sunt în
+[`docs/money-experience.md`](./money-experience.md) § „Gate 9b-c-a”.
+
+**Arhitectura:** container (`ReconcilePage`) + view pur (`ReconcileView`), plus
+`reconcileContract.ts` (lifecycle, permisiuni per status, breakpoint) și
+`reconcileModel.ts` (model pur, nu derivă niciun ban). Containerul returnează
+exact view-ul pe care îl montează și preview-ul, deci nu pot devia.
+
+**Matricea acțiune → RPC** este consemnată integral în documentație, cu
+condițiile impuse de bază de date pentru fiecare (`for update`, early-return
+idempotent, monedă egală cu a LINIEI, semn compatibil, plafon de alocare, zero
+rânduri nerezolvate, diferență recalculată în DB).
+
+**Matching determinist, afișat fără reinterpretare.** Inspectorul arată
+sugestiile motorului, în ordinea motorului, cu scorul și motivele motorului.
+Zero re-sortare, zero re-scoring, zero filtrare suplimentară; singura îngustare
+este un plafon de afișare de 8, aplicat DUPĂ ranking. Un candidat deja
+reconciliat este AFIȘAT ca atare, nu ascuns, iar moneda și contul fiecărui
+candidat sunt vizibile. Multi-currency înseamnă separare, niciodată conversie.
+
+**Truncation.** O citire plafonată randează plafonul real (500 de rânduri în
+fixture), citează ce a fost ÎNCĂRCAT și trece pe formularea „din cele N rânduri
+încărcate până acum”. Candidații plafonați sunt o admitere separată. **O citire
+locală plafonată nu blochează niciodată Finalizarea** —
+`complete_account_reconciliation` recalculează în bază de date și rămâne
+autoritatea.
+
+**Breakpointul, măsurat:** `content(W) = min(W − 256 sidebar, 1152) − 136`.
+1024 → 632px (insuficient), **1280 → 888px** (suficient), 1366 → 974px,
+1440 → 1016px. Split-ul are nevoie de ~736px, disponibili prima dată la 1280.
+Verificat geometric în Chromium la toate cele opt lățimi.
+
+**Defect real găsit și reparat:** coloana unică a gridului era `auto`
+(max-content), deci un rând lung împingea trackul la 486px într-un viewport de
+390px și pagina derula orizontal. Reparat cu `grid-cols-[minmax(0,1fr)]` plus un
+lanț `min-w-0`, astfel încât DESCRIEREA cedează, iar suma — `shrink-0
+whitespace-nowrap` — niciodată. Măsurat: 502px → 390px.
+
+**Discrepanța de idempotency, rezolvată.** `createReconciliation` genera
+`crypto.randomUUID()` în interiorul funcției, la fiecare apel, deci un retry
+după un rezultat ambiguu crea o A DOUA reconciliere. Cheia aparține acum
+INTENȚIEI utilizatorului (`useIdempotencyKey`, pe semnătura tuturor câmpurilor
+de business): aceeași intenție reîncercată prezintă aceeași cheie, o intenție
+schimbată primește una nouă, iar cheia se eliberează doar după un succes
+confirmat. Zero modificare de RPC/migration/schemă — s-a schimbat doar CINE
+furnizează cheia.
+
+**Ce demonstrează testele, exact:** protecția client — TESTATĂ (o singură
+scriere simultană, retry cu aceeași cheie și payload identic, intenție nouă →
+cheie nouă, erorile sunt afișate, zero retry automat); idempotency SQL —
+VERIFICATĂ STATIC din migrația versionată; **concurența PostgreSQL reală —
+NETESTATĂ**, pentru că necesită o bază de date executabilă, și niciun mock nu
+este prezentat ca și cum ar demonstra-o.
+
+**F-9b-2 rămâne `OPEN — deferred to Gate 11`.** `ignoreLine`/`restoreLine` scriu
+în continuare statusul prin PostgREST; acest gate le prezintă mai clar și le
+protejează împotriva dublei acțiuni, dar nu a creat RPC și nu declară findingul
+remediat.
+
+**Preview V1** în `%TEMP%\moneiro-gate9b-reconciliation-preview-v1\`: **33 de
+capturi + `capture-report.json`**, niciodată versionate, cu arhiva scrisă ÎN
+AFARA folderului (34 de intrări, zero arhivă nested). Raport:
+`totalAssertionFailures: 0`, `totalRawIsoDatesInUi: 0`,
+`totalClippedFinancialFields: 0`, `totalClippedInteractiveElements: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, 165 de cereri placeholder interceptate
+local înainte de DNS.
+
+**Corecție de numărătoare:** raportul anterior spunea „5 modificate + 9 noi”;
+inventarul Git real era **5 modificate + 11 noi**. Lista nominală era corectă,
+numărul era greșit.
+
+**Gate 9b-c-a NU este complet** — așteaptă OWNER VISUAL APPROVAL. Zero `git
+add`, zero commit, zero push. Rămân neîncepute Gate 9b-c-b, 9b-d și 9b-e.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-c-a,
+observat exclusiv prin `git status --short`.
+
+## Gate 9b-c-a.1 — corecția dovezilor vizuale (2026-08-18)
+
+**MOD: corecție + teste + preview V2. Fără stage, commit sau push. Oprire
+pentru OWNER VISUAL APPROVAL.**
+
+Preview V1 a fost respins pe două findinguri. Amândouă erau despre DOVADĂ:
+suprafața fusese declarată corectă, iar capturile nu o demonstrau. Detaliile
+complete sunt în [`docs/money-experience.md`](./money-experience.md)
+§ „Gate 9b-c-a.1”.
+
+**Finding A — un refuz al bazei de date prezentat ca acțiune obișnuită.**
+Candidatul `Fixture grocery (already reconciled)` avea același buton primar
+albastru `Confirmă potrivirea` ca un candidat eligibil. Auditat pe motor și pe
+bază de date, nu pe fixture: `buildCandidates` marchează `already_reconciled`
+când tranzacția are deja o potrivire CONFIRMATĂ pe acest cont, iar
+`confirm_statement_match` plafonează totalul confirmat la `abs(effect)` — deci
+un al doilea confirm pe suma întreagă este **refuzat de bază de date**. Butonul
+era activ tehnic, iar rezultatul lui normal era o respingere brută afișată ca
+un click obișnuit.
+
+**Reparat, cu regula într-un singur loc:** `candidateEligibility()` și
+`canConfirmCandidate()` din `reconcileModel.ts`; view-ul și containerul le
+citesc, niciunul nu rederivă regula. Eligibil → acțiunea reală, activă,
+neschimbată. Deja reconciliat → **nicio acțiune de confirmare**, înlocuită cu un
+control clar dezactivat (`Deja potrivită`) cu `aria-describedby` către un motiv
+scris care trimite la Împarte potrivirea (`confirm_statement_allocations`) —
+suprafața corectă pentru alocare parțială. Diferența este purtată de bordură
+punctată + fundal estompat + motivul scris, **niciodată doar de culoare**.
+`ReconcilePage` refuză și el un candidat neeligibil, ca garda să supraviețuiască
+unui view viitor care ar uita-o.
+
+Zero modificare în motorul de matching, în scor, în RPC-uri, în SQL sau în
+lifecycle: suprafața a încetat să ofere ceea ce baza de date urma oricum să
+refuze. Acoperit de 16 teste unit/componentă noi, 4 teste Playwright noi în
+Chromium real și — pentru că exact asertările au fost ce a greșit V1 — de o
+sondă la momentul capturii care face force-click pe controlul reținut și
+citește contorul publicat de preview (`data-confirm-calls`): **0 apeluri**.
+
+**Finding B — capturi care nu demonstrau propriul nume.** O captură numită
+după o stare demonstra doar că fixture-ul CONȚINEA acea stare undeva în DOM, de
+regulă sub fold. În V2 captura însăși este dovada: fiecare shot declară o
+ȚINTĂ, este derulat la ea cu un locator REAL (inclusiv locatori de text —
+`button:text-is("Redeschide")` — măsurați prin motorul de locatori Playwright,
+nu prin `querySelector`), iar un shot a cărui țintă nu este în viewport în
+momentul declanșării **eșuează rularea**. Zero manipulare DOM, zero CSS
+injectat, zero shell/FAB/bară ascunsă, zero crop, zero schimbare de date după
+randare.
+
+`mobile-confirm-top-390` / `mobile-confirm-bottom-390` au fost cazul cel mai
+clar: V1 citea „confirm” ca starea potrivirilor confirmate și captura o regiune
+de pagină; V2 capturează un DIALOG REAL, deschis printr-un click real pe o
+acțiune reală de rând. A cerut singura modificare deliberată a harness-ului dev:
+preview-ul de reconciliere montează acum `IgnoreLineModal` de producție în locul
+unui callback inert, deci captura exersează focus trap-ul real, blocarea reală a
+scroll-ului pe body și footerul real. Starea capturată de V1 sub acele nume nu
+s-a pierdut — este acum `mobile-confirmed-state-390`.
+
+**Raportul de captură este acum auditul, nu un rezumat.** Per captură:
+`targetSelector`, `targetVisible`, `targetRect`, `targetText`,
+`targetWithinViewport`, `expectedState`, `observedState`,
+`candidateEligibility`, `confirmActionPresent`, `confirmActionDisabled`,
+`confirmProbe`, `confirmHandlerCalls`, `dialogVisible`, `dialogTitle`,
+`focusInsideDialog`, `bodyScrollLocked`, `dialogFooterVisible`,
+`pendingIndicatorVisible`, `errorMessageVisible`, `retryActionVisible`,
+`reopenActionVisible`, pe lângă câmpurile V1. O verificare fără nimic de
+verificat raportează `null`, niciodată `true` (un `every` vacuu nu are voie să
+se citească drept audit trecut), iar `retryActionVisible` exclude taburile de
+filtrare, mereu active, care altfel l-ar face trivial adevărat.
+
+**Preview V2** în `%TEMP%\moneiro-gate9b-reconciliation-preview-v2\`: **35 de
+capturi + `capture-report.json`**, niciodată versionate, cu arhiva scrisă ÎN
+AFARA folderului (36 de intrări, zero arhivă nested). Raport:
+`totalAssertionFailures: 0`, `totalTargetsOffScreen: 0`,
+`totalIneligibleCandidatesWithAction: 0`, `totalRawIsoDatesInUi: 0`,
+`totalClippedFinancialFields: 0`, `totalClippedInteractiveElements: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, 175 de cereri placeholder interceptate
+local înainte de DNS.
+
+**F-9b-2 rămâne `OPEN — deferred to Gate 11`.** Zero migration, zero RPC nou sau
+modificat, zero RLS/schemă, zero dependency, zero deploy.
+
+**Gate 9b-c-a.1 NU este complet** — așteaptă OWNER VISUAL APPROVAL. Zero `git
+add`, zero commit, zero push. Rămân neîncepute Gate 9b-c-b, 9b-d și 9b-e.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-c-a.1,
+observat exclusiv prin `git status --short`.
+
+## Gate 9b-c — OWNER VISUAL APPROVED (2026-08-18)
+
+`OWNER VISUAL APPROVED — 2026-08-18 — GATE 9b-c PREVIEW V2`
+
+Preview-ul aprobat: **35 de capturi + `capture-report.json`**.
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-overview-1440.png` | 19 | `mobile-confirm-top-390.png` |
+| 2 | `desktop-start-1440.png` | 20 | `mobile-confirm-bottom-390.png` |
+| 3 | `desktop-candidates-1440.png` | 21 | `mobile-confirmed-state-390.png` |
+| 4 | `desktop-candidate-ineligible-1440.png` | 22 | `mobile-mutation-pending-390.png` |
+| 5 | `desktop-confirmed-1440.png` | 23 | `mobile-mutation-error-390.png` |
+| 6 | `desktop-partial-error-1440.png` | 24 | `mobile-empty-390.png` |
+| 7 | `desktop-truncated-lines-1440.png` | 25 | `mobile-ignored-390.png` |
+| 8 | `desktop-truncated-candidates-1440.png` | 26 | `mobile-completed-390.png` |
+| 9 | `desktop-completed-readonly-1440.png` | 27 | `mobile-reopen-390.png` |
+| 10 | `desktop-reopen-1440.png` | 28 | `mobile-long-content-390.png` |
+| 11 | `desktop-layout-1280.png` | 29 | `mobile-multicurrency-390.png` |
+| 12 | `desktop-layout-1366.png` | 30 | `mobile-complete-320.png` |
+| 13 | `desktop-short-height-1024x600.png` | 31 | `mobile-complete-430.png` |
+| 14 | `mobile-overview-top-390.png` | 32 | `tablet-overview-top-768.png` |
+| 15 | `mobile-overview-middle-390.png` | 33 | `tablet-overview-bottom-768.png` |
+| 16 | `mobile-overview-bottom-390.png` | 34 | `tablet-candidates-768.png` |
+| 17 | `mobile-candidates-top-390.png` | 35 | `tablet-completed-768.png` |
+| 18 | `mobile-candidates-bottom-390.png` |  |  |
+
+**Ce a confirmat review-ul proprietarului:** candidatul `already_reconciled`
+este blocat corect (nicio acțiune de confirmare, control dezactivat cu motiv
+scris, sondă de force-click cu `confirmHandlerCalls: 0`); dialogul este un
+dialog REAL, deschis prin click real, cu focus trap real, scroll lock real pe
+`body` și footer + ambele acțiuni vizibile; pending, error și reopen sunt
+vizibile în cadru, nu doar prezente în DOM; zero clipping, zero overflow
+orizontal, zero dată ISO brută pe ecran, zero intersecție cu FAB-ul; **zero
+trafic extern reușit** — 175 de cereri placeholder interceptate local înainte
+de DNS, restul host-urilor abortate.
+
+**Diferență de container, nu de conținut.** Raportul local menționează o arhivă
+`.zip`; artefactul transmis proprietarului a fost
+`moneiro-gate9b-reconciliation-preview-v2.7z`. Conținutul verificat este
+identic — 35 PNG + `capture-report.json`, 36 de fișiere, zero arhivă nested.
+Consemnat, nu reconciliat tacit.
+
+**Rămân deschise, și nu se pretinde altceva:** `F-9b-2` rămâne
+`OPEN — deferred to Gate 11` (`ignoreLine`/`restoreLine` scriu în continuare
+prin PostgREST); **concurența PostgreSQL reală rămâne NETESTATĂ** fără o bază
+de date executabilă, iar niciun mock nu este prezentat ca și cum ar demonstra-o.
+
+Capturile, arhivele și `capture-report.json` rămân în `%TEMP%` și **nu** sunt
+niciodată versionate.

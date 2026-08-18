@@ -65,6 +65,21 @@ import {
   statementFixtureFor,
 } from './statementFixtures'
 import type { StatementScenario } from './statementFixtures'
+import { IgnoreLineModal } from '@/features/reconciliation/components/IgnoreLineModal'
+import { ReconcileView } from '@/features/reconciliation/components/ReconcileView'
+import { buildLineViews, groupMatchesByLine, summarize } from '@/features/reconciliation/reconcileModel'
+import {
+  FIXTURE_CLOSING,
+  FIXTURE_OPENING,
+  FIXTURE_PERIOD,
+  isReconcileScenario,
+  RECONCILE_SCENARIOS,
+  RECONCILE_SCENARIO_LABEL,
+  reconcileFixtureFor,
+} from './reconcileFixtures'
+import type { ReconcileScenario } from './reconcileFixtures'
+import type { ReconcileLineFilter } from '@/features/reconciliation/reconcileContract'
+import { filterLineViews } from '@/features/reconciliation/reconcileModel'
 
 /**
  * Gate 7a.1 — dev-only fixture content for the `/dev/app-shell` harness.
@@ -130,6 +145,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...TODAY_SCENARIOS.map((s) => ({ slug: s, label: TODAY_SCENARIO_LABEL[s] })),
     ...MONEY_SCENARIOS.map((s) => ({ slug: s, label: MONEY_SCENARIO_LABEL[s] })),
     ...STATEMENT_SCENARIOS.map((s) => ({ slug: s, label: STATEMENT_SCENARIO_LABEL[s] })),
+    ...RECONCILE_SCENARIOS.map((s) => ({ slug: s, label: RECONCILE_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -523,6 +539,132 @@ function StatementsPreview({ scenario, clean }: { scenario: StatementScenario; c
   )
 }
 
+
+/**
+ * Gate 9b-c-a — the REAL reconciliation surface, from static fixtures.
+ *
+ * Every scenario mounts `ReconcileView` — exactly what `ReconcilePage` returns
+ * — and builds its rows with the REAL `buildLineViews`, `formatIsoDate` and
+ * `formatMoney`, so the locale and the money formatter are genuinely
+ * exercised rather than faked with literals (the Gate 9b-b.1 lesson).
+ *
+ * No query, no mutation and no backend: the fixtures ARE the queried result,
+ * and every callback is inert. `data-route-under-test` records which real route
+ * each scenario stands for, so the capture report can prove a screenshot was
+ * taken on the surface it claims.
+ */
+function ReconcilePreview({ scenario, clean }: { scenario: ReconcileScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const fixture = reconcileFixtureFor(scenario)
+  const language = i18n.language
+
+  const [filter, setFilter] = useState<ReconcileLineFilter>('all')
+  const [search, setSearch] = useState('')
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(fixture.selectedLineId)
+  // The one non-inert callback: Gate 9b-c-a.1 has to prove the row action
+  // really opens the real dialog — focus trap, scroll lock and footer included
+  // — which only mounting the production modal can show. Nothing is submitted
+  // from the preview; the mutation inside it is never reached.
+  const [ignoreLineId, setIgnoreLineId] = useState<string | null>(null)
+  // Published as `data-confirm-calls` so the capture pass can PROVE, not
+  // assume, that clicking a withheld candidate action reaches no handler.
+  const [confirmCalls, setConfirmCalls] = useState(0)
+
+  const money = (value: string) => formatMoney(value, fixture.currency, language)
+
+  const lineViews = buildLineViews({
+    lines: fixture.lines,
+    matchesByLine: groupMatchesByLine(fixture.matches),
+    isLiability: fixture.isLiability,
+    readOnly: fixture.readOnly,
+    language,
+  })
+  const visibleLines = filterLineViews(lineViews, filter, search)
+
+  // The candidate dates are ISO in the fixture; formatted here with the real
+  // helper so a locale regression shows up in the capture.
+  const candidates = fixture.candidates.map((candidate) => ({
+    ...candidate,
+    occurredLabel: formatIsoDate(candidate.occurredOn.slice(0, 10), language),
+  }))
+
+  const identity = {
+    ...fixture.identity,
+    periodLabel:
+      fixture.identity.status === null
+        ? null
+        : `${formatIsoDate(FIXTURE_PERIOD.start, language)} – ${formatIsoDate(FIXTURE_PERIOD.end, language)}`,
+    openingLabel: fixture.identity.status === null ? null : money(FIXTURE_OPENING),
+    closingLabel: fixture.identity.status === null ? null : money(FIXTURE_CLOSING),
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test={fixture.routeUnderTest}
+      data-preview-surface="reconcile"
+      data-confirm-calls={confirmCalls}
+      data-testid="reconcile-preview-surface"
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      <ReconcileView
+        identity={identity}
+        isLoading={false}
+        accountMissing={false}
+        startSurface={
+          <Card elevation="plain" className="flex flex-col gap-4 p-4">
+            <p className="max-w-prose text-xs text-ink-subtle">
+              {i18n.t('reconciliation:reconcile.manualHint')}
+            </p>
+            <div className="flex justify-end">
+              <Button disabled>{i18n.t('reconciliation:reconcile.create')}</Button>
+            </div>
+          </Card>
+        }
+        sectionErrors={fixture.sectionErrors}
+        summary={summarize(fixture.lines, fixture.partial)}
+        result={fixture.result}
+        lines={lineViews}
+        visibleLines={visibleLines}
+        filter={filter}
+        onFilterChange={setFilter}
+        search={search}
+        onSearchChange={setSearch}
+        selectedLineId={selectedLineId}
+        onSelectLine={setSelectedLineId}
+        candidates={candidates}
+        linesTruncated={fixture.linesTruncated}
+        candidatesTruncated={fixture.candidatesTruncated}
+        readOnly={fixture.readOnly}
+        canReopen={fixture.canReopen}
+        finalizeLooksReady={fixture.finalizeLooksReady}
+        finalizePending={fixture.finalizePending}
+        reopenPending={false}
+        pendingLineAction={fixture.pendingLineAction}
+        finalizeError={
+          fixture.finalizeError ? i18n.t('reconciliation:errors.generic') : null
+        }
+        onFinalize={() => undefined}
+        onReopen={() => undefined}
+        onAdjust={() => undefined}
+        onConfirmCandidate={() => setConfirmCalls((count) => count + 1)}
+        onSplit={() => undefined}
+        onUnconfirm={() => undefined}
+        onIgnore={(lineId) => setIgnoreLineId(lineId)}
+        onRestore={() => undefined}
+        onCreateTransaction={() => undefined}
+        txLabel={(id) => `Fixture ${id.slice(0, 10)}`}
+        language={language}
+        backHref="/app/money/acc-checking"
+      />
+      {ignoreLineId !== null && (
+        <IgnoreLineModal open onClose={() => setIgnoreLineId(null)} lineId={ignoreLineId} />
+      )}
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -574,12 +716,14 @@ type ResolvedPreview =
   | { kind: 'today'; scenario: TodayScenario }
   | { kind: 'money'; scenario: MoneyScenario }
   | { kind: 'statements'; scenario: StatementScenario }
+  | { kind: 'reconcile'; scenario: ReconcileScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
   if (isTodayScenario(context)) return { kind: 'today', scenario: context }
   if (isMoneyScenario(context)) return { kind: 'money', scenario: context }
   if (isStatementScenario(context)) return { kind: 'statements', scenario: context }
+  if (isReconcileScenario(context)) return { kind: 'reconcile', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -588,8 +732,9 @@ function useResolvedPreview(): ResolvedPreview {
 function activePathFor(preview: ResolvedPreview): string {
   if (preview.kind === 'today') return '/app/today'
   if (preview.kind === 'money') return '/app/money'
-  // Every Statements scenario lives under Money in the real nav.
+  // Every Statements and Reconciliation scenario lives under Money in the real nav.
   if (preview.kind === 'statements') return '/app/money'
+  if (preview.kind === 'reconcile') return '/app/money'
   return `/app/${preview.context}`
 }
 
@@ -640,6 +785,9 @@ export function AppShellPreviewOutlet() {
   if (preview.kind === 'money') return <MoneyPreview scenario={preview.scenario} clean={clean} />
   if (preview.kind === 'statements') {
     return <StatementsPreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'reconcile') {
+    return <ReconcilePreview scenario={preview.scenario} clean={clean} />
   }
   return <PreviewContent context={preview.context} clean={clean} />
 }

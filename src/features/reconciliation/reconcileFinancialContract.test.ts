@@ -1,0 +1,246 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Premium 1.0 Gate 9b-c-a — the financial contract, asserted against the REAL
+ * diff rather than against intentions.
+ *
+ * The reconciliation surface may only DISPLAY values the existing engine and
+ * the existing RPCs produced. These tests read the working tree's own diff
+ * against the gate's base commit, so a file this gate must not touch failing
+ * to be touched is a fact, not a claim.
+ *
+ * `F-9b-2` stays **OPEN — deferred to Gate 11**: `ignoreLine`/`restoreLine`
+ * still write `bank_statement_lines.status` through PostgREST. The last test
+ * here proves that contract is unchanged.
+ */
+
+const ROOT = process.cwd()
+
+/** The commit Gate 9b-c-a builds on. */
+const BASE = '679b0cb1f6c5f28a0a418ab707d80b427f8880fb'
+
+/** Every path this gate has touched, tracked and untracked alike. */
+function changedPaths(): string[] {
+  const tracked = execFileSync('git', ['diff', '--name-only', BASE], { cwd: ROOT, encoding: 'utf8' })
+  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  return [...tracked.split('\n'), ...untracked.split('\n')]
+    .map((line) => line.trim())
+    .filter(Boolean)
+    // `.claude/` is the harness's own directory: observed, never touched.
+    .filter((path) => !path.startsWith('.claude/'))
+}
+
+const CHANGED = changedPaths()
+
+const read = (relative: string) => readFileSync(join(ROOT, relative), 'utf8')
+
+/** The pure presentation layer — nothing here may reach data. */
+const PURE_VIEWS = ['src/features/reconciliation/components/ReconcileView.tsx']
+
+describe('the money engine is untouched', () => {
+  it.each([
+    'src/features/planning/safeToSpend.ts',
+    'src/features/reconciliation/domain/reconciliationMath.ts',
+    'src/features/reconciliation/domain/statementMatchingEngine.ts',
+    'src/features/reconciliation/reconLiveMath.ts',
+    'src/features/finance/money.ts',
+  ])('%s is not in this gate diff', (path) => {
+    expect(CHANGED, `${path} was modified`).not.toContain(path)
+  })
+
+  it('no matching or scoring file is touched at all', () => {
+    const forbidden = CHANGED.filter(
+      (path) =>
+        path.includes('statementMatchingEngine') ||
+        path.includes('reconciliationMath') ||
+        path.includes('safeToSpend'),
+    )
+    expect(forbidden).toEqual([])
+  })
+})
+
+describe('no SQL, migration, RPC or RLS is touched', () => {
+  it('the gate adds and edits no .sql file', () => {
+    expect(CHANGED.filter((path) => path.endsWith('.sql'))).toEqual([])
+  })
+
+  it('nothing under supabase/ is touched', () => {
+    expect(CHANGED.filter((path) => path.startsWith('supabase/'))).toEqual([])
+  })
+
+  it('the generated database types are unchanged', () => {
+    expect(CHANGED).not.toContain('src/lib/supabase/database.types.ts')
+  })
+})
+
+describe('the surface computes no money of its own', () => {
+  const SURFACE = [
+    ...PURE_VIEWS,
+    'src/features/reconciliation/pages/ReconcilePage.tsx',
+    'src/features/reconciliation/reconcileModel.ts',
+    'src/features/reconciliation/reconcileContract.ts',
+  ]
+
+  it.each(SURFACE)('%s runs no arithmetic on amounts', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('toMinorUnits')
+    expect(source).not.toContain('fromMinorUnits')
+    expect(source).not.toContain('sumAmounts')
+    expect(source).not.toContain('parseFloat(')
+    expect(source).not.toContain('toFixed(')
+    expect(source).not.toMatch(/\bBigInt\(/)
+  })
+
+  it.each(SURFACE)('%s never writes a balance', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('account_balances')
+    expect(source).not.toContain('recomputeBalance')
+    expect(source).not.toContain('setBalance')
+  })
+
+  it.each(SURFACE)('%s converts no currency and mixes none', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('convertAmount')
+    expect(source).not.toContain('exchangeRate')
+    expect(source).not.toContain('useFxRate')
+    expect(source).not.toContain('baseCurrency')
+  })
+
+  it('formats money only through the shared formatter', () => {
+    for (const path of SURFACE) {
+      const source = read(path)
+      if (source.includes('formatMoney')) {
+        expect(source).toContain("from '@/features/finance/money'")
+      }
+      expect(source).not.toContain('new Intl.NumberFormat')
+    }
+  })
+
+  it('takes its figures from the existing engine, not from a parallel one', () => {
+    const container = read('src/features/reconciliation/pages/ReconcilePage.tsx')
+    expect(container).toContain('computeLiveReconciliation')
+    expect(container).toContain('suggestMatches')
+    expect(container).toContain('buildCandidates')
+  })
+})
+
+describe('the pure view owns no data access', () => {
+  it.each(PURE_VIEWS)('%s never touches the Supabase client', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('getSupabaseClient')
+    expect(source).not.toContain('@/lib/supabase/client')
+    expect(source).not.toContain('.from(')
+    expect(source).not.toContain('.rpc(')
+  })
+
+  it.each(PURE_VIEWS)('%s issues no query and no mutation', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('useQuery')
+    expect(source).not.toContain('useMutation')
+    expect(source).not.toContain('@tanstack/react-query')
+    expect(source).not.toContain('useReconciliation')
+  })
+
+  it.each(PURE_VIEWS)('%s reads no route state', (path) => {
+    const source = read(path)
+    expect(source).not.toContain('useParams')
+    expect(source).not.toContain('useSearchParams')
+    expect(source).not.toContain('useNavigate')
+  })
+
+  it('the container returns exactly that view', () => {
+    const container = read('src/features/reconciliation/pages/ReconcilePage.tsx')
+    expect(container).toContain("from '../components/ReconcileView'")
+    expect(container).toContain('<ReconcileView')
+  })
+})
+
+describe('the engine result is displayed, never reinterpreted', () => {
+  it('the model passes score and reasons straight through', () => {
+    const model = read('src/features/reconciliation/reconcileModel.ts')
+    expect(model).toContain('score: suggestion.score')
+    expect(model).toContain('reasons: suggestion.reasons')
+  })
+
+  it('the model never re-sorts or re-filters the engine ranking', () => {
+    const model = read('src/features/reconciliation/reconcileModel.ts')
+    const suggestionsBlock = model.slice(model.indexOf('buildCandidateViews'))
+    expect(suggestionsBlock).not.toContain('.sort(')
+    expect(suggestionsBlock).not.toContain('.filter(')
+  })
+
+  it('the container does not re-score after calling the engine', () => {
+    const container = read('src/features/reconciliation/pages/ReconcilePage.tsx')
+    // A display cap is allowed; changing the ORDER or the score is not.
+    expect(container).not.toContain('.sort(')
+    expect(container).toContain('INSPECTOR_CANDIDATE_LIMIT')
+  })
+})
+
+describe('F-9b-2 remains OPEN — deferred to Gate 11', () => {
+  it('ignoreLine still writes the status through PostgREST', () => {
+    const service = read('src/features/reconciliation/reconciliationService.ts')
+    expect(service).toMatch(/export async function ignoreLine[\s\S]*?\.from\('bank_statement_lines'\)[\s\S]*?\.update\(\{ status: 'ignored'/)
+  })
+
+  it('restoreLine still writes the status through PostgREST', () => {
+    const service = read('src/features/reconciliation/reconciliationService.ts')
+    expect(service).toMatch(/export async function restoreLine[\s\S]*?\.from\('bank_statement_lines'\)[\s\S]*?\.update\(\{ status: 'unmatched'/)
+  })
+
+  it('no RPC was created for either of them', () => {
+    const service = read('src/features/reconciliation/reconciliationService.ts')
+    expect(service).not.toContain('ignore_statement_line')
+    expect(service).not.toContain('restore_statement_line')
+  })
+
+  it('the contract module says so, in writing', () => {
+    expect(read('src/features/reconciliation/reconcileContract.ts')).toContain('F-9b-2')
+  })
+})
+
+describe('the client calls only the RPCs that already existed', () => {
+  it('adds none and renames none', () => {
+    const service = read('src/features/reconciliation/reconciliationService.ts')
+    const called = [...service.matchAll(/\.rpc\('([a-z_]+)'/g)].map((match) => match[1]).sort()
+    expect(called).toEqual([
+      'complete_account_reconciliation',
+      'confirm_statement_allocations',
+      'confirm_statement_match',
+      'create_account_reconciliation',
+      'create_reconciliation_adjustment',
+      'create_transaction_from_statement_line',
+      'reopen_account_reconciliation',
+      'unconfirm_statement_match',
+    ])
+  })
+
+  it('the only service change is who supplies the idempotency key', () => {
+    const diff = execFileSync(
+      'git',
+      ['diff', BASE, '--', 'src/features/reconciliation/reconciliationService.ts'],
+      { cwd: ROOT, encoding: 'utf8' },
+    )
+    const added = diff
+      .split('\n')
+      .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+      .join('\n')
+    const removed = diff
+      .split('\n')
+      .filter((line) => line.startsWith('-') && !line.startsWith('---'))
+      .join('\n')
+    // The generated-per-call UUID is gone; the caller's key takes its place.
+    expect(removed).toContain('crypto.randomUUID()')
+    expect(added).toContain('input.clientRequestId')
+    // No query, filter, limit or RPC name moved.
+    expect(added).not.toContain('.rpc(')
+    expect(added).not.toContain('.limit(')
+    expect(added).not.toContain('.eq(')
+  })
+})
