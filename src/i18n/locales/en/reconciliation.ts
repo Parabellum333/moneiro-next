@@ -330,6 +330,21 @@ export default {
     dismiss: 'Not now',
     note: 'Profiles move into your account and become available on all devices. Local copies are removed only after a successful sync.',
   },
+  bounded: {
+    imports:
+      'Showing the {{count}} most recent statements. Older ones are not on this page.',
+    lines:
+      'Showing {{count}} rows of a larger statement. The rest are not on this page.',
+    lineCounts:
+      'Row counts could not be computed for every statement here. Those are shown as unknown, not as zero.',
+    candidates:
+      'Suggested matches are computed from a partial set of transactions and may be incomplete.',
+    unknownCount: 'Unknown',
+    fingerprints:
+      'This account has more stored rows than can be compared here, so the duplicate preview may be incomplete. Importing stays safe: an exact duplicate is rejected by the database.',
+    summary:
+      'These figures are computed from a partial set of rows and may be incomplete. Finalizing is always recomputed and checked by the server.',
+  },
   errors: {
     file_too_large: 'The file is larger than 10 MB.',
     unknown_format: 'The file format could not be recognized.',

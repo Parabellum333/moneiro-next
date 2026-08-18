@@ -330,6 +330,21 @@ export default {
     dismiss: 'Nu acum',
     note: 'Profilurile se mută în cont și devin disponibile pe toate dispozitivele. Cele locale se șterg doar după sincronizare reușită.',
   },
+  bounded: {
+    imports:
+      'Sunt afișate cele mai recente {{count}} extrase. Cele mai vechi nu se află pe această pagină.',
+    lines:
+      'Sunt afișate {{count}} rânduri dintr-un extras mai mare. Restul nu se află pe această pagină.',
+    lineCounts:
+      'Numărul de rânduri nu a putut fi calculat aici pentru toate extrasele. Acolo este afișat ca necunoscut, nu ca zero.',
+    candidates:
+      'Potrivirile sugerate sunt calculate dintr-un set parțial de tranzacții și pot fi incomplete.',
+    unknownCount: 'Necunoscut',
+    fingerprints:
+      'Contul are mai multe rânduri salvate decât pot fi comparate aici, așa că previzualizarea duplicatelor poate fi incompletă. Importul rămâne sigur: un duplicat exact este respins de baza de date.',
+    summary:
+      'Aceste valori sunt calculate dintr-un set parțial de rânduri și pot fi incomplete. Finalizarea este întotdeauna recalculată și verificată de server.',
+  },
   errors: {
     file_too_large: 'Fișierul depășește 10 MB.',
     unknown_format: 'Formatul fișierului nu a putut fi recunoscut.',

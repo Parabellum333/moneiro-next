@@ -12,10 +12,10 @@ import { useAccounts, useHousehold } from '@/features/finance/useFinance'
 import { formatMoney } from '@/features/finance/money'
 import { useStatementFile } from '../useStatementFile'
 import {
+  useAccountFingerprints,
   useAddLines,
   useCreateImport,
   useImportsWithHash,
-  useStatementLines,
 } from '../useReconciliation'
 import { mapCsvRows, parseCsvRows } from '../parsers/csv'
 import type { CsvMapping } from '../parsers/csv'
@@ -45,13 +45,16 @@ export function StatementImportPage() {
   const { user } = useAuth()
   const household = useHousehold()
   const accounts = useAccounts()
-  const existingLines = useStatementLines()
   const file = useStatementFile()
   const createImport = useCreateImport()
   const addLines = useAddLines()
 
   const preselectedAccount = params.get('account')
   const [accountId, setAccountId] = useState(preselectedAccount ?? '')
+  // Gate 9b-a — the dedup fingerprints of the SELECTED account only, one column
+  // wide, instead of every statement line in the household. Declared here
+  // because it depends on the selection above; idle until one is made.
+  const existingLines = useAccountFingerprints(accountId || null)
   const [step, setStep] = useState<Step>('file')
   const [mapping, setMapping] = useState<CsvMapping>(DEFAULT_MAPPING)
   const [appliedProfileName, setAppliedProfileName] = useState<string | null>(null)
@@ -80,9 +83,9 @@ export function StatementImportPage() {
 
   const existingFingerprints = useMemo(() => {
     const set = new Set<string>()
-    for (const l of existingLines.data ?? []) if (l.account_id === accountId) set.add(l.fingerprint)
+    for (const l of existingLines.data?.rows ?? []) set.add(l.fingerprint)
     return set
-  }, [existingLines.data, accountId])
+  }, [existingLines.data])
 
   const dedup = useMemo(() => {
     if (!parsed || !account || !household.data) return null
@@ -250,6 +253,10 @@ export function StatementImportPage() {
       {step === 'preview' && parsed && dedup && account && (
         <Card elevation="plain" className="flex flex-col gap-4 p-4">
           <h2 className="text-lg font-semibold text-ink">{t('reconciliation:preview.title')}</h2>
+
+          {existingLines.data?.isTruncated && (
+            <Alert tone="warning">{t('reconciliation:bounded.fingerprints')}</Alert>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Badge tone="positive">{t('reconciliation:preview.newLines')}: {dedup.newLines.length}</Badge>

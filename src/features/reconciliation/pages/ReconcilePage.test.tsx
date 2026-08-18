@@ -36,13 +36,21 @@ vi.mock('../components/AdjustmentModal', () => ({
 const recon = vi.hoisted(() => ({
   useCompleteReconciliation: vi.fn(),
 }))
+// Gate 9b-a — every list is a `BoundedList`; the page reads `.rows`, and
+// `truncated` lets a test put the page in front of a capped set.
+const truncated = vi.hoisted(() => ({ lines: false }))
 vi.mock('../useReconciliation', () => ({
-  useReconciliations: () => ({ data: [current], isLoading: false }),
-  useStatementMatches: () => ({ data: [] }),
-  useTransactionEffects: () => ({ data: [] }),
-  useStatementLines: () => ({ data: [] }),
-  useStatementImports: () => ({ data: [] }),
-  useReconciliationAudit: () => ({ data: [] }),
+  useReconciliations: () => ({
+    data: { rows: [current], limit: 200, loadedCount: 1, isTruncated: false },
+    isLoading: false,
+  }),
+  useStatementMatches: () => ({ data: { rows: [], limit: 500, loadedCount: 0, isTruncated: false } }),
+  useTransactionEffects: () => ({ data: { rows: [], limit: 1000, loadedCount: 0, isTruncated: false } }),
+  useStatementLines: () => ({
+    data: { rows: [], limit: 500, loadedCount: 500, isTruncated: truncated.lines },
+  }),
+  useStatementImports: () => ({ data: { rows: [], limit: 200, loadedCount: 0, isTruncated: false } }),
+  useReconciliationAudit: () => ({ data: { rows: [], limit: 200, loadedCount: 0, isTruncated: false } }),
   useCreateReconciliation: () => ({ mutate: vi.fn(), isPending: false }),
   useCompleteReconciliation: recon.useCompleteReconciliation,
   useReopenReconciliation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -114,5 +122,45 @@ describe('ReconcilePage — entitlement limit gate (6A.3b, statement imports)', 
     await waitFor(() => expect(gate.handleError).toHaveBeenCalled())
     expect(screen.queryByTestId('plan-limit-dialog')).not.toBeInTheDocument()
     expect(screen.getByText('reconciliation:reconcile.cannotFinalize')).toBeInTheDocument()
+  })
+})
+
+/**
+ * Gate 9b-a — the summary is derived from capped reads. When any of them hits
+ * its cap the page must SAY the figures may be partial; silently showing them
+ * as authoritative is the failure this gate exists to prevent.
+ */
+describe('ReconcilePage — bounded reads are disclosed', () => {
+  beforeEach(() => {
+    truncated.lines = false
+  })
+
+  it('says nothing extra when every read was complete', () => {
+    render(
+      <MemoryRouter>
+        <ReconcilePage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('reconciliation:bounded.summary')).toBeNull()
+  })
+
+  it('warns that the figures may be incomplete when a read was capped', () => {
+    truncated.lines = true
+    render(
+      <MemoryRouter>
+        <ReconcilePage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('reconciliation:bounded.summary')).toBeInTheDocument()
+  })
+
+  it('still shows the summary rather than hiding it — the server remains the authority on finalize', () => {
+    truncated.lines = true
+    render(
+      <MemoryRouter>
+        <ReconcilePage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('reconciliation:reconcile.difference')).toBeInTheDocument()
   })
 })

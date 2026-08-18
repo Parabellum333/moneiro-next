@@ -32,7 +32,8 @@ vi.mock('../useReconciliation', () => ({
   useAddLines: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateImport: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useImportsWithHash: () => ({ data: [] }),
-  useStatementLines: () => ({ data: [] }),
+  // Gate 9b-a — the dedup set is now one bounded column, per account.
+  useAccountFingerprints: () => ({ data: { rows: [], limit: 5000, loadedCount: 0, isTruncated: false } }),
 }))
 
 import { StatementImportPage } from './StatementImportPage'

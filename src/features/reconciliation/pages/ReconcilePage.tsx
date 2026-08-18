@@ -22,6 +22,7 @@ import {
   useTransactionEffects,
 } from '../useReconciliation'
 import { computeLiveReconciliation } from '../reconLiveMath'
+import { anyTruncated } from '../queryScope'
 import type { ReconciliationResult } from './../domain/reconciliationMath'
 import type { ReconciliationAuditRow } from '@/lib/supabase/database.types'
 import { AdjustmentModal } from '../components/AdjustmentModal'
@@ -33,12 +34,13 @@ export function ReconcilePage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const [params] = useSearchParams()
   const accounts = useAccounts()
-  const reconciliations = useReconciliations()
-  const matches = useStatementMatches()
-  const effects = useTransactionEffects()
-  const lines = useStatementLines()
-  const imports = useStatementImports()
-  const audit = useReconciliationAudit()
+
+  // Gate 9b-a — every read here is scoped to the account being reconciled; the
+  // audit trail is scoped further, to this account's own reconciliations.
+  const reconciliations = useReconciliations(accountId)
+  const matches = useStatementMatches(accountId)
+  const effects = useTransactionEffects(accountId)
+  const imports = useStatementImports(accountId)
   const createRecon = useCreateReconciliation()
   const complete = useCompleteReconciliation()
   const reopen = useReopenReconciliation()
@@ -48,19 +50,36 @@ export function ReconcilePage() {
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId) ?? null
-  const accountRecons = useMemo(
-    () => (reconciliations.data ?? []).filter((r) => r.account_id === accountId),
-    [reconciliations.data, accountId],
-  )
+  // Already restricted to this account by the query.
+  const accountRecons = useMemo(() => reconciliations.data?.rows ?? [], [reconciliations.data])
   const current = accountRecons.find((r) => r.status === 'draft' || r.status === 'reopened') ?? null
   const latestCompleted = accountRecons.find((r) => r.status === 'completed') ?? null
+
+  // Lines feed the summary only through the current reconciliation's import:
+  // `computeLiveReconciliation` consults them solely inside its `importId != null`
+  // branch. Scoping to that import is therefore exactly what the math reads —
+  // and it is what keeps the unresolved-row count inside one statement.
+  const lines = useStatementLines({ importId: current?.import_id ?? undefined, accountId })
+  const reconIds = useMemo(() => accountRecons.map((r) => r.id), [accountRecons])
+  const audit = useReconciliationAudit(reconIds)
 
   const money = (v: string) => formatMoney(v, account?.currency ?? 'RON', i18n.language)
 
   const summary = useMemo(() => {
     if (!current) return null
-    return computeLiveReconciliation(current, matches.data ?? [], effects.data ?? [], lines.data ?? [])
+    return computeLiveReconciliation(
+      current,
+      matches.data?.rows ?? [],
+      effects.data?.rows ?? [],
+      lines.data?.rows ?? [],
+    )
   }, [current, matches.data, effects.data, lines.data])
+
+  // The summary is derived from capped sets. If any of them hit its cap the
+  // figures below can be incomplete, and saying so is mandatory: the server
+  // recomputes and re-checks everything on finalize, so this warns without
+  // blocking a legitimate finalization.
+  const summaryPartial = anyTruncated(matches.data, effects.data, lines.data)
 
   if (accounts.isLoading || reconciliations.isLoading) return <Skeleton className="h-64 w-full" />
   if (!account) return <Alert tone="warning">{t('reconciliation:reconcile.none')}</Alert>
@@ -91,6 +110,8 @@ export function ReconcilePage() {
 
       {current && summary ? (
         <>
+          {summaryPartial && <Alert tone="warning">{t('reconciliation:bounded.summary')}</Alert>}
+
           <SummaryCard
             opening={String(current.statement_opening_balance)}
             closing={String(current.statement_closing_balance)}
@@ -136,7 +157,7 @@ export function ReconcilePage() {
         <StartReconciliation
           accountCurrency={account.currency}
           preselectedImportId={params.get('import')}
-          imports={(imports.data ?? []).filter((i) => i.account_id === account.id)}
+          imports={imports.data?.rows ?? []}
           onCreate={(input) => createRecon.mutate({ accountId: account.id, ...input })}
           creating={createRecon.isPending}
         />
@@ -157,7 +178,11 @@ export function ReconcilePage() {
       )}
       {!current && latestCompleted && <p className="text-xs text-ink-subtle">{t('reconciliation:reconcile.reopenHint')}</p>}
 
-      <HistorySection reconIds={new Set(accountRecons.map((r) => r.id))} audit={audit.data ?? []} />
+      {imports.data?.isTruncated && (
+        <Alert tone="info">{t('reconciliation:bounded.imports', { count: imports.data.limit })}</Alert>
+      )}
+
+      <HistorySection audit={audit.data?.rows ?? []} />
 
       {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
@@ -221,17 +246,17 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
   )
 }
 
-function HistorySection({ reconIds, audit }: { reconIds: Set<string>; audit: ReconciliationAuditRow[] }) {
+/** The trail is already restricted to this account's reconciliations by the query. */
+function HistorySection({ audit }: { audit: ReconciliationAuditRow[] }) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
-  const events = audit.filter((e) => e.reconciliation_id != null && reconIds.has(e.reconciliation_id))
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold text-ink">{t('reconciliation:history.title')}</h2>
-      {events.length === 0 ? (
+      {audit.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('reconciliation:history.empty')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
-          {events.map((e) => (
+          {audit.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-2 rounded-md bg-surface-muted p-2 text-sm">
               <span className="text-ink">{t(`reconciliation:history.action.${e.action}` as 'reconciliation:history.action.created')}</span>
               <span className="text-xs text-ink-muted">{formatDate(new Date(e.created_at), i18n.language)}</span>

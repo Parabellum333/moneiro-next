@@ -7,11 +7,12 @@ import { useAccounts, useCategories, useHousehold, useTransactions } from '@/fea
 import {
   useReconciliationItems,
   useReconciliations,
-  useStatementImports,
+  useStatementImport,
   useStatementLines,
   useStatementMatches,
   useTransactionEffects,
 } from '../useReconciliation'
+import { anyTruncated } from '../queryScope'
 import { computeImportLock } from '../importLock'
 import { buildCandidates } from '../reconMatching'
 import { StatementLineItem } from '../components/StatementLineItem'
@@ -24,32 +25,38 @@ export function StatementImportDetailPage() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const navigate = useNavigate()
   const household = useHousehold()
-  const imports = useStatementImports()
-  const lines = useStatementLines()
-  const matches = useStatementMatches()
-  const effects = useTransactionEffects()
+
+  // Gate 9b-a — the import is fetched BY ID, and everything else is scoped to
+  // the one account that import belongs to. Nothing on this page reads a
+  // household-wide list any more.
+  const importQuery = useStatementImport(importId)
+  const imp = importQuery.data ?? null
+  const accountId = imp?.account_id ?? null
+
+  const lines = useStatementLines({ importId })
+  const matches = useStatementMatches(accountId)
+  const effects = useTransactionEffects(accountId)
   const transactions = useTransactions()
   const accounts = useAccounts()
   const categories = useCategories()
-  const reconciliations = useReconciliations()
-  const reconItems = useReconciliationItems()
+  const reconciliations = useReconciliations(accountId)
+  const reconItems = useReconciliationItems(accountId)
 
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
 
-  const imp = (imports.data ?? []).find((i) => i.id === importId) ?? null
   const account = imp ? (accounts.data ?? []).find((a) => a.id === imp.account_id) ?? null : null
 
   // The import is read-only only when ITS OWN linked reconciliation is completed;
   // otherwise only the individual lines snapshotted by a completed reconciliation
   // are locked (a completed manual reconciliation never locks an unrelated import).
   const { importLocked, lockedLineIds } = useMemo(
-    () => computeImportLock(importId ?? '', reconciliations.data ?? [], reconItems.data ?? []),
+    () => computeImportLock(importId ?? '', reconciliations.data?.rows ?? [], reconItems.data?.rows ?? []),
     [importId, reconciliations.data, reconItems.data],
   )
 
   const candidates = useMemo(
-    () => buildCandidates(effects.data ?? [], transactions.data ?? [], matches.data ?? []),
+    () => buildCandidates(effects.data?.rows ?? [], transactions.data ?? [], matches.data?.rows ?? []),
     [effects.data, transactions.data, matches.data],
   )
 
@@ -62,7 +69,8 @@ export function StatementImportDetailPage() {
   }, [transactions.data])
 
   const importLines = useMemo(() => {
-    const all = (lines.data ?? []).filter((l) => l.import_id === importId)
+    // Already restricted to this import by the query; the client only filters.
+    const all = lines.data?.rows ?? []
     const q = search.trim().toLowerCase()
     return all.filter((l) => {
       const matchesFilter =
@@ -73,11 +81,11 @@ export function StatementImportDetailPage() {
       const matchesSearch = q === '' || l.description.toLowerCase().includes(q) || (l.merchant ?? '').toLowerCase().includes(q)
       return matchesFilter && matchesSearch
     })
-  }, [lines.data, importId, filter, search])
+  }, [lines.data, filter, search])
 
   const matchesByLine = useMemo(() => {
     const map = new Map<string, StatementMatchRow[]>()
-    for (const m of matches.data ?? []) {
+    for (const m of matches.data?.rows ?? []) {
       const arr = map.get(m.statement_line_id) ?? []
       arr.push(m)
       map.set(m.statement_line_id, arr)
@@ -85,7 +93,7 @@ export function StatementImportDetailPage() {
     return map
   }, [matches.data])
 
-  if (imports.isLoading || lines.isLoading) return <Skeleton className="h-64 w-full" />
+  if (importQuery.isLoading || lines.isLoading) return <Skeleton className="h-64 w-full" />
   if (!imp) return <Alert tone="warning">{t('reconciliation:statements.empty')}</Alert>
 
   const filters: { id: Filter; label: string }[] = [
@@ -146,6 +154,13 @@ export function StatementImportDetailPage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
+
+      {lines.data?.isTruncated && (
+        <Alert tone="info">{t('reconciliation:bounded.lines', { count: lines.data.limit })}</Alert>
+      )}
+      {anyTruncated(matches.data, effects.data) && (
+        <Alert tone="info">{t('reconciliation:bounded.candidates')}</Alert>
+      )}
 
       {importLines.length === 0 ? (
         <Alert tone="info">{t('reconciliation:detail.noSuggestions')}</Alert>

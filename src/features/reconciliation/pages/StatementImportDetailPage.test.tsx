@@ -24,17 +24,23 @@ vi.mock('@/features/finance/useFinance', () => ({
   useCategories: () => ({ data: [] }),
   useTransactions: () => ({ data: [] }),
 }))
-vi.mock('../useReconciliation', () => ({
-  useStatementImports: () => ({
-    data: [{ id: 'imp1', account_id: 'a1', format: 'csv', status: 'staging', file_name: 'statement.csv' }],
-    isLoading: false,
-  }),
-  useStatementLines: () => ({ data: [], isLoading: false }),
-  useStatementMatches: () => ({ data: [] }),
-  useTransactionEffects: () => ({ data: [] }),
-  useReconciliations: () => ({ data: [] }),
-  useReconciliationItems: () => ({ data: [] }),
-}))
+// Gate 9b-a — the page fetches its import BY ID, and every list it reads is a
+// `BoundedList` ({ rows, limit, loadedCount, isTruncated }).
+const truncated = vi.hoisted(() => ({ lines: false }))
+vi.mock('../useReconciliation', () => {
+  const empty = { rows: [], limit: 100, loadedCount: 0, isTruncated: false }
+  return {
+    useStatementImport: () => ({
+      data: { id: 'imp1', account_id: 'a1', format: 'csv', status: 'staging', file_name: 'statement.csv' },
+      isLoading: false,
+    }),
+    useStatementLines: () => ({ data: { ...empty, isTruncated: truncated.lines }, isLoading: false }),
+    useStatementMatches: () => ({ data: empty }),
+    useTransactionEffects: () => ({ data: empty }),
+    useReconciliations: () => ({ data: empty }),
+    useReconciliationItems: () => ({ data: empty }),
+  }
+})
 
 import { StatementImportDetailPage } from './StatementImportDetailPage'
 
@@ -64,5 +70,22 @@ describe('StatementImportDetailPage — BackLink', () => {
   it('renders exactly one h1 alongside the BackLink', () => {
     renderPage()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+})
+
+/** Gate 9b-a — a capped page of statement rows is never shown as the whole
+ *  statement. */
+describe('StatementImportDetailPage — bounded reads are disclosed', () => {
+  it('says nothing extra when the whole import fits', () => {
+    truncated.lines = false
+    renderPage()
+    expect(screen.queryByText(/reconciliation:bounded\.lines/)).toBeNull()
+  })
+
+  it('states that only part of the statement is on the page when the read was capped', () => {
+    truncated.lines = true
+    renderPage()
+    expect(screen.getByText(/reconciliation:bounded\.lines/)).toBeInTheDocument()
+    truncated.lines = false
   })
 })

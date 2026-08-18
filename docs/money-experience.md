@@ -427,6 +427,126 @@ Debt Contracts overhaul · symmetric Archive/Restore · server-side transaction
 pagination (with its own audit) · a per-account ledger on the account detail
 page · Simple/Advanced.
 
+## Owner decisions — 2026-08-18 (from the Gate 9b.1 audit)
+
+The read-only audit that opened Gate 9b returned "owner decisions required".
+These are the seven answers, and where each one lands:
+
+| # | Decision | Lands in |
+|---|---|---|
+| 1 | Archive/Restore is completed as a symmetric pair | **Gate 11** |
+| 2 | Simple/Advanced becomes a real mode, not a stored-but-unread flag | **Gate 12** |
+| 3 | A running balance is shown **only** where the full history is available | the ledger work, not before |
+| 4 | Statement archive/delete semantics stay **unchanged** in Gate 9b | — (explicitly out of scope) |
+| 5 | Debt Contracts overhaul moves out of Money | **Gate 10 (Plans)** |
+| 6 | Keyset pagination for the general transaction list | **Gate 9b-e** |
+| 7 | **F-9b-1 (unbounded queries) is fixed BEFORE any UI overhaul** | **Gate 9b-a** — this gate |
+
+Decision 7 is why Gate 9b-a exists and why it is non-visual: the UI work in
+9b-b and later would otherwise be built on reads that do not scale.
+
+Decision 6 is also a boundary for this gate: the general transaction list is
+**not** paginated here. `TRANSACTIONS_QUERY_LIMIT` and the honesty rules in
+"Query limit and household isolation" above are untouched.
+
+## Gate 9b-a — bounded and scoped Statement/Reconciliation reads
+
+**Finding F-9b-1 (HIGH).** Seven lists in `reconciliationService.ts` were
+household-wide and had no `.limit()` at all; the narrowing that mattered —
+"this import", "this account" — happened in the client, after the rows had
+already crossed the network. Reconciling one account loaded every statement
+line and every transaction effect in the household. With the parser's own
+ceiling at 50 000 lines per import, that is a payload, memory and latency
+problem, and it grows with the household rather than with the screen.
+
+### What each read looks like now
+
+| Read | Scope pushed into the DB | Order | Cap |
+|---|---|---|---|
+| `listImports` | household, **+ account** when the caller has one | `created_at ↓, id ↓` | 200 |
+| `getImport` *(new)* | **`id`** — a single row | — | 1 |
+| `listLines` | household, non-archived, **+ import and/or account** | `booking_date ↓, id ↓` | 500 |
+| `listMatches` | household, **+ account (required)** | `created_at ↓, id ↓` | 500 |
+| `listTransactionEffects` | household, non-archived, **+ account (required)** | `occurred_at ↓, transaction_id ↓` | 1000 |
+| `listReconciliations` | household, **+ account** when known | `created_at ↓, id ↓` | 200 |
+| `listReconciliationItems` | household, non-archived, **+ account** when known | `created_at ↓, id ↓` | 500 |
+| `listAudit` | household, **+ `reconciliation_id in (…)`** | `created_at ↓, id ↓` | 200 |
+| `listAccountFingerprints` *(new)* | household, non-archived, **account**; one column | `fingerprint ↑` | 5000 |
+| `listImportLineCounts` *(new)* | household, non-archived, **`import_id in (…)`**; one column | `import_id ↑, id ↑` | 5000 |
+
+Every ordering ends on a unique column. Without that tiebreaker two identical
+requests could return overlapping-but-different pages, which is the classic way
+a capped list quietly loses and duplicates rows.
+
+### Truncation is measured, not guessed
+
+Every list asks the database for `LIMIT + 1` rows and returns the first
+`LIMIT`. The extra row is a **sentinel**: its presence is proof that more
+exists. `BoundedList` (`src/features/reconciliation/queryScope.ts`) carries
+`rows`, `limit`, `loadedCount` and `isTruncated` together, so a caller cannot
+take the rows without also being handed the fact that they may be partial. A
+set that fits exactly is never reported as truncated.
+
+Where a page could otherwise present a partial result as a complete one, it
+says so instead:
+
+- **Reconcile** — if the matches, effects or lines behind the live summary hit
+  a cap, a warning states the figures may be incomplete. The summary is still
+  shown and finalizing is still possible: `complete_account_reconciliation`
+  recomputes everything in the database and is the only authority on the
+  result. Hiding the summary would replace an honest warning with a dead end.
+- **Statement detail** — a capped page of rows says it is showing part of a
+  larger statement, and a capped candidate set says the suggested matches may
+  be incomplete.
+- **Statements list** — a capped import list says only the most recent are
+  listed. The per-import row count is only shown as a number for the imports
+  the count scan provably finished (the scan is ordered by `import_id`, so
+  everything before the cut is exact); the rest read "unknown", never a
+  smaller number.
+- **Import wizard** — a capped fingerprint set says the duplicate preview may
+  be incomplete. Duplicate PREVENTION never depended on it: the partial unique
+  index `bank_statement_lines_dedup_uk (account_id, fingerprint)` is the
+  authority and `addLines` upserts with `ignoreDuplicates`.
+
+### Why no matching result changes
+
+The two scopes that touch financial logic are proved neutral, and the proof is
+executable — `src/features/reconciliation/scopeInvariance.test.ts` runs the
+real engine over the old household-wide set and the new scoped set and requires
+identical output.
+
+- **Candidates.** `suggestMatches` begins its loop with
+  `if (c.account_id !== line.account_id) continue`. Every line of an import
+  carries the import's account, so filtering effects by that account removes
+  exactly the candidates the engine already rejects. Nothing is filtered by
+  date, amount or status: those are the engine's SCORING dimensions, and
+  narrowing on them would drop valid candidates.
+- **Transfer legs.** `transaction_effects` emits one row per (transaction,
+  account) — the source leg on `account_id`, the destination leg on
+  `to_account_id`. Filtering by account keeps precisely the leg that touches
+  the account being reconciled, whichever side it is.
+- **Live summary.** `computeLiveReconciliation` already skips
+  `m.account_id !== accountId` and consults lines only inside its
+  `import_id != null` branch, so account and import scoping read exactly what
+  the math reads.
+
+A `statement_transaction_matches` row whose `account_id` differs from its
+line's is not producible by any UI path, and is inert in the database anyway:
+`confirm_statement_match` requires an effect on the match's own account in the
+LINE's currency, and `complete_account_reconciliation` sums only matches where
+`mt.account_id = v_r.account_id`.
+
+### What this gate did not touch
+
+No migration, no RPC, no RLS, no schema change. No lifecycle status changed
+(`staging`/`reviewed`/`committed`/`archived`, `draft`/`reopened`/`completed`,
+and the line statuses are all as they were). No financial formula changed —
+`safeToSpend.ts`, the debt math, `reconciliationMath.ts` and the matching
+engine are untouched. Statement archive/delete is unchanged (owner decision 4).
+Transaction pagination is untouched (owner decision 6 → Gate 9b-e). Finding
+F-9b-2 (`restoreLine`/`ignoreLine` writing status through PostgREST rather than
+an RPC) is a separate, still-open item and was not addressed here.
+
 ## Owner approval
 
 **OWNER VISUAL APPROVED — 2026-08-18 — PREVIEW V2.**

@@ -3272,3 +3272,74 @@ ledger per cont pe pagina de detaliu, Simple/Advanced.
 
 `.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9a.2, observat
 exclusiv prin `git status --short`.
+
+## Gate 9b-a — Query scope hardening (2026-08-18)
+
+**MOD: implementare non-vizuală, cu teste, commit, push și CI/E2E.** Gate 9b-a
+rezolvă finding-ul **F-9b-1 (HIGH)** din auditul read-only Gate 9b.1: șapte
+liste din `src/features/reconciliation/reconciliationService.ts` erau
+household-wide și fără nicio `.limit()`, iar filtrarea semnificativă („acest
+import”, „acest cont”) se făcea în client, după ce rândurile traversaseră deja
+rețeaua. Reconcilierea unui singur cont încărca fiecare linie de extras și
+fiecare `transaction_effect` din gospodărie — la plafonul propriu al
+parserului, 50 000 de linii pe import.
+
+**Cele șapte decizii de owner luate la 2026-08-18** sunt consemnate în
+[`docs/money-experience.md`](./money-experience.md) § „Owner decisions”:
+(1) Archive/Restore complet → Gate 11; (2) Simple/Advanced → Gate 12;
+(3) sold curent doar unde istoricul complet este disponibil; (4) semantica
+archive/delete pentru extrase rămâne neschimbată în Gate 9b; (5) overhaul-ul
+Debt Contracts → Gate 10 (Plans); (6) paginare keyset → Gate 9b-e;
+(7) **F-9b-1 se repară înaintea oricărui overhaul de UI** — de aceea există
+acest gate și de aceea este non-vizual.
+
+**Ce s-a schimbat.** Fiecare listă împinge acum în bază de date fiecare
+identificator disponibil și semantic necesar (`household_id`, `account_id`,
+`import_id`, `reconciliation_id`), are ordering explicit terminat pe o coloană
+unică și cere `LIMIT + 1`. Rândul suplimentar este o **sentinelă**: prezența
+lui dovedește că mai există date. `BoundedList` (`queryScope.ts`) transportă
+`rows`, `limit`, `loadedCount` și `isTruncated` împreună, astfel încât un
+consumator nu poate lua rândurile fără să primească și faptul că pot fi
+parțiale. Un set care încape exact nu este niciodată raportat ca trunchiat.
+Trei citiri noi înlocuiesc scanări grase: `getImport` (un singur rând, după
+`id`, deci un deep-link nu mai depinde de plafonul listei),
+`listAccountFingerprints` (o singură coloană, un singur cont) și
+`listImportLineCounts` (o singură coloană, doar importurile de pe ecran).
+
+**Onestitatea trunchierii.** Reconcile avertizează că valorile pot fi
+incomplete când oricare dintre seturile care alimentează sumarul a atins
+plafonul — dar nu ascunde sumarul și nu blochează finalizarea, pentru că
+`complete_account_reconciliation` recalculează totul în bază de date și rămâne
+singura autoritate. Detaliul de extras spune că afișează o parte dintr-un
+extras mai mare. Lista de extrase afișează numărul de rânduri ca număr doar
+pentru importurile la care scanarea s-a încheiat demonstrabil, iar pentru
+restul afișează „necunoscut”, niciodată un număr mai mic. Wizardul de import
+spune că previzualizarea duplicatelor poate fi incompletă — prevenirea
+duplicatelor nu a depins niciodată de acel set, indexul unic parțial
+`bank_statement_lines_dedup_uk (account_id, fingerprint)` fiind autoritatea.
+
+**Rezultatul valid al matching-ului este neschimbat, și este demonstrat
+executabil.** `src/features/reconciliation/scopeInvariance.test.ts` rulează
+motorul real și matematica reală de reconciliere de două ori — o dată peste
+setul household-wide de dinainte, o dată peste setul scopat de acum — și cere
+rezultate identice. `suggestMatches` respinge oricum, la prima verificare de
+eligibilitate, orice candidat cu alt `account_id` decât linia; filtrarea în
+bază de date elimină exact acele rânduri. Nimic nu este filtrat după dată,
+sumă sau status, pentru că acelea sunt dimensiunile de scoring ale motorului.
+Ambele picioare ale unui transfer rămân accesibile, fiecare pe contul lui.
+
+**Ce NU s-a atins.** Zero migration, zero RPC, zero RLS, zero schimbare de
+schemă. Zero status de lifecycle modificat. Zero formulă financiară modificată
+(`safeToSpend.ts`, matematica de debt, `reconciliationMath.ts` și motorul de
+matching sunt neatinse). Semantica archive/delete pentru extrase rămâne
+neschimbată (decizia 4). Lista generală de tranzacții **nu** este paginată aici
+(decizia 6 → Gate 9b-e). Finding-ul F-9b-2 rămâne deschis, neabordat în acest
+gate.
+
+**Gate 9b-a este complet** după validarea locală verde și după ce commit-ul
+`fix(money): bound statement and reconciliation queries` există real în
+`git log`, cu CI/E2E `completed/success`. **Gate 9b în ansamblu NU este
+complet**: 9b-b și următoarele rămân neîncepute.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-a, observat
+exclusiv prin `git status --short`.

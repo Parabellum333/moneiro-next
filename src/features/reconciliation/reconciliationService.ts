@@ -1,4 +1,6 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { bounded, emptyBounded, RECON_LIMITS } from './queryScope'
+import type { BoundedList } from './queryScope'
 import type {
   AccountReconciliationRow,
   BankStatementImportInsert,
@@ -91,15 +93,53 @@ export async function importsWithHash(accountId: string, fileHash: string): Prom
   return data ?? []
 }
 
-export async function listImports(householdId: string): Promise<BankStatementImportRow[]> {
-  const { data, error } = await getSupabaseClient()
+/**
+ * Gate 9b-a — statement imports, newest first, capped, optionally narrowed to
+ * one account.
+ *
+ * `ReconcilePage` offers only the imports of the account being reconciled
+ * (`i.account_id === account.id`), so that filter moves into the query. The
+ * statements list is genuinely household-wide — one row per imported file —
+ * and keeps that scope, now ordered, capped and truncation-aware.
+ *
+ * A single import is fetched by id with {@link getImport}, never by scanning
+ * this list, so a deep link keeps working past the cap.
+ */
+export async function listImports(
+  householdId: string,
+  accountId?: string,
+): Promise<BoundedList<BankStatementImportRow>> {
+  let query = getSupabaseClient()
     .from('bank_statement_imports')
     .select(IMPORT_SELECT)
     .eq('household_id', householdId)
+  if (accountId) query = query.eq('account_id', accountId)
+
+  const { data, error } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.imports + 1)
     .returns<BankStatementImportRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.imports)
+}
+
+/**
+ * Gate 9b-a — one import, by id.
+ *
+ * The detail page used to find its import inside the household-wide list. With
+ * a cap on that list, scanning it would silently 404 an old import; asking for
+ * the row directly is both cheaper and immune to the cap. RLS still restricts
+ * the row to the caller's household.
+ */
+export async function getImport(importId: string): Promise<BankStatementImportRow | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('bank_statement_imports')
+    .select(IMPORT_SELECT)
+    .eq('id', importId)
+    .maybeSingle<BankStatementImportRow>()
+  if (error) throw error
+  return data ?? null
 }
 
 const LINE_SELECT =
@@ -154,16 +194,42 @@ export async function addLines(lines: StatementLineInput[]): Promise<number> {
   return (data ?? []).length
 }
 
-export async function listLines(householdId: string): Promise<BankStatementLineRow[]> {
-  const { data, error } = await getSupabaseClient()
+/**
+ * Gate 9b-a — statement lines, narrowed in the DATABASE to the import or the
+ * account the caller is actually working on.
+ *
+ * Before, every consumer fetched every non-archived line in the household and
+ * filtered client-side; a single import may hold up to `MAX_LINES` (50 000)
+ * rows. Both scopes below are semantically identical to that client filter:
+ * `import_id` is exactly what `StatementImportDetailPage` filtered on, and
+ * `account_id` is exactly what `StatementImportPage`'s dedup estimate filtered
+ * on. A line's account is fixed at insert and DB-checked against the import's
+ * account currency, so an import scope is always a subset of its account scope.
+ */
+export interface LineScope {
+  importId?: string
+  accountId?: string
+}
+
+export async function listLines(
+  householdId: string,
+  scope: LineScope = {},
+): Promise<BoundedList<BankStatementLineRow>> {
+  let query = getSupabaseClient()
     .from('bank_statement_lines')
     .select(LINE_SELECT)
     .eq('household_id', householdId)
     .eq('is_archived', false)
+  if (scope.importId) query = query.eq('import_id', scope.importId)
+  if (scope.accountId) query = query.eq('account_id', scope.accountId)
+
+  const { data, error } = await query
     .order('booking_date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.lines + 1)
     .returns<BankStatementLineRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.lines)
 }
 
 export async function ignoreLine(lineId: string, reason: string): Promise<void> {
@@ -216,14 +282,35 @@ export async function proposeMatch(input: ProposeMatchInput): Promise<string> {
   return (data as { id: string }).id
 }
 
-export async function listMatches(householdId: string): Promise<StatementMatchRow[]> {
+/**
+ * Gate 9b-a — matches, narrowed in the DATABASE to one account.
+ *
+ * `computeLiveReconciliation` already discards every match whose `account_id`
+ * differs from the reconciled account (`if (m.account_id !== accountId)
+ * continue`), so pushing that same predicate into the query cannot change any
+ * reconciliation figure. On the import detail page the import has exactly one
+ * account and every one of its lines carries that account, so the displayed
+ * set is unchanged too. A match row carrying a different account than its line
+ * is not producible by any UI path and is inert in every RPC —
+ * `confirm_statement_match` requires an effect on the match's own account in
+ * the LINE's currency, and `complete_account_reconciliation` only sums matches
+ * where `mt.account_id = v_r.account_id`.
+ */
+export async function listMatches(
+  householdId: string,
+  accountId: string,
+): Promise<BoundedList<StatementMatchRow>> {
   const { data, error } = await getSupabaseClient()
     .from('statement_transaction_matches')
     .select(MATCH_SELECT)
     .eq('household_id', householdId)
+    .eq('account_id', accountId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.matches + 1)
     .returns<StatementMatchRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.matches)
 }
 
 export async function confirmMatch(matchId: string): Promise<void> {
@@ -259,16 +346,41 @@ export async function confirmAllocations(
   if (error) throw error
 }
 
-/** Signed transaction effects per account (matching candidates), non-archived. */
-export async function listTransactionEffects(householdId: string): Promise<TransactionEffectRow[]> {
+/**
+ * Signed transaction effects per account (matching candidates), non-archived.
+ *
+ * Gate 9b-a — narrowed in the DATABASE to the account being reconciled.
+ *
+ * PROOF THAT THE MATCHING RESULT IS UNCHANGED: `suggestMatches` rejects every
+ * candidate with `c.account_id !== line.account_id` as its very first
+ * eligibility test, and every line of an import carries the import's account.
+ * So the rows this filter removes are exactly the rows the engine would have
+ * discarded — the eligible candidate set is identical, and no scoring input
+ * changes. Nothing is filtered by date or amount here: those are the engine's
+ * own scoring dimensions, not eligibility, and narrowing on them WOULD drop
+ * valid candidates.
+ *
+ * BOTH TRANSFER LEGS ARE PRESERVED: `transaction_effects` emits one row per
+ * (transaction, account) — the source leg with `account_id`, and the
+ * destination leg with `to_account_id` — so filtering by `account_id` keeps
+ * precisely the leg that touches this account, whichever side it is.
+ */
+export async function listTransactionEffects(
+  householdId: string,
+  accountId: string,
+): Promise<BoundedList<TransactionEffectRow>> {
   const { data, error } = await getSupabaseClient()
     .from('transaction_effects')
     .select('transaction_id, account_id, currency, effect::text, status, occurred_at, is_archived')
     .eq('household_id', householdId)
+    .eq('account_id', accountId)
     .eq('is_archived', false)
+    .order('occurred_at', { ascending: false })
+    .order('transaction_id', { ascending: false })
+    .limit(RECON_LIMITS.effects + 1)
     .returns<TransactionEffectRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.effects)
 }
 
 // --- Reconciliations ---------------------------------------------------------
@@ -304,15 +416,31 @@ export async function createReconciliation(input: CreateReconciliationInput): Pr
   return data as string
 }
 
-export async function listReconciliations(householdId: string): Promise<AccountReconciliationRow[]> {
-  const { data, error } = await getSupabaseClient()
+/**
+ * Gate 9b-a — reconciliations, optionally narrowed to one account.
+ *
+ * `ReconcilePage` filters to `r.account_id === accountId` client-side, so the
+ * account scope is the same predicate moved into the query. The import detail
+ * page needs every reconciliation that could lock its lines, and keeps the
+ * household scope (now ordered and capped).
+ */
+export async function listReconciliations(
+  householdId: string,
+  accountId?: string,
+): Promise<BoundedList<AccountReconciliationRow>> {
+  let query = getSupabaseClient()
     .from('account_reconciliations')
     .select(RECON_SELECT)
     .eq('household_id', householdId)
+  if (accountId) query = query.eq('account_id', accountId)
+
+  const { data, error } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.reconciliations + 1)
     .returns<AccountReconciliationRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.reconciliations)
 }
 
 export async function completeReconciliation(reconciliationId: string): Promise<void> {
@@ -369,24 +497,126 @@ export async function createTransactionFromLine(input: CreateFromLineInput): Pro
 
 /** Non-archived reconciliation items — used to lock the exact lines/transactions
  *  that a completed reconciliation has snapshotted (the DB stays the authority). */
-export async function listReconciliationItems(householdId: string): Promise<ReconciliationItemRow[]> {
-  const { data, error } = await getSupabaseClient()
+/**
+ * Gate 9b-a — snapshotted items, optionally narrowed to one account.
+ *
+ * `computeImportLock` only ever consults items belonging to reconciliations of
+ * the import's own account, so the account scope removes nothing it reads.
+ */
+export async function listReconciliationItems(
+  householdId: string,
+  accountId?: string,
+): Promise<BoundedList<ReconciliationItemRow>> {
+  let query = getSupabaseClient()
     .from('reconciliation_items')
     .select('id, household_id, reconciliation_id, transaction_id, account_id, statement_line_id, is_archived, created_at')
     .eq('household_id', householdId)
     .eq('is_archived', false)
+  if (accountId) query = query.eq('account_id', accountId)
+
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.items + 1)
     .returns<ReconciliationItemRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.items)
 }
 
-export async function listAudit(householdId: string): Promise<ReconciliationAuditRow[]> {
-  const { data, error } = await getSupabaseClient()
+/**
+ * Gate 9b-a — audit events, narrowed in the DATABASE to the reconciliations
+ * whose trail is being rendered.
+ *
+ * `ReconcilePage` kept only the events whose `reconciliation_id` is one of the
+ * account's reconciliations; `in (…)` is that same predicate, evaluated by the
+ * database. With no ids the household trail is still available, ordered and
+ * capped — an EMPTY id list is not the same thing and correctly returns
+ * nothing, exactly as the client filter did.
+ */
+export async function listAudit(
+  householdId: string,
+  reconciliationIds?: string[],
+): Promise<BoundedList<ReconciliationAuditRow>> {
+  if (reconciliationIds && reconciliationIds.length === 0) {
+    return emptyBounded<ReconciliationAuditRow>(RECON_LIMITS.audit)
+  }
+
+  let query = getSupabaseClient()
     .from('reconciliation_audit_events')
     .select('id, household_id, reconciliation_id, action, actor_id, metadata, created_at')
     .eq('household_id', householdId)
+  if (reconciliationIds) query = query.in('reconciliation_id', reconciliationIds)
+
+  const { data, error } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(RECON_LIMITS.audit + 1)
     .returns<ReconciliationAuditRow[]>()
   if (error) throw error
-  return data ?? []
+  return bounded(data ?? [], RECON_LIMITS.audit)
+}
+
+/**
+ * Gate 9b-a — the fingerprints already stored for one account.
+ *
+ * The import wizard needs a SET OF FINGERPRINTS to pre-detect duplicates; it
+ * used to obtain it by loading every statement line in the household and
+ * keeping `l.account_id === accountId`. This asks for the one column it uses,
+ * for that one account — the same values, a fraction of the payload.
+ *
+ * Duplicate prevention itself does NOT depend on this set: the partial unique
+ * index `bank_statement_lines_dedup_uk (account_id, fingerprint)` is the
+ * authority, and `addLines` upserts with `ignoreDuplicates`. A truncated set
+ * can only make the wizard's PREVIEW under-count duplicates, never let one
+ * through, which is why the page discloses truncation instead of hiding it.
+ */
+export async function listAccountFingerprints(
+  householdId: string,
+  accountId: string,
+): Promise<BoundedList<{ fingerprint: string }>> {
+  const { data, error } = await getSupabaseClient()
+    .from('bank_statement_lines')
+    .select('fingerprint')
+    .eq('household_id', householdId)
+    .eq('account_id', accountId)
+    .eq('is_archived', false)
+    .order('fingerprint', { ascending: true })
+    .limit(RECON_LIMITS.fingerprints + 1)
+    .returns<{ fingerprint: string }[]>()
+  if (error) throw error
+  return bounded(data ?? [], RECON_LIMITS.fingerprints)
+}
+
+/**
+ * Gate 9b-a — the `import_id` of each non-archived line of the given imports,
+ * for the statements list's per-import line count.
+ *
+ * The list used to count by loading every line row in the household. There is
+ * no aggregate available to this client (adding one is a schema change, out of
+ * scope here), so the count is still a scan — but of ONE column, restricted to
+ * the imports actually on screen, ordered by `import_id` and capped.
+ *
+ * Ordering by `import_id` is what makes truncation usable rather than
+ * merely honest: the scan is complete for every import that sorts before the
+ * cut, so `lineCountsByImport` can report those counts as exact and the rest
+ * as unknown, instead of showing a number that is quietly too small.
+ */
+export async function listImportLineCounts(
+  householdId: string,
+  importIds: string[],
+): Promise<BoundedList<{ import_id: string }>> {
+  if (importIds.length === 0) return emptyBounded<{ import_id: string }>(RECON_LIMITS.lineCounts)
+
+  const { data, error } = await getSupabaseClient()
+    .from('bank_statement_lines')
+    .select('import_id')
+    .eq('household_id', householdId)
+    .in('import_id', importIds)
+    .eq('is_archived', false)
+    .order('import_id', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(RECON_LIMITS.lineCounts + 1)
+    .returns<{ import_id: string }[]>()
+  if (error) throw error
+  return bounded(data ?? [], RECON_LIMITS.lineCounts)
 }
