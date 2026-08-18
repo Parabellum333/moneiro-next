@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Plus, Split, Undo2, X } from 'lucide-react'
 import { Alert, Badge, Button } from '@/components/ui'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import type { BankStatementLineRow, StatementMatchRow } from '@/lib/supabase/database.types'
 import type { BadgeTone } from '@/components/ui'
@@ -86,8 +87,12 @@ export function StatementLineItem({ line, account, accounts, categories, candida
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-ink">{line.description}</span>
+          {/* Gate 9b-b — the booking day, localized. It used to render as the
+              stored `YYYY-MM-DD`, which is a storage format, not a date a
+              reader recognizes. `formatIsoDate` has no timezone round-trip, so
+              the day shown is exactly the day stored. */}
           <span className="text-xs text-ink-muted">
-            {line.booking_date}
+            {formatIsoDate(line.booking_date, i18n.language)}
             {line.merchant ? ` · ${line.merchant}` : ''}
           </span>
         </div>
@@ -185,16 +190,34 @@ export function StatementLineItem({ line, account, accounts, categories, candida
         )}
       </div>
 
-      <AllocationEditorModal
-        open={splitOpen}
-        onClose={() => setSplitOpen(false)}
-        line={line}
-        candidates={candidates}
-        initialAllocations={initialAllocations}
-      />
+      {/* Gate 9b-b.1 — mounted only while open.
+          These three were mounted for EVERY row, so a statement rendered three
+          modal trees per line — and `CreateFromLineModal` pulls in the whole
+          account wizard. At the real read cap (500 rows) that is 1 500 extra
+          component trees, and the page took ~3s to reach its heading on a
+          phone. Each modal is already fully controlled by `open`, so gating the
+          mount changes nothing a user can observe except the wait. */}
+      {splitOpen && (
+        <AllocationEditorModal
+          open
+          onClose={() => setSplitOpen(false)}
+          line={line}
+          candidates={candidates}
+          initialAllocations={initialAllocations}
+        />
+      )}
 
-      <CreateFromLineModal open={createOpen} onClose={() => setCreateOpen(false)} line={line} account={account} accounts={accounts} categories={categories} />
-      <IgnoreLineModal open={ignoreOpen} onClose={() => setIgnoreOpen(false)} lineId={line.id} />
+      {createOpen && (
+        <CreateFromLineModal
+          open
+          onClose={() => setCreateOpen(false)}
+          line={line}
+          account={account}
+          accounts={accounts}
+          categories={categories}
+        />
+      )}
+      {ignoreOpen && <IgnoreLineModal open onClose={() => setIgnoreOpen(false)} lineId={line.id} />}
     </li>
   )
 }

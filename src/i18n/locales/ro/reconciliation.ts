@@ -16,6 +16,20 @@ export default {
     back: 'Înapoi',
   },
   wizard: {
+    stepsLabel: 'Pașii importului',
+    step: {
+      file: 'Alege fișierul',
+      map: 'Mapează coloanele',
+      preview: 'Previzualizare',
+      confirm: 'Confirmare',
+    },
+    stepState: {
+      done: 'finalizat',
+      current: 'pasul curent',
+      todo: 'neînceput',
+    },
+    limitSize: 'Maximum {{megabytes}} MB per fișier.',
+    limitLines: 'Maximum {{count}} tranzacții per fișier.',
     title: 'Import extras',
     stepFile: 'Alege fișierul',
     stepMap: 'Potrivește coloanele',
@@ -38,6 +52,7 @@ export default {
     repeatWarning: 'Acest fișier a mai fost importat pentru acest cont. Rândurile duplicate vor fi ignorate.',
   },
   csv: {
+    sample: 'Rânduri exemplu din fișierul tău, exact așa cum sunt scrise.',
     options: 'Opțiuni CSV',
     hasHeader: 'Primul rând conține titluri',
     delimiter: 'Separator',
@@ -91,6 +106,19 @@ export default {
     profileSyncedHint: 'Profilurile sunt salvate în cont și disponibile pe toate dispozitivele.',
   },
   preview: {
+    truncated:
+      'Acest fișier are mai mult de {{count}} tranzacții. Au fost citite doar primele {{count}} — toate numerele de mai jos se referă la acestea, nu la întregul fișier.',
+    willImportLabel: 'Vor fi importate',
+    invalid: 'Nu au putut fi citite',
+    seen: 'Rânduri citite',
+    countsExplain:
+      'Un duplicat este un rând deja salvat pentru acest cont și este sărit. Un rând care nu a putut fi citit este o problemă separată și nu este niciodată numărat ca duplicat.',
+    currencyNote:
+      'Fiecare sumă este importată în {{currency}}, moneda contului, exact așa cum este scrisă în fișier. Moneiro nu convertește nimic aici.',
+    invalidDetails: 'Rânduri care nu au putut fi citite ({{count}})',
+    moreErrors: 'Și încă {{count}}.',
+    showingRows: 'Sunt afișate primele {{shown}} din {{total}} rânduri care vor fi importate.',
+    tableCaption: 'Rândurile care vor fi importate.',
     title: 'Previzualizare',
     newLines: 'Rânduri noi',
     duplicates: 'Duplicate (se ignoră)',
@@ -118,6 +146,11 @@ export default {
     done: 'Gata',
   },
   statements: {
+    needAccount: 'Adaugă mai întâi un cont — un extras este întotdeauna importat într-un singur cont.',
+    tableCaption: 'Extrase importate, cele mai recente primele.',
+    colFile: 'Fișier',
+    colActions: 'Acțiuni',
+    openNamed: 'Deschide {{account}}',
     title: 'Extrase',
     empty: 'Niciun extras importat încă.',
     emptyHint: 'Importă un extras ca să compari tranzacțiile cu Moneiro.',
@@ -142,13 +175,31 @@ export default {
     },
   },
   detail: {
+    notFound: 'Acest extras nu a putut fi găsit.',
+    notFoundHint: 'Este posibil să fi fost șters sau să aparțină altei gospodării.',
+    summary: 'Sumarul extrasului',
+    factRows: 'Rânduri',
+    factOpen: 'Rămase deschise',
+    factMatched: 'Potrivite',
+    factIgnored: 'Ignorate',
+    factFile: 'Fișier',
+    filterLabel: 'Filtrează rândurile',
+    filter: {
+      all: 'Toate',
+      unmatched: 'Nepotrivite',
+      matched: 'Potrivite',
+      ignored: 'Ignorate',
+    },
+    showingCountTruncated:
+      'Sunt afișate {{visible}} din cele {{total}} rânduri încărcate până acum — extrasul are mai multe.',
+    viewReconciliation: 'Vezi reconcilierea',
+    showingCount: 'Sunt afișate {{visible}} din {{total}} rânduri ale acestui extras.',
+    emptyImport: 'Acest extras nu are niciun rând.',
+    emptyImportHint: 'Fișierul a fost importat, dar nu conținea tranzacții pe care Moneiro să le poată citi.',
+    noneMatchFilter: 'Niciun rând nu corespunde acestui filtru și acestei căutări.',
     title: 'Rânduri extras',
     lines: 'Rânduri',
     back: 'Înapoi la extrase',
-    filterAll: 'Toate',
-    filterUnmatched: 'Nepotrivite',
-    filterMatched: 'Potrivite',
-    filterIgnored: 'Ignorate',
     search: 'Caută în descriere',
     colDate: 'Data',
     colDescription: 'Descriere',
@@ -283,7 +334,7 @@ export default {
     willImport: 'Linii care vor fi importate',
     profile: 'Profil de mapare',
     noProfile: 'Fără profil',
-    warnings: 'Avertismente',
+    warnings: '{{count}} rânduri nu au putut fi citite și nu vor fi importate.',
     rawNotUploaded: 'Fișierul brut NU va fi încărcat — se trimit doar liniile procesate.',
     back: 'Înapoi la previzualizare',
     confirm: 'Confirmă importul',
@@ -332,9 +383,9 @@ export default {
   },
   bounded: {
     imports:
-      'Sunt afișate cele mai recente {{count}} extrase. Cele mai vechi nu se află pe această pagină.',
+      'Au fost încărcate doar cele mai recente {{count}} extrase. Cele mai vechi nu se află pe această pagină.',
     lines:
-      'Sunt afișate {{count}} rânduri dintr-un extras mai mare. Restul nu se află pe această pagină.',
+      'Au fost încărcate doar primele {{count}} rânduri ale acestui extras. Extrasul are mai multe.',
     lineCounts:
       'Numărul de rânduri nu a putut fi calculat aici pentru toate extrasele. Acolo este afișat ca necunoscut, nu ca zero.',
     candidates:

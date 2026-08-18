@@ -16,6 +16,20 @@ export default {
     back: 'Back',
   },
   wizard: {
+    stepsLabel: 'Import steps',
+    step: {
+      file: 'Choose file',
+      map: 'Map columns',
+      preview: 'Preview',
+      confirm: 'Confirm',
+    },
+    stepState: {
+      done: 'completed',
+      current: 'current step',
+      todo: 'not started',
+    },
+    limitSize: 'Up to {{megabytes}} MB per file.',
+    limitLines: 'Up to {{count}} transactions per file.',
     title: 'Import statement',
     stepFile: 'Choose file',
     stepMap: 'Map columns',
@@ -38,6 +52,7 @@ export default {
     repeatWarning: 'This file was already imported for this account. Duplicate rows will be skipped.',
   },
   csv: {
+    sample: 'Sample rows from your file, exactly as written.',
     options: 'CSV options',
     hasHeader: 'First row contains headers',
     delimiter: 'Delimiter',
@@ -91,6 +106,19 @@ export default {
     profileSyncedHint: 'Profiles are saved to your account and available on all devices.',
   },
   preview: {
+    truncated:
+      'This file has more than {{count}} transactions. Only the first {{count}} were read — every count below refers to those, not to the whole file.',
+    willImportLabel: 'Will be imported',
+    invalid: 'Could not be read',
+    seen: 'Rows read',
+    countsExplain:
+      'A duplicate is a row already stored for this account and is skipped. A row that could not be read is a separate problem and is never counted as a duplicate.',
+    currencyNote:
+      'Every amount is imported in {{currency}}, the account currency, exactly as written in the file. Moneiro does not convert anything here.',
+    invalidDetails: 'Rows that could not be read ({{count}})',
+    moreErrors: 'And {{count}} more.',
+    showingRows: 'Showing the first {{shown}} of {{total}} rows that will be imported.',
+    tableCaption: 'The rows that will be imported.',
     title: 'Preview',
     newLines: 'New rows',
     duplicates: 'Duplicates (skipped)',
@@ -118,6 +146,11 @@ export default {
     done: 'Done',
   },
   statements: {
+    needAccount: 'Add an account first — a statement is always imported into one account.',
+    tableCaption: 'Imported statements, newest first.',
+    colFile: 'File',
+    colActions: 'Actions',
+    openNamed: 'Open {{account}}',
     title: 'Statements',
     empty: 'No statements imported yet.',
     emptyHint: 'Import a statement to compare its transactions with Moneiro.',
@@ -142,13 +175,31 @@ export default {
     },
   },
   detail: {
+    notFound: 'This statement could not be found.',
+    notFoundHint: 'It may have been removed, or it belongs to another household.',
+    summary: 'Statement summary',
+    factRows: 'Rows',
+    factOpen: 'Still open',
+    factMatched: 'Matched',
+    factIgnored: 'Ignored',
+    factFile: 'File',
+    filterLabel: 'Filter rows',
+    filter: {
+      all: 'All',
+      unmatched: 'Unmatched',
+      matched: 'Matched',
+      ignored: 'Ignored',
+    },
+    showingCountTruncated:
+      'Showing {{visible}} of the {{total}} rows loaded so far — this statement has more.',
+    viewReconciliation: 'View reconciliation',
+    showingCount: 'Showing {{visible}} of {{total}} rows in this statement.',
+    emptyImport: 'This statement has no rows.',
+    emptyImportHint: 'The file was imported, but it contained no transactions Moneiro could read.',
+    noneMatchFilter: 'No rows match this filter and search.',
     title: 'Statement rows',
     lines: 'Rows',
     back: 'Back to statements',
-    filterAll: 'All',
-    filterUnmatched: 'Unmatched',
-    filterMatched: 'Matched',
-    filterIgnored: 'Ignored',
     search: 'Search descriptions',
     colDate: 'Date',
     colDescription: 'Description',
@@ -283,7 +334,7 @@ export default {
     willImport: 'Rows that will be imported',
     profile: 'Mapping profile',
     noProfile: 'No profile',
-    warnings: 'Warnings',
+    warnings: '{{count}} rows could not be read and will not be imported.',
     rawNotUploaded: 'The raw file will NOT be uploaded — only the processed rows are sent.',
     back: 'Back to preview',
     confirm: 'Confirm import',
@@ -332,9 +383,9 @@ export default {
   },
   bounded: {
     imports:
-      'Showing the {{count}} most recent statements. Older ones are not on this page.',
+      'Only the {{count}} most recent statements were loaded. Older ones are not on this page.',
     lines:
-      'Showing {{count}} rows of a larger statement. The rest are not on this page.',
+      'Only the first {{count}} rows of this statement were loaded. It has more.',
     lineCounts:
       'Row counts could not be computed for every statement here. Those are shown as unknown, not as zero.',
     candidates:

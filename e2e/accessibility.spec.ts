@@ -301,6 +301,59 @@ test.describe('accessibility — Money', () => {
 })
 
 /**
+ * Premium 1.0 Gate 9b-b — the three Statements surfaces in real Chromium, from
+ * the deterministic dev fixtures. `color-contrast` and `target-size` run for
+ * real here, which is exactly what a jsdom scan cannot do for a table, a
+ * multi-step wizard or a badge-heavy line list.
+ */
+test.describe('accessibility — Statements', () => {
+  const DESKTOP_SCENARIOS = [
+    ['statements-complete', 'pw:Statements-desktop-list'],
+    ['statements-truncated', 'pw:Statements-desktop-truncated'],
+    ['statements-empty', 'pw:Statements-desktop-empty'],
+    ['statements-error', 'pw:Statements-desktop-error'],
+    ['statement-import-file', 'pw:Statements-desktop-import-file'],
+    ['statement-import-preview', 'pw:Statements-desktop-import-preview'],
+    ['statement-import-errors', 'pw:Statements-desktop-import-errors'],
+    ['statement-detail-staging', 'pw:Statements-desktop-detail'],
+    ['statement-detail-committed', 'pw:Statements-desktop-detail-committed'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  const MOBILE_SCENARIOS = [
+    ['statements-complete', 'pw:Statements-mobile-list'],
+    ['statement-import-preview', 'pw:Statements-mobile-import-preview'],
+    ['statement-detail-staging', 'pw:Statements-mobile-detail'],
+    ['statement-long-content', 'pw:Statements-mobile-long'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+})
+
+/**
  * OnboardingPage.tsx always renders its primary step-action button
  * (Continue/Finish) as the LAST <button> inside <main> — the Back button, if
  * any, comes first in DOM order. A structural, locale-independent way to

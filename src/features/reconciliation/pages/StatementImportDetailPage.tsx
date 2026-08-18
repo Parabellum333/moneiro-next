@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Scale } from 'lucide-react'
-import { Alert, BackLink, Badge, Button, Input, Skeleton } from '@/components/ui'
 import { useAccounts, useCategories, useHousehold, useTransactions } from '@/features/finance/useFinance'
+import { formatIsoDate } from '@/i18n/format'
 import {
   useReconciliationItems,
   useReconciliations,
@@ -15,20 +14,33 @@ import {
 import { anyTruncated } from '../queryScope'
 import { computeImportLock } from '../importLock'
 import { buildCandidates } from '../reconMatching'
+import { filterLines, isoDayOf, periodLabel, tallyLines } from '../statementsModel'
+import type { LineFilter } from '../statementsContract'
+import { isLifecycleReadOnly } from '../statementsContract'
+import { StatementDetailView } from '../components/StatementDetailView'
 import { StatementLineItem } from '../components/StatementLineItem'
 import type { StatementMatchRow } from '@/lib/supabase/database.types'
 
-type Filter = 'all' | 'unmatched' | 'matched' | 'ignored'
-
+/**
+ * Premium 1.0 Gate 9b-b — the CONTAINER for `/app/money/statements/:importId`.
+ *
+ * Owns routing, every query and the lock computation; returns exactly
+ * `StatementDetailView` with the real `StatementLineItem`s as its children.
+ *
+ * The per-line matching interaction inside `StatementLineItem` is deliberately
+ * untouched here — that is Gate 9b-c's subject. This gate reshapes the
+ * statement AROUND those items.
+ */
 export function StatementImportDetailPage() {
   const { importId } = useParams()
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
+  // The namespaces are loaded here, in the container, so the pure view below
+  // never suspends mid-render.
+  const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const navigate = useNavigate()
   const household = useHousehold()
 
-  // Gate 9b-a — the import is fetched BY ID, and everything else is scoped to
-  // the one account that import belongs to. Nothing on this page reads a
-  // household-wide list any more.
+  // Gate 9b-a — the import is fetched BY ID, and every other read is scoped to
+  // the one account it belongs to. Nothing here reads a household-wide list.
   const importQuery = useStatementImport(importId)
   const imp = importQuery.data ?? null
   const accountId = imp?.account_id ?? null
@@ -42,7 +54,7 @@ export function StatementImportDetailPage() {
   const reconciliations = useReconciliations(accountId)
   const reconItems = useReconciliationItems(accountId)
 
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<LineFilter>('all')
   const [search, setSearch] = useState('')
 
   const account = imp ? (accounts.data ?? []).find((a) => a.id === imp.account_id) ?? null : null
@@ -68,120 +80,75 @@ export function StatementImportDetailPage() {
     }
   }, [transactions.data])
 
-  const importLines = useMemo(() => {
-    // Already restricted to this import by the query; the client only filters.
-    const all = lines.data?.rows ?? []
-    const q = search.trim().toLowerCase()
-    return all.filter((l) => {
-      const matchesFilter =
-        filter === 'all' ||
-        (filter === 'unmatched' && (l.status === 'unmatched' || l.status === 'suggested')) ||
-        (filter === 'matched' && (l.status === 'matched' || l.status === 'created')) ||
-        (filter === 'ignored' && l.status === 'ignored')
-      const matchesSearch = q === '' || l.description.toLowerCase().includes(q) || (l.merchant ?? '').toLowerCase().includes(q)
-      return matchesFilter && matchesSearch
-    })
-  }, [lines.data, filter, search])
+  // Already restricted to this import by the query; only filter/search here.
+  const allLines = useMemo(() => lines.data?.rows ?? [], [lines.data])
+  const tally = useMemo(() => tallyLines(allLines), [allLines])
+  const visibleLines = useMemo(
+    () => filterLines(allLines, filter, search),
+    [allLines, filter, search],
+  )
 
   const matchesByLine = useMemo(() => {
     const map = new Map<string, StatementMatchRow[]>()
-    for (const m of matches.data?.rows ?? []) {
-      const arr = map.get(m.statement_line_id) ?? []
-      arr.push(m)
-      map.set(m.statement_line_id, arr)
+    for (const match of matches.data?.rows ?? []) {
+      const forLine = map.get(match.statement_line_id) ?? []
+      forLine.push(match)
+      map.set(match.statement_line_id, forLine)
     }
     return map
   }, [matches.data])
 
-  if (importQuery.isLoading || lines.isLoading) return <Skeleton className="h-64 w-full" />
-  if (!imp) return <Alert tone="warning">{t('reconciliation:statements.empty')}</Alert>
+  const identity = imp
+    ? {
+        accountName: account?.name ?? null,
+        currency: imp.currency,
+        format: String(imp.format).toUpperCase(),
+        fileName: imp.file_name,
+        status: imp.status,
+        importedLabel: formatIsoDate(isoDayOf(imp.created_at), i18n.language),
+        periodLabel: periodLabel(imp.period_start, imp.period_end, i18n.language),
+        openingBalance: imp.statement_opening_balance != null ? String(imp.statement_opening_balance) : null,
+        closingBalance: imp.statement_closing_balance != null ? String(imp.statement_closing_balance) : null,
+      }
+    : null
 
-  const filters: { id: Filter; label: string }[] = [
-    { id: 'all', label: t('reconciliation:detail.filterAll') },
-    { id: 'unmatched', label: t('reconciliation:detail.filterUnmatched') },
-    { id: 'matched', label: t('reconciliation:detail.filterMatched') },
-    { id: 'ignored', label: t('reconciliation:detail.filterIgnored') },
-  ]
+  // The lifecycle's own read-only rule, and the per-reconciliation lock, are
+  // two different things — both are respected, neither is invented here.
+  const lifecycleReadOnly = imp ? isLifecycleReadOnly(imp.status) : false
 
   return (
-    <div className="flex flex-col gap-6">
-      <BackLink to="/app/money/statements">{t('reconciliation:detail.back')}</BackLink>
-
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{account?.name ?? t('reconciliation:detail.title')}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-            <span className="uppercase">{imp.format}</span>
-            <Badge tone="neutral">{t(`reconciliation:statements.status.${imp.status}` as 'reconciliation:statements.status.staging')}</Badge>
-            {imp.file_name && <span className="truncate">{imp.file_name}</span>}
-          </div>
-          {/* Accessible explanation of the lifecycle state (F3). */}
-          <p className="text-xs text-ink-subtle">
-            {t(`reconciliation:statements.statusExplain.${imp.status}` as 'reconciliation:statements.statusExplain.staging')}
-          </p>
-        </div>
-        {account && (
-          <Button
-            variant="secondary"
-            leadingIcon={<Scale className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => navigate(`/app/money/${account.id}/reconcile`)}
-          >
-            {t('reconciliation:actions.reconcile')}
-          </Button>
-        )}
-      </header>
-
-      <div role="tablist" aria-label={t('reconciliation:detail.lines')} className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={
-              'min-h-touch rounded-md px-4 text-sm font-medium transition-colors ' +
-              (filter === f.id ? 'bg-surface text-ink shadow-card' : 'text-ink-muted hover:text-ink')
-            }
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      <Input
-        label={t('reconciliation:detail.search')}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-
-      {lines.data?.isTruncated && (
-        <Alert tone="info">{t('reconciliation:bounded.lines', { count: lines.data.limit })}</Alert>
-      )}
-      {anyTruncated(matches.data, effects.data) && (
-        <Alert tone="info">{t('reconciliation:bounded.candidates')}</Alert>
-      )}
-
-      {importLines.length === 0 ? (
-        <Alert tone="info">{t('reconciliation:detail.noSuggestions')}</Alert>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {importLines.map((line) => (
-            <StatementLineItem
-              key={line.id}
-              line={line}
-              account={account}
-              accounts={accounts.data ?? []}
-              categories={categories.data ?? []}
-              candidates={candidates}
-              matchesForLine={matchesByLine.get(line.id) ?? []}
-              txLabel={txLabel}
-              householdId={household.data ?? ''}
-              locked={importLocked || lockedLineIds.has(line.id)}
-            />
-          ))}
-        </ul>
-      )}
-    </div>
+    <StatementDetailView
+      identity={identity}
+      loadedCount={allLines.length}
+      isLoading={importQuery.isLoading || lines.isLoading}
+      isError={importQuery.isError || lines.isError}
+      notFound={!importQuery.isLoading && !imp}
+      tally={tally}
+      visibleCount={visibleLines.length}
+      filter={filter}
+      onFilterChange={setFilter}
+      search={search}
+      onSearchChange={setSearch}
+      linesTruncated={lines.data?.isTruncated ?? false}
+      candidatesTruncated={anyTruncated(matches.data, effects.data)}
+      reconcileHref={account ? `/app/money/${account.id}/reconcile` : null}
+      onReconcile={() => account && navigate(`/app/money/${account.id}/reconcile`)}
+      language={i18n.language}
+    >
+      {visibleLines.map((line) => (
+        <StatementLineItem
+          key={line.id}
+          line={line}
+          account={account}
+          accounts={accounts.data ?? []}
+          categories={categories.data ?? []}
+          candidates={candidates}
+          matchesForLine={matchesByLine.get(line.id) ?? []}
+          txLabel={txLabel}
+          householdId={household.data ?? ''}
+          locked={importLocked || lifecycleReadOnly || lockedLineIds.has(line.id)}
+        />
+      ))}
+    </StatementDetailView>
   )
 }

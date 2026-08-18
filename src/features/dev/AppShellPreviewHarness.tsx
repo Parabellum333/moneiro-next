@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +34,37 @@ import {
   RON_TRANSACTIONS,
 } from './moneyFixtures'
 import type { MoneyScenario } from './moneyFixtures'
+import { FIXTURE_CATEGORIES, RON_ACCOUNTS } from './moneyFixtures'
+import { StatementsListView } from '@/features/reconciliation/components/StatementsListView'
+import { StatementDetailView } from '@/features/reconciliation/components/StatementDetailView'
+import { StatementLineItem } from '@/features/reconciliation/components/StatementLineItem'
+import {
+  ImportConfirmStep,
+  ImportFileStep,
+  ImportPreviewStep,
+  WizardStepper,
+} from '@/features/reconciliation/components/ImportWizardSteps'
+import { CsvMappingForm } from '@/features/reconciliation/components/CsvMappingForm'
+import { COMMON_DATE_FORMATS } from '@/features/reconciliation/parsers/dates'
+import {
+  buildStatementRows,
+  filterLines,
+  isoDayOf,
+  periodLabel,
+  tallyLines,
+} from '@/features/reconciliation/statementsModel'
+import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
+import type { LineFilter } from '@/features/reconciliation/statementsContract'
+import type { CsvMapping } from '@/features/reconciliation/parsers/csv'
+import {
+  FIXTURE_ACCOUNT_NAMES,
+  isStatementScenario,
+  STATEMENT_SCENARIOS,
+  STATEMENT_SCENARIO_LABEL,
+  statementFixtureFor,
+} from './statementFixtures'
+import type { StatementScenario } from './statementFixtures'
 
 /**
  * Gate 7a.1 — dev-only fixture content for the `/dev/app-shell` harness.
@@ -46,6 +78,27 @@ import type { MoneyScenario } from './moneyFixtures'
  * out of this gate's scope).
  */
 const PREVIEW_ROWS = Array.from({ length: 14 }, (_, i) => `Fixture row ${i + 1} of 14`)
+
+/** A tiny, entirely synthetic CSV — enough for `CsvMappingForm` to show real
+ *  column choosers. Parsed in-process by the real CSV row splitter; no file,
+ *  no worker, no hash, no upload. */
+const PREVIEW_CSV = [
+  'Date,Amount,Description,Merchant',
+  '2026-03-02,-128.40,Fixture grocery store,Fixture Market',
+  '2026-03-03,4200.00,Fixture salary,',
+  '2026-03-05,-80.00,Fixture transport pass,Fixture Transit',
+].join(String.fromCharCode(10))
+
+const PREVIEW_MAPPING: CsvMapping = {
+  hasHeader: true,
+  dateFormat: COMMON_DATE_FORMATS[0],
+  signMode: 'signed',
+  invertSign: false,
+  delimiter: ',',
+  decimalSeparator: undefined,
+  thousandsSeparator: undefined,
+  columns: { bookingDate: 0, amount: 1, description: 2, merchant: 3 },
+}
 
 const CONTEXTS = ['today', 'money', 'settings'] as const
 type PreviewContext = (typeof CONTEXTS)[number]
@@ -76,6 +129,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...CONTEXTS.map((c) => ({ slug: c, label: CONTEXT_LABEL[c] })),
     ...TODAY_SCENARIOS.map((s) => ({ slug: s, label: TODAY_SCENARIO_LABEL[s] })),
     ...MONEY_SCENARIOS.map((s) => ({ slug: s, label: MONEY_SCENARIO_LABEL[s] })),
+    ...STATEMENT_SCENARIOS.map((s) => ({ slug: s, label: STATEMENT_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -243,6 +297,232 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
   )
 }
 
+
+/**
+ * Gate 9b-b — the REAL Statements surfaces, from static fixtures.
+ *
+ * Every scenario mounts the same component production mounts:
+ * `StatementsListView` (what `StatementsListPage` returns), the real wizard
+ * steps from `ImportWizardSteps.tsx` (what `StatementImportPage` renders),
+ * `CsvMappingForm` itself, and `StatementDetailView` wrapping the real
+ * `StatementLineItem`s. Nothing is rebuilt for the screenshot.
+ *
+ * No file is read, no worker starts, no hash is computed and no query is
+ * issued for the statement data — the fixtures ARE the parsed/queried result.
+ * `data-route-under-test` records which real route each scenario stands for,
+ * so the capture report can prove a scenario was taken on the surface it
+ * claims.
+ */
+function StatementsPreview({ scenario, clean }: { scenario: StatementScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const fixture = statementFixtureFor(scenario)
+  const [filter, setFilter] = useState<LineFilter>('all')
+  const [search, setSearch] = useState('')
+  const [mapping, setMapping] = useState<CsvMapping>(PREVIEW_MAPPING)
+
+  const language = i18n.language
+  const account = RON_ACCOUNTS[0] ?? null
+  const lines = fixture.detail.lines
+  const visible = filterLines(lines, filter, search)
+
+  // Gate 9b-b.1 — the display rows are built by the REAL model from ISO
+  // fixtures, so `formatIsoDate` and the reader's locale are genuinely
+  // exercised. V1 shipped pre-formatted English strings, which is exactly how
+  // "4 Mar 2026" ended up inside a Romanian interface.
+  const listRows = buildStatementRows({
+    imports: fixture.list.imports,
+    counts: fixture.list.counts,
+    exactFor: fixture.list.exactFor,
+    accountNames: FIXTURE_ACCOUNT_NAMES,
+    language,
+  })
+
+  const imp = fixture.detail.import
+  const detailIdentity = imp
+    ? {
+        accountName: FIXTURE_ACCOUNT_NAMES.get(imp.account_id) ?? null,
+        currency: imp.currency,
+        format: String(imp.format).toUpperCase(),
+        fileName: imp.file_name,
+        status: imp.status,
+        importedLabel: formatIsoDate(isoDayOf(imp.created_at), language),
+        periodLabel: periodLabel(imp.period_start, imp.period_end, language),
+        openingBalance:
+          imp.statement_opening_balance != null ? String(imp.statement_opening_balance) : null,
+        closingBalance:
+          imp.statement_closing_balance != null ? String(imp.statement_closing_balance) : null,
+      }
+    : null
+
+  const money = (value: string) => formatMoney(value, 'RON', language)
+  const previewRows = fixture.importStep.rows.map((row) => ({
+    bookingLabel: formatIsoDate(row.bookingDate, language),
+    description: row.description,
+    amount: row.amount,
+    amountLabel: money(row.amount),
+  }))
+
+  const frame = (children: ReactNode) => (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test={fixture.routeUnderTest}
+      data-preview-surface={fixture.surface}
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {children}
+    </div>
+  )
+
+  if (fixture.surface === 'list') {
+    return frame(
+      <>
+        <StatementsListView
+          rows={listRows}
+          isLoading={fixture.list.isLoading}
+          isError={fixture.list.isError}
+          importsTruncated={fixture.list.importsTruncated}
+          countsTruncated={fixture.list.countsTruncated}
+          hasAccounts={fixture.list.hasAccounts}
+          onImport={() => undefined}
+        />
+        {/* The real Free-plan dialog with static props — the entitlement hook
+            is never called here, so no query is issued. */}
+        {fixture.list.showLimitDialog && (
+          <PlanLimitDialog
+            open
+            onClose={() => undefined}
+            feature="statement_imports"
+            limitType="monthly_quota"
+            limit={3}
+            current={3}
+            role="owner"
+            manageHref="/app/money/statements"
+          />
+        )}
+      </>,
+    )
+  }
+
+  if (fixture.surface === 'import') {
+    const step = fixture.importStep
+    return frame(
+      <>
+        <header className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            {i18n.t('reconciliation:wizard.title')}
+          </h1>
+          <p className="max-w-prose text-sm text-ink-muted">{i18n.t('reconciliation:wizard.privacy')}</p>
+        </header>
+
+        <WizardStepper current={step.step} includeMapping={step.includeMapping} />
+
+        {step.step === 'file' && (
+          <ImportFileStep
+            accountId="acc-checking"
+            accountOptions={RON_ACCOUNTS.filter((a) => !a.is_archived).map((a) => ({
+              value: a.id,
+              label: `${a.name} · ${a.currency}`,
+            }))}
+            onAccountChange={() => undefined}
+            fileState="ready"
+            fileName="fixture-statement.csv"
+            detectedFormat="csv"
+            errorMessage={null}
+            repeatWarning={false}
+            onPickFile={() => undefined}
+            onCancel={() => undefined}
+            onNext={() => undefined}
+          />
+        )}
+
+        {step.step === 'map' && (
+          <CsvMappingForm
+            text={PREVIEW_CSV}
+            delimiter=","
+            mapping={mapping}
+            onChange={setMapping}
+            accountId={null}
+            onProfileApplied={() => undefined}
+            onBack={() => undefined}
+            onNext={() => undefined}
+          />
+        )}
+
+        {step.step === 'preview' && (
+          <ImportPreviewStep
+            summary={step.summary}
+            currency="RON"
+            openingLabel={money('8200.0000')}
+            closingLabel={money('8420.5000')}
+            rows={previewRows}
+            shownRows={step.shownRows}
+            isLiability={false}
+            errors={step.errors}
+            fingerprintsTruncated={step.fingerprintsTruncated}
+            onBack={() => undefined}
+            onNext={() => undefined}
+          />
+        )}
+
+        {step.step === 'confirm' && (
+          <ImportConfirmStep
+            accountName="Fixture checking"
+            currency="RON"
+            format="CSV"
+            periodLabel={periodLabel('2026-03-01', '2026-03-31', language) ?? '—'}
+            openingLabel={money('8200.0000')}
+            closingLabel={money('8420.5000')}
+            profileName={null}
+            summary={step.summary}
+            repeatWarning={false}
+            commitError={null}
+            committing={false}
+            onBack={() => undefined}
+            onConfirm={() => undefined}
+          />
+        )}
+      </>,
+    )
+  }
+
+  return frame(
+    <StatementDetailView
+      identity={detailIdentity}
+      loadedCount={lines.length}
+      isLoading={fixture.detail.isLoading}
+      isError={fixture.detail.isError}
+      notFound={fixture.detail.notFound}
+      tally={tallyLines(lines)}
+      visibleCount={visible.length}
+      filter={filter}
+      onFilterChange={setFilter}
+      search={search}
+      onSearchChange={setSearch}
+      linesTruncated={fixture.detail.linesTruncated}
+      candidatesTruncated={fixture.detail.candidatesTruncated}
+      reconcileHref={account ? `/app/money/${account.id}/reconcile` : null}
+      onReconcile={() => undefined}
+      language={language}
+    >
+      {visible.map((line) => (
+        <StatementLineItem
+          key={line.id}
+          line={line}
+          account={account}
+          accounts={RON_ACCOUNTS}
+          categories={FIXTURE_CATEGORIES}
+          candidates={[]}
+          matchesForLine={[]}
+          txLabel={(id) => id.slice(0, 8)}
+          householdId="dev-preview-household-fixture"
+          locked={detailIdentity?.status === 'committed' || detailIdentity?.status === 'archived'}
+        />
+      ))}
+    </StatementDetailView>,
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -293,11 +573,13 @@ type ResolvedPreview =
   | { kind: 'shell'; context: PreviewContext }
   | { kind: 'today'; scenario: TodayScenario }
   | { kind: 'money'; scenario: MoneyScenario }
+  | { kind: 'statements'; scenario: StatementScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
   if (isTodayScenario(context)) return { kind: 'today', scenario: context }
   if (isMoneyScenario(context)) return { kind: 'money', scenario: context }
+  if (isStatementScenario(context)) return { kind: 'statements', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -306,6 +588,8 @@ function useResolvedPreview(): ResolvedPreview {
 function activePathFor(preview: ResolvedPreview): string {
   if (preview.kind === 'today') return '/app/today'
   if (preview.kind === 'money') return '/app/money'
+  // Every Statements scenario lives under Money in the real nav.
+  if (preview.kind === 'statements') return '/app/money'
   return `/app/${preview.context}`
 }
 
@@ -354,6 +638,9 @@ export function AppShellPreviewOutlet() {
   const clean = useCleanCaptureMode()
   if (preview.kind === 'today') return <TodayPreview scenario={preview.scenario} clean={clean} />
   if (preview.kind === 'money') return <MoneyPreview scenario={preview.scenario} clean={clean} />
+  if (preview.kind === 'statements') {
+    return <StatementsPreview scenario={preview.scenario} clean={clean} />
+  }
   return <PreviewContent context={preview.context} clean={clean} />
 }
 

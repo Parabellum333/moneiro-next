@@ -196,9 +196,21 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
         </div>
       </section>
 
-      {/* Live sample */}
+      {/* Live sample — the FILE'S OWN CELLS, verbatim.
+          Gate 9b-b: this is the one place a raw, unformatted value is correct,
+          because choosing a column means reading exactly what the bank wrote.
+          `data-raw-file-preview` marks it as such, so the preview audit can
+          tell "the file says 2026-03-02" apart from "the UI leaked a stored
+          date". The scroller is focusable for the same reason as the other
+          wide tables (axe `scrollable-region-focusable`). */}
       <section className="flex flex-col gap-2">
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div
+          data-raw-file-preview="true"
+          tabIndex={0}
+          role="region"
+          aria-label={t('reconciliation:csv.sample')}
+          className="overflow-x-auto rounded-md border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           <table className="w-full min-w-[32rem] text-xs">
             <tbody>
               {sampleRows.map((r, ri) => (

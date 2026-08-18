@@ -3343,3 +3343,261 @@ complet**: 9b-b și următoarele rămân neîncepute.
 
 `.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-a, observat
 exclusiv prin `git status --short`.
+
+## Gate 9b-b — Statements and Import experience, preview V1 (2026-08-18)
+
+**MOD: implementare + teste + preview vizual. Fără stage, commit sau push.
+Oprire obligatorie pentru OWNER VISUAL APPROVAL.**
+
+Gate 9b-b modernizează exclusiv trei suprafețe — `/app/money/statements`,
+`/app/money/statements/import` și `/app/money/statements/:importId`. Parserele
+CSV/OFX/QFX/QIF/CAMT, worker-ul, `decimal.ts`, normalizarea datelor,
+`detectFormat`, limita de 10 MB, limita de 50.000 de linii, fingerprint/dedup,
+lifecycle-ul `staging → reviewed → committed`, quota `statement_imports_limit`,
+toate RPC-urile, currency guard-ul, izolarea pe gospodărie și query hardening-ul
+din Gate 9b-a rămân **neatinse**.
+
+**Arhitectura.** Fiecare suprafață este container + view pur, astfel încât
+preview-ul montează componenta REALĂ, nu un sosie: `StatementsListView`,
+`ImportWizardSteps` (plus `CsvMappingForm`-ul existent) și `StatementDetailView`
+care împachetează `StatementLineItem`-ul real. Sensul comun stă în două module:
+`statementsContract.ts` (lifecycle, pași, extensii acceptate, statusuri de
+linie, grupare filtre — cu limitele **re-exportate din parser**, niciodată
+rescrise) și `statementsModel.ts` (modelul pur de afișare; un număr este o
+uniune discriminată `exact | unknown`, deci un total parțial nu poate fi
+randat ca total complet, iar un rând poartă simultan ziua ISO și eticheta
+localizată, deci o dată brută nu poate ajunge accidental pe ecran).
+
+**Fișierul brut rămâne local.** Neschimbat, dar acum și demonstrat static:
+suprafețele de import nu ating Storage, nu emit `fetch`/XHR/`FormData`/
+`sendBeacon` proprii, iar commit-ul trimite **linii parsate**. Se stochează
+doar SHA-256-ul și numele fișierului.
+
+**Numărare onestă.** „Vor fi importate”, „duplicate” și „nu au putut fi citite”
+sunt trei numere distincte, niciodată însumate. Al patrulea, care altfel ar fi
+tăcut: când `enforceLineLimit` a oprit parsarea la `MAX_LINES`, avertismentul
+apare **înaintea** numerelor, pentru că toate se referă la primele `MAX_LINES`
+rânduri, nu la fișier. Markerul de trunchiere al parserului este recunoscut
+explicit (`isTruncationError`), deci nu este numărat niciodată ca rând invalid.
+
+**Lifecycle.** Statusul apare ca badge **și** ca propoziție — starea nu este
+niciodată transmisă doar prin culoare. `committed` și `archived` sunt read-only:
+pagina o spune și blochează acțiunile pe rând, oglindind ce impune deja baza de
+date. Niciun status și nicio tranziție nu s-au schimbat.
+
+**Trunchiere.** Fiecare `isTruncated` din Gate 9b-a ajunge la suprafața care
+afișează numerele respective, cu mesaj propriu per tip. Un număr pe care
+scanarea nu l-a putut demonstra se afișează „necunoscut”, niciodată ca număr
+mai mic.
+
+**Responsive.** Desktop/tabletă: tabel cu șase coloane într-un scroller
+accesibil de la tastatură. Telefon: câte un card per extras, fiecare un singur
+link, fără element interactiv imbricat. La finalul celui mai lung extras,
+ultimul conținut se termină la 756px față de bara fixă la 779px — nu este
+acoperit. Zero overflow orizontal și zero celule tăiate la toate cele șapte
+viewport-uri auditate.
+
+**A11y.** Exact un `h1` per suprafață, fără nivel sărit; filtrele sunt un
+tablist real cu exact un `aria-selected`; stepper-ul marchează un pas cu
+`aria-current` și îi spune starea și în text; fiecare pas primește focus la
+montare; `role="status"` pentru procesare și `role="alert"` pentru erori; toate
+controalele de pe telefon trec de 44px. Trei tabele late au primit container de
+scroll focusabil — un finding **serious** (`scrollable-region-focusable`) găsit
+de scanarea proprie a acestui gate și reparat aici. 13 suprafețe Statements noi
+sunt scanate cu axe în Chromium real. **Baseline-ul rămâne exact 4 findings
+moderate, toate Onboarding.**
+
+Două defecte reale reparate în trecere: `StatementLineItem` afișa data de
+booking ca `YYYY-MM-DD` brut, iar tabelul-eșantion din pasul de mapare era un
+scroller inaccesibil. Eșantionul afișează în continuare celulele fișierului
+brut — este singurul loc în care o valoare brută este corectă, pentru că
+alegerea unei coloane înseamnă citirea exactă a ce a scris banca — și se
+marchează acum cu `data-raw-file-preview`, ca auditul de preview să distingă
+„fișierul spune 2026-03-02” de „UI-ul a scăpat o dată stocată”.
+
+**Preview.** Generat în afara repository-ului, în
+`%TEMP%\moneiro-gate9b-statements-preview-v1\`: **28 de capturi +
+`capture-report.json`**, niciodată versionate. Toate condițiile raportului trec:
+`totalAssertionFailures: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, `totalRawIsoDatesInUi: 0`,
+`totalClippedCells: 0`, iar cele 141 de cereri către placeholder-ul Supabase
+sunt **interceptate local înainte de DNS** și raportate ca atare, nu prezentate
+drept „zero cereri”.
+
+**F-9b-2 rămâne deschis și amânat pentru Gate 11.** `ignoreLine`/`restoreLine`
+scriu în continuare statusul direct prin PostgREST. Acest gate nu a modificat
+contractul, nu a creat RPC, nu a extins acțiunile și **nu declară findingul
+remediat**; comportamentul existent este acum acoperit de teste UI, ca o
+viitoare migrare la RPC să aibă o linie de bază.
+
+**Gate 9b-b NU este complet.** Așteaptă OWNER VISUAL APPROVAL. Zero `git add`,
+zero commit, zero push în acest gate. Rămân neîncepute: Gate 9b-c
+(Reconciliation overhaul), 9b-d, 9b-e (paginare keyset), ledgerul per cont,
+Archive/Restore (Gate 11), Debt Contracts (Gate 10), Simple/Advanced (Gate 12).
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-b, observat
+exclusiv prin `git status --short`.
+
+## Gate 9b-b.1 — Statements preview V2, după review-ul owner al V1 (2026-08-18)
+
+**MOD: corecție peste worktree-ul Gate 9b-b. Fără reset/stash/checkout. Fără
+stage, commit sau push. Oprire pentru OWNER VISUAL APPROVAL.**
+
+Review-ul owner al preview-ului V1 a găsit șapte probleme. Toate șapte sunt
+reparate aici, peste același worktree; munca Gate 9b-b este păstrată integral.
+Detaliile complete, cu cauza și fixul fiecăreia, sunt în
+[`docs/money-experience.md`](./money-experience.md) § „Gate 9b-b.1”.
+
+**A. Tabletă 768 — tabel desktop înghesuit.** Tabelul porneea de la `sm`
+(640px). Acum există un singur breakpoint declarat, iar sub el se folosesc
+cardurile cu un singur link. **Pragul este 1280px, nu 1024px** — prima încercare
+a greșit pentru că a ignorat sidebar-ul desktop: 1024 − 256 (sidebar) − 32
+(padding) − 104 (gutter FAB) = **632px** de conținut, sub minimul de 704px al
+tabelului, deci ultima coloană („Deschide …”) ieșea din viewport. La 1280 rămân
+888px. Cazul de la 1024 a fost prins de auditul de capturi, care măsoară
+rect-ul fiecărei acțiuni față de viewport — o verificare de overflow la nivel de
+pagină nu îl poate vedea, pentru că tabelul are propriul scroller orizontal.
+Zero font mai mic, zero coloană ascunsă, zero `overflow: hidden`.
+
+**B. Preview import pe mobil.** Sub `sm`, fiecare rând devine card cu data,
+descrierea, sensul și suma vizibile simultan. Suma este `shrink-0
+whitespace-nowrap`, deci se trunchiază descrierea, niciodată cifra. Ambele forme
+se randează din aceleași rânduri; ordinea DOM este ordinea de citire în ambele,
+fără niciun `order` CSS.
+
+**C. Date nelocalizate.** Nu calea de producție — `formatIsoDate` era corect.
+FIXTURE-urile dev purtau string-uri deja formatate în engleză, deci preview-ul
+nu exercita deloc formatorul. Acum fixture-urile conțin doar zile ISO și
+string-uri decimale exacte, iar harness-ul construiește rândurile cu
+`buildStatementRows`, `formatIsoDate` și `formatMoney` reale. Ambele locale sunt
+fixate față de `Intl` însuși, inclusiv cele patru date greșite în V1; raportul
+eșuează la orice abreviere de lună englezească în interfața RO. Valorile ISO
+stocate, orderingul și comparațiile rămân neatinse.
+
+**D. Capture report greșit.** Deducea starea din PROZĂ tradusă. Acum
+suprafețele publică faptele ca date (`data-statement-lifecycle`,
+`data-statement-readonly`, `data-loaded-count`, `data-lines-truncated`,
+`data-candidates-truncated`, `data-imports-truncated`, `data-counts-truncated`),
+iar auditul declară pentru fiecare scenariu valorile AȘTEPTATE și le compară cu
+ce raportează DOM-ul — o nepotrivire face runul să eșueze, nu să consemneze.
+Clipping-ul se măsoară per câmp financiar marcat, față de viewport și față de
+scroller-ul propriu.
+
+**E. Fixture truncation contradictoriu.** Copy-ul citează acum ce a fost
+ÎNCĂRCAT, niciodată plafonul, iar un extras trunchiat folosește o altă
+propoziție („din cele N rânduri încărcate până acum — extrasul are mai multe”)
+în loc să redefinească tacit „total”. Fixture-urile respectă contractul real:
+extrasul trunchiat randează `RECON_LIMITS.lines` (500) rânduri, lista trunchiată
+`RECON_LIMITS.imports` (200). **Limitele Gate 9b-a nu au fost mutate** pentru a
+ușura fixture-ul — un test le fixează la 500 și 200. Invarianții sunt în
+`statementFixtures.test.ts`.
+
+Randarea a 500 de rânduri reale a expus un cost real: `StatementLineItem` monta
+trei modaluri pentru FIECARE rând (iar `CreateFromLineModal` aduce tot wizardul
+de cont) — 1 500 de arbori suplimentari la plafon, iar telefonul ajungea la
+titlu în **3 079 ms**. Modalurile erau deja controlate integral de `open`, deci
+montarea condiționată nu schimbă nimic observabil în afară de așteptare:
+**1 079 ms**, de 2,9× mai rapid, pentru orice extras în producție.
+
+**F. Copy pentru import finalizat.** La `committed`/`archived` butonul spune
+„Vezi reconcilierea”; destinația și handlerul sunt identice. La
+`staging`/`reviewed` rămâne „Reconciliază”, unde acțiunea este reală. Ambele
+variante sunt testate.
+
+**G. Arhiva.** Arhiva se scrie ÎN AFARA folderului de capturi. Folderul conține
+exact 28 de PNG-uri și `capture-report.json`; arhiva conține exact acele 29 de
+intrări și **nicio arhivă nested**.
+
+**Preview V2** în `%TEMP%\moneiro-gate9b-statements-preview-v2\`:
+`assertionFailures: []`, `totalRawIsoDatesInUi: 0`, `totalClippedCells: 0`,
+`totalClippedFinancialFields: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, 141 cereri placeholder interceptate local
+înainte de DNS. Lifecycle și truncation corecte pentru fiecare scenariu.
+
+**Un non-green cunoscut, declarat explicit.** `npm test` **iese cu cod 1** pe
+această mașină, cu un singur `[vitest-worker]: Timeout calling "onTaskUpdate"`.
+Toate cele **2 811** aserțiuni trec; eroarea este un timeout de reporter, nu o
+aserțiune picată. Se reproduce cu TOATE fișierele de test Gate 9b-b și 9b-b.1
+excluse (229 fișiere, aceeași eroare) și dispare când se exclude
+`pwaBuild.test.ts`, care pornește un `vite build` real în timpul runului (cod 0,
+2 776 trecute). Este contenție preexistentă pe acest hardware, fără legătură cu
+Statements și în afara scopului acestui gate. **Raportul Gate 9b-b a descris
+suita de unit ca verde pe baza numărului de aserțiuni, fără să verifice codul de
+ieșire; aceasta este corecția.**
+
+**Gate 9b-b NU este complet.** Așteaptă OWNER VISUAL APPROVAL pentru V2. Zero
+`git add`, zero commit, zero push. Rămân neîncepute: Gate 9b-c, 9b-d, 9b-e,
+ledgerul per cont, Archive/Restore (Gate 11), Debt Contracts (Gate 10),
+Simple/Advanced (Gate 12).
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-b.1,
+observat exclusiv prin `git status --short`.
+
+## Gate 9b-b.2 — aprobare owner, stabilizarea suitei și finalizare (2026-08-18)
+
+**OWNER VISUAL APPROVED — 2026-08-18 — GATE 9b-b PREVIEW V2.**
+
+Aprobarea s-a dat pe cele **28 de capturi + `capture-report.json`** din
+`%TEMP%\moneiro-gate9b-statements-preview-v2\`. **Imaginile, raportul și arhiva
+rămân în afara repository-ului și nu sunt versionate niciodată** — nimic din acel
+folder nu se află în acest repository, în acest commit sau în vreunul viitor.
+Arhiva se scrie ÎN AFARA folderului de capturi, deci conține exact acele 29 de
+intrări și **nicio arhivă nested**. Lista completă a capturilor aprobate și
+motivele aprobării sunt în [`docs/money-experience.md`](./money-experience.md)
+§ „Gate 9b-b.2 — owner approval”.
+
+Motivele aprobării, pe scurt: **layout de carduri sub 1280px** (tableta și 1024px
+nu mai primesc tabelul desktop înghesuit; tabelul revine doar unde toate cele
+șase coloane au spațiu real — `1280 − 256 sidebar − 32 padding − 104 gutter FAB
+= 888px` față de minimul de 704px); **previewul mobil de import complet** (data,
+descrierea, sensul și suma simultan pe ecran, suma `shrink-0`, zero scroll
+orizontal pentru câmpurile financiare); **datele localizate în ambele locale**
+(fixture-uri ISO + `formatIsoDate`/`formatMoney` reale în harness, zero luni
+englezești în RO, zero ISO brut); **lifecycle și read-only corecte**
+(`staging`/`reviewed`/`committed`/`archived` cu badge ȘI propoziție; `committed`
+și `archived` sunt read-only, o spun, renunță la acțiunile pe rând și oferă „Vezi
+reconcilierea” în loc de „Reconciliază”, la aceeași destinație); **contractul de
+truncation 500/200** (un extras plafonat randează `RECON_LIMITS.lines` = 500 de
+rânduri, o listă plafonată `RECON_LIMITS.imports` = 200, deci fiecare cifră de pe
+ecran descrie rândurile de pe ecran; totalurile sunt `exact` sau `necunoscut`,
+niciodată un zero de rezervă); **zero clipping și zero trafic extern**
+(`totalClippedCells: 0`, `totalClippedFinancialFields: 0`,
+`totalRawIsoDatesInUi: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHostRequests: 0`, cu 141 de cereri placeholder interceptate
+local înainte de DNS și raportate ca interceptate); `assertionFailures: []`.
+
+**F-9b-2 rămâne DESCHIS și amânat pentru Gate 11.** `ignoreLine`/`restoreLine`
+scriu în continuare statusul direct prin PostgREST. Niciun gate din seria 9b-b nu
+a modificat acest contract, nu a creat RPC și nu a extins acțiunile;
+comportamentul existent este acoperit de teste UI, ca o viitoare migrare să aibă
+o linie de bază.
+
+**Cauza demonstrată a exit code 1 din `npm test`.** `pwaBuild.test.ts` rula
+`npm run build` real prin `execFileSync`, care blochează event loop-ul
+FIRULUI DE EXECUȚIE al workerului Vitest pe toată durata buildului. RPC-ul
+worker↔main (birpc) are `DEFAULT_TIMEOUT = 60 000 ms`, deci un apel
+`onTaskUpdate` emis în jurul începutului blocajului nu putea primi răspunsul
+procesat cât timp firul era blocat: temporizatorul expira și `onTimeoutError`
+arunca exact în momentul deblocării — picând RULAREA, deși toate aserțiunile
+treceau. Corelația este 7/7 și granița se măsoară la milisecundă: fișierul
+singur ×3 → 39 104 / 39 119 / 39 196 ms, fără eroare; suita fără cele opt fișiere
+Gate 9b-b/b.1 → 58 834 ms, fără eroare; suita completă ×3 → 62 665 / 60 491 /
+61 490 ms, eroare de fiecare dată. De aceea părea intermitent: sub încărcarea
+suitei complete pe o mașină cu 28 de nuclee buildul depășește 60 s, iar singur nu.
+O sondă de control în afara repository-ului — un worker blocat 25 s cu
+`Atomics.wait`, fără încărcare CPU, lângă opt fișiere vorbărețe — **nu** a
+reprodus problema, ceea ce exclude „un loop blocat este suficient în sine”.
+
+**Fixul** este cel mai mic fix bazat pe cauză: `beforeAll` așteaptă un
+`execFile` promisificat în loc să blocheze pe `execFileSync`. Aceeași comandă,
+același override de `NODE_ENV` de producție, aceleași artefacte `dist/`, toate
+cele 35 de aserțiuni intacte. Zero `.skip`, zero excludere, zero retry, zero
+timeout mărit, zero aserțiune slăbită, zero dependency nouă. **Dovada că fixul
+atacă cauza, nu simptomul:** după schimbare buildul depășește ÎN CONTINUARE
+timeout-ul — 60 548 ms și 60 585 ms în două rulări complete consecutive — și
+ambele ies cu cod 0, fără eroare RPC. Livrat ca commit separat,
+`fix(test): isolate PWA build validation`, cu CI `32167002876` și E2E
+`32167003377` ambele `completed/success`.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-b.2, observat
+exclusiv prin `git status --short`.

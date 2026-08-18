@@ -449,6 +449,431 @@ Decision 6 is also a boundary for this gate: the general transaction list is
 **not** paginated here. `TRANSACTIONS_QUERY_LIMIT` and the honesty rules in
 "Query limit and household isolation" above are untouched.
 
+## Gate 9b-b — the Statements and Import experience
+
+> **OWNER VISUAL APPROVED — 2026-08-18 — GATE 9b-b PREVIEW V2.**
+> Built in Gate 9b-b, corrected in Gate 9b-b.1, approved from preview V2, and
+> shipped in Gate 9b-b.2. See "Owner approval" at the end of this section.
+
+Gate 9b-b modernizes exactly three surfaces — `/app/money/statements`,
+`/app/money/statements/import` and `/app/money/statements/:importId` — and
+nothing else. The parsers, the worker, `decimal.ts`, date normalization,
+`detectFormat`, the 10 MB and 50 000-line ceilings, the fingerprint dedup, the
+`staging → reviewed → committed` lifecycle, the `statement_imports_limit`
+quota, every RPC, the currency guard, household isolation and Gate 9b-a's
+query hardening are all untouched.
+
+### Architecture
+
+Each surface is a container plus a pure view, so the dev preview can mount the
+REAL component instead of a lookalike:
+
+| Route | Container | Pure view |
+|---|---|---|
+| `/app/money/statements` | `pages/StatementsListPage.tsx` | `components/StatementsListView.tsx` |
+| `/app/money/statements/import` | `pages/StatementImportPage.tsx` | `components/ImportWizardSteps.tsx` (+ the existing `CsvMappingForm`) |
+| `/app/money/statements/:importId` | `pages/StatementImportDetailPage.tsx` | `components/StatementDetailView.tsx` (wrapping the real `StatementLineItem`) |
+
+Two modules carry the shared meaning:
+
+- **`statementsContract.ts`** — the lifecycle, its badge tones, the wizard
+  steps, the accepted extensions, the line statuses and the filter grouping.
+  The limits are **re-exported from the parser**, never restated: a UI that
+  advertises a ceiling the parser does not enforce is a lie with a long
+  half-life.
+- **`statementsModel.ts`** — the pure display model. Every function is total in
+  its inputs: no hooks, no queries, no `Date.now()`. Two invariants are
+  enforced by the type system rather than by convention — a count is a
+  discriminated union (`exact` | `unknown`, so a partial number cannot be
+  rendered as a total), and a row carries the ISO day and the localized label
+  together, so a raw `YYYY-MM-DD` cannot reach the screen by accident.
+
+The per-line matching interaction inside `StatementLineItem` is deliberately
+left alone — that is Gate 9b-c's subject. This gate reshapes the statement
+AROUND those items, which is why 9b-c can replace the line item without
+touching these files.
+
+### Surface matrix
+
+| Surface | Source | Household scope | Limit | Truncation | Lifecycle | Actions | States | Navigation |
+|---|---|---|---|---|---|---|---|---|
+| Statements list | `listImports` + `listImportLineCounts` | household | 200 imports / 5000 count-scan rows | list capped → notice; count scan capped → per-import "unknown" | shows all four statuses | Import, Open | loading, empty, error, truncated, no-accounts, plan limit | → detail, → import wizard |
+| Import wizard | local file + `listAccountFingerprints` | account | 10 MB, 50 000 rows, 5000 fingerprints | parser ceiling → notice before the counts; capped fingerprints → duplicate-preview notice | creates a `staging` import | choose account/file, map, preview, confirm | idle, processing, error (5 codes), ready, repeat-file, duplicates, invalid rows, truncated | → detail on commit, ← statements |
+| Statement detail | `getImport` + `listLines` + `listMatches` + `listTransactionEffects` + `listReconciliations` + `listReconciliationItems` | import id, then its account | 500 lines / 500 matches / 1000 effects | lines capped → notice; candidates capped → separate notice | badge + explanation; `committed`/`archived` are read-only | filter, search, per-line actions (unchanged) | loading, not-found, error, empty import, normal, truncated lines, truncated matches, ignored, restored, read-only, long content | → reconcile, ← statements |
+
+### The raw file never leaves the browser
+
+Unchanged, and now asserted statically as well as in prose
+(`statementsStaticContract.test.ts`): the import surfaces reach no Storage
+bucket, issue no `fetch`/XHR/`FormData`/`sendBeacon` of their own, and the
+commit path sends **parsed lines**. Only the file's SHA-256 and its name are
+stored. The wizard says so on the file step and again at the point of
+commitment.
+
+### Formats and limits
+
+`.csv`, `.txt`, `.ofx`, `.qfx`, `.qif`, `.xml` — exactly what the real parsers
+accept, taken from `ACCEPTED_FILE_EXTENSIONS`, and the file input offers no
+more. The file step names both ceilings using the parser's own constants
+(`MAX_FILE_BYTES`, `MAX_LINES`).
+
+### Counting honestly
+
+Three different things are counted separately and never folded together:
+
+- **Will be imported** — what committing actually inserts.
+- **Duplicates** — rows already stored for this account, skipped by the
+  fingerprint dedup. A good row, already known.
+- **Could not be read** — rows the parser rejected, each with its reason,
+  behind a disclosure so the summary stays readable.
+
+And a fourth, which would otherwise be silent: when `enforceLineLimit` capped
+the parse at `MAX_LINES`, a warning appears **before** the counts, because
+every number below then describes the first `MAX_LINES` rows and not the file.
+The parser records that ceiling as a file-level error; `isTruncationError`
+recognizes it so it is never miscounted as a bad row.
+
+### Lifecycle
+
+`staging` → `reviewed` → `committed`, plus `archived`. Every surface shows the
+status as a badge **and** as a sentence — the state is never carried by colour
+alone. `committed` and `archived` are read-only: the detail page says so and
+locks the per-line actions, mirroring what the database already enforces so a
+user is told why instead of discovering it from a rejected write. This gate
+changes no status and no transition.
+
+### Query truncation (Gate 9b-a metadata, consumed not absorbed)
+
+Every bounded read's `isTruncated` reaches the surface that shows its numbers.
+Capped imports, capped count scans, capped lines, capped candidates and capped
+fingerprints each get their own message, because they mean different things.
+A count the scan could not prove reads "unknown", never a smaller number.
+
+### Responsive
+
+- **`xl` (1280px) and above** — the six-column table (account, status, date,
+  file, rows, open), inside a keyboard-reachable horizontal scroller. See
+  Gate 9b-b.1 for why the threshold is 1280 and not 1024. Detail leads with the
+  account and a four-fact summary. No FAB collision (the Gate 9a.1 gutter still
+  applies).
+- **Below `xl` — tablet and phone alike** — one card per statement, each card a
+  single link with no nested interactive element. The wizard is linear, one step
+  per card, and each import-preview row is a card carrying its date,
+  description, direction and amount together.
+- Measured at the end of the longest statement, the last content bottom is
+  756px against a fixed bar top of 779px, so nothing is covered.
+- Zero horizontal overflow, zero clipped cells and zero clipped financial
+  fields at every one of the seven audited viewports.
+
+### Accessibility
+
+Exactly one `h1` per surface with no skipped level; the filter row is a real
+tablist with exactly one `aria-selected`; the stepper marks one step with
+`aria-current` and states each step's state in text as well; every wizard step
+takes focus when it mounts, so a keyboard and a screen reader land on the new
+content; processing is a `role="status"` and failures are `role="alert"`;
+every interactive control on a phone clears 44px.
+
+Three wide tables gained a focusable scroll container (`tabIndex=0` +
+`role="region"` + label) — a scrollable region with no focusable content is
+unreachable without a pointer (axe `scrollable-region-focusable`, **serious**,
+found by this gate's own scan and fixed here). Thirteen new Statements surfaces
+are scanned by axe in real Chromium. **The baseline is unchanged: exactly 4
+moderate findings, all Onboarding.**
+
+Two real defects were found and fixed in passing: `StatementLineItem` rendered
+the stored `YYYY-MM-DD` booking date verbatim, and the CSV mapping step's
+sample table was an unreachable scroller. The mapping sample still shows the
+file's cells raw — that is the one place a raw value is correct, since choosing
+a column means reading exactly what the bank wrote — and it now marks itself
+`data-raw-file-preview` so the preview audit can tell "the file says
+2026-03-02" apart from "the UI leaked a stored date".
+
+### Preview
+
+**V1 was rejected by the owner review.** What it showed, and what V2 changed,
+is in "Gate 9b-b.1" below. V2 is generated outside the repository in
+`%TEMP%\moneiro-gate9b-statements-preview-v2\`: **28 captures +
+`capture-report.json`**, never versioned, with the archive written OUTSIDE that
+folder so it cannot contain a copy of itself.
+
+### Findings
+
+| id | Finding | Status |
+|---|---|---|
+| F-9b-2 | `ignoreLine`/`restoreLine` write the line status straight through PostgREST instead of an RPC | **Open — deferred to Gate 11.** Not changed here, not claimed fixed. The existing behaviour is covered by UI tests so a future RPC migration has a baseline. |
+| F-9b-b-1 | `StatementLineItem` rendered a raw ISO booking date | Fixed in Gate 9b-b |
+| F-9b-b-2 | Three wide tables were scrollable but not keyboard-reachable | Fixed in Gate 9b-b |
+| F-9b-b.1-1 | The statements table appeared from `sm`, squeezing tablet and 1024px | Fixed in Gate 9b-b.1 (threshold `xl`) |
+| F-9b-b.1-2 | The import preview pushed Direction and Amount off a phone screen | Fixed in Gate 9b-b.1 (card shape) |
+| F-9b-b.1-3 | Dev fixtures carried pre-formatted English dates | Fixed in Gate 9b-b.1 (ISO fixtures + real formatters) |
+| F-9b-b.1-4 | The capture report inferred lifecycle and truncation from prose | Fixed in Gate 9b-b.1 (data attributes + declared expectations) |
+| F-9b-b.1-5 | Truncation fixtures contradicted the counts on screen | Fixed in Gate 9b-b.1 (real caps rendered, copy quotes loaded rows) |
+| F-9b-b.1-6 | `StatementLineItem` mounted three modals per row (3 079 ms → 1 079 ms at 500 rows) | Fixed in Gate 9b-b.1 |
+| F-9b-b.1-7 | A finalized statement invited the user to "Reconcile" it | Fixed in Gate 9b-b.1 |
+| F-9b-b.1-8 | `npm test` exited 1 on a Vitest worker RPC timeout | Fixed in Gate 9b-b.2 — `execFileSync` blocked the worker's loop past birpc's 60 s timeout |
+
+### Still open after this gate
+
+Gate 9b-c (Reconciliation overhaul), Gate 9b-d, Gate 9b-e (keyset pagination
+for the general transaction list), the per-account ledger, Archive/Restore
+(Gate 11), Debt Contracts (Gate 10), Simple/Advanced (Gate 12).
+
+## Gate 9b-b.1 — preview V2, after the owner review of V1
+
+The owner review of preview V1 found seven problems. All seven are fixed here,
+over the same worktree — no reset, no stash, no checkout. **V2 awaits owner
+visual approval.**
+
+### A. The tablet was a squeezed desktop
+
+**Cause.** The table switched on at `sm` (640px), so a 768px tablet got the
+six-column desktop table: the "Imported" column wrapped over several lines, the
+action column was too narrow, and the "Open …" link was visibly clipped.
+
+**Fix.** One declared breakpoint, `STATEMENTS_TABLE_QUERY`, and the phone's
+single-link cards everywhere below it. No smaller font, no hidden column, no
+`overflow: hidden` — all six headers still render unconditionally, and a test
+asserts that.
+
+**The threshold is 1280px, not 1024px, and the first attempt got it wrong.**
+The arithmetic has to include the desktop sidebar:
+
+| Viewport | − sidebar | − padding | − FAB gutter | = content | table needs 704px |
+|---|---|---|---|---|---|
+| 1024 | 256 | 32 | 104 | **632px** | does NOT fit |
+| 1280 | 256 | 32 | 104 | **888px** | fits |
+| 1366 | 256 | 32 | 104 | 974px | fits |
+
+The 1024px failure was caught by the capture audit, which measures every
+action's rect against the viewport. A page-level overflow check cannot see it:
+the table lives in its own horizontal scroller, so the document never overflows
+while the last column scrolls off screen. This is the same breakpoint Money's
+master-detail uses, for the same reason and after the same correction.
+
+### B. The import preview hid the money on a phone
+
+**Cause.** Only the 32rem table was rendered. At 390px, Date and Description
+were on screen while Direction and Amount were not — a preview row whose point
+is the amount.
+
+**Fix.** Below `sm`, each row is a card carrying all four facts together. The
+amount is `shrink-0 whitespace-nowrap`, so the DESCRIPTION truncates and the
+figure never does. Both shapes render from the same rows, so they cannot drift.
+DOM order is the reading order in both — no CSS `order` anywhere, asserted.
+
+### C. English months in a Romanian interface
+
+**Cause.** Not the production path — `formatIsoDate` was always correct. The
+DEV FIXTURES carried pre-formatted English strings (`4 Mar 2026`, `5 Jan 2026`),
+so the preview never exercised the formatter at all, and the capture showed
+literals.
+
+**Fix.** The fixtures carry ISO days and exact decimal strings only. The harness
+builds its rows with the REAL `buildStatementRows`, `formatIsoDate` and
+`formatMoney`, so a locale bug now shows up in the preview instead of hiding
+behind a literal. Both locales are pinned against `Intl` itself in
+`statementsLocale.test.ts`, including the four dates V1 got wrong; the capture
+report fails on any English month abbreviation in the RO interface. Stored ISO
+values, ordering and comparisons are untouched.
+
+### D. The capture report was wrong about its own screenshots
+
+**Cause.** It inferred state from translated PROSE. `desktop-detail-reviewed`
+said "Verificat" on screen and `lifecycleStatus: staging` in the report; several
+staging scenarios reported `null`; complete sets reported `isTruncated: true`
+because a warning-text pattern matched; and `clippedCells` measured the page's
+scrollWidth, which stays clean while a table scrolls a currency column away.
+
+**Fix.** The surfaces publish the facts as data — `data-statement-lifecycle`,
+`data-statement-readonly`, `data-loaded-count`, `data-lines-truncated`,
+`data-candidates-truncated`, `data-imports-truncated`, `data-counts-truncated` —
+and the report reads those. Each scenario's EXPECTED lifecycle, read-only flag,
+truncation and loaded count are declared in the audit and compared against what
+the DOM reports, so a mismatch fails the run instead of being recorded. Clipping
+is measured per marked financial field against both the viewport and the field's
+own scroll container.
+
+### E. The fixtures contradicted themselves
+
+**Cause.** The truncated scenarios declared `isTruncated: true` over six
+rendered rows, so one screenshot said "only the first 500 rows were loaded" and
+"showing 6 of 6" at the same time.
+
+**Fix, in two parts.** The copy now quotes what was LOADED, never the cap, and
+a capped statement uses a different sentence — "showing X of the Y rows loaded
+so far — this statement has more" — instead of quietly redefining "total". And
+the fixtures satisfy the real contract: the truncated statement renders
+`RECON_LIMITS.lines` (500) rows and the truncated list renders
+`RECON_LIMITS.imports` (200), so every figure on screen describes the rows on
+screen. Gate 9b-a's limits were NOT changed to make this easier — a test pins
+them at 500 and 200.
+
+`statementFixtures.test.ts` holds the invariants: the tally always equals
+`rows.length`; an empty or loading set is never flagged truncated; the complete
+and truncated wordings can never both appear; a proved count always belongs to a
+rendered import; and the parser's own truncation flag stays independent of the
+query's.
+
+**Rendering 500 real rows exposed a real cost, and fixing it was the point.**
+`StatementLineItem` mounted its three modals — create, ignore, split, and
+`CreateFromLineModal` pulls in the whole account wizard — for EVERY row: 1 500
+extra component trees at the read cap. The phone took **3 079 ms** to reach its
+heading. Each modal is already fully controlled by `open`, so gating the mount
+changed nothing observable except the wait: **1 079 ms**, a 2.9× improvement,
+for every statement in production and not just the fixture.
+
+### F. "Reconcile" on a statement that can no longer be reconciled
+
+**Fix.** When the lifecycle is `committed` or `archived` the button reads "Vezi
+reconcilierea" / "View reconciliation". Same destination, same handler; only the
+promise changes. `staging` and `reviewed` keep "Reconcile", because there the
+action is real. Both wordings are tested, and so is the fact that the
+destination is identical.
+
+### G. The V1 archive contained a second archive
+
+**Cause.** The `.7z` was written INTO the capture folder and then a later run
+archived the folder again, copy included.
+
+**Fix.** The archive is written outside the capture folder. The folder holds
+exactly 28 PNGs and `capture-report.json`; the archive holds exactly those 29
+entries and no nested archive.
+
+### V2 report
+
+`totalAssertionFailures: 0` · `assertionFailures: []` ·
+`totalRawIsoDatesInUi: 0` · `totalClippedCells: 0` ·
+`totalClippedFinancialFields: 0` · `totalSuccessfulExternalRequests: 0` ·
+`totalBlockedForeignHostRequests: 0` · 141 placeholder-Supabase requests
+**intercepted locally before DNS**, reported as intercepted rather than claimed
+as "zero requests". Lifecycle and truncation are correct for every scenario:
+`reviewed` → `reviewed`, `committed` → `committed` + read-only, the truncated
+statement → `loadedCount: 500`, the truncated list → `loadedCount: 200`, and
+every complete scenario → `isTruncated: false`.
+
+### A known non-green — diagnosed and fixed in Gate 9b-b.2
+
+Gate 9b-b.1 recorded that `npm test` exited 1 with one unhandled
+`[vitest-worker]: Timeout calling "onTaskUpdate"` while all 2 811 assertions
+passed, and left it as pre-existing contention out of that gate's scope. Gate
+9b-b.2 diagnosed it properly and fixed the cause. See
+"Gate 9b-b.2 — the `onTaskUpdate` timeout" below.
+
+## Gate 9b-b.2 — owner approval, and the `onTaskUpdate` timeout
+
+### Owner approval
+
+**OWNER VISUAL APPROVED — 2026-08-18 — GATE 9b-b PREVIEW V2.**
+
+Approved from preview V2, generated outside the repository in
+`%TEMP%\moneiro-gate9b-statements-preview-v2\`. **The 28 images,
+`capture-report.json` and the archive stay outside the repository and are never
+versioned** — nothing from that folder is in this repository, in this commit, or
+in any future one. The archive is written OUTSIDE the capture folder, so it
+contains exactly those 29 entries and no nested archive.
+
+All 28 approved captures:
+
+| # | Approved capture | # | Approved capture |
+|---|---|---|---|
+| 1 | `desktop-statements-complete-1440.png` | 15 | `mobile-import-file-390.png` |
+| 2 | `desktop-statements-empty-1440.png` | 16 | `mobile-import-preview-top-390.png` |
+| 3 | `desktop-statements-truncated-1440.png` | 17 | `mobile-import-preview-bottom-390.png` |
+| 4 | `desktop-statements-limit-1440.png` | 18 | `mobile-import-errors-390.png` |
+| 5 | `desktop-import-file-1440.png` | 19 | `mobile-detail-top-390.png` |
+| 6 | `desktop-import-mapping-1440.png` | 20 | `mobile-detail-bottom-390.png` |
+| 7 | `desktop-import-preview-1440.png` | 21 | `mobile-detail-truncated-390.png` |
+| 8 | `desktop-import-errors-1440.png` | 22 | `mobile-complete-320.png` |
+| 9 | `desktop-detail-reviewed-1440.png` | 23 | `tablet-statements-768.png` |
+| 10 | `desktop-detail-committed-1440.png` | 24 | `tablet-import-768.png` |
+| 11 | `desktop-detail-truncated-1440.png` | 25 | `tablet-detail-768.png` |
+| 12 | `desktop-short-height-1024x600.png` | 26 | `mobile-long-top-390.png` |
+| 13 | `mobile-statements-top-390.png` | 27 | `mobile-long-middle-390.png` |
+| 14 | `mobile-statements-bottom-390.png` | 28 | `mobile-long-end-390.png` |
+
+What the owner approved, and why:
+
+1. **Card layout below 1280px.** Tablet and 1024px no longer get the squeezed
+   six-column table; they get the phone's single-link cards. The table returns
+   only where all six columns have real room — `1280 − 256 (sidebar) − 32
+   (padding) − 104 (FAB gutter) = 888px` against a 704px minimum.
+2. **The mobile import preview is complete.** Date, description, direction and
+   amount are on screen together, the amount never shrinks, and no horizontal
+   scrolling is needed for the financial fields.
+3. **Dates are localized in both locales.** The fixtures carry ISO values and
+   the harness formats them with the real `formatIsoDate` / `formatMoney`, so
+   the preview exercises the production path. Zero English months in RO, zero
+   raw ISO anywhere.
+4. **Lifecycle and read-only are correct.** `staging` / `reviewed` /
+   `committed` / `archived` each render as a badge AND a sentence; `committed`
+   and `archived` are read-only, say so, drop the per-row actions, and offer
+   "View reconciliation" instead of "Reconcile" at the same destination.
+5. **The truncation contract is 500/200.** A capped statement renders
+   `RECON_LIMITS.lines` = 500 rows and a capped list renders
+   `RECON_LIMITS.imports` = 200, so every figure on screen describes the rows on
+   screen. Counts are `exact` or `unknown`, never a fallback zero.
+6. **Zero clipping and zero external traffic.** `totalClippedCells: 0`,
+   `totalClippedFinancialFields: 0`, `totalRawIsoDatesInUi: 0`,
+   `totalSuccessfulExternalRequests: 0`, `totalBlockedForeignHostRequests: 0`,
+   with 141 placeholder-Supabase requests intercepted locally before DNS and
+   reported as intercepted rather than claimed as "zero requests".
+7. **`assertionFailures: []`** — every one of the report's own conditions holds,
+   including each scenario's declared expectation for lifecycle, read-only,
+   truncation and loaded count.
+
+**F-9b-2 remains OPEN and deferred to Gate 11.** `ignoreLine` / `restoreLine`
+still write the line status straight through PostgREST rather than through an
+RPC. No gate in the 9b-b series changed that contract, created an RPC or
+extended the actions; the existing behaviour is covered by UI tests so a future
+migration has a baseline.
+
+### Gate 9b-b.2 — the `onTaskUpdate` timeout
+
+**Cause, demonstrated rather than inferred.** `pwaBuild.test.ts` ran its real
+`npm run build` through `execFileSync`, which blocks the Vitest WORKER THREAD's
+event loop for the whole build. Vitest's worker↔main RPC (birpc) times out after
+`DEFAULT_TIMEOUT = 60 000 ms`, so an `onTaskUpdate` call issued around the start
+of that block could not have its reply processed while the thread was blocked:
+the timer expired and `onTimeoutError` threw the moment the thread resumed —
+failing the RUN while every assertion passed.
+
+The boundary is measurable to the millisecond, and the correlation is 7/7:
+
+| context | build duration | > 60 000 ms | RPC error |
+|---|---|---|---|
+| this file alone, ×3 | 39 104 / 39 119 / 39 196 ms | no | none |
+| full suite minus the eight Gate 9b-b/b.1 files | 58 834 ms | no | none |
+| full suite, ×3 | 62 665 / 60 491 / 61 490 ms | yes | every time |
+
+That is why it looked intermittent: under full-suite load on a 28-core machine
+the build crosses 60 s; run alone it does not. A control probe outside the
+repository — a worker blocked for 25 s with `Atomics.wait` (no CPU load) beside
+eight chatty files — did NOT reproduce it, which rules out "a blocked loop is
+enough on its own" and pins the trigger to crossing the 60 s timeout.
+
+**Fix — the smallest cause-based one.** `beforeAll` awaits a promisified
+`execFile` instead of blocking on `execFileSync`. The loop stays responsive, the
+reply is handled while the build runs, and the timer never expires however long
+the build takes. Same command, same production `NODE_ENV` override, same `dist/`
+artifacts, all 35 assertions intact. No test skipped, excluded or retried, no
+timeout raised, no assertion weakened, no new dependency
+(`node:util.promisify` is built in). `maxBuffer` is raised because the async form
+buffers the build's asset table and the 1 MB default would turn a
+verbose-but-successful build into a spurious `ENOBUFS` failure.
+
+**The proof the fix addresses the cause, not the symptom:** after the change the
+build STILL exceeds the timeout — 60 548 ms and 60 585 ms across two consecutive
+full runs — and both exit 0 with no RPC error. If the problem had merely been
+"the build is too slow", that could not happen.
+
+Validated: the file alone 5/5 exit 0; the full suite 2/2 exit 0 with 2 811
+assertions passing; lint, typecheck, build, bundle budget and the npm-audit
+baseline green; and no leftover child process, esbuild/rollup remnant or
+abandoned temp directory after a run. Shipped as its own commit,
+`fix(test): isolate PWA build validation`, kept separate from the Statements
+work.
+
 ## Gate 9b-a — bounded and scoped Statement/Reconciliation reads
 
 **Finding F-9b-1 (HIGH).** Seven lists in `reconciliationService.ts` were
