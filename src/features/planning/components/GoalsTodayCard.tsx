@@ -2,22 +2,35 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Target, PiggyBank, ArrowRight } from 'lucide-react'
-import { Card } from '@/components/ui'
+import { Card, EmptyState, LinkButton } from '@/components/ui'
+import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
 import { useAccounts, useSavings } from '@/features/finance/useFinance'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useGoalReserved, useGoals } from '../usePlanning'
 import { computeGoalProgress } from '../domain/goalProgress'
+import type { GoalProgress } from '../domain/goalProgress'
 import { addDays } from '../safeToSpend'
 import type { SavingsGoalView } from '../model'
 
 const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 }
 
+export interface GoalsTodayCardProps {
+  /**
+   * Premium 1.0 Gate 8a — when there is neither an active goal nor a deposit
+   * near maturity, render a real, non-promotional empty state instead of
+   * nothing. Off by default so every pre-existing call site keeps its exact
+   * previous behaviour (render nothing rather than take up space).
+   */
+  showEmpty?: boolean
+  /** `h2` for a page section (Today); the pre-existing default is also `h2`
+   *  — kept as a prop only so the level can follow the host page. */
+  titleAs?: 'h2' | 'h3'
+}
+
 /** Today summary — the primary goal and a deposit near maturity. Renders nothing
  *  until there is real data (no invented values, no clutter). */
-export function GoalsTodayCard() {
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
-  const navigate = useNavigate()
+export function GoalsTodayCard({ showEmpty = false, titleAs = 'h2' }: GoalsTodayCardProps = {}) {
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
   const accounts = useAccounts()
@@ -27,7 +40,6 @@ export function GoalsTodayCard() {
   // what day it is.
   const today = useProfileToday()
 
-  const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
   const reservedByGoal = useMemo(
     () => new Map((reservedTotals.data ?? []).map((r) => [r.goal_id!, r.reserved])),
     [reservedTotals.data],
@@ -55,8 +67,6 @@ export function GoalsTodayCard() {
   )
   const depositAccount = nearDeposit ? accountById.get(nearDeposit.account_id) : null
 
-  if (!primary && !depositAccount) return null
-
   const progress = primary
     ? computeGoalProgress({
         fundingMode: primary.funding_mode,
@@ -67,9 +77,68 @@ export function GoalsTodayCard() {
     : null
 
   return (
+    <GoalsTodayView
+      primary={primary}
+      progress={progress}
+      deposit={
+        depositAccount && nearDeposit
+          ? { accountName: depositAccount.name, maturityDate: nearDeposit.maturity_date! }
+          : null
+      }
+      isError={goals.isError || accounts.isError || savings.isError || reservedTotals.isError}
+      showEmpty={showEmpty}
+      titleAs={titleAs}
+    />
+  )
+}
+
+export interface GoalsTodayViewProps extends GoalsTodayCardProps {
+  primary: SavingsGoalView | null
+  progress: GoalProgress | null
+  deposit: { accountName: string; maturityDate: string } | null
+  isError?: boolean
+}
+
+/**
+ * Pure presentation — takes only already-derived values, so a dev harness can
+ * render the real card from static fixtures with no backend at all.
+ */
+export function GoalsTodayView({
+  primary,
+  progress,
+  deposit,
+  isError = false,
+  showEmpty = false,
+  titleAs = 'h2',
+}: GoalsTodayViewProps) {
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const navigate = useNavigate()
+  const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+  const Heading = titleAs
+
+  if (!primary && !deposit) {
+    if (!showEmpty || isError) return null
+    return (
+      <div data-today-state="empty" data-today-section="goals">
+        <EmptyState
+          icon={Target}
+          title={t('money:today.goalsEmptyTitle')}
+          description={t('money:today.goalsEmptyBody')}
+          headingLevel={titleAs === 'h2' ? 2 : 3}
+          actions={
+            <LinkButton to="/app/plans?tab=goals" variant="secondary">
+              {t('money:today.goalsEmptyCta')}
+            </LinkButton>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-ink">{t('money:today.goalsTitle')}</h2>
+        <Heading className="text-base font-semibold text-ink">{t('money:today.goalsTitle')}</Heading>
         <button
           type="button"
           onClick={() => navigate('/app/plans?tab=goals')}
@@ -104,7 +173,7 @@ export function GoalsTodayCard() {
         </button>
       )}
 
-      {depositAccount && nearDeposit && (
+      {deposit && (
         <button
           type="button"
           onClick={() => navigate('/app/plans?tab=savings')}
@@ -112,9 +181,11 @@ export function GoalsTodayCard() {
         >
           <div className="flex items-center gap-2">
             <PiggyBank className="h-5 w-5 text-ink-muted" aria-hidden="true" />
-            <span className="text-sm text-ink">{t('money:today.depositMaturing', { name: depositAccount.name })}</span>
+            <span className="text-sm text-ink">{t('money:today.depositMaturing', { name: deposit.accountName })}</span>
           </div>
-          <span className="shrink-0 text-sm font-medium text-ink-muted">{nearDeposit.maturity_date}</span>
+          <span className="shrink-0 text-sm font-medium text-ink-muted">
+            {formatIsoDate(deposit.maturityDate, i18n.language)}
+          </span>
         </button>
       )}
     </Card>

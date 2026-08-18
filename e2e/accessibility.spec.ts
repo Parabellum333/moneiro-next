@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { installNetworkGuard } from './netGuard'
 import type { NodeResult, Result } from 'axe-core'
 
 /**
@@ -187,6 +188,61 @@ test.describe('accessibility — AppShell chrome (mobile)', () => {
     await expect(sheet).toBeHidden()
     const restored = await page.evaluate(() => document.activeElement === document.querySelector('header button'))
     expect(restored, 'focus was not restored to the menu button after closing').toBe(true)
+  })
+})
+
+/**
+ * Premium 1.0 Gate 8a — the Today dashboard, in real Chromium, on the real
+ * AppShell, from the deterministic dev fixtures (`/dev/app-shell/today-*`).
+ * Unlike the jsdom scan (src/test/a11yToday.test.tsx) this one runs
+ * `color-contrast` and `target-size` for real, since Chromium has real
+ * layout.
+ */
+test.describe('accessibility — Today dashboard', () => {
+  test('desktop, complete single-currency dashboard: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/today-complete?capture=clean')
+    await expect(page.getByTestId('today-date-line')).toBeVisible()
+    await checkA11y(page, 'pw:Today-desktop-complete', testInfo.project.name)
+  })
+
+  test('desktop, multi-currency dashboard: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/today-multicurrency?capture=clean')
+    await expect(page.getByTestId('today-multi-currency-note')).toBeVisible()
+    await checkA11y(page, 'pw:Today-desktop-multicurrency', testInfo.project.name)
+  })
+
+  test('desktop, partial failure: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/today-partial-error?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await checkA11y(page, 'pw:Today-desktop-partial-error', testInfo.project.name)
+  })
+
+  test('mobile, complete dashboard: no blocking a11y findings, no horizontal overflow', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/today-complete?capture=clean')
+    await expect(page.getByTestId('today-date-line')).toBeVisible()
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    expect(overflow, 'unexpected horizontal overflow on Today at 390px').toBe(false)
+
+    await checkA11y(page, 'pw:Today-mobile-complete', testInfo.project.name)
+  })
+
+  test('mobile, empty dashboard: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/today-empty?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await checkA11y(page, 'pw:Today-mobile-empty', testInfo.project.name)
   })
 })
 

@@ -56,6 +56,60 @@ export function formatDate(value: Date | number, locale: string, options: Intl.D
   return isolateValue(dateFormat(locale, options).format(value), locale)
 }
 
+/** Matches a bare calendar day (`YYYY-MM-DD`) — the shape every date column in
+ *  this app stores, with no time and no zone. */
+const CALENDAR_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/**
+ * Premium 1.0 Gate 8a.1 — turns a stored calendar day (`YYYY-MM-DD`) into the
+ * UTC instant of its midnight.
+ *
+ * Built from explicit `Date.UTC` parts rather than `new Date('YYYY-MM-DD')`:
+ * the string form's zone handling has historically differed between engines,
+ * and a local-zone parse west of Greenwich lands on the PREVIOUS day. Paired
+ * with `timeZone: 'UTC'` in `formatIsoDate` below, the rendered day is
+ * guaranteed to be the same day that was stored — no drift, ever.
+ */
+export function isoDayToUtc(day: string): Date | null {
+  const match = CALENDAR_DAY_RE.exec(day)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const dayOfMonth = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, dayOfMonth))
+  if (Number.isNaN(date.getTime())) return null
+  // `Date.UTC` silently rolls out-of-range parts over (month 13 becomes
+  // January of the next year), so a nonexistent day would otherwise render as
+  // a plausible-looking but WRONG date. Round-tripping the parts rejects it.
+  const roundTrips =
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === dayOfMonth
+  return roundTrips ? date : null
+}
+
+/**
+ * Formats a stored calendar day (`YYYY-MM-DD`) for display, in the UI locale.
+ *
+ * The stored value is never mutated and never re-derived: this is a display
+ * transform only, so every comparison, sort and query in the app keeps using
+ * the raw ISO string. `timeZone: 'UTC'` is not a timezone choice — it is what
+ * pins the output to the exact day that was stored (see `isoDayToUtc`).
+ *
+ * Anything that is not a plain calendar day is returned unchanged, so a
+ * malformed or already-formatted value can never render as "Invalid Date".
+ */
+export function formatIsoDate(
+  day: string | null | undefined,
+  locale: string,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
+): string {
+  if (!day) return ''
+  const date = isoDayToUtc(day)
+  if (!date) return day
+  return isolateValue(dateFormat(locale, { ...options, timeZone: 'UTC' }).format(date), locale)
+}
+
 /** Date + time. The timezone comes from the profile (falls back to the runtime). */
 export function formatDateTime(value: Date | number, locale: string, timeZone?: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }): string {
   return isolateValue(dateFormat(locale, timeZone ? { ...options, timeZone } : options).format(value), locale)

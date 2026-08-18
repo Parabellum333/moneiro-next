@@ -4,6 +4,7 @@ import { Archive, Pencil } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { Card, ConfirmDialog, IconButton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
+import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
@@ -59,19 +60,30 @@ export function TransactionList({ transactions, accounts, categories, language }
         <ul className="divide-y divide-border">
           {transactions.map((txn) => {
             const category = categories.find((c) => c.id === txn.category_id)
+            const title = txn.merchant || txn.description || labelForType(txn.type, t) || '—'
             return (
               <li key={txn.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-base text-ink">
-                    {txn.merchant || txn.description || labelForType(txn.type, t) || '—'}
+                  {/* Only the free-text title may be cut; `title` keeps the
+                      full value reachable (tooltip + accessible name). */}
+                  <span className="truncate text-base text-ink" title={title}>
+                    {title}
                   </span>
-                  <span className="truncate text-sm text-ink-muted">
+                  {/* Gate 8a.1 — the category and the localized date must stay
+                      fully readable at 320px, so this line wraps instead of
+                      truncating; the amount column below narrows on phones to
+                      give it the width to do so. */}
+                  <span className="text-sm text-ink-muted" data-testid={`txn-meta-${txn.id}`}>
                     {category ? `${categoryLabel(category, (k) => tk(t, k))} · ` : ''}
-                    {txn.occurred_at}
+                    {formatIsoDate(txn.occurred_at, language)}
                   </span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <span className={amountClass(txn.type)}>
+                {/* Phones stack the amount above the row actions (so neither
+                    the amount nor its currency is ever clipped, and the text
+                    column keeps most of the width); from `sm` up this is the
+                    unchanged single-line arrangement. */}
+                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-1">
+                  <span className={amountClass(txn.type)} data-testid={`txn-amount-${txn.id}`}>
                     {sign(txn.type)}
                     {formatMoney(txn.amount, txn.currency, language)}
                   </span>

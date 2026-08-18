@@ -2894,3 +2894,200 @@ gate.**
 `git status --short`. Incidentul istoric `.claude/launch.json` (creat
 temporar și șters înainte de orice commit, în timpul tentativei originale
 Gate 4b) rămâne corect consemnat mai sus, neschimbat.
+
+## Gate 8a — Today Dashboard Premium (implementat local, AWAITING OWNER APPROVAL)
+
+Gate 8a reconstruiește `/app/today` ca centru financiar al produsului:
+Safe-to-Spend dominant, alerte locale deterministe, solduri strict pe
+monedă (avere netă + disponibil de cheltuit), scurtături către rute reale,
+obligații apropiate din aceeași fereastră ca motorul, obiective și
+tranzacții recente — fiecare secțiune cu propriile stări
+loading/empty/error, astfel încât o singură interogare eșuată degradează
+exact o secțiune, nu tot dashboardul. Detalii complete în
+[`docs/today-dashboard.md`](./today-dashboard.md).
+
+**Contractul financiar rămâne neatins**: `src/features/planning/safeToSpend.ts`
+este singura implementare a calculului, nemodificată în acest gate. Today
+consumă exclusiv `useSafeToSpend()`; interdicția unei a doua formule este
+verificată static de `src/features/today/todayFinancialContract.test.ts`.
+Singura modificare în `useSafeToSpend.ts` este pur aditivă (câmpul `isError`,
+necesar pentru starea de eroare per secțiune). `profiles.timezone` rămâne
+sursa zilei civile prin helper-ele Gate 1d.
+
+**Multi-currency**: zero conversie, zero total combinat. Fiecare monedă are
+propriul total etichetat; a doua monedă declanșează o notă explicită în
+text; excluderile motorului rămân vizibile în cardul Safe-to-Spend.
+
+**Zero query nou, zero serviciu nou, zero migration, zero dependency** —
+fiecare secțiune folosește un hook household-scoped care exista deja.
+`package-lock.json` neschimbat.
+
+**Preview dev-only**: harness-ul Gate 7 `/dev/app-shell/:context?` a fost
+extins cu scenariile Today (`today-complete`, `today-multicurrency`,
+`today-empty`, `today-first-run`, `today-partial-error`, `today-loading`,
+`today-long`) — **nicio rută nouă**. Fixture-urile sunt integral sintetice,
+cu date constante, iar cifrele Safe-to-Spend sunt produse de motorul real.
+Izolarea față de producție reconfirmată: `devRoutesIsolation.test.ts` verde
+și zero potriviri în `dist/` real pentru `/dev/`, `todayFixtures`,
+`AppShellPreviewHarness`, `today-complete`, `dev-preview-household-fixture`.
+
+**a11y**: baseline neschimbat — exact 4 intrări moderate, toate exclusiv
+Onboarding. Critical 0, serios 0, zero finding nou pe cele 5 suprafețe
+Today nou scanate în Chromium real (desktop complete/multicurrency/partial
+error, mobil complete/empty) și pe scanarea jsdom.
+
+**Bundle**: toate metricile PASS, zero WARNING nou, baseline și praguri
+neschimbate (total app JS +0,6% față de baseline).
+
+**Capturile (v1) nu sunt și nu vor fi versionate** — generate exclusiv în
+`%TEMP%\moneiro-gate8-preview-v1\`, în afara repository-ului.
+
+**Status: Gate 8a implementat local, preview pregătit, AWAITING OWNER
+APPROVAL.** Nu există commit, stage sau push pentru acest gate; Gate 8 NU
+este declarat complet de acest paragraf. Gate 8b și Gate 9 nu sunt
+autorizate sau începute aici.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 8a,
+observat exclusiv prin `git status --short`.
+
+## Gate 8a.1 — Today Dashboard, corecții după owner review V1 (AWAITING OWNER APPROVAL)
+
+Owner review pentru preview-ul V1 a aprobat arhitectura Today, Safe-to-Spend
+ca element principal, **ordinea alertelor imediat după Safe-to-Spend**,
+**separarea totalurilor pe monedă**, secțiunile obligations/goals/recent,
+stările first-run/loading/partial-error, grid-ul responsive desktop și zero
+schimbare a formulei financiare. Aceste decizii sunt consemnate ca OWNER
+APPROVED în [`docs/today-dashboard.md`](./today-dashboard.md) — nu mai sunt
+abateri deschise.
+
+Gate 8a.1 implementează cele șase corecții cerute:
+
+- **A — clean capture mode**: `?capture=clean`, citit exclusiv în harness
+  (`useCleanCaptureMode`), ascunde selectorul de scenarii al harness-ului
+  astfel încât captura să arate fold-ul real al produsului. Scenariul rămâne
+  determinat de pathname; conținutul paginii este identic în ambele moduri
+  (verificat prin test); modul implicit păstrează selectorul.
+- **B — date localizate**: helper pur și centralizat `formatIsoDate()` în
+  `src/i18n/format.ts` (parsare din componente `Date.UTC` + formatare
+  `timeZone: 'UTC'`, deci ziua stocată nu poate fi deplasată). Convenția
+  existentă `dateStyle: 'medium'` — RO `5 sept. 2026`, EN `Sep 5, 2026`.
+  Valorile ISO stocate rămân neschimbate; logica de comparație nu se atinge.
+- **C — rândul de tranzacție pe telefon**: gruparea DOM rămâne aceeași
+  (desktop neschimbat), iar pe telefon suma se așază deasupra acțiunilor —
+  data localizată completă, suma și moneda nu se mai trunchiază niciodată;
+  doar titlul liber poate fi tăiat, cu `title` complet. Verificat în Chromium
+  real la 320px și 390px.
+- **D — artefacte fullPage**: viewport-urile cu bottom navigation fix se
+  capturează pe viewport la trei poziții reale de scroll (top/middle/end),
+  cu `scrollY` și rect-ul barei consemnate, și cu verificare că ultimul
+  conținut rămâne deasupra barei. Desktopul păstrează fullPage.
+- **E — semantica raportului**: marcaje explicite (`data-today-alert`,
+  `data-today-state`) separă alertele financiare de erorile de secțiune.
+  V2: complete și multi-currency `sectionErrors = 0`; partial-error exact 3
+  secțiuni eșuate și zero alerte derivate. Assertions automate în raport și
+  în Playwright.
+- **F — izolarea rețelei**: `e2e/netGuard.ts` interceptează local orice
+  request către un host non-local; cererile placeholder (provenite din
+  `AddFlow`, montat de `AppShell` — nu din componentele Today) primesc
+  răspuns local, iar orice alt host eșuează testul. V2: 82 request-uri
+  interceptate local, **0 request-uri externe reușite**.
+
+**FAB-ul rămâne în backlog-ul de shell** — preexistent Gate 8, neremediat
+aici, finding-ul NU este declarat rezolvat.
+
+Zero dependency, zero migration, `package-lock.json` neschimbat,
+`safeToSpend.ts` neatins, AppShell/navigation neatinse, a11y baseline
+neschimbat (4 intrări moderate, exclusiv Onboarding), bundle OVERALL PASS
+fără WARNING nou.
+
+**Capturile V2 (16 fișiere + `capture-report.json`) nu sunt și nu vor fi
+versionate** — generate exclusiv în `%TEMP%\moneiro-gate8-preview-v2\`.
+
+**Status: Gate 8a.1 implementat local, preview V2 pregătit, AWAITING OWNER
+APPROVAL.** Zero stage, zero commit, zero push. Gate 8 NU este declarat
+complet; Gate 8b și Gate 9 nu sunt începute.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 8a.1,
+observat exclusiv prin `git status --short`.
+
+## Gate 8b — Today Dashboard: OWNER VISUAL APPROVED, livrat
+
+**OWNER VISUAL APPROVED — 2026-08-18 — PREVIEW V2.**
+
+Proprietarul a aprobat vizual implementarea locală Gate 8a + Gate 8a.1, pe
+baza capturilor V2 generate în afara repository-ului, în
+`%TEMP%\moneiro-gate8-preview-v2\`. Capturile aprobate, consemnate după nume
+și **niciodată versionate** (nici imaginile, nici arhiva, nici
+`capture-report.json`):
+
+`desktop-complete-top-1440.png`, `desktop-complete-full-1440.png`,
+`desktop-multicurrency-1440.png`, `desktop-partial-error-1440.png`,
+`desktop-first-run-1440.png`, `desktop-loading-1440.png`,
+`desktop-short-height-1024x600.png`, `mobile-complete-top-390.png`,
+`mobile-complete-middle-390.png`, `mobile-complete-bottom-390.png`,
+`mobile-transactions-390.png`, `mobile-empty-top-390.png`,
+`mobile-empty-bottom-390.png`, `mobile-complete-320.png`,
+`tablet-complete-top-768.png`, `tablet-complete-bottom-768.png`.
+
+Elemente aprobate explicit:
+
+- Today Premium ca arhitectură (container + view pur, componente de secțiune,
+  zero a doua implementare a vreunei suprafețe);
+- Safe-to-Spend ca element principal, pe lățime completă și dominant vizual;
+- ordinea alertelor imediat după Safe-to-Spend;
+- politica multi-currency, cu total separat și etichetat pe fiecare monedă;
+- datele calendaristice localizate (RO `5 sept. 2026`, EN `Sep 5, 2026`), cu
+  valorile ISO stocate și comparațiile neschimbate;
+- layout-ul rândului de tranzacție la 320 și 390 px;
+- stările first-run, empty, loading și partial failure;
+- comportamentul responsive pe desktop, tabletă și mobil;
+- capturile curate, fără selectorul dev;
+- zero conversie FX falsă;
+- zero schimbare a formulei Safe-to-Spend.
+
+Gate 8b nu a reimplementat nimic: a consemnat aprobarea în documentație, a
+re-rulat validarea completă și a creat exact un commit
+(`feat(today): deliver Premium financial dashboard`) peste
+`a86b40260e469f2c3de076aad2ad4ca678fbe20d`. Detaliile complete ale
+arhitecturii, contractului financiar, politicii multi-currency, limitelor și
+stărilor rămân în [`docs/today-dashboard.md`](./today-dashboard.md).
+
+**Contract financiar reconfirmat înainte de stage**: `safeToSpend.ts` absent
+din diff; `computeSafeToSpend` implementat într-un singur loc; `src/features/
+today/**` nu conține formula; Today consumă `useSafeToSpend()`; singura
+schimbare din `useSafeToSpend.ts` este aditivă (`isError`); contractul
+timezone Gate 1/1d neschimbat; `formatIsoDate()` schimbă exclusiv
+prezentarea; zero conversie între monede; zero query nou; zero serviciu nou;
+zero migration; toate query-urile rămân household-scoped; limitele (5
+obligații afișate, 6 tranzacții afișate, query-ul existent de 100) sunt
+documentate corect.
+
+**Harness dev**: disponibil numai sub `import.meta.env.DEV || VITE_E2E`;
+`capture=clean` este citit exclusiv de harness, producția nu îl citește;
+scenariile se selectează prin pathname-ul dev; zero bypass de autentificare
+în producție; zero date reale; zero secrete; build-ul de producție conține
+zero cod de harness (verificat prin grep pe `dist/` real);
+`devRoutesIsolation.test.ts` verde.
+
+**Rețea, formulare exactă**: `AddFlow` — montat de `AppShell`, nu de
+componentele Today — inițiază request-uri către host-ul placeholder; acestea
+sunt **interceptate local înainte de DNS/network**; **zero trafic extern
+reușit**; **zero contact cu servicii de producție**.
+
+**FAB — rămâne backlog de shell, nerezolvat**: preexistent Gate 8,
+proprietate a shell-ului Gate 7 (`fixed bottom-8 end-8`), poate pluti peste
+colțul unei suprafețe full-width, reproduce și pe pagini pre-Gate-8 inclusiv
+Money, în preview-ul V2 nu ascunde informație sau control critic, nu a blocat
+Gate 8, **nu este declarat rezolvat** și necesită o decizie separată privind
+poziționarea pe desktop. AppShell, FAB, Sidebar și MobileNavigation nu au
+fost modificate.
+
+**Gate 8 este complet** după validarea finală locală verde (toate suitele,
+a11y baseline neschimbat la 4 intrări moderate exclusiv Onboarding, bundle
+OVERALL PASS fără WARNING nou, zero dependency, zero migration,
+`package.json`/`package-lock.json` neschimbate) și după ce commit-ul de mai
+sus există real în `git log`, cu CI/E2E `completed/success`. **Gate 9 nu este
+autorizat sau început de acest gate.**
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 8b,
+observat exclusiv prin `git status --short`.

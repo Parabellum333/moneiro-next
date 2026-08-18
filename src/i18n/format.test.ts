@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatDateTime, formatDuration, formatList, formatNumber, formatPercent, formatRelativeTime } from './format'
+import { formatCurrency, formatDate, formatDateTime, formatDuration, formatIsoDate, formatList, formatNumber, formatPercent, formatRelativeTime, isoDayToUtc } from './format'
 
 // Intl output uses locale-specific spaces/symbols; normalise whitespace and
 // count decimals robustly rather than matching exact glyphs.
@@ -81,5 +81,59 @@ describe('i18n formatters — dates, relative time, lists, durations', () => {
     const out = formatDuration({ hours: 2, minutes: 30 }, 'en')
     expect(out).toMatch(/2/)
     expect(out).toMatch(/30/)
+  })
+})
+
+// --- Premium 1.0 Gate 8a.1 — stored calendar days --------------------------
+
+describe('formatIsoDate — a stored YYYY-MM-DD day, localized without drift', () => {
+  it('renders the medium locale form used across the app (RO and EN)', () => {
+    expect(norm(formatIsoDate('2026-09-05', 'ro'))).toBe('5 sept. 2026')
+    expect(norm(formatIsoDate('2026-08-18', 'ro'))).toBe('18 aug. 2026')
+    expect(norm(formatIsoDate('2026-09-05', 'en'))).toBe('Sep 5, 2026')
+    expect(norm(formatIsoDate('2026-08-18', 'en'))).toBe('Aug 18, 2026')
+  })
+
+  it('honours an explicit options override (e.g. the full form used in Today’s header)', () => {
+    expect(norm(formatIsoDate('2026-08-18', 'ro', { dateStyle: 'full' }))).toContain('18 august 2026')
+    expect(norm(formatIsoDate('2026-08-18', 'en', { dateStyle: 'full' }))).toContain('August 18, 2026')
+  })
+
+  it('renders the SAME calendar day whatever the machine timezone is', () => {
+    const original = process.env.TZ
+    const rendered = new Set<string>()
+    for (const zone of ['UTC', 'Pacific/Kiritimati', 'Pacific/Midway', 'America/Los_Angeles', 'Asia/Tokyo']) {
+      process.env.TZ = zone
+      rendered.add(norm(formatIsoDate('2026-01-01', 'ro')))
+    }
+    process.env.TZ = original
+    // One and only one rendering: no zone can shift the stored day.
+    expect([...rendered]).toEqual(['1 ian. 2026'])
+  })
+
+  it('never renders "Invalid Date": a non-calendar value comes back unchanged', () => {
+    expect(formatIsoDate('not-a-date', 'ro')).toBe('not-a-date')
+    expect(formatIsoDate('2026-13-45', 'ro')).toBe('2026-13-45')
+    expect(formatIsoDate('', 'ro')).toBe('')
+    expect(formatIsoDate(null, 'ro')).toBe('')
+    expect(formatIsoDate(undefined, 'ro')).toBe('')
+  })
+
+  it('is a display transform only — the ISO input is never mutated', () => {
+    const day = '2026-08-18'
+    formatIsoDate(day, 'ro')
+    expect(day).toBe('2026-08-18')
+  })
+})
+
+describe('isoDayToUtc', () => {
+  it('maps a stored day to midnight UTC', () => {
+    expect(isoDayToUtc('2026-08-18')?.toISOString()).toBe('2026-08-18T00:00:00.000Z')
+  })
+
+  it('returns null for anything that is not a plain calendar day', () => {
+    expect(isoDayToUtc('2026-08-18T10:00:00Z')).toBeNull()
+    expect(isoDayToUtc('18/08/2026')).toBeNull()
+    expect(isoDayToUtc('2026-13-45')).toBeNull()
   })
 })

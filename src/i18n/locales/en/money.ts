@@ -27,6 +27,63 @@ export default {
     viewGoals: 'View goals',
     depositMaturing: '{{name}} is maturing soon',
     recentTitle: 'Recent transactions',
+    // Premium 1.0 Gate 8a — Today dashboard. Every string below describes
+    // data that already exists in this household; none of them announces a
+    // prediction, a score, or a recommendation.
+    dateLabel: 'Today, {{date}}',
+    alertsTitle: 'Needs your attention',
+    alertDeficitTitle: 'Your obligations exceed the money available',
+    alertDeficitBody:
+      'Budgets, bills, debt instalments and reserved amounts due by {{date}} come to {{amount}} more than the money you have available.',
+    alertOverdueTitle: 'Overdue payments',
+    alertOverdueBody_one: '{{count}} planned payment is past its due date.',
+    alertOverdueBody_few: '{{count}} planned payments are past their due date.',
+    alertOverdueBody_other: '{{count}} planned payments are past their due date.',
+    alertReservedTitle: 'Reserved more than an account holds',
+    alertReservedBody:
+      '{{amount}} of goal reservations is not covered by the balance of the account it sits on.',
+    alertNoIncomeTitle: 'No upcoming income is planned',
+    alertNoIncomeBody:
+      'Without a planned income date, Safe-to-Spend uses a 30-day window instead of the period until your next income.',
+    alertNoSpendableTitle: 'No account is marked as available to spend',
+    alertNoSpendableBody:
+      'Safe-to-Spend starts from the balance of the accounts you mark as available to spend. None is marked right now.',
+    alertGoToRecurring: 'Open recurring',
+    alertGoToBudget: 'Open budgets',
+    alertGoToGoals: 'Open goals',
+    alertGoToAccounts: 'Open accounts',
+    balancesNetLabel: 'Net worth',
+    balancesAvailableLabel: 'Available to spend',
+    balancesPerCurrencyNote:
+      'Each currency is totalled on its own. Moneiro never converts between currencies here.',
+    balancesEmptyTitle: 'No account counts toward net worth yet',
+    balancesEmptyBody:
+      'An account counts here once it is marked as included in net worth.',
+    shortcutsTitle: 'Shortcuts',
+    shortcutsAddNote:
+      'Add a transaction, a transfer or an account with the + button, available on every page.',
+    shortcutRecurring: 'Bills and recurring',
+    shortcutGoals: 'Goals and savings',
+    shortcutConverter: 'Currency converter',
+    shortcutStatements: 'Import a statement',
+    shortcutDocuments: 'Receipts',
+    obligationsTitle: 'Coming up',
+    obligationsNote: 'Open bills and payments due by {{date}}.',
+    obligationsOverdue: 'Overdue',
+    obligationsEmptyTitle: 'Nothing is due in this period',
+    obligationsEmptyBody:
+      'Recurring bills and payments you add will appear here once their due date falls inside the Safe-to-Spend period.',
+    obligationsTruncated: 'Showing {{shown}} of {{total}}.',
+    viewRecurring: 'View all',
+    goalsEmptyTitle: 'No active goal yet',
+    goalsEmptyBody:
+      'A goal reserves money you already have for a specific purpose. Nothing is moved or invested.',
+    goalsEmptyCta: 'Open goals',
+    recentEmptyTitle: 'No transactions yet',
+    recentEmptyBody: 'Recorded transactions appear here, newest first.',
+    recentTruncated: 'Showing the {{shown}} most recent.',
+    sectionErrorTitle: 'This section could not be loaded',
+    sectionErrorBody: 'The rest of the page is still usable.',
   },
   categories: {
     salary: 'Salary',

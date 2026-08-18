@@ -1,9 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button, Card, CardHeader, PageHeader } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ActivePathOverrideProvider } from '@/components/layout/NavItemLink'
+import { GoalsTodayView } from '@/features/planning/components/GoalsTodayCard'
+import { TodayDashboard } from '@/features/today/TodayDashboard'
+import { TodayFirstRun } from '@/features/today/TodayPage'
+import {
+  FIXTURE_DEPOSIT,
+  FIXTURE_GOAL_PRIMARY,
+  FIXTURE_GOAL_PROGRESS,
+  isTodayScenario,
+  TODAY_SCENARIOS,
+  TODAY_SCENARIO_LABEL,
+  todayFixtureFor,
+} from './todayFixtures'
+import type { TodayScenario } from './todayFixtures'
 
 /**
  * Gate 7a.1 — dev-only fixture content for the `/dev/app-shell` harness.
@@ -31,34 +45,94 @@ const CONTEXT_LABEL: Record<PreviewContext, string> = {
   settings: 'Settings',
 }
 
-function PreviewContent({ context }: { context: PreviewContext }) {
+/**
+ * Gate 7a.2 — plain <Link>s (not NavItemLink: these aren't real NAV_ITEMS
+ * destinations, just this harness's own way to trigger a real client-side
+ * pathname change between fixture contexts, so AppShell's route-change
+ * focus/scroll behavior is exercised for real — both for manual exploration
+ * and for Playwright).
+ *
+ * Gate 8a extends the same switcher with the Today dashboard scenarios, so
+ * moving between them is a genuine URL change inside the real AppShell — no
+ * new route, no query param, no DOM manipulation.
+ */
+function PreviewSwitcher({ current }: { current: string }) {
+  const entries: { slug: string; label: string }[] = [
+    ...CONTEXTS.map((c) => ({ slug: c, label: CONTEXT_LABEL[c] })),
+    ...TODAY_SCENARIOS.map((s) => ({ slug: s, label: TODAY_SCENARIO_LABEL[s] })),
+  ]
   return (
-    <div className="flex flex-col gap-6">
+    <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
+      {entries.map((entry) => (
+        <Link
+          key={entry.slug}
+          to={`/dev/app-shell/${entry.slug}`}
+          data-testid={`preview-switch-${entry.slug}`}
+          className={
+            entry.slug === current
+              ? 'rounded-md bg-primary-soft px-3 py-1.5 text-sm font-medium text-primary'
+              : 'rounded-md px-3 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface-muted'
+          }
+        >
+          {entry.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+/**
+ * Gate 8a — the real `TodayDashboard` (and the real first-run branch of
+ * `TodayPage`), rendered from static fixtures with no backend at all. The
+ * Safe-to-Spend figures come from the real `computeSafeToSpend()` applied to
+ * those fixtures (see `todayFixtures.ts`), so this preview can never show a
+ * number production would not produce.
+ *
+ * Gate 8a.1 — in CLEAN CAPTURE MODE (`?capture=clean`) the switcher is not
+ * rendered at all, so the previewed page starts immediately under the real
+ * header, exactly where it does in the product. Owner-review captures are
+ * taken in this mode: the switcher is this harness's own control surface, and
+ * on a 390px viewport it consumed enough height to move the real fold. The
+ * scenario itself still comes from the real pathname — the flag only
+ * suppresses harness chrome, it never selects or alters content, and nothing
+ * outside this harness reads it.
+ */
+function TodayPreview({ scenario, clean }: { scenario: TodayScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const { goalsFixture, ...props } = todayFixtureFor(scenario, i18n.language)
+
+  return (
+    <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {scenario === 'today-first-run' ? (
+        <TodayFirstRun greeting="" />
+      ) : (
+        <TodayDashboard
+          {...props}
+          goals={
+            goalsFixture === 'hidden' ? null : (
+              <GoalsTodayView
+                primary={goalsFixture === 'populated' ? FIXTURE_GOAL_PRIMARY : null}
+                progress={goalsFixture === 'populated' ? FIXTURE_GOAL_PROGRESS : null}
+                deposit={goalsFixture === 'populated' ? FIXTURE_DEPOSIT : null}
+                showEmpty
+              />
+            )
+          }
+        />
+      )}
+    </div>
+  )
+}
+
+function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
+  return (
+    <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
       <PageHeader
         title={`${CONTEXT_LABEL[context]} (dev preview)`}
         description="Static fixture content — proves shell spacing only, not real page design."
       />
-      {/* Gate 7a.2 — plain <Link>s (not NavItemLink: these aren't real
-          NAV_ITEMS destinations, just this harness's own way to trigger a
-          real client-side pathname change between fixture contexts, so
-          AppShell's route-change focus/scroll behavior is exercised for
-          real — both for manual exploration and for Playwright). */}
-      <nav aria-label="Dev preview context switcher" className="flex gap-2">
-        {CONTEXTS.map((c) => (
-          <Link
-            key={c}
-            to={`/dev/app-shell/${c}`}
-            data-testid={`preview-switch-${c}`}
-            className={
-              c === context
-                ? 'rounded-md bg-primary-soft px-3 py-1.5 text-sm font-medium text-primary'
-                : 'rounded-md px-3 py-1.5 text-sm font-medium text-ink-muted hover:bg-surface-muted'
-            }
-          >
-            {CONTEXT_LABEL[c]}
-          </Link>
-        ))}
-      </nav>
+      {!clean && <PreviewSwitcher current={context} />}
       {/* Real <h2>, not skipped: PageHeader's <h1> is directly followed by
           CardHeader's own <h3> below — without this, that would be the same
           heading-order gap already flagged and fixed elsewhere in the app
@@ -91,10 +165,46 @@ function PreviewContent({ context }: { context: PreviewContext }) {
   )
 }
 
-/** Reads the real path param (`/dev/app-shell/:context?`) — a genuine route segment, not a query string. */
-function useResolvedContext(): PreviewContext {
+/**
+ * Reads the real path param (`/dev/app-shell/:context?`) — a genuine route
+ * segment, not a query string. Gate 8a widened the accepted set with the
+ * Today dashboard scenarios; anything unrecognized still falls back to the
+ * plain `today` shell fixture, exactly as before.
+ */
+type ResolvedPreview =
+  | { kind: 'shell'; context: PreviewContext }
+  | { kind: 'today'; scenario: TodayScenario }
+
+function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
-  return isPreviewContext(context) ? context : 'today'
+  if (isTodayScenario(context)) return { kind: 'today', scenario: context }
+  return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
+}
+
+/** Which real nav destination this preview should mark active. Every Today
+ *  scenario maps to the single real Today path — never to its own slug. */
+function activePathFor(preview: ResolvedPreview): string {
+  return preview.kind === 'today' ? '/app/today' : `/app/${preview.context}`
+}
+
+/**
+ * Gate 8a.1 — CLEAN CAPTURE MODE, opted into with `?capture=clean`.
+ *
+ * Read HERE and nowhere else: no production component, route, provider or
+ * shell reads `capture`, and this whole module is stripped from a real build
+ * (`import.meta.env.DEV || VITE_E2E`, see `src/app/routes.tsx` and
+ * `devRoutesIsolation.test.ts`). It suppresses this harness's own scenario
+ * switcher so an owner-review capture shows the product's real fold, and it
+ * does nothing else — the scenario still comes from the real pathname, the
+ * content is byte-identical in both modes, and nothing is hidden by DOM
+ * manipulation or injected CSS after render.
+ *
+ * The default (no flag) mode keeps the switcher, so manual exploration and
+ * the click-through Playwright checks are unaffected.
+ */
+function useCleanCaptureMode(): boolean {
+  const [searchParams] = useSearchParams()
+  return searchParams.get('capture') === 'clean'
 }
 
 /**
@@ -118,8 +228,13 @@ function useSeedHouseholdFixture(): void {
  * content for whichever context the real path segment requests.
  */
 export function AppShellPreviewOutlet() {
-  const context = useResolvedContext()
-  return <PreviewContent context={context} />
+  const preview = useResolvedPreview()
+  const clean = useCleanCaptureMode()
+  return preview.kind === 'today' ? (
+    <TodayPreview scenario={preview.scenario} clean={clean} />
+  ) : (
+    <PreviewContent context={preview.context} clean={clean} />
+  )
 }
 
 /**
@@ -135,11 +250,11 @@ export function AppShellPreviewOutlet() {
  * real in-app navigation, exercising `useRouteChangeFocus` for real.
  */
 export function AppShellPreviewHarness() {
-  const context = useResolvedContext()
+  const preview = useResolvedPreview()
   useSeedHouseholdFixture()
 
   return (
-    <ActivePathOverrideProvider value={`/app/${context}`}>
+    <ActivePathOverrideProvider value={activePathFor(preview)}>
       <AppShell />
     </ActivePathOverrideProvider>
   )

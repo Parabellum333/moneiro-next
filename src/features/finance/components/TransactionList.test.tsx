@@ -184,7 +184,10 @@ describe('TransactionList — rândul și acțiunile lui', () => {
     renderList()
     expect(screen.getByText('Kaufland')).toBeInTheDocument()
     expect(
-      screen.getByText('money:categories.groceries · 2026-07-20'),
+      // Gate 8a.1 — the stored day is rendered in the UI locale, never as a
+      // raw ISO string. The stored value itself is unchanged (`occurred_at`
+      // above is still '2026-07-20').
+      screen.getByText('money:categories.groceries · Jul 20, 2026'),
     ).toBeInTheDocument()
     // Decimal string formatted for display; the expense carries a minus sign.
     expect(screen.getByText('−RON 125.50')).toBeInTheDocument()
@@ -262,5 +265,52 @@ describe('TransactionList — rândul și acțiunile lui', () => {
     await userEvent.click(screen.getByTestId('txn-edit-txn-2'))
     expect(screen.getByText('money:txn.editTransfer')).toBeInTheDocument()
     expect(screen.queryByText('money:txn.editTitle')).not.toBeInTheDocument()
+  })
+})
+
+/**
+ * Premium 1.0 Gate 8a.1 — the phone layout of a transaction row. The visual
+ * proof at real widths lives in `e2e/today-dashboard.spec.ts` (320px and
+ * 390px, real Chromium layout); these assert the structural decisions that
+ * make it possible, so a future refactor cannot silently undo them.
+ */
+describe('TransactionList — layout on a phone (Gate 8a.1)', () => {
+  const row = () => screen.getByText('Kaufland').closest('li')!
+
+  it('never truncates the category/date line — it wraps instead', () => {
+    renderList()
+    const meta = screen.getByText('money:categories.groceries · Jul 20, 2026')
+    expect(meta.className).not.toContain('truncate')
+  })
+
+  it('never truncates the amount, and keeps its currency in the same element', () => {
+    renderList()
+    const amount = screen.getByText('−RON 125.50')
+    expect(amount.className).not.toContain('truncate')
+    expect(amount.className).toContain('shrink-0')
+  })
+
+  it('stacks the amount above the row actions on phones and restores the single line from sm up', () => {
+    renderList()
+    const amount = screen.getByText('−RON 125.50')
+    const group = within(row()).getByRole('group', { name: 'money:txn.actions' })
+    const column = amount.parentElement!
+    expect(column).toBe(group.parentElement)
+    expect(column.className).toContain('flex-col')
+    expect(column.className).toContain('sm:flex-row')
+  })
+
+  it('keeps the full title reachable when the visible label is cut', () => {
+    renderList()
+    const label = screen.getByText('Kaufland')
+    expect(label.className).toContain('truncate')
+    expect(label).toHaveAttribute('title', 'Kaufland')
+  })
+
+  it('keeps edit and archive as sibling controls, never nested inside another interactive element', () => {
+    renderList()
+    const edit = screen.getByTestId('txn-edit-txn-1')
+    expect(edit.closest('a')).toBeNull()
+    expect(edit.parentElement?.closest('button')).toBeNull()
   })
 })

@@ -33,6 +33,15 @@ export interface BillItem {
 
 export interface SafeToSpend {
   isLoading: boolean
+  /**
+   * Premium 1.0 Gate 8a — true when ANY of the queries this calculation
+   * composes failed. Added so a consumer can render a real error state
+   * instead of an indefinite skeleton (`isLoading` alone cannot distinguish
+   * "still fetching" from "failed and will never arrive"), and so one failing
+   * section never has to take a whole dashboard down with it. Purely
+   * additive: no existing field changed meaning.
+   */
+  isError: boolean
   base: string | null
   today: string
   horizonEnd: string
@@ -142,6 +151,15 @@ export function useSafeToSpend(): SafeToSpend {
     )
   })
 
+  const isError =
+    profile.isError ||
+    accounts.isError ||
+    rules.isError ||
+    occurrences.isError ||
+    debts.isError ||
+    reserves.isError ||
+    reserved.isError
+
   const isLoading =
     !base ||
     accounts.isLoading ||
@@ -190,6 +208,7 @@ export function useSafeToSpend(): SafeToSpend {
 
   return {
     isLoading,
+    isError,
     base,
     today,
     horizonEnd,

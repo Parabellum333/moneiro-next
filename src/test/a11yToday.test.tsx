@@ -1,54 +1,153 @@
-import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import i18n from '@/i18n'
 import { renderWithProviders } from './render'
 import { expectNoA11yViolations } from './a11y'
-import type { AccountView, TransactionView } from '@/features/finance/model'
+import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
+import { computeSafeToSpend } from '@/features/planning/safeToSpend'
+import type { SafeToSpend, BillItem } from '@/features/planning/useSafeToSpend'
+import { GoalsTodayView } from '@/features/planning/components/GoalsTodayCard'
+import { TodayDashboard } from '@/features/today/TodayDashboard'
 
 /**
- * Premium 1.0 Gate 4b — structural a11y for Today's normal (populated)
- * state, with synthetic data. Each card component embedded in Today has
- * its own tested behavior elsewhere (SafeToSpendCard, GoalsTodayCard) and
- * would need its own dedicated a11y surface if desired — not required by
- * this gate's minimum list, so both are stubbed here to keep this scan
- * scoped to Today's own header/net-worth/recent-list structure.
+ * Premium 1.0 Gate 8a — structural a11y for the Today dashboard, scanned as
+ * the real, fully-populated view (Safe-to-Spend, alerts, balances,
+ * shortcuts, obligations, goals, recent transactions) rather than with its
+ * cards stubbed out: `TodayDashboard` is prop-driven, so the whole page can
+ * be rendered from synthetic data with no query mocking at all.
+ *
+ * The two jsdom-only rule exceptions (`color-contrast`, `target-size`) are
+ * documented in `docs/ui-quality-guardrails.md`; both are covered for real in
+ * `e2e/accessibility.spec.ts`, which scans this same surface in Chromium.
  */
 
-const account: AccountView = {
-  id: 'acc-1', name: 'Cont curent', type: 'checking', currency: 'RON', initial_balance: '0',
-  institution: 'Bank', include_in_net_worth: true, is_liability: false,
-  available_for_spending: true, is_archived: false, balance: '4250.0000', overdraft_limit: null,
-}
-const transaction: TransactionView = {
-  id: 'txn-1', type: 'expense', status: 'cleared', source: 'manual', account_id: 'acc-1',
-  category_id: null, amount: '125.5000', currency: 'RON', to_account_id: null, to_amount: null,
-  to_currency: null, merchant: 'Kaufland', description: null, occurred_at: '2026-06-15',
-  base_amount: '125.5000', is_archived: false,
+const TODAY = '2026-08-18'
+
+const account = (
+  over: Partial<AccountView> & Pick<AccountView, 'id' | 'currency' | 'balance'>,
+): AccountView => ({
+  name: 'Account',
+  type: 'checking',
+  initial_balance: '0',
+  institution: null,
+  include_in_net_worth: true,
+  is_liability: false,
+  available_for_spending: false,
+  is_archived: false,
+  overdraft_limit: null,
+  ...over,
+})
+
+const ACCOUNTS: AccountView[] = [
+  account({ id: 'acc-ron', name: 'Everyday', currency: 'RON', balance: '4250.0000', available_for_spending: true }),
+  account({ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: '900.0000', available_for_spending: true }),
+]
+
+const CATEGORIES: CategoryView[] = [
+  { id: 'cat-housing', key: 'housing', name: null, kind: 'expense', is_default: true, is_essential: true, is_archived: false },
+]
+
+const BILLS: BillItem[] = [
+  { occurrenceId: 'occ-1', ruleId: 'r1', dueDate: '2026-08-12', status: 'overdue', categoryId: 'cat-housing', amount: '120.0000', currency: 'RON', merchant: 'Gym' },
+  { occurrenceId: 'occ-2', ruleId: 'r2', dueDate: '2026-08-25', status: 'planned', categoryId: 'cat-housing', amount: '2400.0000', currency: 'RON', merchant: 'Rent' },
+]
+
+const TRANSACTIONS: TransactionView[] = [
+  {
+    id: 'txn-1', type: 'expense', status: 'cleared', source: 'manual', account_id: 'acc-ron',
+    category_id: null, amount: '125.5000', currency: 'RON', to_account_id: null, to_amount: null,
+    to_currency: null, merchant: 'Kaufland', description: null, occurred_at: '2026-08-15',
+    base_amount: '125.5000', is_archived: false,
+  },
+]
+
+const RESULT = computeSafeToSpend({
+  baseCurrency: 'RON',
+  today: TODAY,
+  accounts: ACCOUNTS.map((a) => ({
+    id: a.id,
+    currency: a.currency,
+    balance: a.balance,
+    is_liability: a.is_liability,
+    is_archived: a.is_archived,
+    available_for_spending: a.available_for_spending,
+  })),
+  nextIncomeDueDate: '2026-09-05',
+  budgetReserves: [],
+  recurringBills: BILLS.map((b) => ({
+    category_id: b.categoryId,
+    due_date: b.dueDate,
+    amount: b.amount,
+    currency: b.currency,
+  })),
+  scheduledDebtPayments: [],
+})
+
+const SAFE_TO_SPEND: SafeToSpend = {
+  isLoading: false,
+  isError: false,
+  base: 'RON',
+  today: TODAY,
+  horizonEnd: RESULT.horizonEnd,
+  nextIncomeDueDate: '2026-09-05',
+  hasAccounts: true,
+  result: RESULT,
+  upcomingBills: BILLS,
+  overdueCount: 1,
+  hasVariableRateDue: false,
 }
 
-vi.mock('@/features/profile/useProfile', () => ({
-  useProfile: () => ({ data: { display_name: 'Ana', base_currency: 'RON' } }),
-}))
-vi.mock('@/features/finance/useFinance', () => ({
-  useAccounts: () => ({ data: [account], isLoading: false, isPending: false }),
-  useTransactions: () => ({ data: [transaction] }),
-  useCategories: () => ({ data: [] }),
-  // TransactionList (rendered for the "recent" list) needs this too.
-  useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
-}))
-vi.mock('@/features/planning/components/SafeToSpendCard', () => ({
-  SafeToSpendCard: () => <div data-testid="safe-to-spend-stub" />,
-}))
-vi.mock('@/features/planning/components/GoalsTodayCard', () => ({
-  GoalsTodayCard: () => <div data-testid="goals-today-stub" />,
-}))
+function renderDashboard(safeToSpend: SafeToSpend = SAFE_TO_SPEND) {
+  return renderWithProviders(
+    <TodayDashboard
+      displayName="Ana"
+      today={TODAY}
+      language="en"
+      safeToSpend={safeToSpend}
+      accounts={{ isLoading: false, isError: false, data: ACCOUNTS }}
+      transactions={{ isLoading: false, isError: false, data: TRANSACTIONS }}
+      categories={CATEGORIES}
+      showDocuments
+      goals={<GoalsTodayView primary={null} progress={null} deposit={null} showEmpty />}
+    />,
+  )
+}
 
-describe('a11y — Today (normal state, with synthetic data)', () => {
-  it('renders the populated overview with no blocking a11y findings', async () => {
-    const { TodayPage } = await import('@/features/today/TodayPage')
-    const { container } = renderWithProviders(<TodayPage />)
-    await waitFor(() => screen.getByTestId('safe-to-spend-stub'))
-    // Real balance/greeting content rendered (not the onboarding branch).
+describe('a11y — Today dashboard', () => {
+  it('renders the populated dashboard with no blocking a11y findings', async () => {
+    const { container } = renderDashboard()
     expect(screen.getByText('Kaufland')).toBeInTheDocument()
+    await expectNoA11yViolations(container, 'page:Today')
+  })
+
+  it('keeps a gapless h1 → h2 heading outline across every section', () => {
+    renderDashboard()
+    const levels = Array.from(
+      document.querySelectorAll('h1, h2, h3, h4, h5, h6'),
+    ).map((h) => Number(h.tagName[1]))
+
+    expect(levels[0]).toBe(1)
+    expect(levels.filter((l) => l === 1)).toHaveLength(1)
+    for (let i = 1; i < levels.length; i++) {
+      expect(levels[i]! - levels[i - 1]!, `heading level jumped at index ${i}`).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('labels every section landmark with its own visible heading', () => {
+    renderDashboard()
+    for (const key of [
+      'money:today.alertsTitle',
+      'money:today.balancesTitle',
+      'money:today.shortcutsTitle',
+      'money:today.obligationsTitle',
+      'money:today.recentTitle',
+    ] as const) {
+      expect(screen.getByRole('region', { name: i18n.t(key) })).toBeInTheDocument()
+    }
+  })
+
+  it('has no blocking a11y findings in the partial-failure state either', async () => {
+    const { container } = renderDashboard({ ...SAFE_TO_SPEND, isError: true, result: undefined })
     await expectNoA11yViolations(container, 'page:Today')
   })
 })

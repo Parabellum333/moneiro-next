@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ToastProvider } from '@/components/ui'
 import { AppShellPreviewHarness, AppShellPreviewOutlet } from './AppShellPreviewHarness'
 
 /**
@@ -40,13 +41,18 @@ function renderHarness(initialPath = '/dev/app-shell') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <Routes>
-          <Route path="/dev/app-shell/:context?" element={<AppShellPreviewHarness />}>
-            <Route index element={<AppShellPreviewOutlet />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      {/* Gate 8a — the real route sits inside `AppProviders`, which supplies
+          the ToastProvider `TransactionList` (rendered by the Today preview)
+          depends on. Mirrored here so this tree matches the real one. */}
+      <ToastProvider dismissLabel="close">
+        <MemoryRouter initialEntries={[initialPath]}>
+          <Routes>
+            <Route path="/dev/app-shell/:context?" element={<AppShellPreviewHarness />}>
+              <Route index element={<AppShellPreviewOutlet />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -102,6 +108,94 @@ describe('AppShellPreviewHarness (Gate 7a.1/7a.2)', () => {
     renderHarness('/dev/app-shell')
     await waitFor(() => screen.getByText('Today (dev preview)'))
     expect(screen.getByText(/synthetic content, no real data/i)).toBeInTheDocument()
+  })
+
+  // --- Gate 8a: the Today dashboard scenarios, on the SAME route ------------
+
+  it('/dev/app-shell/today-complete renders the real Today dashboard from fixtures, with Today still marked active', async () => {
+    renderHarness('/dev/app-shell/today-complete')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+
+    const sidebar = screen.getByRole('navigation', { name: 'Primary navigation' })
+    const active = within(sidebar).getByRole('link', { current: 'page' })
+    // Every Today scenario maps to the one real Today destination, never to
+    // its own slug — so the active state stays truthful.
+    expect(active).toHaveAttribute('href', '/app/today')
+  })
+
+  it('the Today fixture is fully deterministic — the same scenario renders the same date line twice', async () => {
+    const first = renderHarness('/dev/app-shell/today-complete')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    const before = screen.getByTestId('today-date-line').textContent
+    first.unmount()
+
+    renderHarness('/dev/app-shell/today-complete')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    expect(screen.getByTestId('today-date-line').textContent).toBe(before)
+  })
+
+  it('/dev/app-shell/today-multicurrency shows more than one currency and the per-currency note', async () => {
+    renderHarness('/dev/app-shell/today-multicurrency')
+    await waitFor(() => screen.getByTestId('today-multi-currency-note'))
+  })
+
+  it('/dev/app-shell/today-first-run renders the real zero-accounts branch, not the dashboard', async () => {
+    renderHarness('/dev/app-shell/today-first-run')
+    await waitFor(() => expect(screen.queryByTestId('today-date-line')).not.toBeInTheDocument())
+    expect(screen.getAllByRole('heading', { level: 1 }).length).toBeGreaterThan(0)
+  })
+
+  it('an unrecognized Today-looking segment still falls back to the plain shell fixture', async () => {
+    renderHarness('/dev/app-shell/today-not-a-scenario')
+    await waitFor(() => screen.getByText('Today (dev preview)'))
+  })
+
+  // --- Gate 8a.1: clean capture mode ---------------------------------------
+
+  it('default mode keeps the scenario switcher, so manual exploration still works', async () => {
+    renderHarness('/dev/app-shell/today-complete')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    expect(screen.getByTestId('preview-switch-today-multicurrency')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Dev preview context switcher' })).toBeInTheDocument()
+  })
+
+  it('?capture=clean hides the switcher entirely while rendering identical page content', async () => {
+    const plain = renderHarness('/dev/app-shell/today-complete')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    const dateLine = screen.getByTestId('today-date-line').textContent
+    const headings = screen.getAllByRole('heading').map((h) => h.textContent)
+    plain.unmount()
+
+    renderHarness('/dev/app-shell/today-complete?capture=clean')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+
+    expect(screen.queryByRole('navigation', { name: 'Dev preview context switcher' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('preview-switch-today-multicurrency')).not.toBeInTheDocument()
+    // The previewed page itself is byte-identical — clean mode removes only
+    // this harness's own chrome, it never selects or alters content.
+    expect(screen.getByTestId('today-date-line').textContent).toBe(dateLine)
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(headings)
+  })
+
+  it('?capture=clean still resolves the scenario from the real pathname, not from the flag', async () => {
+    renderHarness('/dev/app-shell/today-multicurrency?capture=clean')
+    await waitFor(() => screen.getByTestId('today-multi-currency-note'))
+
+    const sidebar = screen.getByRole('navigation', { name: 'Primary navigation' })
+    expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/app/today')
+  })
+
+  it('any other capture value is ignored — only the exact "clean" opt-in applies', async () => {
+    renderHarness('/dev/app-shell/today-complete?capture=whatever')
+    await waitFor(() => screen.getByTestId('today-date-line'))
+    expect(screen.getByRole('navigation', { name: 'Dev preview context switcher' })).toBeInTheDocument()
+  })
+
+  it('clean mode also applies to the plain shell fixture contexts', async () => {
+    renderHarness('/dev/app-shell/money?capture=clean')
+    await waitFor(() => screen.getByText('Money (dev preview)'))
+    expect(screen.queryByRole('navigation', { name: 'Dev preview context switcher' })).not.toBeInTheDocument()
   })
 
   it('clicking the context-switcher performs a real client-side pathname change, and the sidebar active state updates accordingly', async () => {

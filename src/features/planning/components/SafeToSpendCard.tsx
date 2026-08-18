@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowRight, Wallet, TrendingUp, PiggyBank, CalendarClock } from 'lucide-react'
-import { Alert, Button, Card, Modal, Skeleton } from '@/components/ui'
+import { Alert, Button, Card, ErrorState, Modal, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
+import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
+import type { CategoryView } from '@/features/finance/model'
 import { useCategories } from '@/features/finance/useFinance'
 import { useSafeToSpend } from '../useSafeToSpend'
+import type { SafeToSpend } from '../useSafeToSpend'
 import type { Exclusion } from '../safeToSpend'
 
 function exclusionLabel(ex: Exclusion, t: TFunction): string {
@@ -25,23 +28,97 @@ function exclusionLabel(ex: Exclusion, t: TFunction): string {
   return `${tk(t, key).replace('{{currency}}', ex.currency)} (${ex.count})`
 }
 
-export function SafeToSpendCard() {
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
-  const navigate = useNavigate()
+/**
+ * Premium 1.0 Gate 8a — `compact` is Today's variant. Today renders the same
+ * facts in dedicated, individually-tested sections of its own (upcoming
+ * obligations, local alerts with their real destinations), so repeating them
+ * inside this card would be the same information twice on one screen. The
+ * hero figure, the horizon line, the foreign-currency exclusions and the
+ * "see the calculation" breakdown are identical in both variants — nothing
+ * about the calculation, its inputs or its presentation of the number itself
+ * changes between them.
+ *
+ * `full` (the default) is byte-for-byte the pre-Gate-8a behaviour, so
+ * `OverviewTab` (Plans → Overview) is untouched.
+ */
+export type SafeToSpendVariant = 'full' | 'compact'
+
+export interface SafeToSpendCardProps {
+  variant?: SafeToSpendVariant
+  /** `h2` when this card is a titled section of a page that owns the `h1`
+   *  (Today). `span` (the default) keeps the pre-existing, non-heading title
+   *  used inside the Plans Overview tab. */
+  titleAs?: 'span' | 'h2'
+}
+
+/**
+ * Container: reads the engine's composed result and the categories needed to
+ * name a bill, then renders the pure view. `safeToSpend.ts` remains the only
+ * implementation of the calculation — this file performs no money arithmetic
+ * of its own beyond formatting what the engine returned.
+ */
+export function SafeToSpendCard({ variant = 'full', titleAs = 'span' }: SafeToSpendCardProps = {}) {
   const s = useSafeToSpend()
   const categories = useCategories()
+  return (
+    <SafeToSpendView
+      data={s}
+      categories={categories.data ?? []}
+      variant={variant}
+      titleAs={titleAs}
+    />
+  )
+}
+
+export interface SafeToSpendViewProps extends SafeToSpendCardProps {
+  /** Exactly what `useSafeToSpend()` returns — never a re-derived variant. */
+  data: SafeToSpend
+  categories: CategoryView[]
+}
+
+/**
+ * Pure presentation of an already-computed Safe-to-Spend result. Takes the
+ * hook's return value as-is so a dev harness can render the real card from a
+ * static fixture without any backend, and so no second implementation of the
+ * formula can creep into a preview path.
+ */
+export function SafeToSpendView({
+  data: s,
+  categories,
+  variant = 'full',
+  titleAs = 'span',
+}: SafeToSpendViewProps) {
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
+  const navigate = useNavigate()
   const [breakdownOpen, setBreakdownOpen] = useState(false)
 
+  if (s.isError && !s.result) {
+    return (
+      <Card data-today-state="error" data-today-section="safe-to-spend">
+        <ErrorState title={t('common:errorTitle')}>{t('common:loadError')}</ErrorState>
+      </Card>
+    )
+  }
   if (s.isLoading || !s.result) {
-    return <Skeleton className="h-40 w-full" />
+    return (
+      <div data-today-state="loading" data-today-section="safe-to-spend">
+        <Skeleton className="h-40 w-full" />
+      </div>
+    )
   }
 
+  const Title = titleAs
+  const showSecondary = variant === 'full'
   const r = s.result
   const money = (amt: string) => formatMoney(amt, s.base ?? 'RON', i18n.language)
+  // Gate 8a.1 — every stored `YYYY-MM-DD` this card shows is rendered in the
+  // UI locale. The ISO values themselves are untouched: horizons, comparisons
+  // and the engine's own inputs still use the raw strings.
+  const day = (value: string) => formatIsoDate(value, i18n.language)
   const hasDeficit = r.deficit !== '0.0000'
   const catName = (id: string | null) => {
     if (!id) return ''
-    const c = categories.data?.find((x) => x.id === id)
+    const c = categories.find((x) => x.id === id)
     return c ? categoryLabel(c, (k) => tk(t, k)) : ''
   }
 
@@ -51,29 +128,33 @@ export function SafeToSpendCard() {
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-ink-muted">{t('planning:safeToSpend.title')}</span>
+        <Title className="text-sm font-medium text-ink-muted">{t('planning:safeToSpend.title')}</Title>
         <span className="text-3xl font-semibold tracking-tight text-ink">{money(r.safeToSpend)}</span>
         <span className="text-sm text-ink-subtle">
           {r.usedThirtyDayFallback
             ? t('planning:safeToSpend.thirtyDayFallback')
-            : `${t('planning:safeToSpend.period')} · ${tk(t, 'planning:safeToSpend.until').replace('{{date}}', r.horizonEnd)}`}
+            : `${t('planning:safeToSpend.period')} · ${tk(t, 'planning:safeToSpend.until').replace('{{date}}', day(r.horizonEnd))}`}
         </span>
       </div>
 
-      {hasDeficit && (
+      {showSecondary && hasDeficit && (
         <Alert tone="warning" title={t('planning:safeToSpend.deficit')}>{money(r.deficit)}</Alert>
       )}
-      {s.overdueCount > 0 && (
+      {showSecondary && s.overdueCount > 0 && (
         <Alert tone="danger">{tk(t, 'planning:safeToSpend.overdueWarning').replace('{{count}}', String(s.overdueCount))}</Alert>
       )}
       {s.hasVariableRateDue && (
         <Alert tone="info">{t('planning:safeToSpend.variableRateNote')}</Alert>
       )}
-      {r.reservationsUncovered !== '0.0000' && (
+      {showSecondary && r.reservationsUncovered !== '0.0000' && (
         <Alert tone="warning" title={t('planning:safeToSpend.reservationsUncovered')}>
           {money(r.reservationsUncovered)}
         </Alert>
       )}
+      {/* Kept in BOTH variants on purpose: this is the multi-currency
+          disclosure — the exact record of what the base-currency figure above
+          leaves out. Dropping it in compact mode would make a partial number
+          look complete. */}
       {r.exclusions.length > 0 && (
         <Alert tone="info" title={t('planning:safeToSpend.excludedTitle')}>
           <ul className="list-disc ps-4">{r.exclusions.map((ex, i) => <li key={i}>{exclusionLabel(ex, t)}</li>)}</ul>
@@ -82,18 +163,19 @@ export function SafeToSpendCard() {
 
       <div className="flex flex-col gap-1 text-sm">
         <span className="text-ink-muted">
-          {t('planning:safeToSpend.nextIncome')}: {s.nextIncomeDueDate ?? t('planning:safeToSpend.noIncome')}
+          {t('planning:safeToSpend.nextIncome')}:{' '}
+          {s.nextIncomeDueDate ? day(s.nextIncomeDueDate) : t('planning:safeToSpend.noIncome')}
         </span>
       </div>
 
-      {s.upcomingBills.length > 0 && (
+      {showSecondary && s.upcomingBills.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="text-sm font-semibold text-ink">{t('planning:safeToSpend.upcomingTitle')}</span>
           <ul className="flex flex-col gap-1">
             {s.upcomingBills.slice(0, 3).map((b) => (
               <li key={b.occurrenceId} className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-ink">{b.merchant || catName(b.categoryId) || b.dueDate}</span>
-                <span className="shrink-0 text-ink-muted">{b.dueDate} · {formatMoney(b.amount, b.currency, i18n.language)}</span>
+                <span className="truncate text-ink">{b.merchant || catName(b.categoryId) || day(b.dueDate)}</span>
+                <span className="shrink-0 text-ink-muted">{day(b.dueDate)} · {formatMoney(b.amount, b.currency, i18n.language)}</span>
               </li>
             ))}
           </ul>
@@ -107,7 +189,7 @@ export function SafeToSpendCard() {
       </div>
 
       {/* Contextual real CTAs for missing pieces. */}
-      {(noSpendable || s.nextIncomeDueDate === null) && (
+      {showSecondary && (noSpendable || s.nextIncomeDueDate === null) && (
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {noSpendable && (
             <button type="button" className="flex min-h-touch items-center gap-2 text-start text-sm font-medium text-primary hover:underline" onClick={() => navigate('/app/money')}>

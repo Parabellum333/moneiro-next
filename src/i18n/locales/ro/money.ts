@@ -27,6 +27,63 @@ export default {
     viewGoals: 'Vezi obiectivele',
     depositMaturing: '{{name}} ajunge la maturitate curând',
     recentTitle: 'Tranzacții recente',
+    // Premium 1.0 Gate 8a — panoul Today. Fiecare text descrie date care
+    // există deja în gospodărie; niciunul nu anunță o predicție, un scor sau
+    // o recomandare.
+    dateLabel: 'Azi, {{date}}',
+    alertsTitle: 'Necesită atenția ta',
+    alertDeficitTitle: 'Obligațiile depășesc banii disponibili',
+    alertDeficitBody:
+      'Bugetele, facturile, ratele și sumele rezervate cu scadență până la {{date}} depășesc cu {{amount}} banii pe care îi ai disponibili.',
+    alertOverdueTitle: 'Plăți restante',
+    alertOverdueBody_one: '{{count}} plată planificată a depășit scadența.',
+    alertOverdueBody_few: '{{count}} plăți planificate au depășit scadența.',
+    alertOverdueBody_other: '{{count}} de plăți planificate au depășit scadența.',
+    alertReservedTitle: 'Ai rezervat mai mult decât are contul',
+    alertReservedBody:
+      '{{amount}} din rezervările pentru obiective nu sunt acoperite de soldul contului pe care stau.',
+    alertNoIncomeTitle: 'Niciun venit apropiat nu este planificat',
+    alertNoIncomeBody:
+      'Fără o dată planificată de venit, Banii disponibili folosesc o fereastră de 30 de zile în loc de perioada până la următorul venit.',
+    alertNoSpendableTitle: 'Niciun cont nu este marcat ca disponibil pentru cheltuieli',
+    alertNoSpendableBody:
+      'Banii disponibili pornesc de la soldul conturilor pe care le marchezi ca disponibile pentru cheltuieli. Momentan niciunul nu este marcat.',
+    alertGoToRecurring: 'Deschide recurente',
+    alertGoToBudget: 'Deschide bugetele',
+    alertGoToGoals: 'Deschide obiectivele',
+    alertGoToAccounts: 'Deschide conturile',
+    balancesNetLabel: 'Avere netă',
+    balancesAvailableLabel: 'Disponibil de cheltuit',
+    balancesPerCurrencyNote:
+      'Fiecare monedă este totalizată separat. Moneiro nu convertește între monede aici.',
+    balancesEmptyTitle: 'Niciun cont nu contează încă la averea netă',
+    balancesEmptyBody:
+      'Un cont apare aici după ce este marcat ca inclus în averea netă.',
+    shortcutsTitle: 'Scurtături',
+    shortcutsAddNote:
+      'Adaugi o tranzacție, un transfer sau un cont cu butonul +, disponibil pe fiecare pagină.',
+    shortcutRecurring: 'Facturi și recurente',
+    shortcutGoals: 'Obiective și economii',
+    shortcutConverter: 'Convertor valutar',
+    shortcutStatements: 'Importă un extras',
+    shortcutDocuments: 'Bonuri',
+    obligationsTitle: 'Urmează',
+    obligationsNote: 'Facturi și plăți deschise, cu scadență până la {{date}}.',
+    obligationsOverdue: 'Restant',
+    obligationsEmptyTitle: 'Nimic nu are scadență în această perioadă',
+    obligationsEmptyBody:
+      'Facturile și plățile recurente pe care le adaugi apar aici când scadența lor intră în perioada Banilor disponibili.',
+    obligationsTruncated: 'Se afișează {{shown}} din {{total}}.',
+    viewRecurring: 'Vezi tot',
+    goalsEmptyTitle: 'Niciun obiectiv activ încă',
+    goalsEmptyBody:
+      'Un obiectiv rezervă bani pe care îi ai deja, pentru un scop anume. Nimic nu este mutat sau investit.',
+    goalsEmptyCta: 'Deschide obiectivele',
+    recentEmptyTitle: 'Nicio tranzacție încă',
+    recentEmptyBody: 'Tranzacțiile înregistrate apar aici, cele mai noi primele.',
+    recentTruncated: 'Se afișează cele mai recente {{shown}}.',
+    sectionErrorTitle: 'Această secțiune nu a putut fi încărcată',
+    sectionErrorBody: 'Restul paginii rămâne utilizabil.',
   },
   categories: {
     salary: 'Salariu',
