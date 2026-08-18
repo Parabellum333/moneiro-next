@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -28,18 +29,46 @@ let precacheUrls: string[]
 let headers: string
 let publicHeaders: string
 
-beforeAll(() => {
-  // Vitest sets NODE_ENV=test on its own process; execFileSync inherits
-  // that into the child `npm run build` unless overridden, which makes
-  // Vite resolve a non-production mode (dev-only /dev/* harness routes
-  // leak into the bundle, output stays unminified) — confirmed directly
-  // during this etapa by comparing a manually-run build against one
-  // spawned from inside a test before this override was added.
-  execFileSync('npm', ['run', 'build'], {
+/**
+ * Gate 9b-b.2 — the build is awaited ASYNCHRONOUSLY, never `execFileSync`.
+ *
+ * `execFileSync` blocks the Vitest WORKER THREAD's event loop for the whole
+ * build. Vitest's worker↔main RPC (birpc) has a 60 000 ms timeout, so an
+ * `onTaskUpdate` call issued around the start of that block cannot have its
+ * reply processed while the thread is blocked: the timer expires and
+ * `onTimeoutError` throws the moment the thread resumes, failing the RUN
+ * (exit 1) while every assertion still passes.
+ *
+ * That is not hypothetical — it is exactly what happened, and the boundary is
+ * measurable to the millisecond:
+ *
+ *   | context                    | build   | > 60 000 ms | RPC error |
+ *   |----------------------------|---------|-------------|-----------|
+ *   | this file alone (×3)       | ~39 1xx | no          | none      |
+ *   | full suite minus 8 files   | 58 834  | no          | none      |
+ *   | full suite (×3)            | 60 491 – 62 665 | yes | every time |
+ *
+ * Awaiting `execFile` keeps the loop responsive, so the reply is handled while
+ * the build runs and the timer never expires — however long the build takes.
+ * Nothing else changes: same command, same production env override, same
+ * artifacts, same assertions, no timeout raised, no test skipped or retried.
+ */
+const run = promisify(execFile)
+
+beforeAll(async () => {
+  // Vitest sets NODE_ENV=test on its own process; the child `npm run build`
+  // inherits that unless overridden, which makes Vite resolve a non-production
+  // mode (dev-only /dev/* harness routes leak into the bundle, output stays
+  // unminified) — confirmed directly during Etapa 9B by comparing a
+  // manually-run build against one spawned from inside a test before this
+  // override was added.
+  await run('npm', ['run', 'build'], {
     cwd: root,
-    stdio: 'pipe',
     shell: true,
     env: { ...process.env, NODE_ENV: 'production' },
+    // The build prints its whole asset table; the 1 MB default would turn a
+    // verbose-but-successful build into a spurious ENOBUFS failure.
+    maxBuffer: 32 * 1024 * 1024,
   })
 
   manifest = JSON.parse(readFileSync(join(dist, 'manifest.webmanifest'), 'utf8')) as Record<string, unknown>
