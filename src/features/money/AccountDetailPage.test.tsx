@@ -52,7 +52,9 @@ describe('AccountDetailPage — BackLink (not-found branch)', () => {
     renderPage()
     const link = screen.getByRole('link', { name: 'money:detail.back' })
     expect(link.tagName).toBe('A')
-    expect(link).toHaveAttribute('href', '/app/money')
+    // Gate 9a.1 — back lands on the accounts TAB, so the linear mobile flow
+    // returns exactly where the row was, not on a default tab.
+    expect(link).toHaveAttribute('href', '/app/money?tab=accounts')
   })
 
   it('is keyboard-focusable', () => {

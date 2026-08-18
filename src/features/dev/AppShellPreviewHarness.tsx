@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +19,20 @@ import {
   todayFixtureFor,
 } from './todayFixtures'
 import type { TodayScenario } from './todayFixtures'
+import { MoneyView } from '@/features/money/MoneyView'
+import type { MoneyTab } from '@/features/money/moneyContract'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { AccountDetailView } from '@/features/money/AccountDetailPage'
+import { draftFromAccount } from '@/features/finance/components/accountDraft'
+import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
+import {
+  isMoneyScenario,
+  MONEY_SCENARIOS,
+  MONEY_SCENARIO_LABEL,
+  moneyFixtureFor,
+  RON_TRANSACTIONS,
+} from './moneyFixtures'
+import type { MoneyScenario } from './moneyFixtures'
 
 /**
  * Gate 7a.1 — dev-only fixture content for the `/dev/app-shell` harness.
@@ -60,6 +75,7 @@ function PreviewSwitcher({ current }: { current: string }) {
   const entries: { slug: string; label: string }[] = [
     ...CONTEXTS.map((c) => ({ slug: c, label: CONTEXT_LABEL[c] })),
     ...TODAY_SCENARIOS.map((s) => ({ slug: s, label: TODAY_SCENARIO_LABEL[s] })),
+    ...MONEY_SCENARIOS.map((s) => ({ slug: s, label: MONEY_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -125,6 +141,108 @@ function TodayPreview({ scenario, clean }: { scenario: TodayScenario; clean: boo
   )
 }
 
+/**
+ * Gate 9a — the real `MoneyView` (its real tabs, its real accounts list and
+ * master-detail, the real `TransactionList`, the real search/filter bar and
+ * the real `TransactionFormModal`), rendered from static fixtures with no
+ * backend at all.
+ *
+ * Tab and account selection are held in local state here rather than the URL:
+ * this preview is mounted under `/dev/app-shell/:context?`, whose own path
+ * segment already carries the scenario. The production page keeps them in the
+ * URL (`MoneyPage`), which is where deep-linking is tested for real.
+ *
+ * `capture=clean` suppresses only this harness's own switcher — never any
+ * page content, and never by DOM manipulation.
+ */
+function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const fixture = moneyFixtureFor(scenario)
+  const [tab, setTab] = useState<MoneyTab>(fixture.tab)
+  const [selected, setSelected] = useState<string | null>(fixture.selectedAccountId)
+
+  const activeAccounts = fixture.accounts.data.filter((a) => !a.is_archived)
+
+  // Gate 9a.1, Finding B — the account-detail scenario renders the REAL view
+  // behind `/app/money/:accountId` (`AccountDetailView`, which
+  // `AccountDetailPage` itself returns), never a lookalike rebuilt here. Only
+  // the container's hooks are replaced by fixture values.
+  if (scenario === 'money-account-detail') {
+    const account = fixture.accounts.data.find((a) => a.id === fixture.selectedAccountId) ?? null
+    return (
+      <div
+        className="flex flex-col gap-6"
+        data-preview-mode={clean ? 'clean' : 'default'}
+        data-route-under-test="/app/money/:accountId"
+      >
+        {!clean && <PreviewSwitcher current={scenario} />}
+        <AccountDetailView
+          account={account}
+          debt={null}
+          savings={null}
+          draft={account ? draftFromAccount(account, null, null) : null}
+          language={i18n.language}
+          isLoading={false}
+          editOpen={false}
+          onEdit={() => undefined}
+          onCloseEdit={() => undefined}
+          onArchive={() => undefined}
+          onNavigate={() => undefined}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test="/app/money"
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      <MoneyView
+        activeTab={tab}
+        onTabChange={setTab}
+        selectedAccountId={selected}
+        onSelectAccount={setSelected}
+        accounts={fixture.accounts}
+        transactions={fixture.transactions}
+        categories={fixture.categories}
+        language={i18n.language}
+        defaultCurrency="RON"
+        initialSearch={fixture.initialSearch}
+      />
+
+      {/* The create/edit scenarios open the SAME shared form the product uses
+          — never a lookalike. Edit is seeded with a fixture transaction. */}
+      {fixture.openForm !== 'none' && (
+        <TransactionFormModal
+          open
+          onClose={() => undefined}
+          accounts={activeAccounts}
+          categories={fixture.categories}
+          txn={fixture.openForm === 'edit' ? RON_TRANSACTIONS[0] : null}
+        />
+      )}
+
+      {/* The real Free-plan limit dialog, with static props — the entitlement
+          hook itself is never called here, so no query is issued. */}
+      {fixture.showLimitDialog && (
+        <PlanLimitDialog
+          open
+          onClose={() => undefined}
+          feature="accounts"
+          limitType="active_count"
+          limit={3}
+          current={3}
+          role="owner"
+          manageHref="/app/money"
+        />
+      )}
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -174,17 +292,21 @@ function PreviewContent({ context, clean }: { context: PreviewContext; clean: bo
 type ResolvedPreview =
   | { kind: 'shell'; context: PreviewContext }
   | { kind: 'today'; scenario: TodayScenario }
+  | { kind: 'money'; scenario: MoneyScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
   if (isTodayScenario(context)) return { kind: 'today', scenario: context }
+  if (isMoneyScenario(context)) return { kind: 'money', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
 /** Which real nav destination this preview should mark active. Every Today
  *  scenario maps to the single real Today path — never to its own slug. */
 function activePathFor(preview: ResolvedPreview): string {
-  return preview.kind === 'today' ? '/app/today' : `/app/${preview.context}`
+  if (preview.kind === 'today') return '/app/today'
+  if (preview.kind === 'money') return '/app/money'
+  return `/app/${preview.context}`
 }
 
 /**
@@ -230,11 +352,9 @@ function useSeedHouseholdFixture(): void {
 export function AppShellPreviewOutlet() {
   const preview = useResolvedPreview()
   const clean = useCleanCaptureMode()
-  return preview.kind === 'today' ? (
-    <TodayPreview scenario={preview.scenario} clean={clean} />
-  ) : (
-    <PreviewContent context={preview.context} clean={clean} />
-  )
+  if (preview.kind === 'today') return <TodayPreview scenario={preview.scenario} clean={clean} />
+  if (preview.kind === 'money') return <MoneyPreview scenario={preview.scenario} clean={clean} />
+  return <PreviewContent context={preview.context} clean={clean} />
 }
 
 /**

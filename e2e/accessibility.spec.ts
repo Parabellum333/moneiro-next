@@ -247,6 +247,60 @@ test.describe('accessibility — Today dashboard', () => {
 })
 
 /**
+ * Premium 1.0 Gate 9a — Money in real Chromium, from the deterministic dev
+ * fixtures. Unlike the jsdom scan (src/test/a11yMoney.test.tsx) this one runs
+ * `color-contrast` and `target-size` for real.
+ */
+test.describe('accessibility — Money', () => {
+  test('desktop, accounts master-detail: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/money-accounts-complete?capture=clean')
+    await expect(page.getByTestId('account-preview')).toBeVisible()
+    await checkA11y(page, 'pw:Money-desktop-accounts', testInfo.project.name)
+  })
+
+  test('desktop, transactions with the filter panel open: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/money-transactions-complete?capture=clean')
+    await page.getByTestId('txn-filters-toggle').click()
+    await expect(page.getByTestId('txn-filter-account')).toBeVisible()
+    await checkA11y(page, 'pw:Money-desktop-transactions', testInfo.project.name)
+  })
+
+  test('desktop, partial failure: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/money-partial-error?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await checkA11y(page, 'pw:Money-desktop-partial-error', testInfo.project.name)
+  })
+
+  test('mobile, transactions: no blocking a11y findings, no horizontal overflow', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/money-transactions-complete?capture=clean')
+    await expect(page.getByTestId('txn-search')).toBeVisible()
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    expect(overflow, 'unexpected horizontal overflow on Money at 390px').toBe(false)
+
+    await checkA11y(page, 'pw:Money-mobile-transactions', testInfo.project.name)
+  })
+
+  test('mobile, zero accounts: no blocking a11y findings', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, MOBILE_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/money-zero-accounts?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await checkA11y(page, 'pw:Money-mobile-empty', testInfo.project.name)
+  })
+})
+
+/**
  * OnboardingPage.tsx always renders its primary step-action button
  * (Continue/Finish) as the LAST <button> inside <main> — the Back button, if
  * any, comes first in DOM order. A structural, locale-independent way to

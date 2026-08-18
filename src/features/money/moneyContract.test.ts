@@ -1,0 +1,308 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { isMoneyTab, MONEY_TABS, TRANSACTIONS_QUERY_LIMIT } from './moneyContract'
+
+
+
+/**
+
+ * Premium 1.0 Gate 9a — the safety contract, enforced statically rather than
+
+ * by review:
+
+ *
+
+ *  1. Money adds NO query, NO service call and NO Supabase access of its own —
+
+ *     every surface reads a household-scoped hook that already existed.
+
+ *  2. Money duplicates no business logic: one transaction form, one list, one
+
+ *     account wizard, one archive path.
+
+ *  3. Nothing in Money restores an archived row (out of scope for Gate 9).
+
+ *  4. Money performs no float money arithmetic and no currency conversion.
+
+ */
+
+
+
+function walk(dir: string, out: string[] = []): string[] {
+
+  for (const name of readdirSync(dir)) {
+
+    const p = join(dir, name)
+
+    if (statSync(p).isDirectory()) walk(p, out)
+
+    else if (/\.(ts|tsx)$/.test(p)) out.push(p.replace(/\\/g, '/'))
+
+  }
+
+  return out
+
+}
+
+
+
+const ALL = walk('src/features/money')
+
+const SOURCES = ALL.filter((f) => !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))
+
+const read = (file: string) => readFileSync(file, 'utf8')
+
+
+
+describe('Money touches the database only through the hooks that already existed', () => {
+
+  it('never imports the Supabase client, and never issues a query of its own', () => {
+
+    const offenders = SOURCES.filter((f) =>
+
+      /getSupabaseClient|supabase\s*\.\s*from\(|\.rpc\(/.test(read(f)),
+
+    )
+
+    expect(
+
+      offenders,
+
+      `Money must not query directly:\n${offenders.join('\n')}`,
+
+    ).toEqual([])
+
+  })
+
+
+
+  it('never declares its own useQuery/useMutation — no new query key, no new cache entry', () => {
+
+    const offenders = SOURCES.filter((f) => /\buseQuery\(|\buseMutation\(/.test(read(f)))
+
+    expect(offenders).toEqual([])
+
+  })
+
+
+
+  it('reads accounts, transactions and categories from the shared, household-scoped hooks', () => {
+
+    const page = read('src/features/money/MoneyPage.tsx')
+
+    expect(page).toContain("from '@/features/finance/useFinance'")
+
+    for (const hook of ['useAccounts', 'useTransactions', 'useCategories']) {
+
+      expect(page).toContain(hook)
+
+    }
+
+  })
+
+
+
+  it('the hooks it uses are all scoped by household id and disabled without one', () => {
+
+    const hooks = read('src/features/finance/useFinance.ts')
+
+    for (const block of ['useAccounts', 'useTransactions', 'useCategories']) {
+
+      const start = hooks.indexOf(`export function ${block}(`)
+
+      expect(start, `${block} not found`).toBeGreaterThan(-1)
+
+      const body = hooks.slice(start, start + 400)
+
+      expect(body, `${block} must key on the household`).toContain('householdId')
+
+      expect(body, `${block} must not run without a household`).toContain('enabled: Boolean(householdId)')
+
+    }
+
+  })
+
+
+
+  it('the transactions query keeps its explicit, deterministic limit and ordering', () => {
+
+    const service = read('src/features/finance/transactionsService.ts')
+
+    expect(service).toContain('limit = 100')
+
+    expect(service).toContain('.eq(\'household_id\', householdId)')
+
+    expect(service).toContain('.limit(limit)')
+
+    expect(service).toContain(".order('occurred_at', { ascending: false })")
+
+    // The UI's disclosure must quote the real cap, never a stale copy of it.
+
+    expect(TRANSACTIONS_QUERY_LIMIT).toBe(100)
+
+  })
+
+})
+
+
+
+describe('Money duplicates no business logic', () => {
+
+  it('reuses the one transaction form rather than defining a second schema', () => {
+
+    const offenders = SOURCES.filter((f) => /zodResolver|z\.object\(/.test(read(f)))
+
+    expect(offenders).toEqual([])
+
+    expect(read('src/features/money/components/TransactionsTab.tsx')).toContain(
+
+      "from '@/features/finance/components/TransactionFormModal'",
+
+    )
+
+  })
+
+
+
+  it('reuses the one transaction list and the one account wizard', () => {
+
+    expect(read('src/features/money/components/TransactionsTab.tsx')).toContain(
+
+      "from '@/features/finance/components/TransactionList'",
+
+    )
+
+    expect(read('src/features/money/components/AccountsTab.tsx')).toContain(
+
+      "from '@/features/finance/components/AccountWizard'",
+
+    )
+
+  })
+
+
+
+  it('leaves the canonical account detail route as the only full detail surface', () => {
+
+    expect(read('src/features/money/components/AccountsTab.tsx')).toContain('/app/money/${account.id}')
+
+  })
+
+})
+
+
+
+describe('Money never restores, converts or float-rounds', () => {
+
+  it('contains no restore/unarchive action (explicitly out of Gate 9 scope)', () => {
+
+    // Identifier-shaped matches only, and deliberately case-SENSITIVE: with
+    // the `i` flag `[A-Z]` also matches lowercase, so the prose word
+    // "restores" in a doc comment would trip `restore[A-Z]`.
+
+    // selection") is not an action and must not trip this.
+
+    const offenders = SOURCES.filter((f) =>
+
+      /restore\s*\(|restore[A-Z]|useRestore|unArchive|unarchive|reactivate/.test(read(f)),
+    )
+
+    expect(offenders, `Gate 9 must not ship a restore path: ${offenders.join(', ')}`).toEqual([])
+
+  })
+
+
+
+  it('never converts between currencies', () => {
+
+    const offenders = SOURCES.filter((f) =>
+
+      /convertAmount|useFxConversion|exchangeRate\s*\*/.test(read(f)),
+
+    )
+
+    expect(offenders).toEqual([])
+
+  })
+
+
+
+  it('never turns money into a float', () => {
+
+    const offenders = SOURCES.filter((f) => /parseFloat\(|toFixed\(/.test(read(f)))
+
+    expect(offenders).toEqual([])
+
+  })
+
+
+
+  it('imports only the exact money helpers from finance/money', () => {
+
+    const imported = new Set<string>()
+
+    for (const file of SOURCES) {
+
+      const match = /import\s*\{([^}]*)\}\s*from\s*'@\/features\/finance\/money'/.exec(read(file))
+
+      if (!match) continue
+
+      for (const name of match[1]!.split(',')) {
+
+        const trimmed = name.trim()
+
+        if (trimmed) imported.add(trimmed)
+
+      }
+
+    }
+
+    expect([...imported].sort()).toEqual(['formatMoney', 'fromMinorUnits', 'sumAmounts', 'toMinorUnits'])
+
+  })
+
+
+
+  it('renders no raw ISO date: every displayed day goes through the shared formatter', () => {
+
+    const offenders = SOURCES.filter((f) => /\{\s*\w+\.occurred_at\s*\}/.test(read(f)))
+
+    expect(offenders).toEqual([])
+
+  })
+
+})
+
+
+
+describe('Money tab contract', () => {
+
+  it('keeps Debts and Savings out of Money (they belong to Plans, Gate 3a)', () => {
+
+    expect(MONEY_TABS).toEqual(['accounts', 'transactions'])
+
+    expect(MONEY_TABS as readonly string[]).not.toContain('debts')
+
+    expect(MONEY_TABS as readonly string[]).not.toContain('savings')
+
+  })
+
+
+
+  it('recognises only the real tabs', () => {
+
+    expect(isMoneyTab('accounts')).toBe(true)
+
+    expect(isMoneyTab('transactions')).toBe(true)
+
+    expect(isMoneyTab('debts')).toBe(false)
+
+    expect(isMoneyTab(null)).toBe(false)
+
+  })
+
+})

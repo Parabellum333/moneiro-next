@@ -5,6 +5,28 @@
 @tailwind utilities;
 
 @layer base {
+  /*
+   * Premium 1.0 Gate 9a.1 — the exclusion zone reserved for the desktop FAB.
+   *
+   * The FAB (`AppShell.tsx`) is `fixed bottom-8 end-8` and 56px wide, so it
+   * occupies the viewport strip `[100vw - 88px, 100vw - 32px]`. Before this
+   * gate, `main` padded only 32px on the right at `lg`, which put real
+   * controls physically underneath it — a geometric audit found 24
+   * FAB/control intersections across Today and Money at 1024x600, 1366x768
+   * and 1440x900.
+   *
+   * 32px offset + 56px width + 16px breathing room = 104px. `main` reserves
+   * exactly this as its right padding from `lg` up, so the FAB always has a
+   * lane of its own. Declared here rather than inline so the number has one
+   * source and the reasoning lives with it.
+   *
+   * Below `lg` the FAB does not render at all (the bottom bar's centre button
+   * is the Add action), so nothing is reserved on phones or tablets.
+   */
+  :root {
+    --fab-gutter: 6.5rem; /* 104px */
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

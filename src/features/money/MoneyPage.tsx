@@ -1,149 +1,76 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus, ChevronRight, Wallet, ArrowLeftRight, Tag } from 'lucide-react'
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { useProfile } from '@/features/profile/useProfile'
-import { useAccounts } from '@/features/finance/useFinance'
-import { AccountWizard } from '@/features/finance/components/AccountWizard'
-import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
+import { useAccounts, useCategories, useTransactions } from '@/features/finance/useFinance'
+import { MoneyView } from './MoneyView'
+import { isMoneyTab } from './moneyContract'
+import type { MoneyTab } from './moneyContract'
 
-/** Owed magnitude (positive) shown for a liability's signed balance. */
-function displayBalance(balance: string, isLiability: boolean): string {
-  if (!isLiability) return balance
-  const b = toMinorUnits(balance)
-  return b < 0n ? fromMinorUnits(-b) : balance
-}
-
+/**
+ * Premium 1.0 Gate 9a — the Money CONTAINER.
+ *
+ * It reads the app's existing household-scoped hooks and hands their results
+ * to the pure `MoneyView`. It adds no query, no service call, no RPC and no
+ * migration — `useAccounts`, `useTransactions` and `useCategories` are exactly
+ * the hooks that already existed, with their existing keys, scoping and
+ * limits (asserted in `moneyContract.test.ts`).
+ *
+ * Tab and account selection live in the URL (`?tab=`, `?account=`), matching
+ * the convention `PlansPage` already established, so both are deep-linkable
+ * and survive a refresh. `accounts` is the default tab, which keeps every
+ * pre-existing link to `/app/money` landing exactly where it always did.
+ */
 export function MoneyPage() {
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const [params, setParams] = useSearchParams()
   const profile = useProfile()
   const accountsQuery = useAccounts()
-  const [wizardOpen, setWizardOpen] = useState(false)
-  const [showArchived, setShowArchived] = useState(false)
+  const transactionsQuery = useTransactions()
+  const categoriesQuery = useCategories()
 
-  const all = accountsQuery.data ?? []
-  const accounts = showArchived ? all : all.filter((a) => !a.is_archived)
-  const hasAny = all.some((a) => !a.is_archived)
-  const defaultCurrency = profile.data?.base_currency ?? 'RON'
+  const requested = params.get('tab')
+  const activeTab: MoneyTab = isMoneyTab(requested) ? requested : 'accounts'
+  const selectedAccountId = params.get('account')
+
+  const setTab = (tab: MoneyTab) => {
+    const next = new URLSearchParams(params)
+    next.set('tab', tab)
+    // The selected account belongs to the accounts tab only; carrying it into
+    // Transactions would leave a stale, invisible selection in the URL.
+    if (tab !== 'accounts') next.delete('account')
+    setParams(next, { replace: true })
+  }
+
+  const setSelectedAccount = (id: string | null) => {
+    const next = new URLSearchParams(params)
+    next.set('tab', 'accounts')
+    if (id) next.set('account', id)
+    else next.delete('account')
+    setParams(next, { replace: true })
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          {t('money:account.title')}
-        </h1>
-        {hasAny && (
-          <Button
-            leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => setWizardOpen(true)}
-          >
-            {t('money:add.account')}
-          </Button>
-        )}
-      </header>
-
-      <Link
-        to="/app/money/converter"
-        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-        {t('money:fx.open')}
-      </Link>
-
-      <Link
-        to="/app/money/categories"
-        className="inline-flex min-h-touch items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <Tag className="h-4 w-4" aria-hidden="true" />
-        {t('money:categoryManager.open')}
-      </Link>
-
-      {accountsQuery.isLoading || accountsQuery.isPending ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-        </div>
-      ) : !hasAny ? (
-        <EmptyState
-          icon={Wallet}
-          title={t('money:account.emptyTitle')}
-          description={t('money:account.emptyBody')}
-          // This EmptyState directly follows the page's own <h1> (no <h2>
-          // in between) — headingLevel={2} eliminates the real
-          // heading-order defect this exact placement caused (Gate 4b's
-          // baselined `empty:Money`/`heading-order` finding). See
-          // EmptyState's own headingLevel doc comment.
-          headingLevel={2}
-          actions={
-            <Button
-              size="lg"
-              leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
-              onClick={() => setWizardOpen(true)}
-            >
-              {t('money:account.addFirst')}
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <ul className="flex flex-col gap-3">
-            {accounts.map((account) => (
-              <li key={account.id}>
-                <Link
-                  to={`/app/money/${account.id}`}
-                  className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                >
-                  <Card
-                    className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-surface-muted"
-                    elevation="plain"
-                  >
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-base font-medium text-ink">
-                        {account.name}
-                      </span>
-                      <span className="truncate text-sm text-ink-muted">
-                        {t(`money:accountType.${account.type}`)}
-                        {account.institution ? ` · ${account.institution}` : ''}
-                        {account.is_archived ? ` · ${t('money:account.archived')}` : ''}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-base font-semibold text-ink">
-                        {formatMoney(
-                          displayBalance(account.balance, account.is_liability),
-                          account.currency,
-                          i18n.language,
-                        )}
-                      </span>
-                      <ChevronRight
-                        className="h-5 w-5 text-ink-subtle rtl-flip"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </Card>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {all.some((a) => a.is_archived) && (
-            <button
-              type="button"
-              onClick={() => setShowArchived((v) => !v)}
-              className="min-h-touch self-start text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              {t('money:account.showArchived')}
-            </button>
-          )}
-        </>
-      )}
-
-      <AccountWizard
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        defaultCurrency={defaultCurrency}
-      />
-    </div>
+    <MoneyView
+      activeTab={activeTab}
+      onTabChange={setTab}
+      selectedAccountId={selectedAccountId}
+      onSelectAccount={setSelectedAccount}
+      accounts={{
+        isLoading:
+          (accountsQuery.isLoading || accountsQuery.isPending) && !accountsQuery.isError,
+        isError: accountsQuery.isError,
+        data: accountsQuery.data ?? [],
+      }}
+      transactions={{
+        isLoading:
+          (transactionsQuery.isLoading || transactionsQuery.isPending) &&
+          !transactionsQuery.isError,
+        isError: transactionsQuery.isError,
+        data: transactionsQuery.data ?? [],
+      }}
+      categories={categoriesQuery.data ?? []}
+      language={i18n.language}
+      defaultCurrency={profile.data?.base_currency ?? 'RON'}
+    />
   )
 }

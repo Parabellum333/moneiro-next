@@ -116,7 +116,7 @@ export function AppShell() {
           id="main-content"
           ref={mainRef}
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10 focus:outline-none"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:pb-12 lg:pt-10 lg:ps-8 lg:pe-[var(--fab-gutter)] focus:outline-none"
         >
           <HouseholdGate>
             <Suspense fallback={<RouteFallback />}>
@@ -128,7 +128,19 @@ export function AppShell() {
 
       <MobileNavigation onAdd={() => setAddOpen(true)} />
 
-      {/* Desktop add affordance (phones use the bottom-bar centre button). */}
+      {/* Desktop add affordance (phones use the bottom-bar centre button).
+
+          Gate 9a.1 — the FAB is `fixed` to the VIEWPORT, so at desktop widths
+          it floated over the right edge of `main`, physically covering real
+          controls: a geometric audit found 24 intersections across Today and
+          Money at 1024x600, 1366x768 and 1440x900 (transaction Archive
+          buttons, Today's shortcut links, account rows). `main` now reserves
+          a real gutter for it (`lg:pe-[var(--fab-gutter)]`, defined in
+          global.css from this element's own `end-8` offset + its 56px width +
+          breathing room), so no content can ever sit underneath. Reserved
+          centrally, once, in the shell — never patched per page or per row.
+          Mobile is untouched: below `lg` this button does not render at all
+          and the bottom bar's centre button remains the Add action. */}
       <button
         type="button"
         onClick={() => setAddOpen(true)}

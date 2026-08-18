@@ -198,6 +198,70 @@ describe('AppShellPreviewHarness (Gate 7a.1/7a.2)', () => {
     expect(screen.queryByRole('navigation', { name: 'Dev preview context switcher' })).not.toBeInTheDocument()
   })
 
+  // --- Gate 9a: the Money scenarios, on the SAME route -----------------------
+
+  it('/dev/app-shell/money-accounts-complete renders the real Money page with Money marked active', async () => {
+    renderHarness('/dev/app-shell/money-accounts-complete')
+    await waitFor(() => screen.getByRole('tablist', { name: 'Money' }))
+
+    const sidebar = screen.getByRole('navigation', { name: 'Primary navigation' })
+    // Every Money scenario maps to the one real Money destination, never to
+    // its own slug — so the active nav state stays truthful.
+    expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveAttribute(
+      'href',
+      '/app/money',
+    )
+  })
+
+  it('the Money fixture is deterministic — the same scenario renders the same rows twice', async () => {
+    const first = renderHarness('/dev/app-shell/money-transactions-complete')
+    await waitFor(() => screen.getByTestId('txn-results-summary'))
+    const before = screen.getByTestId('txn-results-summary').textContent
+    first.unmount()
+
+    renderHarness('/dev/app-shell/money-transactions-complete')
+    await waitFor(() => screen.getByTestId('txn-results-summary'))
+    expect(screen.getByTestId('txn-results-summary').textContent).toBe(before)
+  })
+
+  it('/dev/app-shell/money-filtered-empty shows a real filtered-empty state, not a zero-transactions one', async () => {
+    renderHarness('/dev/app-shell/money-filtered-empty')
+    await waitFor(() => screen.getByTestId('txn-search'))
+    expect(document.querySelector('[data-money-state="filtered-empty"]')).not.toBeNull()
+    expect(document.querySelector('[data-money-state="empty"]')).toBeNull()
+  })
+
+  it('/dev/app-shell/money-partial-error keeps the Accounts tab available', async () => {
+    renderHarness('/dev/app-shell/money-partial-error')
+    await waitFor(() => screen.getByRole('tablist', { name: 'Money' }))
+    expect(document.querySelector('[data-money-state="error"]')).not.toBeNull()
+    expect(screen.getByRole('tab', { name: /Accounts|Conturi/ })).toBeInTheDocument()
+  })
+
+  it('/dev/app-shell/money-transaction-create opens the real shared transaction form', async () => {
+    renderHarness('/dev/app-shell/money-transaction-create')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('?capture=clean hides the switcher on Money too, leaving the page content identical', async () => {
+    const plain = renderHarness('/dev/app-shell/money-transactions-complete')
+    await waitFor(() => screen.getByTestId('txn-results-summary'))
+    const before = screen.getByTestId('txn-results-summary').textContent
+    plain.unmount()
+
+    renderHarness('/dev/app-shell/money-transactions-complete?capture=clean')
+    await waitFor(() => screen.getByTestId('txn-results-summary'))
+    expect(
+      screen.queryByRole('navigation', { name: 'Dev preview context switcher' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('txn-results-summary').textContent).toBe(before)
+  })
+
+  it('an unrecognized money-looking segment still falls back to the plain shell fixture', async () => {
+    renderHarness('/dev/app-shell/money-not-a-scenario')
+    await waitFor(() => screen.getByText('Today (dev preview)'))
+  })
+
   it('clicking the context-switcher performs a real client-side pathname change, and the sidebar active state updates accordingly', async () => {
     const user = userEvent.setup()
     renderHarness('/dev/app-shell')

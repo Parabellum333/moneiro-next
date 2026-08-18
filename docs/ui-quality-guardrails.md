@@ -201,6 +201,36 @@ does exactly this, more narrowly extending it would only add a second
 mechanism to keep in sync). The harness never contacts a remote service and
 never uses real credentials or real data.
 
+## FAB exclusion zone (Premium 1.0 — Gate 9a.1)
+
+The desktop Add FAB (`AppShell.tsx`) is `fixed bottom-8 end-8` and 56px wide,
+so it occupies the viewport strip `[100vw - 88px, 100vw - 32px]` on every
+`/app/*` page from `lg` up. Until Gate 9a.1 `main` padded only 32px on the
+right there, which put real controls physically underneath it.
+
+A geometric audit — four surfaces (Today, Today with long content, Money
+accounts, Money transactions) x three viewports (1024x600, 1366x768,
+1440x900) x two scroll positions — found **24 FAB/control intersections**,
+including transaction Archive buttons and Today's own shortcut links.
+
+**The fix is central and lives in the shell**, never per page or per row:
+`--fab-gutter: 6.5rem` (32px offset + 56px width + 16px breathing room) is
+declared in `src/styles/global.css` and reserved by `main` as
+`lg:pe-[var(--fab-gutter)]`. The FAB did not move, is not scroll-reactive, and
+nothing is hidden. Below `lg` the FAB does not render at all — the bottom bar's
+centre button is the Add action there — so nothing is reserved on phones or
+tablets.
+
+**Guardrail**: `e2e/fab-collision.spec.ts` (helper: `e2e/fabCollision.ts`)
+measures the FAB's real rect against every visible interactive element's real
+rect, excluding the FAB itself and anything inside an open dialog, at each of
+the three viewports and at both the top and the end of every surface. It fails
+on any overlap, and separately asserts that it measured a non-zero number of
+controls so it can never pass vacuously. A layout change that reintroduces the
+collision fails there even if no other test covers that page.
+
+Current status: **0 intersections**.
+
 ## Bundle-size methodology
 
 ### The manifest, not filename guessing

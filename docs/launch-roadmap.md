@@ -3091,3 +3091,184 @@ autorizat sau început de acest gate.**
 
 `.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 8b,
 observat exclusiv prin `git status --short`.
+
+## Gate 9a — Core Money: Accounts & Transactions (implementat local, AWAITING OWNER APPROVAL)
+
+**Gate 9 a fost împărțit în 9a și 9b**, pentru că scope-ul complet aprobat
+depășește un commit sigur: pe lângă structura Money, el cere overhaul pentru
+Statements, Statement Import, Reconciliation și Debt Contracts — patru
+subsisteme cu parsere, motoare de matching, reguli de lifecycle și migrări
+proprii. Într-un singur commit ar însemna atingerea simultană a logicii de
+business din reconciliere și datorii și a shell-ului Money, fără niciun punct
+intermediar în care arborele să fie revizuibil și demonstrabil verde.
+
+**Gate 9a** ia exact partea care se poate construi **fără a atinge logică de
+business**: zero query nou, zero serviciu nou, zero RPC, zero schemă, zero
+regulă financiară. Tot ce livrează este compoziție de cod care exista deja,
+plus prezentare. Detalii complete în
+[`docs/money-experience.md`](./money-experience.md).
+
+Livrat în 9a:
+
+- `/app/money` devine un spațiu coerent cu **tab real Transactions** și tab
+  Accounts, prin convenția `?tab=` deja folosită de Plans; `accounts` rămâne
+  tabul implicit, astfel încât fiecare link existent către `/app/money`
+  ajunge exact unde ajungea și înainte;
+- **master-detail pe desktop** pentru conturi, cu selecție în URL
+  (`?account=`), deep-link și refresh corecte; ruta canonică
+  `/app/money/:accountId` rămâne neatinsă; pe mobil, flux liniar fără panou
+  lateral;
+- **search și filtre reale** (text cu diacritice, cont, categorie, tip,
+  monedă, interval de date), resetabile, cu numărul de rezultate anunțat prin
+  live region;
+- **limita query-ului este declarată explicit**: `listTransactions` rămâne la
+  100 de rânduri, filtrarea este client-side peste exact acel set, iar
+  interfața spune în cuvinte ce set a căutat. Zero paginare nouă, zero query
+  nelimitat;
+- Categories, Statements și Currency Converter primesc acces clar din Money,
+  cu rutele și logica lor neschimbate; Transfer rămâne în fluxul global Add;
+- stări complete: loading, zero accounts, zero transactions, **filtered empty
+  distinct de zero transactions**, error, **partial failure** (o secțiune
+  căzută nu o elimină pe cealaltă), limit reached prin `PlanLimitDialog`
+  existent, archived fără Restore, truncation, multi-currency, long content.
+
+**Debts și Savings rămân în Plans** (decizia Gate 3a). **Zero Restore. Zero
+conversie FX. Zero acces cross-household. Zero dependency, zero migration,
+`package-lock.json` neschimbat.**
+
+**Harness**: harness-ul existent `/dev/app-shell/:context?` a fost extins cu
+13 scenarii Money — **nicio rută dev nouă**. Fixtures integral sintetice,
+`capture=clean`, izolare reconfirmată (`devRoutesIsolation` verde, zero cod de
+harness în `dist/`). Formularea exactă privind rețeaua: `AddFlow` — montat de
+`AppShell`, nu de componentele Money — inițiază request-uri placeholder,
+**interceptate local înainte de DNS**; **0 request-uri externe reușite**; zero
+contact cu servicii de producție.
+
+**a11y**: baseline neschimbat — exact 4 intrări moderate, toate Onboarding.
+Critical 0, serious 0, zero finding nou pe cele 5 suprafețe Money nou scanate
+în Chromium real plus scanarea jsdom.
+
+**Bundle**: OVERALL PASS, zero WARNING nou, baseline și praguri neatinse
+(total app JS +1,4% față de baseline).
+
+**Capturile V1 (18 fișiere + `capture-report.json`) nu sunt și nu vor fi
+versionate** — generate exclusiv în `%TEMP%\moneiro-gate9a-preview-v1\`.
+
+**Status: Gate 9a implementat local, preview pregătit, AWAITING OWNER
+APPROVAL.** Zero stage, zero commit, zero push. **Gate 9 NU este complet.**
+**Gate 9b nu este început.**
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9a, observat
+exclusiv prin `git status --short`.
+
+## Gate 9a.1 — Core Money: corecții responsive & coliziune FAB (AWAITING OWNER APPROVAL)
+
+Owner review pentru preview-ul V1 a aprobat direcția Gate 9a (structura
+Conturi/Tranzacții, master-detail desktop, lista și filtrele Transactions,
+politica celor mai recente 100, multi-currency, empty/partial-error,
+PlanLimitDialog, linkurile Categories/Statements/Converter, reutilizarea
+formularelor existente, zero query/migration/business-logic nou) și a ridicat
+cinci blocante. Toate cinci sunt implementate. Detalii complete în
+[`docs/money-experience.md`](./money-experience.md) § "Gate 9a.1".
+
+- **A — selecția mobilă nu producea conținut**: sub `lg`, rândul seta
+  `?account=` și afișa „Selectat" fără ca panoul să fie pe ecran. Acum o
+  singură constantă de breakpoint (`xl`) conduce și grila, și comportamentul
+  rândului: sub ea rândul este **un singur link** către
+  `/app/money/:accountId`, fără selecție, fără al doilea control, fără
+  elemente interactive imbricate, iar panoul nu se mai randează deloc.
+  Back-ul din detaliu revine la `/app/money?tab=accounts`.
+- **B — captura „account detail" nu era pagina reală**: `AccountDetailPage` a
+  fost împărțită în container + `AccountDetailView` pur — **extras, nu
+  copiat**; containerul randează exact acel view. Preview-ul montează
+  view-ul real și marchează suprafața cu
+  `data-route-under-test="/app/money/:accountId"`; raportul de capturi eșuează
+  dacă scenariul conține tabs sau lista master.
+- **C — FAB-ul acoperea controale reale: REZOLVAT central, în shell.** Audit
+  geometric: **24 de intersecții** (4 suprafețe × 3 viewport-uri × 2 poziții de
+  scroll), inclusiv butoane Archive pe Money **și pe Today**. Fix:
+  `--fab-gutter: 6.5rem` în `global.css` + `main` cu
+  `lg:pe-[var(--fab-gutter)]`. FAB-ul nu s-a mutat, nu reacționează la scroll,
+  nimic nu este ascuns; sub `lg` nu se rezervă nimic. Cost uniform −72px
+  lățime de conținut, deci master-detail-ul Money pornește de la `xl`. Guard
+  geometric permanent: `e2e/fab-collision.spec.ts`. **Rezultat: 0
+  intersecții.**
+- **D — Add duplicat pe mobil**: butoanele Add de pagină sunt desktop-only
+  (`hidden lg:block`, același prag la care apare FAB-ul); CTA-ul contextual din
+  empty state rămâne vizibil. Raportul de capturi asertează exact un mecanism
+  Add pe fiecare suprafață mobilă populată.
+- **E — filtre și formulare nedemonstrate**: fără redesign; V2 adaugă capturi
+  viewport distincte pentru filtre (top, bottom cu interval de date, aplicate,
+  rezultate filtrate, filtered-empty) și pentru create/edit (top cu titlul
+  complet, middle, bottom cu acțiunile), plus teste Chromium pentru scroll-ul
+  intern al modalului, focus trap și body lock. Schema, payload-ul și
+  validarea rămân neatinse.
+
+**Modificarea autorizată în shell** este exclusiv rezervarea gutter-ului FAB
+(`AppShell.tsx` + `global.css`). Nicio reconstrucție de shell, FAB/Sidebar/
+MobileNavigation nemodificate altfel.
+
+Zero dependency, zero migration, zero RLS/RPC/schemă, zero business logic
+Accounts/Transactions, zero Restore, zero conversie FX,
+`package-lock.json` neschimbat. Baseline a11y neschimbat (4 intrări moderate,
+exclusiv Onboarding), bundle OVERALL PASS.
+
+**Capturile V2 (28 fișiere + `capture-report.json`) nu sunt și nu vor fi
+versionate** — generate exclusiv în `%TEMP%\moneiro-gate9a-preview-v2\`, cu
+`totalIntersectedInteractiveElements: 0` și `successfulExternalRequests: 0`.
+
+**Status: Gate 9a.1 implementat local, preview V2 pregătit, AWAITING OWNER
+APPROVAL.** Zero stage, zero commit, zero push. **Gate 9a NU este declarat
+complet. Gate 9b nu este început.**
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9a.1,
+observat exclusiv prin `git status --short`.
+
+## Gate 9a.2 — Core Money: OWNER VISUAL APPROVED, livrat
+
+**OWNER VISUAL APPROVED — 2026-08-18 — PREVIEW V2.**
+
+Proprietarul a examinat toate cele 28 de capturi și `capture-report.json` din
+preview-ul V2 și a aprobat implementarea locală Gate 9a + Gate 9a.1. Capturile,
+arhiva și raportul rămân exclusiv în `%TEMP%\moneiro-gate9a-preview-v2\` —
+**nimic din acel folder nu este și nu va fi versionat**. Lista completă a
+capturilor aprobate și motivele aprobării sunt consemnate în
+[`docs/money-experience.md`](./money-experience.md) § "Owner approval".
+
+Motivele aprobării, pe scurt: pe mobil fiecare rând de cont este un singur link
+real către `/app/money/:accountId`; `AccountDetailView` este suprafața reală,
+fără tabs Money și fără lista master; master-detail-ul desktop păstrează
+deep-link și refresh; FAB collision guard confirmă **zero intersecții** pe Today
+și Money; mobilul și tableta au o singură acțiune globală Add pe stările
+populate; filtrele, rezultatele filtrate și filtered-empty sunt clare;
+modalurile Create/Edit pot fi parcurse integral fără ca footer-ul să acopere
+câmpuri; layoutul la 320px este utilizabil și fără overflow; zero problemă
+vizuală blocantă; pe desktop butonul contextual și FAB-ul global sunt acceptate
+ca acțiuni cu scop diferit.
+
+Gate 9a.2 nu a reimplementat nimic: a consemnat aprobarea în documentație, a
+re-rulat validarea completă și a creat exact un commit
+(`feat(money): overhaul core money workflows`) peste
+`c08c075162f8a098e6d51ad668158bf0b8c69718`.
+
+**Modificarea în shell rămâne exclusiv fixul autorizat pentru gutter-ul FAB**
+(`src/components/layout/AppShell.tsx` + `src/styles/global.css`). Zero
+reconstrucție de shell; Sidebar, MobileNavigation și FAB-ul însuși sunt
+nemodificate în rest.
+
+Reconfirmat static înainte de stage: `safeToSpend.ts` absent din diff; zero
+migration; zero workflow; `package.json`/`package-lock.json` neschimbate; zero
+dependency; zero captură/arhivă/`capture-report.json` în repository; zero
+fișier `.claude/`; zero Restore; zero query, RPC sau client Supabase nou în
+componentele Money; zero conversie monetară; nicio componentă de producție nu
+citește `capture=clean`; zero cod de harness în buildul de producție.
+
+**Gate 9a este complet** după validarea finală locală verde și după ce
+commit-ul de mai sus există real în `git log`, cu CI/E2E `completed/success`.
+**Gate 9 în ansamblu NU este complet** și **Gate 9b nu este început** —
+backlogul rămâne deschis: Statements, Statement Import, Reconciliation, Debt
+Contracts, Archive/Restore simetric, paginare server-side (cu audit propriu),
+ledger per cont pe pagina de detaliu, Simple/Advanced.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9a.2, observat
+exclusiv prin `git status --short`.

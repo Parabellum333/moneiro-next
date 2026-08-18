@@ -7,13 +7,15 @@ import { useAccounts, useArchiveAccount, useSavings } from '@/features/finance/u
 import { useDebts } from '@/features/planning/usePlanning'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
+import type { AccountDraft } from '@/features/finance/components/accountDraft'
 import {
   CardCalcPreview,
   LoanCalcPreview,
   SavingsCalcPreview,
 } from '@/features/finance/components/productForms'
 import { AccountEditModal } from '@/features/finance/components/AccountEditModal'
-import type { AccountView } from '@/features/finance/model'
+import type { AccountView, SavingsDetailView } from '@/features/finance/model'
+import type { DebtDetailView } from '@/features/planning/model'
 
 /** Owed magnitude (positive) from a signed liability balance. */
 function owedMagnitude(balance: string): string {
@@ -21,9 +23,16 @@ function owedMagnitude(balance: string): string {
   return b < 0n ? fromMinorUnits(-b) : balance
 }
 
+/**
+ * Gate 9a.1, Finding B — the CONTAINER: routing, hooks, mutations. It owns
+ * every side effect and hands an already-resolved account to the pure view
+ * below, which is the exact markup this route renders. Nothing is duplicated
+ * anywhere: the dev preview mounts `AccountDetailView` itself, so a capture
+ * of "the account detail page" really is this page.
+ */
 export function AccountDetailPage() {
   const { accountId } = useParams()
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
+  const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
@@ -42,31 +51,100 @@ export function AccountDetailPage() {
     [account, debt, savings],
   )
 
-  if (accounts.isLoading || accounts.isPending) {
+  return (
+    <AccountDetailView
+      account={account}
+      debt={debt}
+      savings={savings}
+      draft={draft}
+      language={i18n.language}
+      isLoading={accounts.isLoading || accounts.isPending}
+      isError={accounts.isError}
+      editOpen={editOpen}
+      onEdit={() => setEditOpen(true)}
+      onCloseEdit={() => setEditOpen(false)}
+      onArchive={() => archive.mutate(account!.id, { onSuccess: () => navigate('/app/money') })}
+      onNavigate={navigate}
+    />
+  )
+}
+
+export interface AccountDetailViewProps {
+  account: AccountView | null
+  debt: DebtDetailView | null
+  savings: SavingsDetailView | null
+  draft: AccountDraft | null
+  language: string
+  isLoading: boolean
+  isError?: boolean
+  editOpen: boolean
+  onEdit: () => void
+  onCloseEdit: () => void
+  onArchive: () => void
+  onNavigate: (path: string) => void
+}
+
+/**
+ * Gate 9a.1 — the pure view for `/app/money/:accountId`. Extracted, not
+ * copied: `AccountDetailPage` renders exactly this, so the dev preview and
+ * production cannot drift. No hooks that fetch, no routing, no mutation —
+ * every action arrives as a callback.
+ *
+ * Nothing about this page's behaviour changed in Gate 9a.1: the same header,
+ * the same balance and badges, the same statement/reconcile actions, the same
+ * adaptive card/loan/savings terms, archive still separate from edit, and
+ * still no restore.
+ */
+export function AccountDetailView({
+  account,
+  debt,
+  savings,
+  draft,
+  language,
+  isLoading,
+  isError = false,
+  editOpen,
+  onEdit,
+  onCloseEdit,
+  onArchive,
+  onNavigate,
+}: AccountDetailViewProps) {
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
+
+  if (isLoading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-money-state="loading" data-money-section="account-detail">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-28 w-full" />
       </div>
     )
   }
 
+  if (isError) {
+    return (
+      <div className="flex flex-col gap-4" data-money-state="error" data-money-section="account-detail">
+        <BackLink to="/app/money?tab=accounts">{t('money:detail.back')}</BackLink>
+        <Alert tone="danger">{t('common:loadError')}</Alert>
+      </div>
+    )
+  }
+
   if (!account) {
     return (
-      <div className="flex flex-col gap-4">
-        <BackLink to="/app/money">{t('money:detail.back')}</BackLink>
+      <div className="flex flex-col gap-4" data-money-state="not-found" data-money-section="account-detail">
+        <BackLink to="/app/money?tab=accounts">{t('money:detail.back')}</BackLink>
         <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
     )
   }
 
-  const money = (v: string, cur = account.currency) => formatMoney(v, cur, i18n.language)
+  const money = (v: string, cur = account.currency) => formatMoney(v, cur, language)
   const isLiability = account.is_liability
   const displayBalance = isLiability ? owedMagnitude(account.balance) : account.balance
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink to="/app/money">{t('money:detail.back')}</BackLink>
+      <BackLink to="/app/money?tab=accounts">{t('money:detail.back')}</BackLink>
 
       <PageHeader
         title={account.name}
@@ -81,7 +159,7 @@ export function AccountDetailPage() {
             <Button
               variant="secondary"
               leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
-              onClick={() => setEditOpen(true)}
+              onClick={onEdit}
             >
               {t('common:edit')}
             </Button>
@@ -89,9 +167,7 @@ export function AccountDetailPage() {
               <Button
                 variant="secondary"
                 leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
-                onClick={() =>
-                  archive.mutate(account.id, { onSuccess: () => navigate('/app/money') })
-                }
+                onClick={onArchive}
               >
                 {t('money:account.archive')}
               </Button>
@@ -126,18 +202,18 @@ export function AccountDetailPage() {
           <Button
             variant="secondary"
             leadingIcon={<FileUp className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => navigate(`/app/money/statements/import?account=${account.id}`)}
+            onClick={() => onNavigate(`/app/money/statements/import?account=${account.id}`)}
           >
             {t('reconciliation:actions.import')}
           </Button>
           <Button
             variant="secondary"
             leadingIcon={<Scale className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => navigate(`/app/money/${account.id}/reconcile`)}
+            onClick={() => onNavigate(`/app/money/${account.id}/reconcile`)}
           >
             {t('reconciliation:actions.reconcile')}
           </Button>
-          <Button variant="ghost" onClick={() => navigate('/app/money/statements')}>
+          <Button variant="ghost" onClick={() => onNavigate('/app/money/statements')}>
             {t('reconciliation:actions.viewStatements')}
           </Button>
         </div>
@@ -146,17 +222,17 @@ export function AccountDetailPage() {
       {/* Adaptive terms + estimates */}
       {draft && (account.type === 'card') && (
         <TermsSection title={t('money:detail.cardTerms')}>
-          <CardCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
+          <CardCalcPreview draft={draft} currency={account.currency} language={language} />
         </TermsSection>
       )}
       {draft && (account.type === 'loan' || (account.type === 'other' && isLiability)) && (
         <TermsSection title={t('money:detail.loanTerms')}>
-          <LoanCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
+          <LoanCalcPreview draft={draft} currency={account.currency} language={language} />
         </TermsSection>
       )}
       {draft && account.type === 'savings' && (
         <TermsSection title={t('money:detail.savingsTerms')}>
-          <SavingsCalcPreview draft={draft} currency={account.currency} language={i18n.language} />
+          <SavingsCalcPreview draft={draft} currency={account.currency} language={language} />
         </TermsSection>
       )}
       {account.type === 'investment' && (
@@ -165,7 +241,7 @@ export function AccountDetailPage() {
 
       <AccountEditModal
         open={editOpen}
-        onClose={() => setEditOpen(false)}
+        onClose={onCloseEdit}
         account={account as AccountView}
         debt={debt}
         savings={savings}

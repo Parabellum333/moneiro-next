@@ -15,7 +15,13 @@ vi.mock('@/features/profile/useProfile', () => ({
 }))
 const inertMutation = { mutateAsync: vi.fn(), mutate: vi.fn(), isPending: false, isError: false }
 vi.mock('@/features/finance/useFinance', () => ({
-  useAccounts: () => ({ data: [], isLoading: false, isPending: false }),
+  useAccounts: () => ({ data: [], isLoading: false, isPending: false, isError: false }),
+  // Gate 9a — Money now also has a real Transactions tab; the container reads
+  // both queries. Zero accounts AND zero transactions is the empty state this
+  // suite scans.
+  useTransactions: () => ({ data: [], isLoading: false, isPending: false, isError: false }),
+  useCategories: () => ({ data: [] }),
+  useArchiveTransaction: () => inertMutation,
   useHousehold: () => ({ data: 'household-1', isLoading: false }),
   // AccountWizard (rendered inert/closed inside MoneyPage) calls these
   // unconditionally — it has its own dedicated behavioral suite
