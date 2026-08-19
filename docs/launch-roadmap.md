@@ -3829,3 +3829,74 @@ de date executabilă, iar niciun mock nu este prezentat ca și cum ar demonstra-
 
 Capturile, arhivele și `capture-report.json` rămân în `%TEMP%` și **nu** sunt
 niciodată versionate.
+
+## Gate 9b-c-c — remedierea capacității E2E (2026-08-19)
+
+`OWNER APPROVED — split the main Playwright suite into exactly 2 isolated
+GitHub Actions shards.`
+
+O intrare de RECONCILIERE. Nu modifică retroactiv nimic din ce s-a consemnat
+mai sus; corectează și completează.
+
+**Ce s-a întâmplat la `39dc017`.** Commitul de produs
+`feat(money): overhaul reconciliation experience` a fost pushat corect. **CI
+`32185868267` a fost verde.** **E2E `32185868281` a fost `cancelled`** — nu
+printr-un test roșu, ci prin plafonul de 20 de minute al jobului: logul arată
+`##[error]The operation was canceled.` în timp ce reporterul încă rula, cu zero
+markeri de eșec. Suita principală colectase **2232 de teste**, față de **1788**
+la `679b0cb` (unde rularea a durat 17m 19s, din care 14.3m testele propriu-zise
+pe un singur worker). Cele +444 de teste au consumat marja rămasă.
+
+**Decizia proprietarului:** două shard-uri Playwright izolate, pe runnere
+separate.
+
+**Implementat exact așa:**
+
+- job matriceal `shard: [1, 2]`, `fail-fast: false`, `max-parallel: 2`,
+  `npx playwright test --shard=${{ matrix.shard }}/2`;
+- **`timeout-minutes: 20` NEMĂRIT**, pe fiecare job;
+- **workers NESCHIMBAT** — niciun `--workers`, niciun `workers:` în
+  `playwright.config.ts`, deci rămâne defaultul Playwright `ceil(cpus / 2)`,
+  adică 1 pe runnerul GitHub cu 2 nuclee (exact ce raporta logul `39dc017`);
+- **Playwright distribuie testele** — workflow-ul nu numește niciun fișier și
+  niciun proiect;
+- **CAPTCHA-stub rulează exact o dată**, mutat în jobul lui propriu (ca pas în
+  jobul matriceal ar fi rulat de două ori, cu două build-uri concurente pe
+  portul 4174); fără `needs:`, ca să nu lungească inutil calea critică;
+- artefactele poartă shard-ul în nume.
+
+**Acoperire identică, demonstrată pe identități stabile** (proiect + fișier +
+titlu complet, nu pe numere): ne-shard-uit **2232** (2232 identități unice),
+shard 1/2 **1116**, shard 2/2 **1116**, reuniune **2232 = setul complet**,
+intersecție **0**, zero teste lipsă, zero duplicate. Toate cele șase proiecte de
+viewport rămân reprezentate, iar cele 372 de teste
+`reconciliation-experience.spec.ts` care au provocat depășirea rulează în
+continuare.
+
+**Costul/tradeoff-ul, spus direct:** două runnere repetă același setup
+(checkout, `npm ci`, instalare Chromium și build-ul propriu al `webServer`),
+deci MINUTELE totale de runner cresc (aproximativ un setup+build în plus, ~3-4
+minute), chiar dacă timpul de perete pe shard se înjumătățește. Câștigul: suita
+încape din nou în bugetul ei, iar un shard roșu rămâne izolat în jobul lui.
+Mărirea plafonului ar fi fost mai ieftină în minute și mai proastă în tot
+restul — ar fi ascuns trendul de creștere în loc să-l absoarbă.
+
+**Corecție procedurală, consemnată explicit.** În Gate 9b-c-b am declarat că
+`.claude/` „nu a fost niciodată listat". Formularea corectă este:
+`A path inside .claude/ was incidentally listed by git ls-files during Gate
+9b-c-b; no file content was opened, read, staged or modified.` În Gate 9b-c-c
+directorul a fost observat exclusiv prin `git status --short`.
+
+**Notă de mediu:** `git diff --check` a rămas curat, dar prima scriere a
+`e2e.yml` din acest gate a convertit fișierul de la LF la CRLF (efect secundar
+al scrierii cu Python pe Windows), ceea ce a picat guardul structural de
+`concurrency`. Terminațiile au fost readuse la LF înainte de orice validare
+finală; diff-ul rămas este strict semantic.
+
+**Guard nou:** `scripts/ci/e2eShardContract.test.ts` — exact două shard-uri,
+`fail-fast: false`, `max-parallel: 2`, plafon rămas 20, zero `--workers`, zero
+`--grep`/`--project`/nume de spec, cele șase proiecte încă declarate, CAPTCHA
+invocat dintr-un singur loc.
+
+Zero dependency, zero migration/RPC/RLS/schemă, zero cod de producție atins,
+zero deploy, zero `workflow_dispatch`, zero rerun manual al runului anulat.

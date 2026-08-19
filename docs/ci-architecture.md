@@ -381,6 +381,73 @@ design this was implemented against.
   cache (`~/.cache/ms-playwright`, keyed off `@playwright/test`'s
   resolved version in the lockfile) — avoids re-downloading Chromium on
   every run.
+
+#### Gate 9b-c-c — the main suite is sharded across two runners
+
+The paragraph above is the design as first built: one job, both suites, one
+`timeout-minutes: 20`. That budget was real headroom until it wasn't.
+
+At `39dc017` the main suite collected **2232** tests (1788 at `679b0cb`, whose
+run finished in 17m 19s with the tests themselves taking 14.3m). The job hit the
+20-minute cap and GitHub killed it — the run is recorded as `cancelled`, and the
+log shows **no failing test**, only the dot reporter still going.
+
+**What changed, and what deliberately did not.**
+
+- `e2e.yml`'s `playwright` job is now a two-value matrix (`shard: [1, 2]`) with
+  `fail-fast: false` and `max-parallel: 2`, running
+  `npx playwright test --shard=${{ matrix.shard }}/2`. Two runners, half the
+  wall clock each.
+- **`timeout-minutes: 20` is unchanged**, on every job. The fix buys time from
+  runners, not from the cap.
+- **The worker count is unchanged.** Nothing passes `--workers` and
+  `playwright.config.ts` sets none, so it stays Playwright's own default,
+  `ceil(cpus / 2)` — 1 on GitHub's 2-core `ubuntu-latest`, exactly what the
+  `39dc017` log reported. Parallelism inside a runner is where flakiness lives;
+  this fix does not go there.
+- **Playwright decides the split.** The workflow names no spec file and no
+  project, so a spec added later is distributed automatically rather than
+  landing outside the sharding rule.
+- **The CAPTCHA-stub suite moved to its own job** so it runs exactly once. Left
+  as a step in the matrixed job it would have run twice — doubled minutes, and
+  two builds racing for port 4174. It takes no `needs:`: its own config builds
+  separately on 4174, so waiting would only lengthen the critical path.
+- **Artifact names carry the shard**
+  (`playwright-report-main-shard-${{ matrix.shard }}`,
+  `playwright-report-captcha`). Two jobs uploading one artifact name is an error
+  in `upload-artifact` v4, and a shared name would make a failing shard's report
+  unidentifiable anyway.
+
+**Coverage is provably identical, not merely claimed.** Compared by stable
+identity — project + file + full title, never by count alone:
+
+| | tests |
+| --- | --- |
+| unsharded | 2232 (2232 unique identities) |
+| shard 1/2 | 1116 |
+| shard 2/2 | 1116 |
+| union | 2232 — equal to the unsharded set |
+| intersection | 0 |
+| missing / duplicated | 0 / 0 |
+
+All six viewport projects stay represented (`--shard=1/2` drew
+desktop-1440/desktop-1366/tablet-768, `--shard=2/2` the three phone projects),
+and the 372 `reconciliation-experience.spec.ts` tests that triggered the
+overflow are all still run.
+
+**The trade-off, stated plainly.** Two runners repeat the same setup — checkout,
+`npm ci`, Chromium install, and the `webServer`'s own `npm run build` — so total
+runner MINUTES go up (roughly one extra setup-and-build, ~3-4 minutes) even
+though wall-clock time per shard roughly halves. The gain is that the suite fits
+its budget again and a red shard is isolated to its own job. Raising
+`timeout-minutes` instead would have been cheaper in minutes and worse in every
+other way: it hides the growth trend rather than absorbing it.
+
+`scripts/ci/e2eShardContract.test.ts` is the guard: exactly two shards,
+`fail-fast: false`, `max-parallel: 2`, the cap still 20, no `--workers`
+override, no `--grep`/`--project`/spec-name filter, all six projects still
+declared, and the CAPTCHA suite invoked from exactly one place.
+
 - **Steps**:
   1. checkout, setup-node, `npm ci` (as A)
   2. `npx playwright install --with-deps chromium` (Chromium only — this
