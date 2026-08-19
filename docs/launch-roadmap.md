@@ -4253,3 +4253,193 @@ deci un bump care uită workflow-ul pică local, nu în CI.
 **Gate 9b-e ledger NU este închis** până când noul E2E nu este verde.
 Gate 9b-e-d și paginarea generală Transactions rămân **neîncepute**.
 `F-9b-e-1` și `F-9b-e-2` rămân OPEN.
+
+## Gate 9b-e-d-b — corectitudinea financiară a Fondului de urgență (2026-08-19)
+
+Intrare NOUĂ. Nu modifică nimic din ce s-a consemnat mai sus.
+
+**Implementare + preview vizual. NU s-a comis, NU s-a pushat, NU s-a atins
+proiectul remote.** Se așteaptă aprobarea vizuală a proprietarului.
+
+**F-9b-e-1 — REZOLVAT.** `EmergencyFundPanel` calcula media din
+`useTransactions()`, lista pe gospodărie plafonată la 100 de rânduri, plafon
+aplicat ÎNAINTE de filtrarea pe categorii esențiale și pe dată. Auditul 9b-e-d-a
+demonstrase numeric: cu 300 de cheltuieli esențiale în fereastră media era
+subevaluată cu **66,7%**, iar cu 100 de rânduri NEesențiale mai noi în față
+panoul raporta `0.0000` și „istoric insuficient" deși existau 20 de cheltuieli
+esențiale reale. Agregarea s-a mutat în PostgreSQL, în
+`summarize_essential_spend` (`security invoker`, `search_path` fixat, EXECUTE
+doar pentru `authenticated`), care întoarce DOAR totaluri brute — media, ținta,
+deficitul și lunile acoperite rămân în TypeScript, pure și exacte.
+
+**Fereastra a fost și ea greșită.** `today - 3 * 30 zile`, fără limită
+superioară: 90 de zile nu înseamnă trei luni, iar o tranzacție datată în VIITOR
+intra în media lunii curente. Acum: trei luni calendaristice exacte, închise la
+ambele capete, cu clamp de sfârșit de lună și an bisect; divizorul vine din
+fereastra însăși.
+
+**F-9b-e-3 — REZOLVAT.** Toate cifrele erau etichetate cu `goal.currency` deși
+sumele erau `base_amount`, adică moneda de bază a GOSPODĂRIEI. Acum eticheta
+vine de la agregat (`households.base_currency`). Un trigger refuză un fond de
+urgență NOU într-o altă monedă, iar Goal Wizard oglindește regula. **Un
+obiectiv legacy incompatibil nu este niciodată convertit, rescris sau șters** —
+triggerul refuză doar o incompatibilitate NOUĂ, iar panoul afișează explicit
+incompatibilitatea și NU calculează deficit, progres sau luni acoperite între
+monede.
+
+**Constatare a11y reală, reparată în produs:** titlul panoului era `<h4>` direct
+sub `<h2>`, sărind peste `<h3>`, în ambele locuri de folosire. Reparat în
+componentă, **NU adăugat în baseline** — baseline-ul rămâne identic la octet, cu
+exact cele 4 intrări moderate Onboarding.
+
+**Dovezi:** pgTAP 49 de aserțiuni noi și **555 în întreaga suită SQL** (22 de
+fișiere, verde); **3256 teste unitare** verzi; lint și typecheck curate;
+**2331 teste Playwright** verzi, inclusiv 13 scanări axe noi pe această
+suprafață; CAPTCHA 28/28; bundle de producție PASS (+5,2% față de baseline) și
+**zero scurgeri** ale harness-ului sau fixture-urilor în build-ul de producție;
+**35 de capturi pe toate cele 16 scenarii, cu ZERO eșecuri de aserțiune** —
+zero cifre inter-monedă, zero etichete cu altă monedă decât cea de bază, zero
+depășiri, zero coliziuni FAB, zero erori de consolă, zero cereri externe
+reușite. Cel mai mare număr de rânduri decontate dovedit pe ecran: **4211**.
+
+**F-9b-e-4 — DESCHIS (NOU).** Regenerarea `database.types.ts` din stackul local
+a fost încercată în această etapă și **RETRASĂ**. Câștigă 7 tabele și 14 RPC-uri
+lipsă (inclusiv ambele funcții noi), dar pierde: toate cele **36 de uniuni
+`| null`** din blocul `Functions` (defect cunoscut al CLI, deja documentat în
+fișier), retipează coloanele de bani din `receipts` din `string` în `number`, și
+elimină `__InternalSupabase.PostgrestVersion`. Nu este churn mecanic — necesită
+o decizie a proprietarului. Fișierul a fost restaurat identic la octet cu HEAD.
+
+**`F-9b-e-2` rămâne DESCHIS** (cast la graniță pentru RPC-uri, validat la
+runtime și fixat de pgTAP). **`F-9b-2` rămâne DESCHIS — amânat la Gate 11.**
+Paginarea generală Transactions rămâne **neîncepută**. `safeToSpend.ts`,
+formulele de datorii, reconcilierea, matching-ul și FX **neatinse**.
+
+## Gate 9b-e-d-b.1 — corecțiile preview-ului Fondului de urgență (2026-08-19)
+
+Intrare NOUĂ. Nu modifică nimic din ce s-a consemnat mai sus. Preview V1 a fost
+RESPINS; V2 îl înlocuiește. **Zero commit, zero push, zero deploy, zero migrare
+remote.**
+
+**F-9b-e-d-1 — REZOLVAT.** Fereastra era tipărită ca `2026-05-20 — 2026-08-19`.
+Raportul V1 măsurase `totalRawIsoDates: 62`, iar textul afirmase „zero ISO
+brut" — despre exact aceiași pixeli. Cele 62 erau *permise* de scriptul de
+captură (două pe captură, scăzute înainte de verificare); scuza aceea a fost
+greșeala. Acum se folosește `formatIsoDate` (fixat pe UTC): `20 mai 2026 –
+19 august 2026` / `May 20, 2026 – August 19, 2026`. Valorile ISO, interogarea
+și contractul SQL rămân neschimbate. Garda numără `rawIsoDatesInUi` din
+`main.innerText` și **orice** valoare peste zero pică rularea; același regex
+este verificat în jsdom și în Chromium, pe toate cele 16 scenarii. Reintroducerea
+defectului face să pice **8 din 22** de teste jsdom.
+
+**Contractul ferestrei — OWNER APPROVED, consemnat:** pentru o fereastră exactă
+de trei luni calendaristice care se termină la `2026-08-19` inclusiv, prima zi
+inclusă este `2026-05-20`; echivalent `(today − 3 luni calendaristice, today]`.
+Implementarea respecta deja acest contract, deci **RPC-ul NU a fost modificat**;
+s-au adăugat doar dovezile, zi cu zi: `2026-05-19` exclusă, `2026-05-20`
+inclusă, `2026-08-19` inclusă, `2026-08-20` exclusă, plus clamp de sfârșit de
+lună și an bisect — în PostgreSQL real și în TypeScript.
+
+**F-9b-e-d-2 — REZOLVAT.** Capturile clean conțineau explicațiile harness-ului
+despre fixture-uri. În `?capture=clean` acestea nu mai sunt **emise deloc** (nu
+ascunse prin CSS, nu șterse după render), iar titlul de secțiune folosește
+traducerea reală. Verificarea citește corpusul de text dev **din harness**
+(pre-pass în modul dev, 16 șiruri), deci nu poate rămâne în urmă față de
+fixture-uri.
+
+**F-9b-e-d-3 — REZOLVAT.** `Luni acoperite 2.1429` → `2,14`. Rotunjire exactă
+BigInt half-up, maximum două zecimale, zerouri finale eliminate, separator
+localizat. Zero `Number()`, zero `toFixed()`: partea întreagă merge în
+`Intl.NumberFormat` ca **BigInt**, deci `12345678901234.5678` se formatează
+cifră cu cifră.
+
+**F-9b-e-d-4 — REZOLVAT.** Câmpul manual își numește moneda în **etichetă**,
+deci în accessible name: `Cheltuieli esențiale lunare (manual, RON)`. Moneda
+vine din agregat/gospodărie, niciodată din `goal.currency` — pentru un obiectiv
+legacy EUR într-o gospodărie RON câmpul cere tot **RON**, iar panoul continuă să
+nu calculeze deficit sau progres între monede.
+
+**Corecția de copy RO:** typo-ul raportat `crează → creează` **nu există în
+repository**. Șirul este și a fost `„…creează un fond de urgență în
+{{baseCurrency}}."`; o căutare case-insensitive după `creaz` în sursă, docs și
+locale nu returnează nimic. Paritatea cheilor EN/RO și pluralurile romanești au
+fost reverificate — verzi.
+
+**Preview V2:** `%TEMP%\moneiro-gate9b-emergency-preview-v2\`, **40 de capturi
+pe toate cele 16 scenarii, ZERO eșecuri de aserțiune**, arhivă în afara
+folderului. Raportul declară explicit că înlocuiește V1 și conține, per captură,
+toate câmpurile cerute; un `null` pe o suprafață `ready` pică rularea.
+`totalRawIsoDatesInUi: 0`, `totalDevCopyVisible: 0`, `totalCrossCurrencyFigures: 0`,
+`totalNonBaseCurrencyLabels: 0`, `totalClippedFields: 0`,
+`totalHorizontalOverflow: 0`, `totalFabIntersections: 0`, `totalConsoleErrors: 0`,
+`totalSuccessfulExternalRequests: 0`, `totalAssertionFailures: 0`.
+
+**Validare:** pgTAP **560 de aserțiuni** (22 de fișiere, verde); **3319 teste
+unitare** verzi, `npm test` exit 0; lint și typecheck curate; **2601 teste
+Playwright** verzi; scripts 263; a11y jsdom 33; audit-baseline OK; bundle de
+producție PASS (+5,2%); **zero scurgeri** de harness, fixture sau copy dev în
+`dist/`; `git diff --check` curat; scanare de secrete curată. Baseline-ul a11y
+rămâne identic la octet, cu exact cele 4 intrări moderate Onboarding.
+
+**Nemodificate:** `database.types.ts`, migrarea/RPC-ul, `safeToSpend.ts`,
+formulele debt/reconciliation/matching/FX, paginarea generală Transactions,
+`.github/workflows`, `package.json`/lockfile, `.claude/`.
+
+**`F-9b-e-2` și `F-9b-e-4` rămân DESCHISE** pentru un gate separat.
+
+## Gate 9b-e-d-c — aprobarea proprietarului pentru Fondul de urgență (2026-08-19)
+
+Intrare NOUĂ, append-only. Nu modifică nimic din ce s-a consemnat mai sus.
+
+**Aprobare:**
+
+```
+OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-e-d EMERGENCY FUND PREVIEW V2
+```
+
+Arhiva a fost verificată direct de proprietar:
+`moneiro-gate9b-emergency-preview-v2.7z`, **41 de intrări — 40 PNG plus
+`capture-report.json`**, 16/16 scenarii, zero eșecuri de aserțiune.
+
+**Ce a fost aprobat:**
+
+1. **Preview V2 îl înlocuiește pe V1** (V1 respins pe patru constatări).
+2. **40 de capturi**, pe desktop 1440/1024, tabletă 768, telefon 430/390/320.
+3. **Perioada este localizată**: `20 mai 2026 – 19 august 2026` /
+   `May 20, 2026 – August 19, 2026`. `rawIsoDatesInUi: 0` pe fiecare captură.
+4. **Clean mode fără copy dev** — explicațiile harness-ului nu mai sunt emise
+   deloc sub `?capture=clean`, iar verificarea își citește corpusul chiar din
+   harness.
+5. **`2,14`** — luni acoperite, maximum două zecimale, zerouri finale eliminate,
+   separator localizat; valoarea rămâne exactă la scala 4 intern.
+6. **Câmpul manual își numește moneda** în etichetă, deci în accessible name:
+   `Cheltuieli esențiale lunare (manual, RON)`.
+7. **Obiectiv legacy EUR într-o gospodărie RON**: păstrat neschimbat, niciodată
+   convertit sau rescris, incompatibilitatea afișată explicit, zero deficit /
+   progres / luni acoperite între monede — iar câmpul manual cere tot **RON**.
+8. **4.211 rânduri demonstrate pe ecran** — de 42 de ori vechiul plafon de 100.
+9. **Toate totalurile cerute sunt zero:** `totalRawIsoDatesInUi`,
+   `totalDevCopyVisible`, `totalCrossCurrencyFigures`,
+   `totalNonBaseCurrencyLabels`, `totalClippedFields`,
+   `totalHorizontalOverflow`, `totalFabIntersections`, `totalConsoleErrors`,
+   `totalSuccessfulExternalRequests`, `totalAssertionFailures`.
+10. **Imaginile, raportul și arhiva rămân în afara repository-ului** și nu sunt
+    versionate niciodată.
+
+**Corecție de formulare față de raportul anterior:** nu este adevărat că
+absolut orice câmp este non-null. Formularea corectă este: *pe suprafețele
+`ready`, toate câmpurile aplicabile sunt non-null; câmpurile care reprezintă
+controale absente prin contract pot fi null* — de exemplu `manualInputCurrency`
+pe o suprafață read-only, sau `displayedDeficit` pe o suprafață cu monedă
+incompatibilă, unde panoul nu afișează deliberat niciun deficit.
+
+**Findings ÎNCHISE:** `F-9b-e-1`, `F-9b-e-3`, `F-9b-e-d-1`, `F-9b-e-d-2`,
+`F-9b-e-d-3`, `F-9b-e-d-4`.
+
+**Findings care rămân DESCHISE:** `F-9b-e-2` (`database.types.ts` nu include
+RPC-urile noi), `F-9b-e-4` (generatorul local produce modificări semantice
+nesigure — pierde toate cele 36 de uniuni `| null`, retipează coloanele de bani
+din `receipts` și elimină `PostgrestVersion`), `F-9b-2` (amânat la Gate 11).
+`database.types.ts` rămâne **identic la octet** cu HEAD.
+
+Paginarea generală Transactions rămâne **neîncepută**.

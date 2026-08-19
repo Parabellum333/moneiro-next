@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/components/ui'
 import { AppShellPreviewHarness, AppShellPreviewOutlet } from './AppShellPreviewHarness'
+import { EMERGENCY_SCENARIOS, emergencyFixtureFor } from './emergencyFixtures'
 
 /**
  * Gate 7a.1 — Finding C: the `/dev/app-shell` harness must show real,
@@ -320,5 +321,65 @@ describe('AppShellPreviewHarness — reconcile preview interactions (Gate 9b-c-a
     await userEvent.click(eligible)
 
     await waitFor(() => expect(surface.getAttribute('data-confirm-calls')).toBe('1'))
+  })
+})
+
+
+describe('AppShellPreviewHarness — clean capture mode (Gate 9b-e-d-b.1, F-9b-e-d-2)', () => {
+  // Every scenario's own reviewer-facing explanation. These are dev copy: an
+  // owner-review capture must contain none of them.
+  const DEV_NOTES = EMERGENCY_SCENARIOS.map((s) => emergencyFixtureFor(s).note)
+
+  it('renders the scenario explanation in the default dev mode', () => {
+    renderHarness('/dev/app-shell/emergency-healthy')
+    expect(document.querySelector('[data-dev-note="emergency-scenario"]')).not.toBeNull()
+    expect(document.body.textContent).toContain(emergencyFixtureFor('emergency-healthy').note)
+  })
+
+  it.each(EMERGENCY_SCENARIOS)('renders NO dev copy for %s in clean mode', (scenario) => {
+    renderHarness(`/dev/app-shell/${scenario}?capture=clean`)
+    const text = document.body.textContent ?? ''
+    // Not merely the note for THIS scenario — none of them, so a fixture
+    // whose note is reused or copied cannot slip through.
+    for (const note of DEV_NOTES) {
+      expect(text).not.toContain(note)
+    }
+    expect(document.querySelector('[data-dev-note]')).toBeNull()
+  })
+
+  it('renders no dev scenario switcher in clean mode', () => {
+    renderHarness('/dev/app-shell/emergency-healthy?capture=clean')
+    expect(document.querySelector('[data-testid^="preview-switch-"]')).toBeNull()
+  })
+
+  it('keeps every word of the PRODUCT panel identical between the two modes', () => {
+    // The product surface is the panel itself. Clean mode must remove the
+    // dev chrome around it and change nothing inside it.
+    const dev = renderHarness('/dev/app-shell/emergency-healthy')
+    const devPanel = document.querySelector('[data-preview-surface="emergency-fund"]')?.textContent
+    dev.unmount()
+
+    renderHarness('/dev/app-shell/emergency-healthy?capture=clean')
+    const cleanPanel = document.querySelector('[data-preview-surface="emergency-fund"]')?.textContent
+
+    expect(devPanel).toBeTruthy()
+    expect(cleanPanel).toBe(devPanel)
+  })
+
+  it('keeps the real product heading and the goal title in clean mode', () => {
+    renderHarness('/dev/app-shell/emergency-currency-mismatch?capture=clean')
+    const goal = emergencyFixtureFor('emergency-currency-mismatch').goal
+    // The goal title is product DATA, not dev commentary, and the <h1> is
+    // what keeps the heading order valid.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(goal.title)
+    expect(document.querySelector('[data-emergency-alert="currency-mismatch"]')).not.toBeNull()
+  })
+
+  it('shows no raw ISO date in clean mode, in any emergency scenario', () => {
+    for (const scenario of EMERGENCY_SCENARIOS) {
+      const view = renderHarness(`/dev/app-shell/${scenario}?capture=clean`)
+      expect(document.body.textContent ?? '', scenario).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+      view.unmount()
+    }
   })
 })

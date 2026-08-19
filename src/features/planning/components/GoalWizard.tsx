@@ -66,6 +66,37 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
   }))
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((s) => ({ ...s, [k]: v }))
 
+  /**
+   * Premium 1.0 Gate 9b-e-d-b (finding F-9b-e-3) — an emergency fund must be
+   * denominated in the household base currency, because the panel's essential
+   * spending is measured in that currency and nothing here converts between
+   * the two. The database enforces it with a trigger; this mirrors the trigger
+   * exactly rather than letting the user type a value only to be rejected on
+   * save.
+   *
+   * The mirroring includes the exception. The trigger refuses only a NEW
+   * mismatch: a goal that ALREADY predates this rule stays editable in every
+   * other respect and is never converted or rewritten. So an existing
+   * mismatched goal keeps its own currency here, read-only, with the
+   * incompatibility stated plainly — the one thing the user cannot do is make
+   * the mismatch worse.
+   */
+  const isEmergency = d.goalType === 'emergency_fund'
+  const legacyMismatch = Boolean(
+    goal && goal.goal_type === 'emergency_fund' && base && goal.currency !== base,
+  )
+  const currencyLocked = isEmergency && Boolean(base)
+
+  const setGoalType = (value: string) => {
+    setD((s) => ({
+      ...s,
+      goalType: value,
+      // Switching TO an emergency fund adopts the base currency, so the field
+      // is never left holding a value the database will refuse.
+      currency: value === 'emergency_fund' && base && !legacyMismatch ? base : s.currency,
+    }))
+  }
+
   // Only active, asset accounts in the goal's currency can back or fund a goal.
   const eligible = (accounts.data ?? []).filter(
     (a) => !a.is_archived && !a.is_liability && a.currency === d.currency,
@@ -115,6 +146,9 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
       return setError('savings:goal.err.targetRequired')
     if (d.fundingMode === 'dedicated_account' && !d.linkedAccountId)
       return setError('savings:goal.err.accountRequired')
+    // Refuses a NEW mismatch only — exactly as the database trigger does.
+    if (isEmergency && base && d.currency !== base && !legacyMismatch)
+      return setError('savings:goal.err.emergencyCurrency')
     // Client-side optimization only (6A.3b) — only for a NEW goal; editing an
     // existing goal never hits the active-count limit. The database trigger
     // (6A.3a) remains the real authority, see the catch block below for the
@@ -137,7 +171,7 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
         linkedAccountId: d.fundingMode === 'dedicated_account' ? d.linkedAccountId : null,
         includeInSafeToSpend: d.includeInSafeToSpend,
         emergencyMonths:
-          d.goalType === 'emergency_fund' && d.emergencyMonths.trim()
+          isEmergency && d.emergencyMonths.trim()
             ? Math.trunc(Number(d.emergencyMonths))
             : null,
         status: goal?.status ?? 'active',
@@ -203,17 +237,38 @@ export function GoalWizard({ open, onClose, goal, reservedTotal, onCreated }: Pr
 
         {STEPS[step] === 'goal' && (
           <div className="flex flex-col gap-4">
-            <Select label={t('savings:goal.type')} options={opt(t, 'savings:goal.types', GOAL_TYPES)} value={d.goalType} onChange={(e) => set('goalType', e.target.value)} />
+            <Select label={t('savings:goal.type')} options={opt(t, 'savings:goal.types', GOAL_TYPES)} value={d.goalType} onChange={(e) => setGoalType(e.target.value)} />
             <Input label={t('savings:goal.name')} value={d.title} onChange={(e) => set('title', e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
               <Input label={t('savings:goal.target')} inputMode="decimal" value={d.targetAmount} onChange={(e) => set('targetAmount', e.target.value)} />
-              <Input label={t('money:account.currency')} value={d.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} maxLength={3} />
+              <Input
+                label={t('money:account.currency')}
+                value={d.currency}
+                onChange={(e) => set('currency', e.target.value.toUpperCase())}
+                maxLength={3}
+                readOnly={currencyLocked}
+                hint={
+                  currencyLocked
+                    ? legacyMismatch
+                      ? t('savings:goal.emergencyCurrencyLegacy', { baseCurrency: base })
+                      : t('savings:goal.emergencyCurrencyHint', { baseCurrency: base })
+                    : undefined
+                }
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Input label={t('savings:goal.targetDate')} type="date" value={d.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
               <Select label={t('savings:goal.priority')} options={opt(t, 'savings:goal.priorities', GOAL_PRIORITIES)} value={d.priority} onChange={(e) => set('priority', e.target.value)} />
             </div>
-            {d.goalType === 'emergency_fund' && (
+            {legacyMismatch && (
+              <Alert tone="warning" title={t('savings:goal.emergencyCurrencyLegacyTitle')}>
+                {t('savings:goal.emergencyCurrencyLegacyBody', {
+                  goalCurrency: d.currency,
+                  baseCurrency: base,
+                })}
+              </Alert>
+            )}
+            {isEmergency && (
               <Input label={t('savings:goal.emergencyMonths')} inputMode="numeric" value={d.emergencyMonths} onChange={(e) => set('emergencyMonths', e.target.value)} />
             )}
           </div>

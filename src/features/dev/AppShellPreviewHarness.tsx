@@ -34,6 +34,14 @@ import {
   ledgerFixtureFor,
 } from './ledgerFixtures'
 import type { LedgerScenario } from './ledgerFixtures'
+import { EmergencyFundView } from '@/features/planning/components/EmergencyFundView'
+import {
+  EMERGENCY_SCENARIOS,
+  EMERGENCY_SCENARIO_LABEL,
+  emergencyFixtureFor,
+  isEmergencyScenario,
+} from './emergencyFixtures'
+import type { EmergencyScenario } from './emergencyFixtures'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import {
@@ -157,6 +165,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...LEDGER_SCENARIOS.map((s) => ({ slug: s, label: LEDGER_SCENARIO_LABEL[s] })),
     ...STATEMENT_SCENARIOS.map((s) => ({ slug: s, label: STATEMENT_SCENARIO_LABEL[s] })),
     ...RECONCILE_SCENARIOS.map((s) => ({ slug: s, label: RECONCILE_SCENARIO_LABEL[s] })),
+    ...EMERGENCY_SCENARIOS.map((s) => ({ slug: s, label: EMERGENCY_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -736,6 +745,67 @@ function LedgerPreview({ scenario, clean }: { scenario: LedgerScenario; clean: b
   )
 }
 
+/**
+ * Gate 9b-e-d-b — the EMERGENCY FUND panel, on the real component.
+ *
+ * Mounts the REAL `EmergencyFundView` — exactly what `EmergencyFundPanel`
+ * renders once its queries resolve — and feeds it static fixture totals. The
+ * real `computeEmergencyFund()` derives every figure inside the view, so a
+ * regression in the formula, the currency labelling or the mismatch handling
+ * shows up in the capture instead of being papered over by the fixture. No
+ * query, no mutation, no backend; the category toggle is inert.
+ */
+function EmergencyPreview({ scenario, clean }: { scenario: EmergencyScenario; clean: boolean }) {
+  const { t } = useTranslation(['savings'])
+  const fixture = emergencyFixtureFor(scenario)
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test={fixture.routeUnderTest}
+      data-preview-surface="emergency-fund-scenario"
+      data-emergency-scenario={scenario}
+      data-emergency-can-write={String(fixture.canWrite)}
+      data-emergency-window-months={String(fixture.spend.window.months)}
+      data-emergency-today={fixture.spend.window.until}
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {/* The same heading shape the real goal detail page has: an <h1> for the
+          goal and an <h2> for the emergency-fund section. Without it the
+          capture would be a card floating in an <h1>-less page, and the a11y
+          scan would rightly flag the heading order.
+
+          Gate 9b-e-d-b.1 — `fixture.note` explains the SCENARIO to a reviewer.
+          That is dev copy, not product copy, and an owner-review capture must
+          show only what a user would see. In clean mode it is not rendered at
+          all: not hidden with CSS, not removed from the DOM afterwards —
+          simply never emitted. The section heading uses the real translation
+          for the same reason, so every word in a clean capture comes from the
+          product's own dictionary. */}
+      <header className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{fixture.goal.title}</h1>
+        {!clean && (
+          <p className="text-sm text-ink-muted" data-dev-note="emergency-scenario">
+            {fixture.note}
+          </p>
+        )}
+      </header>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold text-ink">{t('savings:emergency.title')}</h2>
+      <EmergencyFundView
+        goal={fixture.goal}
+        current={fixture.current}
+        canWrite={fixture.canWrite}
+        spend={fixture.spend}
+        categories={fixture.categories}
+        onToggleEssential={() => undefined}
+      />
+      </section>
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -789,6 +859,7 @@ type ResolvedPreview =
   | { kind: 'statements'; scenario: StatementScenario }
   | { kind: 'reconcile'; scenario: ReconcileScenario }
   | { kind: 'ledger'; scenario: LedgerScenario }
+  | { kind: 'emergency'; scenario: EmergencyScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
@@ -797,6 +868,7 @@ function useResolvedPreview(): ResolvedPreview {
   if (isStatementScenario(context)) return { kind: 'statements', scenario: context }
   if (isReconcileScenario(context)) return { kind: 'reconcile', scenario: context }
   if (isLedgerScenario(context)) return { kind: 'ledger', scenario: context }
+  if (isEmergencyScenario(context)) return { kind: 'emergency', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -809,6 +881,8 @@ function activePathFor(preview: ResolvedPreview): string {
   if (preview.kind === 'statements') return '/app/money'
   if (preview.kind === 'reconcile') return '/app/money'
   if (preview.kind === 'ledger') return '/app/money'
+  // The emergency fund lives on a goal detail page, under Planning.
+  if (preview.kind === 'emergency') return '/app/planning'
   return `/app/${preview.context}`
 }
 
@@ -865,6 +939,9 @@ export function AppShellPreviewOutlet() {
   }
   if (preview.kind === 'reconcile') {
     return <ReconcilePreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'emergency') {
+    return <EmergencyPreview scenario={preview.scenario} clean={clean} />
   }
   return <PreviewContent context={preview.context} clean={clean} />
 }

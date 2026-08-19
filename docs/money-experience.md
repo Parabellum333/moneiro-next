@@ -1285,6 +1285,382 @@ the row shape is validated at runtime, the SQL contract is verified by pgTAP,
 and TypeScript stays strict. A full refresh of the generated types will be its
 own stage, with no hand-editing of the generated file.`
 
+## Gate 9b-e-d-b — the Emergency Fund is computed where the rows are
+
+Gate 9b-e-d-a audited this panel and demonstrated two defects numerically.
+This gate fixes both. Nothing about `safeToSpend`, the debt formulas,
+reconciliation, matching or FX was touched, and the general Transactions
+pagination remains unstarted.
+
+### F-9b-e-1 — the average was computed from a page, not from the data
+
+`EmergencyFundPanel` averaged `useTransactions()`. That query is
+household-wide and capped at 100 rows, and **the cap is applied before any
+essential-category or date narrowing**, so the rows the average needed could
+simply never arrive at the client. The audit measured it:
+
+| Situation | What the panel reported | What was true |
+| --- | --- | --- |
+| 300 essential expenses in the window | **66.7% understated** | the full average |
+| 100 newer NON-essential rows in front of 20 essential ones | `0.0000` + "insufficient history" | 20 real essential expenses |
+
+The second row is the serious one: the panel did not merely round badly, it
+told the user it had no data while the data existed.
+
+**No client-side change can fix that**, because the correct answer depends on
+rows the client was never sent. So the summing moved to where every row is
+visible:
+
+```sql
+create or replace function public.summarize_essential_spend(
+  p_household_id uuid, p_since date, p_until date)
+returns table (base_currency text, cleared_total text, pending_total text,
+               cleared_count integer, pending_count integer,
+               unconverted_count integer, window_since date, window_until date)
+language plpgsql stable security invoker set search_path = ''
+```
+
+It returns **raw totals only**. The monthly average, the target, the deficit
+and the months of cover stay in `domain/emergencyFund.ts`, pure and exact —
+splitting a money formula across SQL and TypeScript would mean two rounding
+models for one number.
+
+`security invoker`, so RLS remains the isolation boundary; the membership
+check turns "RLS silently returned nothing" into an explicit `42501`. `EXECUTE`
+is revoked from `public` and `anon` and granted to `authenticated` only.
+
+**Money crosses as `text`**, `::numeric(20, 4)::text`, exactly as
+`budget_period_progress` already does. A `numeric` would be serialised as a
+JSON number and rounded through an IEEE double before any TypeScript ran. The
+client validator **rejects a number** as loudly as a missing field, so that
+hole cannot be quietly re-opened.
+
+### The window was never three months either
+
+The old filter was `occurred_at >= today - 3 * 30 days`, with **no upper
+bound**. Two problems, both real:
+
+- 90 days is not three months. Across March–May it is two days short; the
+  divisor was 3 regardless, so the average was scaled by whatever the calendar
+  happened to give that quarter.
+- With no upper bound, a transaction dated in the **future** — a scheduled
+  rent, a mistyped year — was averaged into this month's essentials as though
+  it had already been spent.
+
+`essentialSpendWindow()` replaces it with a closed, exact window ending on the
+household's own reporting day: `since = addMonthsISO(today, -3) + 1 day`,
+`until = today`, both inclusive. Adding the day is what makes it exactly three
+months rather than three months and a day. Month-end clamping falls out of the
+existing `addMonthsISO`, and lands on the right answer: `2026-05-31` gives
+`2026-03-01 .. 2026-05-31` — March, April and May, three whole calendar months
+— and in a leap year `2024-05-31` gives the same. The divisor comes from the
+window itself, never from a constant.
+
+### F-9b-e-3 — figures labelled with a currency they were not in
+
+Every figure was formatted with `goal.currency` while the amounts summed were
+`base_amount`, i.e. the **household** base currency. Those two are unrelated:
+`savings_goals.currency` follows the linked account. A RON total could be
+printed as EUR, and `deficit = target - current` subtracted a goal-currency
+balance from a base-currency target.
+
+Three changes, and the third is the one that matters:
+
+1. Figures are labelled with the currency **the aggregate itself reports**,
+   read from `households.base_currency` — never from the goal, never from the
+   profile copy.
+2. A trigger refuses a **new** emergency-fund goal whose currency is not the
+   household base currency. The Goal Wizard mirrors it: choosing "emergency
+   fund" adopts the base currency and locks the field, with the reason stated
+   rather than the control merely disabled.
+3. **A legacy mismatched goal is never converted, rewritten or deleted.** The
+   trigger refuses only a NEW mismatch — an already-mismatched row stays
+   editable in every other respect — and the panel says so explicitly and
+   computes **no** cross-currency deficit, progress or months of cover. It
+   still shows the essential-spend figures, in the base currency, correctly
+   labelled.
+
+A CHECK constraint cannot express this (it spans two tables) and a `NOT VALID`
+foreign key would invalidate legacy rows the moment they were touched. The
+trigger is the only construct that refuses the new case without punishing the
+old one.
+
+### The disclosures the old panel did not make
+
+- The exact window is on screen (`2026-05-20 — 2026-08-19`), not implied.
+- The number of cleared rows the average came from is stated.
+- Pending essential spend is totalled **separately** and never averaged.
+- Rows with no known base amount are **counted and disclosed**, never summed
+  as zero.
+- Loading, a failed first load and a failed **refresh** are three different
+  states. The old code could not tell loading apart from "insufficient
+  history"; now a refresh failure keeps the real figures on screen, flagged as
+  not-newest rather than as wrong, and a failed first load shows **no figure at
+  all** — a zero there would be a fabricated recommendation.
+
+### A real accessibility finding, fixed in the product
+
+The panel's own title was an `<h4>` sitting directly under the `<h2>` that both
+call sites emit (`GoalDetailPage`'s `Section`, and `GoalsTab`'s list heading),
+skipping `<h3>`. The axe scan flagged it the moment this surface was covered.
+**It was fixed in the component, not added to the baseline** — the versioned
+baseline is byte-unchanged at its four moderate Onboarding entries.
+
+### Proof
+
+- **pgTAP, in real PostgreSQL**: 49 assertions in
+  `supabase/tests/emergency_fund_essential_spend.test.sql`, and the whole
+  repository suite green at 22 files / 555 assertions. The 120-row and
+  100-newer-non-essential fixtures are the cases no mock can settle: they prove
+  the aggregate sees every eligible row regardless of how many precede it.
+- **Unit**: 3256 tests green. The formula is tested for exactness on a value no
+  double can hold; the window helper is swept across every day of a leap year.
+- **Playwright**: 2331 green, including 13 new axe scans over this surface.
+- **Capture run**: 35 captures over all 16 scenarios, **zero assertion
+  failures** — zero cross-currency figures, zero non-base-currency labels, zero
+  clipped fields, zero horizontal overflow, zero FAB collisions, zero console
+  errors, zero successful external requests. The largest cleared-row count
+  proved on screen is **4211**, forty-two times the old cap.
+
+### What is NOT claimed
+
+The dev harness mounts the pure `EmergencyFundView` against fixtures, so the
+captures prove the **view, the formula and the currency handling**. They do not
+exercise `useEssentialSpend` against a live database — that path is covered by
+the hook tests, the service tests and pgTAP, and the aggregate's own behaviour
+is proved in real PostgreSQL rather than in a browser.
+
+## Gate 9b-e-d-b.1 — the V1 preview corrections
+
+Preview V1 was rejected. Four findings, and the first two are the instructive
+ones: **the V1 report measured them and the V1 prose contradicted it.**
+
+### F-9b-e-d-1 — a raw ISO date, reported as "zero raw ISO dates"
+
+The window row printed `2026-05-20 — 2026-08-19`. `capture-report.json`
+recorded `totalRawIsoDates: 62` and the written summary said "zero raw ISO
+dates". Both were about the same pixels.
+
+The 62 was *allowed* by the capture script — the window row was expected to
+contain two ISO dates, so two per capture were subtracted before the check.
+That allowance is exactly the mistake: a number was excused instead of a
+defect being fixed, and the prose then rounded the excused number to zero.
+
+`YYYY-MM-DD` is a storage format. It is read differently in different
+countries, and it is not what any other date in this app looks like. The row
+now uses the app's existing `formatIsoDate`, which is UTC-pinned so the day
+rendered is exactly the day stored:
+
+| | shown |
+| --- | --- |
+| ro | `20 mai 2026 – 19 august 2026` |
+| en | `May 20, 2026 – August 19, 2026` |
+
+The ISO values themselves, the query and the SQL contract are unchanged — this
+is a display transform. The raw window is still available to the capture run
+and the tests, as a `data-` attribute, because an attribute is not text.
+
+**The guard is now the fix, not an allowance.** `rawIsoDatesInUi` is counted
+from `main.innerText` and **any** value above zero fails the run. The same
+regex is asserted in jsdom (`EmergencyFundView.test.tsx`) and in Chromium
+across all 16 scenarios (`e2e/emergency-fund.spec.ts`). Reverting the fix was
+tried: **8 of the 22 jsdom tests fail**, so the guard is real.
+
+### The exact window contract, as approved
+
+> For an exact three-calendar-month window ending 2026-08-19 inclusive, the
+> first day included is 2026-05-20. Equivalently: `(today − 3 calendar
+> months, today]`.
+
+The implementation already produced exactly this, so **the RPC was not
+changed**. What was added is proof, boundary day by boundary day, in real
+PostgreSQL and in TypeScript:
+
+| day | in the window? |
+| --- | --- |
+| 2026-05-19 | **excluded** — the extra civil day the earlier example would have counted |
+| 2026-05-20 | included |
+| 2026-08-19 | included |
+| 2026-08-20 | **excluded** — the future is never averaged in |
+
+Month-end and leap-year clamping are pinned alongside: `2026-05-31` opens the
+window on `2026-03-01`, and so does `2024-05-31`.
+
+### F-9b-e-d-2 — dev copy inside a clean capture
+
+Every clean capture carried the harness's own reviewer-facing explanation of
+its fixture — *"187 cleared rows aggregated in the database — far past the old
+100-row cap"*, *"A legacy EUR goal against a RON household…"*. Those sentences
+are commentary about the test data. They are not product copy and must never
+appear in a capture an owner reviews as product.
+
+In `?capture=clean` the explanation is **never emitted** — not hidden with CSS,
+not deleted after render. The section heading now uses the real translation
+too, so every word in a clean capture comes from the product's own dictionary.
+The default dev mode keeps the explanations, which is what makes the check
+falsifiable.
+
+**The check reads the dev copy from the harness rather than hard-coding it.**
+The capture run first visits all 16 scenarios in dev mode, collects the 16
+explanation strings verbatim, and then fails any clean capture in which a
+single one of them appears. A fixture note that is edited later cannot drift
+out of the corpus.
+
+### F-9b-e-d-3 — `Luni acoperite 2.1429`
+
+Two defects in one line: four decimals nobody reads, and a `.` decimal
+separator in a Romanian UI. The value stays exact at scale 4 internally; only
+the presentation changed, via a new `formatDecimalString`:
+
+- at most two decimals, rounded **half up in BigInt**;
+- trailing zeros dropped, so a whole number reads `2`, not `2,00`;
+- the separator and grouping come from `Intl`.
+
+`Number()` and `toFixed()` are not involved. The integer part is handed to
+`Intl.NumberFormat` as a **BigInt**, so `12345678901234.5678` formats
+digit-for-digit where a float would already have lost the low-order digits —
+that case is a test.
+
+### F-9b-e-d-4 — a manual amount with no stated currency
+
+"Cheltuieli esențiale lunare (manual)" did not say what currency it wanted.
+The currency is now in the **label**, so it is part of the accessible name
+rather than a decoration beside the field:
+
+```
+Cheltuieli esențiale lunare (manual, RON)
+```
+
+It is the aggregate's base currency, never `goal.currency`. For a legacy EUR
+goal in a RON household the field still asks for **RON** — that is the currency
+the essential-spend maths is in — while the panel continues to compute no
+cross-currency deficit, progress or months of cover. Before the summary lands
+there is no authoritative currency to name, so the plain label is used rather
+than a guessed one.
+
+### The RO copy correction
+
+The reported `crează → creează` typo **is not present in the repository**. The
+string reads, and has read since it was written:
+
+> `currencyMismatchFix: 'Obiectivul rămâne neschimbat. Pentru o recomandare, creează un fond de urgență în {{baseCurrency}}.'`
+
+A case-insensitive search for `creaz`/`crează` across the source, docs and
+locales returns nothing. EN/RO key parity and the Romanian plural forms were
+re-verified and are green.
+
+### Preview V2
+
+`%TEMP%\moneiro-gate9b-emergency-preview-v2\` — **40 captures over all 16
+scenarios, zero assertion failures**, archived outside the folder. V1 is
+superseded, and the report names it so.
+
+Every capture carries `today`, `since`, `until`, `baseCurrency`,
+`goalCurrency`, `currencyCompatible`, `clearedCount`, `pendingCount`,
+`unconvertedCount`, `monthlyAverage`, `recommendation`, `displayedDeficit`,
+`rawIsoDatesInUi`, `devCopyVisible`, `monthsCoveredText`,
+`manualInputCurrency` and `assertionFailures`. A `null` in any of the required
+fields on a `ready` surface fails the run, so the report cannot look green
+because nothing was measured.
+
+```
+totalRawIsoDatesInUi: 0        totalClippedFields: 0
+totalDevCopyVisible: 0         totalHorizontalOverflow: 0
+totalCrossCurrencyFigures: 0   totalFabIntersections: 0
+totalNonBaseCurrencyLabels: 0  totalConsoleErrors: 0
+totalAssertionFailures: 0      totalSuccessfulExternalRequests: 0
+```
+
+The largest cleared-row count proved on screen is still **4211**, and the
+window row now reads `20 mai 2026 – 19 august 2026`.
+
+### Owner approval — Emergency Fund
+
+```
+OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-e-d EMERGENCY FUND PREVIEW V2
+```
+
+The owner verified the archive directly: `moneiro-gate9b-emergency-preview-v2.7z`,
+**41 entries — 40 PNG plus `capture-report.json`**, 16/16 scenarios, zero
+assertion failures.
+
+What was approved, point by point:
+
+1. **Preview V2 supersedes V1.** V1 was rejected on four findings; the V2
+   report names V1 as superseded rather than quietly replacing it.
+2. **40 captures**, across desktop 1440/1024, tablet 768, and phone 430/390/320.
+3. **The window is a localized period**, not a stored value:
+   `20 mai 2026 – 19 august 2026` in Romanian, `May 20, 2026 – August 19, 2026`
+   in English. `rawIsoDatesInUi` is **0** on every capture.
+4. **Clean mode carries no dev copy.** The harness's own scenario explanations
+   are never emitted under `?capture=clean`, and the check reads the dev-copy
+   corpus from the harness itself so it cannot drift.
+5. **`2,14`** — months covered, at most two decimals, trailing zeros dropped,
+   locale decimal separator. Exact scale-4 internally; BigInt half-up rounding.
+6. **The manual field names its currency** in the label, so it is part of the
+   accessible name: `Cheltuieli esențiale lunare (manual, RON)`.
+7. **A legacy EUR goal in a RON household** keeps its own currency, is never
+   converted or rewritten, states the incompatibility, computes no
+   cross-currency deficit/progress/months-of-cover — and its manual field still
+   asks for **RON**, the currency the essential-spend maths is in.
+8. **4211 rows demonstrated on screen** — forty-two times the old 100-row cap
+   that caused F-9b-e-1.
+9. Every required total in the report is zero:
+
+```
+totalRawIsoDatesInUi: 0        totalClippedFields: 0
+totalDevCopyVisible: 0         totalHorizontalOverflow: 0
+totalCrossCurrencyFigures: 0   totalFabIntersections: 0
+totalNonBaseCurrencyLabels: 0  totalConsoleErrors: 0
+totalAssertionFailures: 0      totalSuccessfulExternalRequests: 0
+```
+
+10. **The images, the report and the archive stay outside the repository** and
+    are never versioned.
+
+#### A correction to how the V2 report was described
+
+The previous summary said a `null` in *any* required field on a `ready` surface
+fails the run. That is stronger than what the check does, and stronger than what
+is correct. The accurate statement is:
+
+> On ready surfaces, every applicable field is non-null. Fields that represent
+> controls absent by contract may be null — for example `manualInputCurrency`
+> on a read-only surface, or `displayedDeficit` on an incompatible-currency
+> surface, where the panel deliberately renders no deficit at all.
+
+The guard checks the fields that must always be measurable on a ready surface
+(`today`, `since`, `until`, `baseCurrency`, `goalCurrency`, `clearedCount`,
+`pendingCount`, `unconvertedCount`, `monthlyAverage`, `recommendation`). A null
+in a contractually-absent control is information, not a gap.
+
+### Findings closed by this gate
+
+| Finding | State | Why it can close |
+| --- | --- | --- |
+| `F-9b-e-1` | **CLOSED** | The average no longer comes from the 100-capped list. It is aggregated in `summarize_essential_spend`, proved against 120 essential rows plus 100 newer non-essential ones in real PostgreSQL, and `useTransactions` is provably never called by the panel. |
+| `F-9b-e-3` | **CLOSED** | Every figure is labelled with the aggregate's own `households.base_currency`; no cross-currency subtraction or division reaches the DOM; a trigger refuses a NEW incompatible goal while legacy rows stay untouched. |
+| `F-9b-e-d-1` | **CLOSED** | Zero raw ISO dates in UI text, asserted from `main.innerText` in jsdom and Chromium across all 16 scenarios, and measured as 0 on all 40 captures. |
+| `F-9b-e-d-2` | **CLOSED** | Zero dev copy in clean captures, checked against a corpus read from the harness itself. |
+| `F-9b-e-d-3` | **CLOSED** | Months covered is localized and bounded to two decimals, with the exact value preserved internally. |
+| `F-9b-e-d-4` | **CLOSED** | The manual input's accessible name carries the household base currency, including on a legacy mismatched goal. |
+
+### Findings that stay OPEN
+
+`F-9b-e-2 — OPEN — database.types.ts does not include list_account_ledger_page
+or summarize_essential_spend. Both calls use a documented boundary cast whose
+row shape is validated at runtime and whose SQL contract is pinned by pgTAP.`
+
+`F-9b-e-4 — OPEN — regenerating database.types.ts from the local stack is not
+mechanical churn. It gains 7 tables and 14 RPCs, but drops all 36 `| null`
+unions from the public Functions block, retypes the receipts money columns from
+string to number, and removes __InternalSupabase.PostgrestVersion. It needs an
+owner decision and its own gate. The file is byte-identical to HEAD.`
+
+`F-9b-2 — OPEN — deferred to Gate 11.`
+
+General Transactions pagination remains **unstarted**.
+
 ## Gate 9b-c-a.1 — the visual evidence correction
 
 Preview V1 was rejected on two findings. Both were about EVIDENCE: the surface

@@ -115,6 +115,63 @@ export function roundToDecimals(value: string, decimals: number): string {
 }
 
 /**
+ * Formats an exact decimal string (NOT money) for display — a ratio, a count
+ * of months, any quantity that is carried as an exact decimal string.
+ *
+ * Premium 1.0 Gate 9b-e-d-b.1 — "Luni acoperite 2.1429" was two defects at
+ * once: four decimals nobody reads, and a `.` decimal separator in a Romanian
+ * UI. Both are presentation, so both are fixed in presentation.
+ *
+ * The rounding is EXACT: `roundToDecimals` is BigInt half-up, and the digits
+ * are then assembled as text. `Number()` and `toFixed()` never touch the
+ * value, so a quantity larger than 2^53 formats digit-for-digit correctly
+ * where a float would already have lost the low-order digits. Only the
+ * separators come from `Intl`.
+ *
+ * Trailing zeros are dropped, so a whole number reads as a whole number: `3`,
+ * not `3,00`.
+ */
+export function formatDecimalString(
+  value: string | null | undefined,
+  language: string,
+  maxFractionDigits = 2,
+): string {
+  if (value == null || value === '') return ''
+  const digits = Math.min(4, Math.max(0, Math.trunc(maxFractionDigits)))
+  const locale = language === 'ro' ? 'ro-RO' : language === 'en' ? 'en-US' : intlLocaleFor(language)
+
+  let rounded: string
+  try {
+    rounded = roundToDecimals(value, digits)
+  } catch {
+    return isolateValue(value, language)
+  }
+
+  const negative = rounded.startsWith('-')
+  const absolute = negative ? rounded.slice(1) : rounded
+  const [integerPart = '0', scale4 = ''] = absolute.split('.')
+  // `roundToDecimals` always returns scale 4, so the digits beyond `digits`
+  // are already zero — slicing them off cannot lose information.
+  const fraction = scale4.slice(0, digits).replace(/0+$/, '')
+
+  try {
+    const format = new Intl.NumberFormat(locale)
+    const grouped = format.format(BigInt(integerPart))
+    const decimalSeparator =
+      format.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.'
+    const minusSign =
+      format.formatToParts(-1).find((part) => part.type === 'minusSign')?.value ?? '-'
+    // A value that rounds to exactly zero is zero, never "-0".
+    const isZero = integerPart === '0' && fraction === ''
+    const sign = negative && !isZero ? minusSign : ''
+    const body = fraction === '' ? grouped : `${grouped}${decimalSeparator}${fraction}`
+    return isolateValue(`${sign}${body}`, language)
+  } catch {
+    return isolateValue(rounded, language)
+  }
+}
+
+/**
  * Formats a decimal money string for display in the given currency/locale.
  * Parsing to a number here is display-only; it never feeds back into storage
  * or calculations.

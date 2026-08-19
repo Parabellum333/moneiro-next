@@ -476,6 +476,70 @@ test.describe('accessibility — per-account ledger', () => {
   // Its geometry and truncation contract are covered in account-ledger.spec.ts.
 })
 
+test.describe('accessibility — emergency fund', () => {
+  const DESKTOP_SCENARIOS = [
+    ['emergency-healthy', 'pw:Emergency-desktop-healthy'],
+    ['emergency-currency-mismatch', 'pw:Emergency-desktop-mismatch'],
+    ['emergency-error', 'pw:Emergency-desktop-error'],
+    ['emergency-stale-error', 'pw:Emergency-desktop-stale'],
+    ['emergency-loading', 'pw:Emergency-desktop-loading'],
+    ['emergency-insufficient', 'pw:Emergency-desktop-insufficient'],
+    ['emergency-unconverted', 'pw:Emergency-desktop-unconverted'],
+    ['emergency-readonly', 'pw:Emergency-desktop-readonly'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  test('desktop, emergency-categories: the expanded category manager is scanned too', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/emergency-categories?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // A real click on the real control, so the list axe scans is the one a
+    // user would actually be looking at.
+    await page.locator('[data-emergency-action="manage-categories"]').click()
+    await expect(page.locator('[data-emergency-category]').first()).toBeVisible()
+    await checkA11y(page, 'pw:Emergency-desktop-categories', testInfo.project.name)
+  })
+
+  const MOBILE_SCENARIOS = [
+    ['emergency-healthy', 'pw:Emergency-mobile-healthy'],
+    ['emergency-currency-mismatch', 'pw:Emergency-mobile-mismatch'],
+    ['emergency-error', 'pw:Emergency-mobile-error'],
+    ['emergency-large-amounts', 'pw:Emergency-mobile-large'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  // The remaining scenarios (funded, pending, zero-decimal, six-month,
+  // twelve-months, mismatch-complex) are a11y-identical to the ones above —
+  // the same roles, the same labelling, different numbers — so scanning them
+  // would re-check the same properties. Their figures are proved by the
+  // capture run and by the unit tests.
+})
+
 test.describe('accessibility — onboarding (desktop)', () => {
   test('step 1 (profile): no blocking a11y findings', async ({ page }, testInfo) => {
     skipUnlessProject(testInfo, DESKTOP_PROJECT)

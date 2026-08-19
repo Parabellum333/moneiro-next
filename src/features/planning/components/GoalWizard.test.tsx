@@ -205,3 +205,100 @@ describe('GoalWizard — Premium 1.0 Gate 1b (today from useProfileToday(), not 
     expect(reserveMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: '2026-11-30' }))
   })
 })
+
+
+describe('GoalWizard — Premium 1.0 Gate 9b-e-d-b (emergency fund currency, F-9b-e-3)', () => {
+  const legacyGoal = {
+    id: 'g-legacy', household_id: 'h1', title: 'Old EF', goal_type: 'emergency_fund',
+    currency: 'EUR', target_amount: '8000', target_date: null, priority: 'medium',
+    funding_mode: 'virtual_reserve', linked_account_id: null, status: 'active',
+    include_in_safe_to_spend: true, emergency_months: 6, note: null,
+  } as const
+
+  it('a non-emergency goal keeps a freely editable currency', () => {
+    renderWizard()
+    const field = screen.getByLabelText('money:account.currency') as HTMLInputElement
+    expect(field.readOnly).toBe(false)
+    expect(field.value).toBe('RON')
+  })
+
+  it('choosing an emergency fund adopts the household base currency and locks the field', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    const field = screen.getByLabelText('money:account.currency') as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'EUR' } })
+    expect(field.value).toBe('EUR')
+
+    await user.selectOptions(screen.getByLabelText('savings:goal.type'), 'emergency_fund')
+    expect((screen.getByLabelText('money:account.currency') as HTMLInputElement).value).toBe('RON')
+    expect((screen.getByLabelText('money:account.currency') as HTMLInputElement).readOnly).toBe(true)
+  })
+
+  it('explains why the currency is fixed rather than just disabling it', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await user.selectOptions(screen.getByLabelText('savings:goal.type'), 'emergency_fund')
+    expect(screen.getByText(/savings:goal\.emergencyCurrencyHint/)).toBeInTheDocument()
+  })
+
+  it('switching back to another type releases the currency field again', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await user.selectOptions(screen.getByLabelText('savings:goal.type'), 'emergency_fund')
+    await user.selectOptions(screen.getByLabelText('savings:goal.type'), 'travel')
+    expect((screen.getByLabelText('money:account.currency') as HTMLInputElement).readOnly).toBe(false)
+  })
+
+  it('saves a new emergency fund in the base currency', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue('goal-1')
+    planning.useSaveGoal.mockReturnValue({ mutateAsync, isError: false, isPending: false })
+
+    const user = userEvent.setup()
+    renderWizard()
+    await user.selectOptions(screen.getByLabelText('savings:goal.type'), 'emergency_fund')
+    await walkToReview(user)
+    await user.click(screen.getByRole('button', { name: 'common:save' }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]![0]).toMatchObject({
+      goalType: 'emergency_fund', currency: 'RON',
+    })
+  })
+
+  describe('a legacy goal that already predates the rule', () => {
+    it('states the incompatibility instead of silently correcting it', async () => {
+      const user = userEvent.setup()
+      render(<GoalWizard open onClose={vi.fn()} goal={legacyGoal} />)
+      expect(screen.getByText('savings:goal.emergencyCurrencyLegacyTitle')).toBeInTheDocument()
+      expect(screen.getByText(/savings:goal\.emergencyCurrencyLegacyBody/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'money:wizard.next' }))
+    })
+
+    it('keeps its own currency — never rewritten to the base currency', () => {
+      render(<GoalWizard open onClose={vi.fn()} goal={legacyGoal} />)
+      expect((screen.getByLabelText('money:account.currency') as HTMLInputElement).value).toBe('EUR')
+    })
+
+    it('does not let the user make the mismatch worse', () => {
+      render(<GoalWizard open onClose={vi.fn()} goal={legacyGoal} />)
+      expect((screen.getByLabelText('money:account.currency') as HTMLInputElement).readOnly).toBe(true)
+    })
+
+    it('remains saveable, with the mismatched currency intact', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue('g-legacy')
+      planning.useSaveGoal.mockReturnValue({ mutateAsync, isError: false, isPending: false })
+
+      const user = userEvent.setup()
+      render(<GoalWizard open onClose={vi.fn()} goal={legacyGoal} />)
+      await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // goal -> funding
+      await user.click(screen.getByRole('button', { name: 'money:wizard.next' })) // funding -> review
+      await user.click(screen.getByRole('button', { name: 'common:save' }))
+
+      // Mirrors the database trigger, which refuses only a NEW mismatch: this
+      // save must go through, and it must not convert the goal.
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0]![0]).toMatchObject({ currency: 'EUR' })
+      expect(screen.queryByText('savings:goal.err.emergencyCurrency')).not.toBeInTheDocument()
+    })
+  })
+})

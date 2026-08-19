@@ -4,24 +4,37 @@ import { fromMinorUnits, roundToDecimals, toMinorUnits } from '@/features/financ
 /**
  * Emergency-fund maths — pure and exact (BigInt money, no float). The target is
  * essential monthly spend × the chosen months of cover. The monthly figure is
- * either the real average of CLEARED essential expenses (base currency,
- * transfers/income excluded, unconverted amounts excluded and flagged) or a
- * manual value when history is insufficient. Nothing is invented; it is guidance,
- * not financial advice.
+ * either the real average of CLEARED essential expenses (household base
+ * currency) or a manual value when history is insufficient. Nothing is
+ * invented; it is guidance, not financial advice.
+ *
+ * Premium 1.0 Gate 9b-e-d-b — this used to receive a LIST of expenses and do
+ * the essential-category filtering, the cleared/pending split and the summing
+ * itself. It no longer does, because the list it was given could never be
+ * trusted to be complete: it came from the household-wide transactions query,
+ * capped at 100 rows before any narrowing (finding F-9b-e-1). The summing now
+ * happens in `summarize_essential_spend`, where every row is visible.
+ *
+ * What stayed here is everything that is a FORMULA rather than a query: the
+ * average, the target, the deficit, the months of cover, the rounding. That
+ * boundary is deliberate — splitting a money formula across SQL and TypeScript
+ * would mean two rounding models for one number.
  */
 
-export interface EssentialExpense {
-  category_id: string | null
-  /** Amount in the household base currency, or null when no rate is known. */
-  base_amount: string | null
-  status: 'cleared' | 'pending'
-}
-
 export interface EmergencyFundInput {
-  essentialCategoryIds: string[]
-  /** Base-currency expense transactions in the averaging window. */
-  expenses: EssentialExpense[]
-  /** Number of months the window spans (for the average). */
+  /**
+   * Cleared essential spending across the whole window, in the household base
+   * currency — the aggregate's total, not a page of it.
+   */
+  clearedTotal: string
+  /** Pending essential spending: reported separately, never averaged. */
+  pendingTotal: string
+  /**
+   * Essential expenses with no known base amount. Counted so the panel can
+   * disclose an incomplete picture; never summed as if they were zero.
+   */
+  unconvertedCount: number
+  /** Number of months the window spans (the divisor for the average). */
   monthsOfHistory: number
   monthsTarget: number
   /** Money currently in the fund (dedicated balance or reserved amount). */
@@ -49,20 +62,10 @@ export interface EmergencyFundResult {
 export function computeEmergencyFund(input: EmergencyFundInput): EmergencyFundResult {
   const decimals = input.currencyDecimals
   const round = (v4: bigint) => toMinorUnits(roundToDecimals(fromMinorUnits(v4), decimals))
-  const essential = new Set(input.essentialCategoryIds)
 
-  let clearedTotal = 0n
-  let pendingTotal = 0n
-  let unconvertedCount = 0
-  for (const e of input.expenses) {
-    if (!e.category_id || !essential.has(e.category_id)) continue
-    if (e.base_amount == null) {
-      unconvertedCount += 1
-      continue
-    }
-    if (e.status === 'pending') pendingTotal += toMinorUnits(e.base_amount)
-    else clearedTotal += toMinorUnits(e.base_amount)
-  }
+  const clearedTotal = toMinorUnits(input.clearedTotal)
+  const pendingTotal = toMinorUnits(input.pendingTotal)
+  const unconvertedCount = Math.max(0, Math.trunc(input.unconvertedCount))
 
   const months = Math.max(0, Math.trunc(input.monthsOfHistory))
   const hasHistory = months > 0 && clearedTotal > 0n
