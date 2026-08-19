@@ -423,6 +423,53 @@ function primaryStepButton(page: Page) {
   return page.locator('main button').last()
 }
 
+test.describe('accessibility — per-account ledger', () => {
+  const DESKTOP_SCENARIOS = [
+    ['ledger-complete', 'pw:Ledger-desktop-complete'],
+    ['ledger-truncated', 'pw:Ledger-desktop-truncated'],
+    ['ledger-transfer-destination', 'pw:Ledger-desktop-transfer'],
+    ['ledger-empty-opening-balance', 'pw:Ledger-desktop-empty'],
+    ['ledger-error', 'pw:Ledger-desktop-error'],
+    ['ledger-liability', 'pw:Ledger-desktop-liability'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  const MOBILE_SCENARIOS = [
+    ['ledger-complete', 'pw:Ledger-mobile-complete'],
+    ['ledger-truncated', 'pw:Ledger-mobile-truncated'],
+    ['ledger-long-content', 'pw:Ledger-mobile-long'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  // `ledger-100-rows` is deliberately NOT scanned: its rows are a11y-identical
+  // to the first, so axe would spend minutes re-checking the same properties.
+  // Its geometry and truncation contract are covered in account-ledger.spec.ts.
+})
+
 test.describe('accessibility — onboarding (desktop)', () => {
   test('step 1 (profile): no blocking a11y findings', async ({ page }, testInfo) => {
     skipUnlessProject(testInfo, DESKTOP_PROJECT)

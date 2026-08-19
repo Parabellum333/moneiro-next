@@ -3900,3 +3900,127 @@ invocat dintr-un singur loc.
 
 Zero dependency, zero migration/RPC/RLS/schemă, zero cod de producție atins,
 zero deploy, zero `workflow_dispatch`, zero rerun manual al runului anulat.
+
+## Gate 9b-d-a — ledger per cont, preview vizual V1 (2026-08-19)
+
+**MOD: implementare + teste + harness + Playwright + capturi + documentație.
+Fără stage, commit sau push. Oprire pentru OWNER VISUAL APPROVAL.**
+
+`/app/money/:accountId` răspunde acum la întrebarea „ce operațiuni au modificat
+soldul acestui cont și cu cât?". Detaliile complete sunt în
+[`docs/money-experience.md`](./money-experience.md) § „Gate 9b-d-a".
+
+**Sursa autoritativă, neschimbată.** Ledgerul nu derivă niciun ban propriu:
+efectul semnat vine din `effectOnAccount()` (oglinda TS a view-ului
+`transaction_effects`), soldul inițial din `accounts.initial_balance`, iar
+soldul curent din `account_balances`. Formula
+`balance = initial_balance + Σ efecte ale tranzacțiilor nearhivate` nu a fost
+atinsă — ledgerul o REJOACĂ și demonstrează că cifra lui finală este egală cu
+cea publicată de bază de date.
+
+**Query scopat în bază de date, nu în client.** Nu este o filtrare a listei
+household-wide de 100 de tranzacții: aceea plafonează ÎNAINTE de orice
+îngustare pe cont, deci pagina ar fi arătat o fracțiune din istoric prezentând-o
+drept istoricul. `listAccountLedger()` filtrează pe `household_id`, nearhivate
+și `account_id = X OR to_account_id = X` (ambele picioare ale transferului),
+ordonează `occurred_at DESC, created_at DESC, id DESC` — ordine TOTALĂ, deci o
+pagină plafonată este stabilă — și cere `100 + 1` rânduri. Santinela face
+trunchierea măsurată, nu ghicită: 100 de rânduri reale fără santinelă înseamnă
+COMPLET.
+
+**Transfer legs.** Un transfer este UN rând în `transactions` care atinge DOUĂ
+conturi, deci apare exact o dată în ledgerul fiecăruia, cu piciorul lui.
+500 RON → 100 EUR se vede ca `-500,00 RON` pe contul sursă și `+100,00 EUR` pe
+destinație. **Zero conversie, zero total multi-currency.**
+
+**Running balance doar pe istoric complet** — decizia proprietarului,
+implementată exact. Complet → se rejoacă înainte din soldul inițial, fiecare
+rând arată soldul DUPĂ el, iar ultima cifră trebuie să fie egală cu cea
+canonică. Trunchiat → **niciun running balance, niciun sold inițial**, iar
+avertismentul spune DE CE: ar fi greșit exact cu partea care lipsește. Ancora de
+sold rămâne în afara Gate 9b-d.
+
+**Zero paginare.** Fără cursor, `useInfiniteQuery`, `.range()`, offset, `count`
+sau „Încarcă mai multe". **Gate 9b-e rămâne deschis** și neînceput.
+
+**Contract Money îngustat, nu abandonat.** `moneyContract.test.ts` cerea ca
+Money să nu emită niciun query propriu. Acest gate are nevoie de exact unul;
+regula este acum restrânsă la două fișiere numite (`ledgerService.ts`,
+`useLedger.ts`), cu test că excepția nu a crescut și că doar ele interoghează.
+
+**Preview V1** în `%TEMP%\moneiro-gate9b-ledger-preview-v1\`: **38 de capturi
++ `capture-report.json`**, niciodată versionate. Raport:
+`totalAssertionFailures: 0`, `totalTargetsOffScreen: 0`,
+`totalRunningBalanceOnTruncated: 0`, `totalBalanceMismatches: 0` (28 de capturi
+demonstrează egalitatea cu soldul canonic), `totalRawIsoDates: 0`,
+`totalClippedAmounts: 0`, `totalHorizontalOverflow: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHosts: 0`, 190 de cereri placeholder interceptate local
+înainte de DNS.
+
+**Sharding neatins.** `e2e/account-ledger.spec.ts` este colectat automat de
+Playwright: 246 de teste noi, 123 în fiecare shard, reuniune 2478 = suita
+completă, intersecție 0, CAPTCHA tot o singură dată, `timeout-minutes` și
+workers neschimbate.
+
+**Limitări reale, spuse direct:** istoricul mai vechi de 100 de operațiuni nu
+este accesibil din această pagină; un ledger trunchiat nu poate afișa sold după
+fiecare operațiune, pentru că informația chiar lipsește; `F-9b-2` rămâne
+`OPEN — deferred to Gate 11`; ledgerul nu duplică fluxurile de editare/arhivare
+din Money.
+
+**Gate 9b-d-a NU este complet** — așteaptă OWNER VISUAL APPROVAL. Zero `git
+add`, zero commit, zero push, zero migration, zero RPC nou, zero RLS/schemă,
+zero dependency. Rămân neîncepute Gate 9b-d-b și 9b-e.
+
+`.claude/`: necitit, nelistat, nemodificat pe tot parcursul Gate 9b-d-a,
+observat exclusiv prin `git status --short`.
+
+## Gate 9b-d — OWNER VISUAL APPROVED (2026-08-19)
+
+`OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-d PREVIEW V1`
+
+Proprietarul a aprobat integral experiența per-account ledger din arhiva
+`moneiro-gate9b-ledger-preview-v1.7z`: **38 de capturi + `capture-report.json`**.
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-complete-top-1440.png` | 20 | `mobile-complete-top-390.png` |
+| 2 | `desktop-complete-rows-1440.png` | 21 | `mobile-complete-middle-390.png` |
+| 3 | `desktop-running-balance-1440.png` | 22 | `mobile-complete-bottom-390.png` |
+| 4 | `desktop-opening-balance-1440.png` | 23 | `mobile-running-balance-390.png` |
+| 5 | `desktop-truncated-1440.png` | 24 | `mobile-truncated-top-390.png` |
+| 6 | `desktop-exact-limit-1440.png` | 25 | `mobile-truncated-bottom-390.png` |
+| 7 | `desktop-transfer-source-1440.png` | 26 | `mobile-transfer-source-390.png` |
+| 8 | `desktop-transfer-destination-1440.png` | 27 | `mobile-transfer-destination-390.png` |
+| 9 | `desktop-liability-1440.png` | 28 | `mobile-empty-zero-390.png` |
+| 10 | `desktop-savings-1440.png` | 29 | `mobile-empty-opening-balance-390.png` |
+| 11 | `desktop-cleared-1440.png` | 30 | `mobile-error-390.png` |
+| 12 | `desktop-error-1440.png` | 31 | `mobile-liability-390.png` |
+| 13 | `desktop-partial-error-1440.png` | 32 | `mobile-long-content-390.png` |
+| 14 | `desktop-loading-1440.png` | 33 | `mobile-complete-320.png` |
+| 15 | `desktop-long-content-1440.png` | 34 | `mobile-complete-430.png` |
+| 16 | `desktop-100-rows-1440.png` | 35 | `tablet-complete-top-768.png` |
+| 17 | `desktop-layout-1280.png` | 36 | `tablet-complete-bottom-768.png` |
+| 18 | `desktop-layout-1366.png` | 37 | `tablet-truncated-768.png` |
+| 19 | `desktop-short-height-1024x600.png` | 38 | `tablet-transfer-768.png` |
+
+**Ce a demonstrat raportul:** `totalAssertionFailures: 0`;
+**zero running balance pe istoric trunchiat** (și zero sold inițial prezentat ca
+începutul unei liste parțiale); **zero balance mismatch**, cu 28 de capturi în
+care cifra finală rejucată este egală cu soldul publicat de `account_balances`;
+**zero dată ISO brută**; **zero clipping și zero overflow orizontal** de la 320
+la 1440; **zero coliziune cu FAB-ul**, ultimul rând mereu deasupra barei fixe;
+**zero trafic extern reușit** — 190 de cereri placeholder interceptate local
+înainte de DNS, restul host-urilor abortate.
+
+**Capturile, raportul și arhiva rămân exclusiv în afara repository-ului** și nu
+sunt niciodată versionate.
+
+Notă de exactitate, consemnată nu reconciliată tacit: documentația și rularea de
+captură descriu folderul și o arhivă în format `.zip`; artefactul transmis
+proprietarului a fost `moneiro-gate9b-ledger-preview-v1.7z`. Conținutul
+verificat este același — aceleași 38 de PNG-uri plus `capture-report.json`.
+
+**Rămâne deschis:** `F-9b-2` este `OPEN — deferred to Gate 11`, iar Gate 9b-e
+(paginare/cursor) nu este început.

@@ -24,6 +24,16 @@ import { MoneyView } from '@/features/money/MoneyView'
 import type { MoneyTab } from '@/features/money/moneyContract'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { AccountDetailView } from '@/features/money/AccountDetailPage'
+import { buildLedgerView } from '@/features/money/ledgerModel'
+import {
+  isLedgerScenario,
+  LEDGER_ACCOUNT_NAMES,
+  LEDGER_CATEGORY_NAMES,
+  LEDGER_SCENARIOS,
+  LEDGER_SCENARIO_LABEL,
+  ledgerFixtureFor,
+} from './ledgerFixtures'
+import type { LedgerScenario } from './ledgerFixtures'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import {
@@ -144,6 +154,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...CONTEXTS.map((c) => ({ slug: c, label: CONTEXT_LABEL[c] })),
     ...TODAY_SCENARIOS.map((s) => ({ slug: s, label: TODAY_SCENARIO_LABEL[s] })),
     ...MONEY_SCENARIOS.map((s) => ({ slug: s, label: MONEY_SCENARIO_LABEL[s] })),
+    ...LEDGER_SCENARIOS.map((s) => ({ slug: s, label: LEDGER_SCENARIO_LABEL[s] })),
     ...STATEMENT_SCENARIOS.map((s) => ({ slug: s, label: STATEMENT_SCENARIO_LABEL[s] })),
     ...RECONCILE_SCENARIOS.map((s) => ({ slug: s, label: RECONCILE_SCENARIO_LABEL[s] })),
   ]
@@ -665,6 +676,60 @@ function ReconcilePreview({ scenario, clean }: { scenario: ReconcileScenario; cl
   )
 }
 
+/**
+ * Gate 9b-d-a — the per-account LEDGER, on the real account-detail view.
+ *
+ * Mounts `AccountDetailView` — exactly what `AccountDetailPage` returns — and
+ * feeds it a model built by the REAL `buildLedgerView()` from static fixture
+ * rows. Nothing here computes a balance, a sign or a running total, so a
+ * regression in the model shows up in the capture instead of being papered
+ * over by the fixture. No query, no mutation, no backend; every callback is
+ * inert.
+ */
+function LedgerPreview({ scenario, clean }: { scenario: LedgerScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const fixture = ledgerFixtureFor(scenario)
+
+  const ledger = fixture.isLoading || fixture.isError
+    ? null
+    : buildLedgerView({
+        list: fixture.list,
+        accountId: fixture.account.id,
+        initialBalance: fixture.account.initial_balance,
+      })
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test={fixture.routeUnderTest}
+      data-preview-surface="account-ledger"
+      data-ledger-canonical-balance={fixture.account.balance}
+      data-ledger-account-currency={fixture.account.currency}
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      <AccountDetailView
+        account={fixture.account}
+        debt={null}
+        savings={null}
+        draft={draftFromAccount(fixture.account, null, null)}
+        language={i18n.language}
+        isLoading={false}
+        editOpen={false}
+        onEdit={() => undefined}
+        onCloseEdit={() => undefined}
+        onArchive={() => undefined}
+        onNavigate={() => undefined}
+        ledger={ledger}
+        ledgerLoading={fixture.isLoading}
+        ledgerError={fixture.isError}
+        accountName={(id) => LEDGER_ACCOUNT_NAMES[id] ?? null}
+        categoryLabel={(id) => LEDGER_CATEGORY_NAMES[id] ?? null}
+      />
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -717,6 +782,7 @@ type ResolvedPreview =
   | { kind: 'money'; scenario: MoneyScenario }
   | { kind: 'statements'; scenario: StatementScenario }
   | { kind: 'reconcile'; scenario: ReconcileScenario }
+  | { kind: 'ledger'; scenario: LedgerScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
@@ -724,6 +790,7 @@ function useResolvedPreview(): ResolvedPreview {
   if (isMoneyScenario(context)) return { kind: 'money', scenario: context }
   if (isStatementScenario(context)) return { kind: 'statements', scenario: context }
   if (isReconcileScenario(context)) return { kind: 'reconcile', scenario: context }
+  if (isLedgerScenario(context)) return { kind: 'ledger', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -735,6 +802,7 @@ function activePathFor(preview: ResolvedPreview): string {
   // Every Statements and Reconciliation scenario lives under Money in the real nav.
   if (preview.kind === 'statements') return '/app/money'
   if (preview.kind === 'reconcile') return '/app/money'
+  if (preview.kind === 'ledger') return '/app/money'
   return `/app/${preview.context}`
 }
 
@@ -785,6 +853,9 @@ export function AppShellPreviewOutlet() {
   if (preview.kind === 'money') return <MoneyPreview scenario={preview.scenario} clean={clean} />
   if (preview.kind === 'statements') {
     return <StatementsPreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'ledger') {
+    return <LedgerPreview scenario={preview.scenario} clean={clean} />
   }
   if (preview.kind === 'reconcile') {
     return <ReconcilePreview scenario={preview.scenario} clean={clean} />

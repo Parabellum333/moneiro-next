@@ -26,12 +26,26 @@ vi.mock('@/features/finance/useFinance', () => ({
   useAccounts: () => ({ data: finance.accountsData, isLoading: false, isPending: false }),
   useArchiveAccount: () => ({ mutate: vi.fn(), isPending: false }),
   useSavings: () => ({ data: [] }),
+  // Gate 9b-d-a — the page resolves category labels for the ledger rows.
+  useCategories: () => ({ data: [] }),
   // AccountEditModal (rendered inert/closed on this page) calls these
   // unconditionally — it has its own dedicated behavioral suite.
   useUpdateAccount: () => inertMutation,
   useUpdateAccountWithDebt: () => inertMutation,
   useUpdateAccountWithSavings: () => inertMutation,
 }))
+// Gate 9b-d-a — the ledger read. Its own behaviour is covered by
+// useLedger.test.tsx and ledgerService.test.ts; here it only has to exist so
+// the container can render.
+vi.mock('./useLedger', () => ({
+  useAccountLedger: () => ({
+    data: { rows: [], limit: 100, loadedCount: 0, isTruncated: false },
+    isLoading: false,
+    isPending: false,
+    isError: false,
+  }),
+}))
+
 vi.mock('@/features/planning/usePlanning', () => ({
   useDebts: () => ({ data: [] }),
 }))

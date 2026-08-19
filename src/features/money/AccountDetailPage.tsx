@@ -3,7 +3,12 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Archive, FileUp, Pencil, Scale } from 'lucide-react'
 import { Alert, BackLink, Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui'
-import { useAccounts, useArchiveAccount, useSavings } from '@/features/finance/useFinance'
+import {
+  useAccounts,
+  useArchiveAccount,
+  useCategories,
+  useSavings,
+} from '@/features/finance/useFinance'
 import { useDebts } from '@/features/planning/usePlanning'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
@@ -14,7 +19,13 @@ import {
   SavingsCalcPreview,
 } from '@/features/finance/components/productForms'
 import { AccountEditModal } from '@/features/finance/components/AccountEditModal'
+import { tk } from '@/i18n/tk'
+import { categoryLabel as resolveCategoryLabel } from '@/features/finance/model'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
+import { AccountLedgerSection } from './components/AccountLedgerSection'
+import { buildLedgerView } from './ledgerModel'
+import type { LedgerView } from './ledgerModel'
+import { useAccountLedger } from './useLedger'
 import type { DebtDetailView } from '@/features/planning/model'
 
 /** Owed magnitude (positive) from a signed liability balance. */
@@ -37,7 +48,9 @@ export function AccountDetailPage() {
   const accounts = useAccounts()
   const debts = useDebts()
   const savingsQuery = useSavings()
+  const categories = useCategories()
   const archive = useArchiveAccount()
+  const ledgerQuery = useAccountLedger(accountId)
   const [editOpen, setEditOpen] = useState(false)
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId) ?? null
@@ -49,6 +62,29 @@ export function AccountDetailPage() {
   const draft = useMemo(
     () => (account ? draftFromAccount(account, debt, savings) : null),
     [account, debt, savings],
+  )
+
+  // The ledger's ONLY anchor is the account's own opening balance; the view
+  // gets a finished model and never touches a transaction row itself.
+  const ledger = useMemo<LedgerView | null>(
+    () =>
+      account && ledgerQuery.data
+        ? buildLedgerView({
+            list: ledgerQuery.data,
+            accountId: account.id,
+            initialBalance: account.initial_balance,
+          })
+        : null,
+    [account, ledgerQuery.data],
+  )
+
+  const accountsById = useMemo(
+    () => new Map((accounts.data ?? []).map((a) => [a.id, a.name])),
+    [accounts.data],
+  )
+  const categoriesById = useMemo(
+    () => new Map((categories.data ?? []).map((c) => [c.id, c])),
+    [categories.data],
   )
 
   return (
@@ -65,6 +101,14 @@ export function AccountDetailPage() {
       onCloseEdit={() => setEditOpen(false)}
       onArchive={() => archive.mutate(account!.id, { onSuccess: () => navigate('/app/money') })}
       onNavigate={navigate}
+      ledger={ledger}
+      ledgerLoading={ledgerQuery.isLoading || ledgerQuery.isPending}
+      ledgerError={ledgerQuery.isError}
+      accountName={(id) => accountsById.get(id) ?? null}
+      categoryLabel={(id) => {
+        const category = categoriesById.get(id)
+        return category ? resolveCategoryLabel(category, (key) => tk(i18n.t, key)) : null
+      }}
     />
   )
 }
@@ -82,6 +126,12 @@ export interface AccountDetailViewProps {
   onCloseEdit: () => void
   onArchive: () => void
   onNavigate: (path: string) => void
+  /** Gate 9b-d-a — the per-account ledger, already modelled. */
+  ledger?: LedgerView | null
+  ledgerLoading?: boolean
+  ledgerError?: boolean
+  accountName?: (accountId: string) => string | null
+  categoryLabel?: (categoryId: string) => string | null
 }
 
 /**
@@ -108,6 +158,11 @@ export function AccountDetailView({
   onCloseEdit,
   onArchive,
   onNavigate,
+  ledger = null,
+  ledgerLoading = false,
+  ledgerError = false,
+  accountName = () => null,
+  categoryLabel = () => null,
 }: AccountDetailViewProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
 
@@ -238,6 +293,18 @@ export function AccountDetailView({
       {account.type === 'investment' && (
         <Alert tone="info">{t('money:wizard.investmentNote')}</Alert>
       )}
+
+      <AccountLedgerSection
+        accountId={account.id}
+        accountCurrency={account.currency}
+        canonicalBalance={account.balance}
+        ledger={ledger}
+        isLoading={ledgerLoading}
+        isError={ledgerError}
+        language={language}
+        accountName={accountName}
+        categoryLabel={categoryLabel}
+      />
 
       <AccountEditModal
         open={editOpen}

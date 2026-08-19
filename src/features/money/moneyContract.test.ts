@@ -54,7 +54,67 @@ const ALL = walk('src/features/money')
 
 const SOURCES = ALL.filter((f) => !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))
 
+/**
+ * Gate 9b-d-a — the ONE deliberate exception, named file by file.
+ *
+ * Gate 9a's rule was that Money must not smuggle in ad-hoc reads. The
+ * per-account ledger needed a read that Money genuinely did not have: the
+ * household-wide transactions query caps at 100 rows BEFORE any account
+ * narrowing, so filtering it client-side would have shown a fraction of one
+ * account's history and presented it as the history.
+ *
+ * So the rule is narrowed, not dropped. Exactly two files may do this, and
+ * `ledgerScope.test.ts` holds them to being household- AND account-scoped,
+ * bounded by a `limit + 1` sentinel, and free of any client-side narrowing.
+ * Every other file in Money is still forbidden from querying at all — which
+ * is what these tests below now assert.
+ */
+const LEDGER_READ_EXCEPTIONS = [
+  'src/features/money/ledgerService.ts',
+  'src/features/money/useLedger.ts',
+]
+
+const NON_LEDGER_SOURCES = SOURCES.filter((f) => !LEDGER_READ_EXCEPTIONS.includes(f))
+
 const read = (file: string) => readFileSync(file, 'utf8')
+
+
+
+describe('the Gate 9b-d-a ledger exception is exactly two files, and they exist', () => {
+
+  it('every excepted path is a real source file', () => {
+
+    for (const path of LEDGER_READ_EXCEPTIONS) {
+
+      expect(SOURCES, `${path} is not a Money source file`).toContain(path)
+
+    }
+
+  })
+
+
+
+  it('the exception did not grow', () => {
+
+    expect(LEDGER_READ_EXCEPTIONS).toHaveLength(2)
+
+  })
+
+
+
+  it('the ledger read really is the only new query in Money', () => {
+
+    const querying = SOURCES.filter((f) =>
+
+      /getSupabaseClient|\buseQuery\(|\buseMutation\(/.test(read(f)),
+
+    )
+
+    expect(querying.sort()).toEqual([...LEDGER_READ_EXCEPTIONS].sort())
+
+  })
+
+})
 
 
 
@@ -62,7 +122,7 @@ describe('Money touches the database only through the hooks that already existed
 
   it('never imports the Supabase client, and never issues a query of its own', () => {
 
-    const offenders = SOURCES.filter((f) =>
+    const offenders = NON_LEDGER_SOURCES.filter((f) =>
 
       /getSupabaseClient|supabase\s*\.\s*from\(|\.rpc\(/.test(read(f)),
 
@@ -82,7 +142,7 @@ describe('Money touches the database only through the hooks that already existed
 
   it('never declares its own useQuery/useMutation — no new query key, no new cache entry', () => {
 
-    const offenders = SOURCES.filter((f) => /\buseQuery\(|\buseMutation\(/.test(read(f)))
+    const offenders = NON_LEDGER_SOURCES.filter((f) => /\buseQuery\(|\buseMutation\(/.test(read(f)))
 
     expect(offenders).toEqual([])
 

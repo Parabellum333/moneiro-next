@@ -914,6 +914,208 @@ The Gate 9b-c-a progress report stated "5 modified + 9 new". The real Git
 inventory is **5 modified + 11 new** (before this phase); the nominal list was
 right and the count was wrong. Recorded here rather than quietly fixed.
 
+## Gate 9b-d-a — the per-account ledger
+
+`/app/money/:accountId` now answers the question the page could not answer
+before: **which operations changed this balance, and by how much?**
+
+### The authority, and what this page adds to it
+
+Nothing. The ledger derives no money of its own:
+
+| Figure | Comes from |
+| --- | --- |
+| the signed effect of an operation | `effectOnAccount()` — the TS mirror of the `transaction_effects` view |
+| the opening balance | `accounts.initial_balance` |
+| the current balance | the `account_balances` view, already surfaced as `AccountView.balance` |
+
+`account_balances` computes `initial_balance + Σ signed effect of every
+non-archived transaction`. The ledger REPLAYS that same sum and asserts its own
+final figure equals the published one. No formula was touched, extended or
+reinterpreted.
+
+### The transaction matrix, as it really behaves
+
+| Type | On `account_id` | On `to_account_id` | Times in ONE account's ledger |
+| --- | --- | --- | --- |
+| `income` | `+amount` | — | once |
+| `expense` | `-amount` | — | once |
+| `adjustment` | `+amount` (may be negative) | — | once |
+| `transfer`, source leg | `-amount` | — | once |
+| `transfer`, destination leg | — | `+to_amount` | once |
+| archived, any type | no effect | no effect | never |
+
+`transactions.type` is exactly `income | expense | transfer | adjustment` —
+there is no separate debt-payment, interest or fee type. Paying a card is a
+`transfer` whose destination leg is `+to_amount`, which reduces a (negative)
+liability balance; interest and fees are an `expense` or an `adjustment`. The
+sign table already covers all of them, so the ledger needs no special case.
+
+`status` (`pending`/`cleared`) does not change the effect — the balance view
+sums pending rows too. The ledger shows it as information, never as a filter.
+
+### The query is scoped in the DATABASE, and capped with a sentinel
+
+Deliberately NOT a client-side filter of the household-wide 100-transaction
+list. That query caps BEFORE any account narrowing, so the newest 100 rows in
+the household might contain three rows for this account, or none — the page
+would show a fraction of the history and call it the history.
+
+`listAccountLedger()` therefore filters first: `household_id`, non-archived,
+and `account_id = X OR to_account_id = X` (both legs, which is what makes an
+incoming transfer appear at all). It orders `occurred_at DESC, created_at DESC,
+id DESC` — a TOTAL order, so a capped page is stable and the same row is always
+the one the cap cut off — and asks for `LEDGER_QUERY_LIMIT + 1 = 101`. The
+sentinel is what makes truncation measured rather than guessed: 100 real rows
+and no sentinel is COMPLETE, 101 requested rows means truncated. The result
+travels as a `BoundedList`, so `rows` cannot be taken without the fact that
+they may be partial.
+
+The cap is the canonical 100 (`TRANSACTIONS_QUERY_LIMIT`'s number). The audit
+found no contractual reason for a second, different number.
+
+### Multi-currency is separation, never conversion
+
+Every row shows the effect and the currency of THIS account's leg. A
+cross-currency transfer of 500 RON → 100 EUR shows `-500,00 RON` on the source
+account and `+100,00 EUR` on the destination — never the other leg's number,
+never a converted one, and no cross-currency total anywhere. The running
+balance stays in the account's own currency.
+
+### The running balance — only on a complete history
+
+The owner-approved rule, implemented exactly:
+
+- **complete** → replay forward from `initial_balance`; each row shows the
+  balance AFTER it; the last figure must equal the canonical balance; the
+  opening balance is shown separately, closing the list (which runs newest →
+  oldest, so that is where the history actually starts);
+- **truncated** → **no running balance at all**, no opening balance, and the
+  truncation notice says WHY: every row before the cut is missing, so the
+  earliest figure in view would be wrong by exactly the unseen tail.
+
+Working backwards from the current balance over a partial history would produce
+numbers that look authoritative and are not. A stored balance anchor would fix
+that properly and is explicitly OUT of this gate — it needs a view or an RPC
+this gate may not create.
+
+The replay is chronological and TOTAL — `occurred_at`, then `created_at`, then
+`id` — because neither of the first two is unique: several transactions share a
+day, and an import writes a batch in one statement. Without the `id`
+tiebreaker two rows on the same instant could swap between reads and silently
+change the running balance.
+
+### Exact money
+
+`toMinorUnits`/`fromMinorUnits` (BigInt) only. No `Number()`, no `parseFloat`,
+no `toFixed`, no float arithmetic, and no second money helper —
+`ledgerScope.test.ts` asserts all of that on the source, together with the
+absence of a local sign table (which would be a second source of truth for what
+`transaction_effects` already defines).
+
+### No pagination — that is Gate 9b-e
+
+No cursor, no `useInfiniteQuery`, no `.range()`, no offset, no `count: 'exact'`,
+and **no "Load more"**. A truncated ledger says so and stops. Loading older
+history belongs to Gate 9b-e and is not started here.
+
+### Architecture
+
+`AccountDetailPage` (container) → `AccountDetailView` (pure) →
+`AccountLedgerSection` (pure). The section has no query, no mutation, no
+Supabase and no routing; it renders the model it is handed. The dev harness
+mounts the REAL `AccountDetailView`, so a capture of "the account page" is that
+page. No second ledger route, and no copy of the view.
+
+The query key is `['transactions', householdId, 'account-ledger', accountId,
+100]`. It starts with `'transactions'` on purpose: `useInvalidateFinance()`
+already invalidates that prefix, so every existing write refreshes the ledger
+without a new invalidation call that someone could forget.
+
+### A narrowed contract, not a dropped one
+
+Gate 9a's `moneyContract.test.ts` asserted that Money issues NO query of its
+own. This gate needed exactly one, for the reason above. The rule is now
+narrowed to two named files (`ledgerService.ts`, `useLedger.ts`), with a test
+that the exception has not grown and that those two really are the only
+querying files in Money.
+
+### Preview V1
+
+Generated outside the repository in
+`%TEMP%\moneiro-gate9b-ledger-preview-v1\`: **38 captures +
+`capture-report.json`**, never versioned. Report: `totalAssertionFailures: 0`,
+`totalTargetsOffScreen: 0`, `totalRunningBalanceOnTruncated: 0`,
+`totalBalanceMismatches: 0` with **28 captures proving the replayed final
+balance equals the canonical one**, `totalRawIsoDates: 0`,
+`totalClippedAmounts: 0`, `totalHorizontalOverflow: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`,
+`totalBlockedForeignHosts: 0`, with 190 placeholder-Supabase requests
+intercepted locally before DNS.
+
+### The real limitations, stated
+
+- **Older history is unreachable** from this page. 100 is the cap and there is
+  no way to ask for more — by design, until Gate 9b-e.
+- **A truncated ledger cannot show a running balance.** Not a rendering choice:
+  the information genuinely is not there.
+- **F-9b-2 is untouched** and remains `OPEN — deferred to Gate 11`.
+- **No archive/restore/edit from the ledger.** Those flows exist in Money and
+  are not duplicated here.
+
+### Owner approval
+
+`OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-d PREVIEW V1`
+
+The owner approved the per-account ledger experience in full, from the archive
+`moneiro-gate9b-ledger-preview-v1.7z`: the 38 captures below plus
+`capture-report.json`.
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-complete-top-1440.png` | 20 | `mobile-complete-top-390.png` |
+| 2 | `desktop-complete-rows-1440.png` | 21 | `mobile-complete-middle-390.png` |
+| 3 | `desktop-running-balance-1440.png` | 22 | `mobile-complete-bottom-390.png` |
+| 4 | `desktop-opening-balance-1440.png` | 23 | `mobile-running-balance-390.png` |
+| 5 | `desktop-truncated-1440.png` | 24 | `mobile-truncated-top-390.png` |
+| 6 | `desktop-exact-limit-1440.png` | 25 | `mobile-truncated-bottom-390.png` |
+| 7 | `desktop-transfer-source-1440.png` | 26 | `mobile-transfer-source-390.png` |
+| 8 | `desktop-transfer-destination-1440.png` | 27 | `mobile-transfer-destination-390.png` |
+| 9 | `desktop-liability-1440.png` | 28 | `mobile-empty-zero-390.png` |
+| 10 | `desktop-savings-1440.png` | 29 | `mobile-empty-opening-balance-390.png` |
+| 11 | `desktop-cleared-1440.png` | 30 | `mobile-error-390.png` |
+| 12 | `desktop-error-1440.png` | 31 | `mobile-liability-390.png` |
+| 13 | `desktop-partial-error-1440.png` | 32 | `mobile-long-content-390.png` |
+| 14 | `desktop-loading-1440.png` | 33 | `mobile-complete-320.png` |
+| 15 | `desktop-long-content-1440.png` | 34 | `mobile-complete-430.png` |
+| 16 | `desktop-100-rows-1440.png` | 35 | `tablet-complete-top-768.png` |
+| 17 | `desktop-layout-1280.png` | 36 | `tablet-complete-bottom-768.png` |
+| 18 | `desktop-layout-1366.png` | 37 | `tablet-truncated-768.png` |
+| 19 | `desktop-short-height-1024x600.png` | 38 | `tablet-transfer-768.png` |
+
+What the report proved, and the owner review confirmed:
+
+- **zero assertion failures** across all 38 captures;
+- **zero running balance on a truncated history** — and zero opening balance
+  presented as the start of a partial list;
+- **zero balance mismatches**, with 28 captures showing the replayed final
+  figure equal to the balance `account_balances` publishes;
+- **zero raw ISO dates** on screen;
+- **zero clipped amounts and zero horizontal overflow**, at every width from
+  320 to 1440;
+- **zero FAB intersections**, and the last row always clear of the fixed bar;
+- **zero successful external requests** — 190 placeholder-Supabase calls
+  intercepted locally before DNS, every other host aborted.
+
+**Captures, `capture-report.json` and the archive stay outside the repository**
+and are never versioned — nothing from `%TEMP%\moneiro-gate9b-ledger-preview-v1\`
+entered this commit or any other.
+
+A naming note, recorded rather than reconciled silently: this document and the
+capture run describe the folder and a `.zip`-style archive; the artefact
+delivered to the owner was `moneiro-gate9b-ledger-preview-v1.7z`. The verified
+contents are the same 38 PNGs plus `capture-report.json`.
+
 ## Gate 9b-c-a.1 — the visual evidence correction
 
 Preview V1 was rejected on two findings. Both were about EVIDENCE: the surface

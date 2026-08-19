@@ -425,6 +425,52 @@ export default {
     loanTerms: 'Loan details',
     savingsTerms: 'Savings details',
   },
+  // Gate 9b-d-a — the per-account ledger on /app/money/:accountId.
+  ledger: {
+    title: 'Account history',
+    subtitle: 'Every operation that changed this balance, newest first.',
+    loading: 'Loading the account history…',
+    error: 'The account history could not be loaded.',
+    errorHint: 'The account details above are unaffected — only the history is missing.',
+    empty: 'No operation has changed this balance yet.',
+    emptyWithOpening: 'No operation has changed this balance yet — it is still the opening balance.',
+    openingBalance: 'Opening balance',
+    openingBalanceHint: 'The balance the account started from, before any operation.',
+    complete_one: 'This is the complete history of the account: {{count}} operation.',
+    // English has no CLDR "few" plural category — this key exists only to
+    // satisfy EN/RO key parity (dictionaries.test.ts); i18next never selects
+    // it for the 'en' locale, so it's kept identical to _other. Romanian does
+    // use it: "7 operațiuni" but "20 de operațiuni".
+    complete_few: 'This is the complete history of the account: {{count}} operations.',
+    complete_other: 'This is the complete history of the account: {{count}} operations.',
+    truncated_one: 'Showing the most recent operation.',
+    truncated_few: 'Showing the {{count}} most recent operations.',
+    truncated_other: 'Showing the {{count}} most recent operations.',
+    truncatedHint: 'Older history is not loaded, so a running balance cannot be shown for these rows — it would be wrong by exactly the part that is missing.',
+    runningBalance: 'Balance after',
+    effect: 'Effect on this account',
+    date: 'Date',
+    operation: 'Operation',
+    increase: 'increases the balance',
+    decrease: 'decreases the balance',
+    noChange: 'leaves the balance unchanged',
+    transferFrom: 'Transfer in, from {{account}}',
+    transferTo: 'Transfer out, to {{account}}',
+    transferFromUnknown: 'Transfer in',
+    transferToUnknown: 'Transfer out',
+    otherAccount: 'another account',
+    type: {
+      income: 'Income',
+      expense: 'Expense',
+      adjustment: 'Adjustment',
+      transfer: 'Transfer',
+    },
+    status: {
+      pending: 'Pending',
+      cleared: 'Cleared',
+    },
+    noDescription: 'No description',
+  },
   // Category manager (Micro-etapa 5B.1). Kept apart from `categories`, which
   // holds the translated keys of the seeded categories.
   categoryManager: {
