@@ -27,14 +27,11 @@ const state = vi.hoisted(() => ({
     balance: '190.0000',
     overdraft_limit: null,
   } as Record<string, unknown>,
-  ledger: {
-    rows: [] as Record<string, unknown>[],
-    limit: 100,
-    loadedCount: 0,
-    isTruncated: false,
-  },
+  rows: [] as Record<string, unknown>[],
+  hasNextPage: false,
   ledgerError: false,
   ledgerLoading: false,
+  nextPageError: false,
 }))
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -61,10 +58,16 @@ vi.mock('@/features/planning/usePlanning', () => ({ useDebts: () => ({ data: [] 
 
 vi.mock('./useLedger', () => ({
   useAccountLedger: () => ({
-    data: state.ledger,
+    rows: state.rows,
+    loadedCount: state.rows.length,
+    hasNextPage: state.hasNextPage,
+    isComplete: !state.hasNextPage,
+    pageCount: 1,
     isLoading: state.ledgerLoading,
-    isPending: state.ledgerLoading,
     isError: state.ledgerError,
+    isNextPageError: state.nextPageError,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
   }),
 }))
 
@@ -106,7 +109,7 @@ const section = () => document.querySelector('[data-ledger-section]') as HTMLEle
 
 describe('AccountDetailPage — the ledger section', () => {
   it('renders on the account page, under its own heading', () => {
-    state.ledger = { rows: [], limit: 100, loadedCount: 0, isTruncated: false }
+    state.rows = []
     state.ledgerError = false
     state.ledgerLoading = false
     renderPage()
@@ -117,15 +120,10 @@ describe('AccountDetailPage — the ledger section', () => {
   })
 
   it('replays THIS account, and lands on the balance the database publishes', () => {
-    state.ledger = {
-      rows: [
-        txn({ id: 'b', type: 'income', amount: '100.0000', occurred_at: '2026-03-02' }),
-        txn({ id: 'a', type: 'expense', amount: '10.0000', occurred_at: '2026-03-01' }),
-      ],
-      limit: 100,
-      loadedCount: 2,
-      isTruncated: false,
-    }
+    state.rows = [
+      txn({ id: 'b', type: 'income', amount: '100.0000', occurred_at: '2026-03-02' }),
+      txn({ id: 'a', type: 'expense', amount: '10.0000', occurred_at: '2026-03-01' }),
+    ]
     state.ledgerError = false
     renderPage()
 
@@ -137,7 +135,7 @@ describe('AccountDetailPage — the ledger section', () => {
 
     // And the same claim, checked the way the capture report checks it.
     const view = buildLedgerView({
-      list: state.ledger as never,
+      list: { rows: state.rows as never, limit: 100, loadedCount: state.rows.length, isTruncated: false },
       accountId: 'a1',
       initialBalance: '100.0000',
     })
@@ -145,7 +143,7 @@ describe('AccountDetailPage — the ledger section', () => {
   })
 
   it('a failed ledger read leaves the account details usable — a PARTIAL failure', () => {
-    state.ledger = { rows: [], limit: 100, loadedCount: 0, isTruncated: false }
+    state.rows = []
     state.ledgerError = true
     renderPage()
 
@@ -167,26 +165,34 @@ describe('AccountDetailPage — the ledger section', () => {
   })
 
   it('resolves the counterparty account name from the accounts it already has', () => {
-    state.ledger = {
-      rows: [
-        txn({
-          id: 'tx-transfer',
-          type: 'transfer',
-          category_id: null,
-          account_id: 'a1',
-          to_account_id: 'a2',
-          amount: '25.0000',
-          to_amount: '25.0000',
-          to_currency: 'RON',
-        }),
-      ],
-      limit: 100,
-      loadedCount: 1,
-      isTruncated: false,
-    }
+    state.rows = [
+      txn({
+        id: 'tx-transfer',
+        type: 'transfer',
+        category_id: null,
+        account_id: 'a1',
+        to_account_id: 'a2',
+        amount: '25.0000',
+        to_amount: '25.0000',
+        to_currency: 'RON',
+      }),
+    ]
     state.ledgerError = false
     renderPage()
     // 'a2' is not in the accounts list, so the page must NOT invent a name.
     expect(screen.getByText('Transfer out')).toBeInTheDocument()
+  })
+
+  it('a partial history offers Load more and withholds the balances', () => {
+    state.rows = [txn({ id: 'a', occurred_at: '2026-03-01' })]
+    state.hasNextPage = true
+    state.ledgerError = false
+    renderPage()
+
+    expect(section().getAttribute('data-ledger-has-next-page')).toBe('true')
+    expect(screen.getByRole('button', { name: /load more/i })).toBeInTheDocument()
+    expect(document.querySelector('[data-ledger-running]')).toBeNull()
+    expect(document.querySelector('[data-ledger-opening-balance]')).toBeNull()
+    state.hasNextPage = false
   })
 })

@@ -431,6 +431,10 @@ test.describe('accessibility — per-account ledger', () => {
     ['ledger-empty-opening-balance', 'pw:Ledger-desktop-empty'],
     ['ledger-error', 'pw:Ledger-desktop-error'],
     ['ledger-liability', 'pw:Ledger-desktop-liability'],
+    // Gate 9b-e-b — the Load more control and its failure state.
+    ['ledger-page-1', 'pw:Ledger-desktop-page-1'],
+    ['ledger-next-error', 'pw:Ledger-desktop-next-error'],
+    ['ledger-page-3-complete', 'pw:Ledger-desktop-complete'],
   ] as const
 
   for (const [scenario, surface] of DESKTOP_SCENARIOS) {
@@ -447,6 +451,8 @@ test.describe('accessibility — per-account ledger', () => {
     ['ledger-complete', 'pw:Ledger-mobile-complete'],
     ['ledger-truncated', 'pw:Ledger-mobile-truncated'],
     ['ledger-long-content', 'pw:Ledger-mobile-long'],
+    ['ledger-page-1', 'pw:Ledger-mobile-page-1'],
+    ['ledger-next-error', 'pw:Ledger-mobile-next-error'],
   ] as const
 
   for (const [scenario, surface] of MOBILE_SCENARIOS) {

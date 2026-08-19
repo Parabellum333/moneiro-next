@@ -1,73 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Premium 1.0 Gate 9b-d-a — the ledger read, asserted at the QUERY level.
+ * Premium 1.0 Gate 9b-e-b — the ledger page read, asserted at the RPC boundary.
  *
- * The point of this file is a distinction row-level assertions cannot make:
- * whether the narrowing happened in the DATABASE or in the client afterwards.
- * The ledger's whole reason to exist as its own service is that the
- * household-wide 100-transaction query caps BEFORE any account filter, so
- * filtering it client-side would show a fraction of this account's history and
- * present it as the history.
- *
- * So these tests inspect the query that is built: its scope, its total order,
- * and its `limit + 1` sentinel.
+ * The SQL contract itself (ordering, UNION ALL, cursor validation, RLS) is
+ * proved against real PostgreSQL in
+ * `supabase/tests/ledger_keyset_pagination.test.sql`. Nothing here pretends to
+ * re-prove it: these tests cover what the CLIENT is responsible for — the exact
+ * arguments it sends, the sentinel it drops, and its refusal to turn a failure
+ * into an empty history.
  */
 
-interface Recorded {
-  table: string
-  select: string
-  filters: { op: string; column: string; value: unknown }[]
-  or: string[]
-  order: { column: string; ascending: boolean }[]
-  limit: number | null
+interface RecordedCall {
+  fn: string
+  args: Record<string, unknown>
 }
 
 const captured = vi.hoisted(() => ({
-  queries: [] as Recorded[],
+  calls: [] as RecordedCall[],
   rows: [] as unknown[],
+  error: null as { message: string } | null,
 }))
 
-vi.mock('@/lib/supabase/client', () => {
-  const makeBuilder = (record: Recorded) => {
-    const builder: Record<string, unknown> = {
-      select: (select: string) => {
-        record.select = select
-        return builder
-      },
-      eq: (column: string, value: unknown) => {
-        record.filters.push({ op: 'eq', column, value })
-        return builder
-      },
-      or: (expression: string) => {
-        record.or.push(expression)
-        return builder
-      },
-      order: (column: string, opts?: { ascending?: boolean }) => {
-        record.order.push({ column, ascending: opts?.ascending !== false })
-        return builder
-      },
-      limit: (n: number) => {
-        record.limit = n
-        return builder
-      },
-      returns: () => builder,
-      then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
-        Promise.resolve({ data: captured.rows, error: null }).then(resolve),
-    }
-    return builder
-  },
-  getSupabaseClient = () => ({
-    from: (table: string) => {
-      const record: Recorded = { table, select: '', filters: [], or: [], order: [], limit: null }
-      captured.queries.push(record)
-      return makeBuilder(record)
+vi.mock('@/lib/supabase/client', () => ({
+  getSupabaseClient: () => ({
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      captured.calls.push({ fn, args })
+      return Promise.resolve({ data: captured.rows, error: captured.error })
     },
-  })
-  return { getSupabaseClient }
-})
+  }),
+}))
 
-const { listAccountLedger } = await import('./ledgerService')
+const { cursorAfter, listAccountLedgerPage } = await import('./ledgerService')
 const { LEDGER_QUERY_LIMIT } = await import('./ledgerContract')
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -92,86 +56,111 @@ const row = (over: Record<string, unknown> = {}) => ({
 })
 
 beforeEach(() => {
-  captured.queries = []
+  captured.calls = []
   captured.rows = []
+  captured.error = null
 })
 
 const only = () => {
-  expect(captured.queries).toHaveLength(1)
-  return captured.queries[0]!
+  expect(captured.calls).toHaveLength(1)
+  return captured.calls[0]!
 }
 
-describe('listAccountLedger — the scope reaches the database', () => {
-  it('reads the transactions table', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().table).toBe('transactions')
+describe('listAccountLedgerPage — what the client sends', () => {
+  it('calls the account-scoped RPC, never a household-wide table read', async () => {
+    await listAccountLedgerPage('hh-1', 'acc-1')
+    expect(only().fn).toBe('list_account_ledger_page')
   })
 
-  it('is scoped to the household', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().filters).toContainEqual({ op: 'eq', column: 'household_id', value: 'hh-1' })
+  it('passes the household and the account explicitly', async () => {
+    await listAccountLedgerPage('hh-1', 'acc-1')
+    expect(only().args.p_household_id).toBe('hh-1')
+    expect(only().args.p_account_id).toBe('acc-1')
   })
 
-  it('is scoped to the account — BOTH legs of a transfer', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    // One `or` expression, so an incoming transfer is matched too. Without the
-    // `to_account_id` half, money arriving would simply never appear.
-    expect(only().or).toEqual(['account_id.eq.acc-1,to_account_id.eq.acc-1'])
+  it('asks for the cap; the database adds the sentinel row itself', async () => {
+    await listAccountLedgerPage('hh-1', 'acc-1')
+    expect(only().args.p_limit).toBe(LEDGER_QUERY_LIMIT)
   })
 
-  it('excludes archived transactions in the query, not afterwards', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().filters).toContainEqual({ op: 'eq', column: 'is_archived', value: false })
+  it('sends a NULL cursor for the first page', async () => {
+    await listAccountLedgerPage('hh-1', 'acc-1')
+    expect(only().args.p_cursor_occurred_at).toBeNull()
+    expect(only().args.p_cursor_created_at).toBeNull()
+    expect(only().args.p_cursor_id).toBeNull()
   })
 
-  it('selects created_at — the middle key the running balance replays by', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().select).toContain('created_at')
-  })
-})
-
-describe('listAccountLedger — the order is total, so a capped page is stable', () => {
-  it('orders newest first, with id as the LAST tiebreaker', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().order).toEqual([
-      { column: 'occurred_at', ascending: false },
-      { column: 'created_at', ascending: false },
-      { column: 'id', ascending: false },
-    ])
+  it('sends all three cursor coordinates together for a later page', async () => {
+    await listAccountLedgerPage('hh-1', 'acc-1', {
+      occurredAt: '2026-03-01',
+      createdAt: '2026-03-01T00:00:00.000Z',
+      id: 'tx-9',
+    })
+    // A partial cursor would be refused by the function; the client never
+    // constructs one, because the type has no optional field.
+    expect(only().args.p_cursor_occurred_at).toBe('2026-03-01')
+    expect(only().args.p_cursor_created_at).toBe('2026-03-01T00:00:00.000Z')
+    expect(only().args.p_cursor_id).toBe('tx-9')
   })
 })
 
-describe('listAccountLedger — truncation is measured, never guessed', () => {
-  it('asks the database for limit + 1', async () => {
-    await listAccountLedger('hh-1', 'acc-1')
-    expect(only().limit).toBe(LEDGER_QUERY_LIMIT + 1)
+describe('cursorAfter — the next page starts after the last REAL row', () => {
+  it('takes all three coordinates from the last row', () => {
+    const cursor = cursorAfter([
+      row({ id: 'a', occurred_at: '2026-03-02' }),
+      row({ id: 'b', occurred_at: '2026-03-01', created_at: '2026-03-01T08:00:00.000Z' }),
+    ] as never)
+    expect(cursor).toEqual({
+      occurredAt: '2026-03-01',
+      createdAt: '2026-03-01T08:00:00.000Z',
+      id: 'b',
+    })
   })
 
-  it('a full page WITHOUT a sentinel is not truncated', async () => {
+  it('is null for an empty page, so there is nothing to page from', () => {
+    expect(cursorAfter([])).toBeNull()
+  })
+})
+
+describe('listAccountLedgerPage — truncation is measured, never guessed', () => {
+  it('a full page WITHOUT a sentinel is complete', async () => {
     captured.rows = Array.from({ length: LEDGER_QUERY_LIMIT }, (_, i) => row({ id: `tx-${i}` }))
-    const list = await listAccountLedger('hh-1', 'acc-1')
+    const list = await listAccountLedgerPage('hh-1', 'acc-1')
     expect(list.loadedCount).toBe(LEDGER_QUERY_LIMIT)
     expect(list.isTruncated).toBe(false)
   })
 
   it('one row beyond the cap IS truncated, and the sentinel is dropped', async () => {
     captured.rows = Array.from({ length: LEDGER_QUERY_LIMIT + 1 }, (_, i) => row({ id: `tx-${i}` }))
-    const list = await listAccountLedger('hh-1', 'acc-1')
+    const list = await listAccountLedgerPage('hh-1', 'acc-1')
     expect(list.rows).toHaveLength(LEDGER_QUERY_LIMIT)
-    expect(list.loadedCount).toBe(LEDGER_QUERY_LIMIT)
     expect(list.isTruncated).toBe(true)
+    // The dropped row is the LAST one — the cursor must come from the last row
+    // that is actually shown, not from the sentinel.
+    expect(list.rows.at(-1)?.id).toBe(`tx-${LEDGER_QUERY_LIMIT - 1}`)
   })
 
-  it('carries rows and truncation together, so a consumer cannot take one without the other', async () => {
+  it('carries rows and truncation together', async () => {
     captured.rows = [row()]
-    const list = await listAccountLedger('hh-1', 'acc-1')
+    const list = await listAccountLedgerPage('hh-1', 'acc-1')
     expect(Object.keys(list).sort()).toEqual(['isTruncated', 'limit', 'loadedCount', 'rows'])
   })
 
   it('an empty account returns an empty, untruncated page', async () => {
-    const list = await listAccountLedger('hh-1', 'acc-1')
+    const list = await listAccountLedgerPage('hh-1', 'acc-1')
     expect(list.rows).toEqual([])
     expect(list.isTruncated).toBe(false)
-    expect(list.limit).toBe(LEDGER_QUERY_LIMIT)
+  })
+})
+
+describe('listAccountLedgerPage — a failure is never an empty history', () => {
+  it('propagates the error instead of returning zero rows', async () => {
+    captured.error = { message: 'not a member of this household' }
+    await expect(listAccountLedgerPage('hh-1', 'acc-1')).rejects.toBeDefined()
+  })
+
+  it('rejects a row of an unexpected shape rather than modelling it', async () => {
+    captured.rows = [row(), { id: 'broken' }]
+    await expect(listAccountLedgerPage('hh-1', 'acc-1')).rejects.toThrow(/unexpected shape/)
   })
 })

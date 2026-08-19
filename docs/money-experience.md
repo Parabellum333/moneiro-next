@@ -1116,6 +1116,175 @@ capture run describe the folder and a `.zip`-style archive; the artefact
 delivered to the owner was `moneiro-gate9b-ledger-preview-v1.7z`. The verified
 contents are the same 38 PNGs plus `capture-report.json`.
 
+## Gate 9b-e — pagination contract, and the ledger's keyset pages
+
+`OWNER APPROVED — 2026-08-19 — GATE 9b-e PAGINATION CONTRACT`
+
+The audited decisions, as approved:
+
+1. **Keyset on `(occurred_at, created_at, id)`**, not offset.
+2. **The per-account ledger goes first**; general Transactions follows later.
+3. **Money's filters stay client-side** over the loaded rows, with the searched
+   scope stated exactly.
+4. **The ledger uses a `SECURITY INVOKER` RPC**; Transactions will use
+   PostgREST directly in a later stage.
+5. **Page size stays 100.**
+6. **An explicit "Load more" button** — never infinite scroll.
+7. **After any mutation: full invalidation and a reset to the first page.**
+
+### Why the ledger needed an RPC and Transactions will not
+
+The page predicate is `(account_id = X OR to_account_id = X) AND <keyset>`.
+Two things follow, and both were established in the audit:
+
+- through PostgREST that is two separate `or=` parameters (verified in the
+  installed `@supabase/postgrest-js` 2.110.8: `.or()` calls
+  `searchParams.append`, so nothing is overwritten — but whether the two are
+  ANDed is PostgREST server semantics this repository cannot prove without an
+  executable database);
+- more decisively, `a OR b` across two columns is resolved by a **BitmapOr**,
+  and a bitmap scan yields **no ordered output** — the planner must sort the
+  whole matching set on every page, which is exactly the cost keyset pagination
+  exists to avoid.
+
+`list_account_ledger_page` runs the two legs as index-ordered `UNION ALL`
+branches instead, orders and caps the union, and returns `limit + 1` so
+truncation stays a measured sentinel rather than a count.
+
+**`UNION ALL`, never `UNION`.** Deduplication is unnecessary: the
+`transactions_transfer_shape` constraint requires `to_account_id <> account_id`,
+so no row can satisfy both branches for one account. A transfer appears exactly
+once per ledger, carrying that account's own leg.
+
+### The security contract
+
+`security invoker` with `set search_path = ''`, so RLS on `public.transactions`
+remains the isolation boundary — a forged cursor cannot cross households
+because the policy already restricts every row to the caller's memberships. On
+top of that the function checks membership and that the account belongs to the
+household, turning silence into an explicit refusal. `revoke all … from public,
+anon`; `grant execute … to authenticated`. No `security definer`, no
+service-role, no RLS change.
+
+The limit is clamped **in the database** (`least(greatest(coalesce(p_limit,
+100), 1), 100)`), and a partial cursor is refused rather than silently degraded
+to a weaker comparison that would skip rows at a tie.
+
+### Proved against real PostgreSQL
+
+`supabase/tests/ledger_keyset_pagination.test.sql` runs under `supabase test db`
+on a local stack: **38 assertions, all passing**. Among them: two consecutive
+pages share no row and their union holds exactly the expected distinct rows;
+paging reproduces the unpaginated order exactly; a tie on `occurred_at` AND
+`created_at` is broken by `id`; a transfer appears once per account and carries
+the right leg, amount and currency; archived rows never appear; a partial cursor
+and a foreign household are both refused; `anon` has no EXECUTE.
+
+### The running balance rule is unchanged
+
+Only its SOURCE moved. `isTruncated` used to mean "this page hit the cap"; it
+now means "more pages exist". The model is untouched: a partial history shows
+**no running balance and no opening balance**, and says why. Once the last page
+is loaded the history is complete, the balances appear, and the replayed final
+figure must equal the balance `account_balances` publishes.
+
+Working backwards from the current balance was rejected and remains rejected:
+the balance and the rows are two separate reads with no shared snapshot, pending
+rows are already inside the canonical balance, and `occurred_at` is editable.
+
+### Invalidation is not a reset — so the hook makes it one
+
+TanStack refetches **every loaded page** of an infinite query on invalidation,
+each with the cursor it was originally fetched with. Those cursors can be stale:
+an edit to `occurred_at` moves a row across a page boundary, and the refetched
+pages would then overlap or skip. `useAccountLedger` therefore turns an
+invalidation of the shared `['transactions']` prefix into a real
+`resetQueries` for exactly this query — which is the approved contract.
+
+### Preview V1
+
+Generated outside the repository in
+`%TEMP%\moneiro-gate9b-pagination-preview-v1\`: **34 captures +
+`capture-report.json`**, never versioned. Report: `totalAssertionFailures: 0`,
+`totalRunningBalanceWhilePartial: 0`, `totalOpeningBalanceWhilePartial: 0`,
+`totalMissingLoadMore: 0`, `totalLoadMoreAfterEnd: 0`,
+`totalBalanceMismatches: 0`, `totalDuplicateRowIds: 0`, `totalRawIsoDates: 0`,
+`totalClippedAmounts: 0`, `totalHorizontalOverflow: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`.
+
+### Known and NOT fixed here
+
+`F-9b-e-1 — OPEN — EmergencyFundPanel can understate essential spending because
+it derives its 90-day average from the household-wide list capped at 100, with
+no disclosure. It is NOT fixed in Gate 9b-e-b and must not be reported as
+resolved.`
+
+A second, smaller note: `src/lib/supabase/database.types.ts` was deliberately
+**not** regenerated. Its documented command is `--linked`, which this gate may
+not run, and regenerating from the local stack produced ~960 lines of unrelated
+formatting churn from a newer CLI. The RPC call is cast at the boundary instead
+— the same pattern `asInsert`/`asUpdate` already use — with the row shape
+validated at runtime and the SQL contract pinned by the pgTAP suite.
+
+### Owner approval — ledger pagination
+
+`OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-e LEDGER PAGINATION PREVIEW V1`
+
+The owner approved all 34 captures and `capture-report.json` from the archive
+`moneiro-gate9b-pagination-preview-v1.7z`.
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-page-1-1440.png` | 18 | `mobile-load-more-390.png` |
+| 2 | `desktop-page-1-rows-1440.png` | 19 | `mobile-next-loading-390.png` |
+| 3 | `desktop-load-more-1440.png` | 20 | `mobile-next-error-390.png` |
+| 4 | `desktop-page-2-1440.png` | 21 | `mobile-retry-390.png` |
+| 5 | `desktop-complete-1440.png` | 22 | `mobile-page-2-390.png` |
+| 6 | `desktop-complete-opening-1440.png` | 23 | `mobile-complete-390.png` |
+| 7 | `desktop-next-loading-1440.png` | 24 | `mobile-complete-320.png` |
+| 8 | `desktop-next-error-1440.png` | 25 | `mobile-complete-430.png` |
+| 9 | `desktop-retry-success-1440.png` | 26 | `mobile-cross-currency-390.png` |
+| 10 | `desktop-exact-100-1440.png` | 27 | `mobile-empty-390.png` |
+| 11 | `desktop-101-1440.png` | 28 | `mobile-opening-balance-390.png` |
+| 12 | `desktop-201-1440.png` | 29 | `mobile-mutation-reset-390.png` |
+| 13 | `desktop-transfer-source-1440.png` | 30 | `mobile-long-content-end-390.png` |
+| 14 | `desktop-transfer-destination-1440.png` | 31 | `tablet-page-1-768.png` |
+| 15 | `desktop-short-height-1024x600.png` | 32 | `tablet-load-more-768.png` |
+| 16 | `desktop-long-content-1440.png` | 33 | `tablet-complete-768.png` |
+| 17 | `mobile-page-1-top-390.png` | 34 | `tablet-next-error-768.png` |
+
+What the review confirmed:
+
+- **Load more** is offered exactly while more history exists, and disappears
+  once the end is reached;
+- **loading / error / retry** each render distinctly: the button stays in place
+  with `aria-busy` while a page loads, and a failure turns it into Retry;
+- **the pages already loaded survive a next-page failure** — the error is
+  stated beside the button, never in place of the rows;
+- **the running balance and the opening balance appear only after end reached**
+  — a partial history shows neither, and says why;
+- zero duplicate rows across pages;
+- zero balance mismatches — every complete capture's replayed final figure
+  equals the balance `account_balances` publishes;
+- zero raw ISO dates, zero clipped amounts, zero horizontal overflow;
+- zero FAB collisions;
+- zero successful external requests.
+
+**Captures, `capture-report.json` and the archive stay outside the repository**
+and are never versioned.
+
+### Open findings carried forward
+
+`F-9b-e-1 — OPEN — EmergencyFundPanel can understate essential spending because
+it derives its 90-day average from the household-wide list capped at 100, with
+no disclosure. Not fixed in Gate 9b-e and must not be reported as resolved.`
+
+`F-9b-e-2 — OPEN — database.types.ts does not yet include the
+list_account_ledger_page RPC. The boundary cast is accepted temporarily because
+the row shape is validated at runtime, the SQL contract is verified by pgTAP,
+and TypeScript stays strict. A full refresh of the generated types will be its
+own stage, with no hand-editing of the generated file.`
+
 ## Gate 9b-c-a.1 — the visual evidence correction
 
 Preview V1 was rejected on two findings. Both were about EVIDENCE: the surface

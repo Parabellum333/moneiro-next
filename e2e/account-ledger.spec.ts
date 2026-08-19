@@ -29,6 +29,15 @@ const SCENARIOS = [
   'ledger-cleared',
   'ledger-long-content',
   'ledger-100-rows',
+  'ledger-page-1',
+  'ledger-page-3-complete',
+  'ledger-next-loading',
+  'ledger-next-error',
+  'ledger-exact-100',
+  'ledger-101',
+  'ledger-201',
+  'ledger-cross-currency',
+  'ledger-mutation-reset',
 ] as const
 
 async function open(page: Page, scenario: string): Promise<NetworkGuard> {
@@ -302,5 +311,127 @@ test.describe('Ledger — the mobile bar never covers the last row', () => {
         .length
     })
     expect(collisions).toBe(0)
+  })
+})
+
+/**
+ * Gate 9b-e-b — keyset pagination, in a real browser.
+ *
+ * The rule the page rests on does not change: a partial history shows no
+ * running balance and no opening balance. What is new is that the user can
+ * load the rest, and that a failed next page must not destroy what is already
+ * on screen.
+ */
+test.describe('Ledger — Load more', () => {
+  const loadMore = (page: Page) => page.locator('[data-ledger-action]')
+
+  test('a partial history offers Load more and withholds both balances', async ({ page }) => {
+    await open(page, 'ledger-page-1')
+    await expect(section(page)).toHaveAttribute('data-ledger-has-next-page', 'true')
+    await expect(section(page)).toHaveAttribute('data-ledger-next-state', 'idle')
+    await expect(loadMore(page)).toHaveAttribute('data-ledger-action', 'load-more')
+    await expect(page.locator('[data-ledger-running]')).toHaveCount(0)
+    await expect(page.locator('[data-ledger-opening-balance]')).toHaveCount(0)
+  })
+
+  test('a complete history hides Load more and shows the balances', async ({ page }) => {
+    await open(page, 'ledger-page-3-complete')
+    await expect(section(page)).toHaveAttribute('data-ledger-next-state', 'end')
+    await expect(loadMore(page)).toHaveCount(0)
+    await expect(page.locator('[data-ledger-opening-balance]')).toHaveCount(1)
+
+    // The replayed final figure must equal the balance the database publishes.
+    const canonical = await page
+      .locator('[data-preview-surface="account-ledger"]')
+      .getAttribute('data-ledger-canonical-balance')
+    const latest = await page
+      .locator('[data-ledger-running]')
+      .first()
+      .getAttribute('data-ledger-running')
+    expect(Number(latest)).toBe(Number(canonical))
+  })
+
+  test('exactly 100 with nothing beyond is COMPLETE, not paginated', async ({ page }) => {
+    await open(page, 'ledger-exact-100')
+    await expect(page.locator('[data-ledger-row]')).toHaveCount(100)
+    await expect(section(page)).toHaveAttribute('data-ledger-has-next-page', 'false')
+    await expect(loadMore(page)).toHaveCount(0)
+    await expect(page.locator('[data-ledger-running]').first()).toBeVisible()
+  })
+
+  test('101 rows means one page plus more to load', async ({ page }) => {
+    await open(page, 'ledger-101')
+    await expect(page.locator('[data-ledger-row]')).toHaveCount(100)
+    await expect(section(page)).toHaveAttribute('data-ledger-has-next-page', 'true')
+    await expect(page.locator('[data-ledger-running]')).toHaveCount(0)
+  })
+
+  test('two of three pages loaded still withholds the balances', async ({ page }) => {
+    await open(page, 'ledger-201')
+    await expect(page.locator('[data-ledger-row]')).toHaveCount(200)
+    await expect(section(page)).toHaveAttribute('data-ledger-page-count', '2')
+    await expect(page.locator('[data-ledger-running]')).toHaveCount(0)
+  })
+
+  test('the button stays put while the next page loads, disabled and busy', async ({ page }) => {
+    await open(page, 'ledger-next-loading')
+    const button = loadMore(page)
+    await expect(button).toBeVisible()
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+  })
+
+  test('a next-page failure keeps the rows and offers Retry', async ({ page }) => {
+    await open(page, 'ledger-next-error')
+    // The rows already loaded are untouched…
+    await expect(page.locator('[data-ledger-row]')).toHaveCount(40)
+    // …the failure is stated…
+    await expect(page.locator('main [role="alert"]')).toBeVisible()
+    // …and the control became a retry.
+    await expect(loadMore(page)).toHaveAttribute('data-ledger-action', 'retry')
+  })
+
+  test('a mutation resets to the first page, and the balances vanish again', async ({ page }) => {
+    await open(page, 'ledger-mutation-reset')
+    await expect(section(page)).toHaveAttribute('data-ledger-page-count', '1')
+    await expect(section(page)).toHaveAttribute('data-ledger-has-next-page', 'true')
+    await expect(page.locator('[data-ledger-running]')).toHaveCount(0)
+  })
+
+  test('a cross-currency transfer shows the destination leg, in its own currency', async ({
+    page,
+  }) => {
+    await open(page, 'ledger-cross-currency')
+    const row = page.locator('[data-ledger-row="tx-transfer-fx"]')
+    await expect(row).toHaveAttribute('data-ledger-transfer-leg', 'destination')
+    await expect(row.locator('[data-ledger-effect]')).toHaveAttribute('data-ledger-effect', '100.0000')
+    await expect(row.locator('[data-ledger-effect]')).toHaveAttribute('data-ledger-currency', 'EUR')
+  })
+
+  test('the Load more control is keyboard reachable and big enough to tap', async ({ page }) => {
+    await open(page, 'ledger-page-1')
+    const button = loadMore(page)
+    await button.focus()
+    await expect(button).toBeFocused()
+    const box = await button.boundingBox()
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+  })
+
+  test('there is no infinite scroll — scrolling to the end fires no request', async ({ page }) => {
+    const guard = await open(page, 'ledger-201')
+    const before = guard.intercepted.length
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.waitForTimeout(400)
+    // Still exactly one page-worth of rows, and the button is still the only
+    // way forward.
+    await expect(page.locator('[data-ledger-row]')).toHaveCount(200)
+    expect(guard.intercepted.length).toBe(before)
+  })
+
+  test('the loaded count is announced politely', async ({ page }) => {
+    await open(page, 'ledger-page-1')
+    const live = section(page).locator('[aria-live="polite"]')
+    await expect(live).toHaveCount(1)
+    await expect(live).toContainText(/\d/)
   })
 })

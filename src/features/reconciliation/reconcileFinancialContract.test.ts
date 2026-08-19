@@ -22,18 +22,37 @@ const ROOT = process.cwd()
 /** The commit Gate 9b-c-a builds on. */
 const BASE = '679b0cb1f6c5f28a0a418ab707d80b427f8880fb'
 
-/** Every path this gate has touched, tracked and untracked alike. */
+/**
+ * Gate 9b-e-b — the END of Gate 9b-c's diff.
+ *
+ * This file asserts what GATE 9b-C did and did not touch. While that gate was
+ * uncommitted, "its diff" was `BASE..worktree`. It is now the committed range
+ * `BASE..HEAD_OF_9b_C`, and comparing against the working tree instead would
+ * silently re-aim these assertions at every later gate — which is exactly what
+ * happened when Gate 9b-e added a migration: a test whose subject is Gate 9b-c
+ * started failing for a file Gate 9b-c never had.
+ *
+ * Pinning both ends keeps the guarantee permanent and true, instead of turning
+ * it into a moving assertion about whatever is in progress today.
+ */
+const GATE_9B_C_HEAD = '39dc0173a77d74e80e269f7f539849c3bb45b499'
+
+/**
+ * Every path Gate 9b-c touched.
+ *
+ * A commit-to-commit diff already lists added files, so the working tree is
+ * not consulted at all — scanning untracked files here would attribute
+ * whatever is in progress today to a gate that shipped weeks ago.
+ */
 function changedPaths(): string[] {
-  const tracked = execFileSync('git', ['diff', '--name-only', BASE], { cwd: ROOT, encoding: 'utf8' })
-  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
+  const tracked = execFileSync('git', ['diff', '--name-only', BASE, GATE_9B_C_HEAD], {
     cwd: ROOT,
     encoding: 'utf8',
   })
-  return [...tracked.split('\n'), ...untracked.split('\n')]
+  return tracked
+    .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    // `.claude/` is the harness's own directory: observed, never touched.
-    .filter((path) => !path.startsWith('.claude/'))
 }
 
 const CHANGED = changedPaths()
@@ -224,7 +243,7 @@ describe('the client calls only the RPCs that already existed', () => {
   it('the only service change is who supplies the idempotency key', () => {
     const diff = execFileSync(
       'git',
-      ['diff', BASE, '--', 'src/features/reconciliation/reconciliationService.ts'],
+      ['diff', BASE, GATE_9B_C_HEAD, '--', 'src/features/reconciliation/reconciliationService.ts'],
       { cwd: ROOT, encoding: 'utf8' },
     )
     const added = diff

@@ -4074,3 +4074,133 @@ aceeași problemă până la următorul gate care adaugă teste — exact ce s-a
 `64af9d3` rămâne neatins, fără amend.
 
 **Gate 9b-e rămâne NEÎNCEPUT.** `F-9b-2` rămâne `OPEN — deferred to Gate 11`.
+
+## Gate 9b-e-b — paginare keyset pentru ledgerul per cont (2026-08-19)
+
+`OWNER APPROVED — 2026-08-19 — GATE 9b-e PAGINATION CONTRACT`
+
+**Deciziile aprobate:** (1) keyset pe `(occurred_at, created_at, id)`, nu
+offset; (2) ledgerul per cont primul; (3) filtrele Money rămân temporar
+client-side peste rândurile încărcate, cu domeniul declarat exact; (4) ledgerul
+folosește RPC `SECURITY INVOKER`, Transactions va folosi PostgREST direct
+într-o etapă ulterioară; (5) page size rămâne 100; (6) buton explicit
+„Încarcă mai multe"; (7) după orice mutation, invalidare completă și reset la
+prima pagină.
+
+**De ce RPC.** Predicatul paginii este
+`(account_id = X OR to_account_id = X) AND <keyset>`. Prin PostgREST ar fi doi
+parametri `or=` separați (verificat în `@supabase/postgrest-js` 2.110.8:
+`.or()` face `append`, deci nu se suprascriu — dar semantica de AND între
+parametri repetați nu poate fi dovedită fără o bază executabilă). Mai
+important, `a OR b` pe două coloane se rezolvă printr-un **BitmapOr**, care nu
+produce ieșire ordonată: plannerul ar sorta întreaga mulțime la fiecare pagină.
+`list_account_ledger_page` rulează cele două picioare ca ramuri `UNION ALL`
+ordonate prin index, ordonează și plafonează reuniunea și cere `limit + 1`.
+
+**`UNION ALL`, niciodată `UNION`:** constrângerea `transactions_transfer_shape`
+impune `to_account_id <> account_id`, deci un rând nu poate satisface ambele
+ramuri. Zero deduplicare necesară, zero duplicate posibile.
+
+**Securitate:** `security invoker`, `set search_path = ''`, RLS rămâne
+frontiera reală de izolare; verificări explicite de apartenență la household și
+de proprietate a contului; plafon impus în DB; cursor parțial refuzat;
+`revoke all … from public, anon`, `grant execute … to authenticated`. Zero
+`security definer`, zero service-role, zero modificare de RLS.
+
+**Dovadă în PostgreSQL real:** `supabase test db` pe stack local —
+`supabase/tests/ledger_keyset_pagination.test.sql`, **38 de aserțiuni, toate
+trecute**: două pagini consecutive fără rând comun, reuniunea egală cu lista
+completă, ordinea paginată identică cu cea ne-paginată, tie pe `occurred_at` ȘI
+`created_at` rupt prin `id`, transferul o singură dată pe fiecare cont cu
+piciorul corect, arhivate excluse, cursor parțial refuzat, alt household
+refuzat, `anon` fără EXECUTE.
+
+**Running balance:** regula NU s-a schimbat, doar sursa lui `isTruncated` —
+de la „pagina a atins plafonul" la „mai există pagini". Istoric parțial → zero
+running balance, zero sold inițial, cu motivul scris. Istoric complet → cifra
+finală rejucată trebuie să fie egală cu soldul canonic.
+
+**O descoperire de comportament:** invalidarea NU este reset pentru un infinite
+query — TanStack reîncarcă toate paginile cu cursorii lor originali, care pot fi
+învechiți (`occurred_at` este editabil). Hook-ul transformă deci invalidarea
+prefixului `['transactions']` într-un `resetQueries` real, exact contractul
+aprobat.
+
+**Preview V1** în `%TEMP%\moneiro-gate9b-pagination-preview-v1\`: **34 de
+capturi + `capture-report.json`**, niciodată versionate, arhiva scrisă în afara
+folderului. Raport: `totalAssertionFailures: 0`,
+`totalRunningBalanceWhilePartial: 0`, `totalOpeningBalanceWhilePartial: 0`,
+`totalMissingLoadMore: 0`, `totalLoadMoreAfterEnd: 0`,
+`totalBalanceMismatches: 0`, `totalDuplicateRowIds: 0`, `totalRawIsoDates: 0`,
+`totalClippedAmounts: 0`, `totalHorizontalOverflow: 0`,
+`totalFabIntersections: 0`, `totalSuccessfulExternalRequests: 0`.
+
+**`F-9b-e-1 — OPEN — EmergencyFundPanel poate subestima cheltuielile esențiale
+deoarece derivă media de 90 de zile din lista household-wide plafonată la 100,
+fără divulgare. Nu este remediat în Gate 9b-e-b și nu trebuie declarat
+rezolvat.`**
+
+**Notă:** `src/lib/supabase/database.types.ts` nu a fost regenerat — comanda lui
+documentată este `--linked`, interzisă aici, iar generarea din stackul local
+producea ~960 de linii de churn de formatare fără legătură. Apelul RPC este
+castat la graniță, ca `asInsert`/`asUpdate`, cu forma rândului validată la
+runtime și contractul SQL fixat de suita pgTAP.
+
+**Gate 9b-e-b NU este complet** — așteaptă OWNER VISUAL APPROVAL. Zero `git
+add`, zero commit, zero push, zero migration remote, zero deploy. Paginarea
+generală Transactions nu este începută.
+
+`.claude/`: necitit, nelistat, nemodificat, observat exclusiv prin
+`git status --short`.
+
+## Gate 9b-e — OWNER VISUAL APPROVED, paginarea ledgerului (2026-08-19)
+
+`OWNER VISUAL APPROVED — 2026-08-19 — GATE 9b-e LEDGER PAGINATION PREVIEW V1`
+
+Proprietarul a aprobat integral cele **34 de capturi + `capture-report.json`**
+din arhiva `moneiro-gate9b-pagination-preview-v1.7z`.
+
+| # | Approved capture | # | Approved capture |
+| --- | --- | --- | --- |
+| 1 | `desktop-page-1-1440.png` | 18 | `mobile-load-more-390.png` |
+| 2 | `desktop-page-1-rows-1440.png` | 19 | `mobile-next-loading-390.png` |
+| 3 | `desktop-load-more-1440.png` | 20 | `mobile-next-error-390.png` |
+| 4 | `desktop-page-2-1440.png` | 21 | `mobile-retry-390.png` |
+| 5 | `desktop-complete-1440.png` | 22 | `mobile-page-2-390.png` |
+| 6 | `desktop-complete-opening-1440.png` | 23 | `mobile-complete-390.png` |
+| 7 | `desktop-next-loading-1440.png` | 24 | `mobile-complete-320.png` |
+| 8 | `desktop-next-error-1440.png` | 25 | `mobile-complete-430.png` |
+| 9 | `desktop-retry-success-1440.png` | 26 | `mobile-cross-currency-390.png` |
+| 10 | `desktop-exact-100-1440.png` | 27 | `mobile-empty-390.png` |
+| 11 | `desktop-101-1440.png` | 28 | `mobile-opening-balance-390.png` |
+| 12 | `desktop-201-1440.png` | 29 | `mobile-mutation-reset-390.png` |
+| 13 | `desktop-transfer-source-1440.png` | 30 | `mobile-long-content-end-390.png` |
+| 14 | `desktop-transfer-destination-1440.png` | 31 | `tablet-page-1-768.png` |
+| 15 | `desktop-short-height-1024x600.png` | 32 | `tablet-load-more-768.png` |
+| 16 | `desktop-long-content-1440.png` | 33 | `tablet-complete-768.png` |
+| 17 | `mobile-page-1-top-390.png` | 34 | `tablet-next-error-768.png` |
+
+**Ce a confirmat review-ul:** „Încarcă mai multe" apare exact cât timp mai
+există istoric și dispare la end reached; stările loading/error/retry sunt
+distincte, butonul rămâne pe loc cu `aria-busy` la încărcare și devine Retry la
+eroare; **paginile deja încărcate rămân la eroarea paginii următoare**; running
+balance și soldul inițial apar **numai după end reached**; zero duplicate; zero
+balance mismatch; zero dată ISO brută; zero clipping și zero overflow
+orizontal; zero coliziune cu FAB-ul; **zero trafic extern reușit**.
+
+**Capturile, raportul și arhiva rămân în afara repository-ului** și nu sunt
+niciodată versionate.
+
+**Findinguri deschise, purtate mai departe:**
+
+`F-9b-e-1 — OPEN — EmergencyFundPanel poate subestima cheltuielile esențiale
+deoarece derivă media de 90 de zile din lista household-wide plafonată la 100,
+fără divulgare. Nu este remediat în Gate 9b-e și nu trebuie declarat rezolvat.`
+
+`F-9b-e-2 — OPEN — database.types.ts nu include încă RPC-ul
+list_account_ledger_page. Castul de la granița RPC este acceptat temporar
+deoarece forma este validată runtime, contractul SQL este verificat prin pgTAP
+și TypeScript rămâne strict. Refresh-ul complet al tipurilor generate va fi o
+etapă separată, fără editare manuală a fișierului generat.`
+
+Paginarea generală Transactions rămâne **neîncepută**.

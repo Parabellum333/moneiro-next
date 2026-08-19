@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { bounded } from '@/features/reconciliation/queryScope'
 import { buildLedgerView } from '../ledgerModel'
 import type { LedgerTransaction } from '../ledgerModel'
@@ -116,8 +117,8 @@ describe('AccountLedgerSection — the running balance rule', () => {
     // A warning Alert, so `role="status"` — not `alert`, which this design
     // reserves for a real failure.
     const notice = section().querySelector('[role="status"]') as HTMLElement
-    expect(notice).toHaveTextContent('most recent operations')
-    expect(notice).toHaveTextContent('Older history is not loaded')
+    expect(notice).toHaveTextContent('loaded so far')
+    expect(notice).toHaveTextContent('There is older history still to load')
   })
 
   it('never presents the opening balance as the start of a PARTIAL list', () => {
@@ -129,7 +130,9 @@ describe('AccountLedgerSection — the running balance rule', () => {
     renderSection({}, [txn({ id: 'a' }), txn({ id: 'b' })], 2, '100.0000')
     expect(section().getAttribute('data-ledger-truncated')).toBe('false')
     expect(document.querySelector('[data-ledger-opening-balance]')).not.toBeNull()
-    expect(screen.getByText(/complete history of the account/)).toBeInTheDocument()
+    expect(
+      section().querySelector('[data-ledger-completeness="complete"]'),
+    ).toHaveTextContent(/complete history of the account/)
   })
 })
 
@@ -216,8 +219,8 @@ describe('AccountLedgerSection — what it must not do', () => {
     expect(document.querySelector('[data-ledger-row="kept"]')).not.toBeNull()
   })
 
-  it('offers no Load more — pagination is not this gate', () => {
-    renderSection({}, [txn({ id: 'a' }), txn({ id: 'b' })], 1)
+  it('offers no Load more once the history is complete', () => {
+    renderSection({ hasNextPage: false }, [txn({ id: 'a' }), txn({ id: 'b' })], 2)
     expect(screen.queryByRole('button')).toBeNull()
   })
 
@@ -226,5 +229,88 @@ describe('AccountLedgerSection — what it must not do', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'Account history' })
     expect(heading).toHaveAttribute('id', 'account-ledger-heading')
     expect(section()).toHaveAttribute('aria-labelledby', 'account-ledger-heading')
+  })
+})
+
+/**
+ * Gate 9b-e-b — the Load more control.
+ *
+ * The rule the whole page rests on is unchanged: a partial history shows no
+ * running balance and no opening balance. What changes is that the user can
+ * now DO something about it, and that a failure to load the next page must not
+ * destroy what is already on screen.
+ */
+describe('AccountLedgerSection — Load more', () => {
+  const loadMore = () => screen.queryByRole('button')
+
+  it('offers Load more while more history exists', () => {
+    renderSection({ hasNextPage: true }, [txn({ id: 'a' }), txn({ id: 'b' })], 2)
+    expect(loadMore()).toHaveTextContent('Load more')
+  })
+
+  it('calls back exactly once per click', async () => {
+    const onLoadMore = vi.fn()
+    renderSection({ hasNextPage: true, onLoadMore }, [txn({ id: 'a' })], 1)
+    await userEvent.click(loadMore()!)
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays in the DOM while the next page loads, disabled and busy', () => {
+    renderSection({ hasNextPage: true, isFetchingNextPage: true }, [txn({ id: 'a' })], 1)
+    const button = loadMore()!
+    expect(button).toBeInTheDocument()
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).toHaveTextContent('Loading more')
+  })
+
+  it('a next-page failure keeps the rows and offers Retry', () => {
+    renderSection(
+      { hasNextPage: false, isNextPageError: true },
+      [txn({ id: 'a' }), txn({ id: 'b' })],
+      2,
+    )
+    // The rows already loaded are still there…
+    expect(document.querySelectorAll('[data-ledger-row]')).toHaveLength(2)
+    // …the failure is stated…
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded')
+    // …and the control becomes a retry.
+    expect(loadMore()).toHaveTextContent('Try again')
+    expect(section().getAttribute('data-ledger-next-state')).toBe('error')
+  })
+
+  it('the Retry control meets the touch target', () => {
+    renderSection({ hasNextPage: true }, [txn({ id: 'a' })], 1)
+    expect(loadMore()!.className).toContain('min-h-11')
+  })
+
+  it('announces the loaded count politely, without moving focus', () => {
+    // Three rows for a cap of two: the model really is partial here, which is
+    // what makes the "loaded so far" wording the correct one.
+    renderSection({ hasNextPage: true }, [txn({ id: 'a' }), txn({ id: 'b' }), txn({ id: 'c' })], 2)
+    const live = [...section().querySelectorAll('[aria-live="polite"]')]
+    expect(live.length).toBeGreaterThan(0)
+    expect(live[0]).toHaveTextContent(/loaded/)
+  })
+
+  it('withholds the running balance and the opening balance while more remains', () => {
+    renderSection({ hasNextPage: true }, [txn({ id: 'a' }), txn({ id: 'b' }), txn({ id: 'c' })], 2)
+    // `isTruncated` is what the model was given; the section must not show a
+    // balance the model refused to compute.
+    expect(document.querySelector('[data-ledger-running]')).toBeNull()
+    expect(document.querySelector('[data-ledger-opening-balance]')).toBeNull()
+  })
+
+  it('publishes the pagination state as data for the capture audit', () => {
+    renderSection({ hasNextPage: true, pageCount: 2 }, [txn({ id: 'a' })], 1)
+    expect(section().getAttribute('data-ledger-has-next-page')).toBe('true')
+    expect(section().getAttribute('data-ledger-page-count')).toBe('2')
+    expect(section().getAttribute('data-ledger-next-state')).toBe('idle')
+  })
+
+  it('reports the end of the history when nothing remains', () => {
+    renderSection({ hasNextPage: false, pageCount: 3 }, [txn({ id: 'a' })], 1)
+    expect(section().getAttribute('data-ledger-next-state')).toBe('end')
+    expect(loadMore()).toBeNull()
   })
 })

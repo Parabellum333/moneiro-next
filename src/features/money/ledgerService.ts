@@ -5,52 +5,98 @@ import { LEDGER_QUERY_LIMIT } from './ledgerContract'
 import type { LedgerTransaction } from './ledgerModel'
 
 /**
- * Premium 1.0 Gate 9b-d-a — the account-scoped ledger read.
+ * Premium 1.0 Gate 9b-e-b — the account-scoped ledger read, one keyset page.
  *
- * Deliberately NOT a client-side filter of the household-wide 100-transaction
- * query. That query is capped BEFORE any account narrowing, so the newest 100
- * rows in the household might contain three rows for this account, or none —
- * the page would silently show a fraction of the account's recent history and
- * call it the history. Here the database does the narrowing first, so the cap
- * applies to rows that actually belong to this account.
+ * Deliberately NOT a client-side filter of the household-wide transactions
+ * query: that one caps BEFORE any account narrowing, so the newest 100 rows in
+ * the household might contain three rows for this account, or none.
  *
- * `created_at` is selected on top of the usual money columns because it is the
- * middle key of the deterministic order and the model has to replay that exact
- * order to build a running balance.
+ * Gate 9b-d read a single capped page through PostgREST. Gate 9b-e moves the
+ * read to an RPC, for the reason the audit established: the predicate is
+ * `(account_id = X OR to_account_id = X) AND <keyset>`, and `a OR b` over two
+ * columns is resolved by a BitmapOr, which produces no ordered output — the
+ * planner would sort the whole matching set on every page. The RPC runs the
+ * two legs as index-ordered `UNION ALL` branches instead. It is
+ * `security invoker`, so RLS remains the isolation boundary.
  */
-const LEDGER_SELECT =
-  'id, type, status, source, account_id, category_id, amount::text, currency, ' +
-  'to_account_id, to_amount::text, to_currency, merchant, description, occurred_at, ' +
-  'created_at, base_amount::text, is_archived'
 
 /**
- * Every non-archived transaction touching `accountId`, newest first, capped.
+ * A position in the ledger's total order, never a bare string.
  *
- * Both legs of a transfer are matched (`account_id` OR `to_account_id`), which
- * is what makes an incoming transfer appear at all; the model then renders the
- * leg belonging to THIS account. A transfer between two accounts of the same
- * household still yields ONE row here per account — `or` is a row filter, not
- * a join.
- *
- * Asks for `limit + 1` and returns a `BoundedList`, so `rows` can never travel
- * without the fact that they may be partial.
+ * All three coordinates travel together because all three are needed: dates
+ * repeat, `created_at` repeats within an import batch, and only `id` closes
+ * the order. The RPC refuses a partial cursor rather than silently degrading
+ * to a weaker comparison.
  */
-export async function listAccountLedger(
+export interface LedgerCursor {
+  occurredAt: string
+  createdAt: string
+  id: string
+}
+
+/** The cursor pointing just past a page — derived from its LAST real row. */
+export function cursorAfter(rows: LedgerTransaction[]): LedgerCursor | null {
+  const last = rows.at(-1)
+  if (!last) return null
+  return { occurredAt: last.occurred_at, createdAt: last.created_at, id: last.id }
+}
+
+/** Narrow, explicit shape check — a malformed row must not reach the model. */
+function isLedgerRow(value: unknown): value is LedgerTransaction {
+  if (typeof value !== 'object' || value === null) return false
+  const row = value as Record<string, unknown>
+  return (
+    typeof row.id === 'string' &&
+    typeof row.type === 'string' &&
+    typeof row.account_id === 'string' &&
+    typeof row.occurred_at === 'string' &&
+    typeof row.created_at === 'string'
+  )
+}
+
+/**
+ * One page of `accountId`'s ledger, newest first.
+ *
+ * Asks the database for `limit + 1`. The extra row is a SENTINEL: it proves
+ * more history exists and is dropped before the rows are returned, which is
+ * what keeps `isTruncated` measured rather than guessed. A page that exactly
+ * fills the limit with no sentinel is COMPLETE.
+ *
+ * Errors propagate. Returning an empty list on failure would be identical to
+ * "this account has no history", which is a different and much worse claim.
+ */
+export async function listAccountLedgerPage(
   householdId: string,
   accountId: string,
+  cursor: LedgerCursor | null = null,
   limit = LEDGER_QUERY_LIMIT,
 ): Promise<BoundedList<LedgerTransaction>> {
-  const { data, error } = await getSupabaseClient()
-    .from('transactions')
-    .select(LEDGER_SELECT)
-    .eq('household_id', householdId)
-    .eq('is_archived', false)
-    .or(`account_id.eq.${accountId},to_account_id.eq.${accountId}`)
-    .order('occurred_at', { ascending: false })
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(limit + 1)
-    .returns<LedgerTransaction[]>()
+  // `database.types.ts` is generated from the linked project and does not yet
+  // know this function. Regenerating it here would pull in ~960 lines of
+  // unrelated generator churn (a different CLI version formats the whole file
+  // differently), which does not belong in a ledger-pagination change — so the
+  // call is cast at the boundary, exactly as `asInsert`/`asUpdate` already do
+  // in `transactionsService.ts`. The shape is validated below regardless, and
+  // the SQL contract is pinned by `supabase/tests/ledger_keyset_pagination.test.sql`.
+  const rpc = getSupabaseClient().rpc as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+
+  const { data, error } = await rpc('list_account_ledger_page', {
+    p_household_id: householdId,
+    p_account_id: accountId,
+    p_limit: limit,
+    p_cursor_occurred_at: cursor?.occurredAt ?? null,
+    p_cursor_created_at: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+  })
   if (error) throw error
-  return bounded(data ?? [], limit)
+
+  const rows = Array.isArray(data) ? data : []
+  const valid = rows.filter(isLedgerRow)
+  if (valid.length !== rows.length) {
+    throw new Error('ledger page contained a row of an unexpected shape')
+  }
+  return bounded(valid, limit)
 }

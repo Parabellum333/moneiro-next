@@ -33,6 +33,18 @@ export const LEDGER_SCENARIOS = [
   'ledger-cleared',
   'ledger-long-content',
   'ledger-100-rows',
+  // Gate 9b-e-b — keyset pagination.
+  'ledger-page-1',
+  'ledger-page-2',
+  'ledger-page-3-complete',
+  'ledger-next-loading',
+  'ledger-next-error',
+  'ledger-next-retry',
+  'ledger-exact-100',
+  'ledger-101',
+  'ledger-201',
+  'ledger-cross-currency',
+  'ledger-mutation-reset',
 ] as const
 
 export type LedgerScenario = (typeof LEDGER_SCENARIOS)[number]
@@ -57,6 +69,17 @@ export const LEDGER_SCENARIO_LABEL: Record<LedgerScenario, string> = {
   'ledger-cleared': 'Ledger: cleared / pending',
   'ledger-long-content': 'Ledger: long content (scroll)',
   'ledger-100-rows': 'Ledger: 100 rows',
+  'ledger-page-1': 'Ledger: page 1 of 3',
+  'ledger-page-2': 'Ledger: page 2 loaded',
+  'ledger-page-3-complete': 'Ledger: all pages loaded',
+  'ledger-next-loading': 'Ledger: next page loading',
+  'ledger-next-error': 'Ledger: next page failed',
+  'ledger-next-retry': 'Ledger: retry succeeded',
+  'ledger-exact-100': 'Ledger: exactly 100, complete',
+  'ledger-101': 'Ledger: 101 — one page + more',
+  'ledger-201': 'Ledger: 201 — three pages',
+  'ledger-cross-currency': 'Ledger: cross-currency transfer',
+  'ledger-mutation-reset': 'Ledger: reset after a mutation',
 }
 
 /* ------------------------------------------------------------------ accounts */
@@ -259,6 +282,11 @@ export interface LedgerFixture {
   isError: boolean
   /** True when the LEDGER failed but the account details did not. */
   partialError: boolean
+  /* --- Gate 9b-e-b: what the paginated hook would be reporting ----------- */
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  isNextPageError: boolean
+  pageCount: number
 }
 
 function fixture(over: Partial<LedgerFixture> = {}): LedgerFixture {
@@ -269,6 +297,10 @@ function fixture(over: Partial<LedgerFixture> = {}): LedgerFixture {
     isLoading: false,
     isError: false,
     partialError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isNextPageError: false,
+    pageCount: 1,
     ...over,
   }
 }
@@ -279,6 +311,35 @@ function newestFirst(rows: LedgerTransaction[]): LedgerTransaction[] {
     if (a.occurred_at !== b.occurred_at) return a.occurred_at < b.occurred_at ? 1 : -1
     if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1
     return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+  })
+}
+
+/**
+ * `pages` pages of 40 rows each, as the paginated hook would have accumulated
+ * them. `more` is `hasNextPage`, which is what decides whether the model is
+ * handed a partial history — and therefore whether a running balance may be
+ * shown at all.
+ *
+ * The balance is stated for the WHOLE history (120 rows), so the complete
+ * scenario can prove the replayed final figure equals the canonical one, and
+ * the partial ones can prove the section does not pretend to.
+ */
+const PAGE_SIZE = 40
+const TOTAL_PAGES = 3
+
+function paged(pages: number, more: boolean): LedgerFixture {
+  const loaded = newestFirst(filler(pages * PAGE_SIZE, 'pg'))
+  return fixture({
+    list: {
+      rows: loaded,
+      limit: LEDGER_QUERY_LIMIT,
+      loadedCount: loaded.length,
+      isTruncated: more,
+    },
+    // 1000 − 120 × 10
+    account: account({ balance: '-200.0000' }),
+    hasNextPage: more,
+    pageCount: Math.min(pages, TOTAL_PAGES),
   })
 }
 
@@ -469,5 +530,83 @@ export function ledgerFixtureFor(scenario: LedgerScenario): LedgerFixture {
         account: account({ balance: '0.0000' }), // 1000 − 100 × 10
       })
     }
+
+    /* ------------------------------------------------ Gate 9b-e-b ------- */
+
+    // One page loaded of three. `hasNextPage` is what withholds the running
+    // balance — the model is handed `isTruncated: true`, exactly as the
+    // container does from the real hook.
+    case 'ledger-page-1':
+      return paged(1, true)
+
+    case 'ledger-page-2':
+      return paged(2, true)
+
+    case 'ledger-page-3-complete':
+      // Every page loaded: the history is COMPLETE, so the running balance and
+      // the opening balance appear and the final figure must equal the
+      // canonical balance.
+      return paged(3, false)
+
+    case 'ledger-next-loading':
+      return { ...paged(1, true), isFetchingNextPage: true }
+
+    case 'ledger-next-error':
+      // The rows already loaded stay on screen; only the NEXT page failed.
+      return { ...paged(1, true), hasNextPage: false, isNextPageError: true }
+
+    case 'ledger-next-retry':
+      return paged(2, true)
+
+    case 'ledger-exact-100': {
+      // Exactly the cap, and nothing beyond: COMPLETE, not truncated.
+      const rows = newestFirst(filler(100, 'exact'))
+      return fixture({
+        list: bounded(rows, LEDGER_QUERY_LIMIT),
+        account: account({ balance: '0.0000' }),
+        hasNextPage: false,
+        pageCount: 1,
+      })
+    }
+
+    case 'ledger-101': {
+      // 101 rows exist; the first page holds 100 and there is one more.
+      const rows = newestFirst(filler(100, 'p1'))
+      return fixture({
+        list: { rows, limit: LEDGER_QUERY_LIMIT, loadedCount: 100, isTruncated: true },
+        account: account({ balance: '-10.0000' }), // 1000 − 101 × 10
+        hasNextPage: true,
+        pageCount: 1,
+      })
+    }
+
+    case 'ledger-201': {
+      // Two of three pages loaded.
+      const rows = newestFirst([...filler(100, 'p1'), ...filler(100, 'p2')])
+      return fixture({
+        list: { rows, limit: LEDGER_QUERY_LIMIT, loadedCount: 200, isTruncated: true },
+        account: account({ balance: '-1010.0000' }), // 1000 − 201 × 10
+        hasNextPage: true,
+        pageCount: 2,
+      })
+    }
+
+    case 'ledger-cross-currency':
+      // The destination leg of a 500 RON → 100 EUR transfer: +100 EUR, in EUR.
+      return fixture({
+        account: account({
+          id: EUR_ID,
+          name: 'Fixture EUR account',
+          currency: 'EUR',
+          initial_balance: '400.0000',
+          balance: '500.0000',
+        }),
+        list: bounded([TRANSFER_IN_CROSS_CURRENCY], LEDGER_QUERY_LIMIT),
+      })
+
+    case 'ledger-mutation-reset':
+      // After a write the ledger drops back to page one, so the history is
+      // partial again and the balances are withheld again.
+      return { ...paged(1, true), pageCount: 1 }
   }
 }

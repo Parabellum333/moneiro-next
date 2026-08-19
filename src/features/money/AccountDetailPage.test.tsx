@@ -39,10 +39,16 @@ vi.mock('@/features/finance/useFinance', () => ({
 // the container can render.
 vi.mock('./useLedger', () => ({
   useAccountLedger: () => ({
-    data: { rows: [], limit: 100, loadedCount: 0, isTruncated: false },
+    rows: [],
+    loadedCount: 0,
+    hasNextPage: false,
+    isComplete: true,
+    pageCount: 1,
     isLoading: false,
-    isPending: false,
     isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
   }),
 }))
 

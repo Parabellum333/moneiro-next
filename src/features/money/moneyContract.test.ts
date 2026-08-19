@@ -106,7 +106,7 @@ describe('the Gate 9b-d-a ledger exception is exactly two files, and they exist'
 
     const querying = SOURCES.filter((f) =>
 
-      /getSupabaseClient|\buseQuery\(|\buseMutation\(/.test(read(f)),
+      /getSupabaseClient|\buseQuery\(|\buseMutation\(|\buseInfiniteQuery\b/.test(read(f)),
 
     )
 

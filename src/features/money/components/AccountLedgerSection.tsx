@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowDownLeft, ArrowUpRight, Minus } from 'lucide-react'
-import { Alert, Badge, Card, Skeleton } from '@/components/ui'
+import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
@@ -32,6 +32,16 @@ export interface AccountLedgerSectionProps {
   accountName: (accountId: string) => string | null
   /** Resolves a category's label; returns null when unknown or absent. */
   categoryLabel: (categoryId: string) => string | null
+  /* --- Gate 9b-e-b: keyset pagination ------------------------------------ */
+  /** More history exists beyond what is loaded. */
+  hasNextPage?: boolean
+  /** A next page is in flight. The button stays, disabled and busy. */
+  isFetchingNextPage?: boolean
+  /** The NEXT page failed. The pages already loaded stay on screen. */
+  isNextPageError?: boolean
+  /** How many pages are loaded — announced, and used for the retry label. */
+  pageCount?: number
+  onLoadMore?: () => void
 }
 
 export function AccountLedgerSection({
@@ -44,6 +54,11 @@ export function AccountLedgerSection({
   language,
   accountName,
   categoryLabel,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  isNextPageError = false,
+  pageCount = 0,
+  onLoadMore,
 }: AccountLedgerSectionProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -60,6 +75,11 @@ export function AccountLedgerSection({
       data-ledger-truncated={ledger ? String(ledger.isTruncated) : ''}
       data-ledger-running-balance={ledger ? String(ledger.hasRunningBalance) : ''}
       data-ledger-loaded-count={ledger ? String(ledger.loadedCount) : ''}
+      data-ledger-has-next-page={String(hasNextPage)}
+      data-ledger-page-count={String(pageCount)}
+      data-ledger-next-state={
+        isFetchingNextPage ? 'loading' : isNextPageError ? 'error' : hasNextPage ? 'idle' : 'end'
+      }
     >
       <div className="flex min-w-0 flex-col gap-1">
         <h2 id="account-ledger-heading" className="text-lg font-semibold text-ink">
@@ -92,8 +112,8 @@ export function AccountLedgerSection({
           {/* Truncation is disclosed BEFORE the rows, together with the reason
               the running balance is missing — never discovered afterwards. */}
           {ledger.isTruncated ? (
-            <Alert tone="warning" title={t('money:ledger.truncated', { count: ledger.loadedCount })}>
-              {t('money:ledger.truncatedHint')}
+            <Alert tone="warning" title={t('money:ledger.partial', { count: ledger.loadedCount })}>
+              {t('money:ledger.partialHint')}
             </Alert>
           ) : (
             ledger.loadedCount > 0 && (
@@ -129,7 +149,8 @@ export function AccountLedgerSection({
 
               {/* The opening balance closes the list, because the list runs
                   newest → oldest and this is where the history actually
-                  starts. Shown only when that start is really in view. */}
+                  starts. Shown only when that start is really in view — i.e.
+                  only once the last page has been loaded. */}
               {ledger.openingBalance !== null && (
                 <li>
                   <Card elevation="plain" className="p-3">
@@ -139,6 +160,41 @@ export function AccountLedgerSection({
               )}
             </ul>
           )}
+
+          {/* Gate 9b-e-b — an explicit control, never infinite scroll: a
+              request must not fire because the user happened to scroll near
+              the fixed mobile bar, and a failure must be retryable in place. */}
+          {(hasNextPage || isNextPageError) && (
+            <div className="flex flex-col gap-2" data-ledger-load-more="">
+              {isNextPageError && (
+                <Alert tone="danger" title={t('money:ledger.nextPageError')}>
+                  {t('money:ledger.nextPageErrorHint')}
+                </Alert>
+              )}
+              <Button
+                variant="secondary"
+                onClick={onLoadMore}
+                disabled={isFetchingNextPage}
+                loading={isFetchingNextPage}
+                className="min-h-11 self-start"
+                data-ledger-action={isNextPageError ? 'retry' : 'load-more'}
+              >
+                {isNextPageError
+                  ? t('money:ledger.retry')
+                  : isFetchingNextPage
+                    ? t('money:ledger.loadingMore')
+                    : t('money:ledger.loadMore')}
+              </Button>
+            </div>
+          )}
+
+          {/* The count is announced politely after each append, so a screen
+              reader learns the list grew without the focus moving. */}
+          <p className="sr-only" role="status" aria-live="polite">
+            {ledger.isTruncated
+              ? t('money:ledger.loadedSoFar', { count: ledger.loadedCount })
+              : t('money:ledger.complete', { count: ledger.loadedCount })}
+          </p>
         </>
       )}
     </section>

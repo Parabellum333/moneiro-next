@@ -25,6 +25,7 @@ import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import { AccountLedgerSection } from './components/AccountLedgerSection'
 import { buildLedgerView } from './ledgerModel'
 import type { LedgerView } from './ledgerModel'
+import { LEDGER_QUERY_LIMIT } from './ledgerContract'
 import { useAccountLedger } from './useLedger'
 import type { DebtDetailView } from '@/features/planning/model'
 
@@ -66,16 +67,33 @@ export function AccountDetailPage() {
 
   // The ledger's ONLY anchor is the account's own opening balance; the view
   // gets a finished model and never touches a transaction row itself.
+  //
+  // Gate 9b-e-b — the model's contract is unchanged: `isTruncated` still means
+  // "this is not the whole history, so no running balance". Only its SOURCE
+  // moved, from one page's sentinel to "more pages exist". Once the last page
+  // is loaded the history is complete and the balances appear.
   const ledger = useMemo<LedgerView | null>(
     () =>
-      account && ledgerQuery.data
+      account && !ledgerQuery.isLoading && !ledgerQuery.isError
         ? buildLedgerView({
-            list: ledgerQuery.data,
+            list: {
+              rows: ledgerQuery.rows,
+              limit: LEDGER_QUERY_LIMIT,
+              loadedCount: ledgerQuery.loadedCount,
+              isTruncated: ledgerQuery.hasNextPage,
+            },
             accountId: account.id,
             initialBalance: account.initial_balance,
           })
         : null,
-    [account, ledgerQuery.data],
+    [
+      account,
+      ledgerQuery.rows,
+      ledgerQuery.loadedCount,
+      ledgerQuery.hasNextPage,
+      ledgerQuery.isLoading,
+      ledgerQuery.isError,
+    ],
   )
 
   const accountsById = useMemo(
@@ -102,8 +120,13 @@ export function AccountDetailPage() {
       onArchive={() => archive.mutate(account!.id, { onSuccess: () => navigate('/app/money') })}
       onNavigate={navigate}
       ledger={ledger}
-      ledgerLoading={ledgerQuery.isLoading || ledgerQuery.isPending}
+      ledgerLoading={ledgerQuery.isLoading}
       ledgerError={ledgerQuery.isError}
+      hasNextPage={ledgerQuery.hasNextPage}
+      isFetchingNextPage={ledgerQuery.isFetchingNextPage}
+      isNextPageError={ledgerQuery.isNextPageError}
+      pageCount={ledgerQuery.pageCount}
+      onLoadMore={ledgerQuery.fetchNextPage}
       accountName={(id) => accountsById.get(id) ?? null}
       categoryLabel={(id) => {
         const category = categoriesById.get(id)
@@ -132,6 +155,12 @@ export interface AccountDetailViewProps {
   ledgerError?: boolean
   accountName?: (accountId: string) => string | null
   categoryLabel?: (categoryId: string) => string | null
+  /** Gate 9b-e-b — keyset pagination, passed straight through to the section. */
+  hasNextPage?: boolean
+  isFetchingNextPage?: boolean
+  isNextPageError?: boolean
+  pageCount?: number
+  onLoadMore?: () => void
 }
 
 /**
@@ -163,6 +192,11 @@ export function AccountDetailView({
   ledgerError = false,
   accountName = () => null,
   categoryLabel = () => null,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  isNextPageError = false,
+  pageCount = 0,
+  onLoadMore,
 }: AccountDetailViewProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
 
@@ -304,6 +338,11 @@ export function AccountDetailView({
         language={language}
         accountName={accountName}
         categoryLabel={categoryLabel}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        isNextPageError={isNextPageError}
+        pageCount={pageCount}
+        onLoadMore={onLoadMore}
       />
 
       <AccountEditModal

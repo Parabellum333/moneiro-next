@@ -706,6 +706,7 @@ function LedgerPreview({ scenario, clean }: { scenario: LedgerScenario; clean: b
       data-preview-surface="account-ledger"
       data-ledger-canonical-balance={fixture.account.balance}
       data-ledger-account-currency={fixture.account.currency}
+      data-ledger-fixture-pages={String(fixture.pageCount)}
     >
       {!clean && <PreviewSwitcher current={scenario} />}
       <AccountDetailView
@@ -725,6 +726,11 @@ function LedgerPreview({ scenario, clean }: { scenario: LedgerScenario; clean: b
         ledgerError={fixture.isError}
         accountName={(id) => LEDGER_ACCOUNT_NAMES[id] ?? null}
         categoryLabel={(id) => LEDGER_CATEGORY_NAMES[id] ?? null}
+        hasNextPage={fixture.hasNextPage}
+        isFetchingNextPage={fixture.isFetchingNextPage}
+        isNextPageError={fixture.isNextPageError}
+        pageCount={fixture.pageCount}
+        onLoadMore={() => undefined}
       />
     </div>
   )
