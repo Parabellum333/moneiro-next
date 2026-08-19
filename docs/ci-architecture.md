@@ -446,7 +446,75 @@ other way: it hides the growth trend rather than absorbing it.
 `scripts/ci/e2eShardContract.test.ts` is the guard: exactly two shards,
 `fail-fast: false`, `max-parallel: 2`, the cap still 20, no `--workers`
 override, no `--grep`/`--project`/spec-name filter, all six projects still
-declared, and the CAPTCHA suite invoked from exactly one place.
+declared, and the CAPTCHA suite invoked from exactly one place. (The shard
+COUNT in this paragraph is superseded by Gate 9b-d-c below; everything else
+still holds.)
+
+#### Gate 9b-d-c — two shards became three
+
+Two shards held for exactly one gate. At `64af9d3` the per-account ledger added
+246 tests, taking the main suite to **2532**, and **shard 1/2 was killed at
+20m16s** — again with no failing test in the log — while shard 2/2 finished in
+15m10s and the CAPTCHA job in 1m37s.
+
+**The split was even by COUNT and uneven by COST.** Playwright divides tests,
+not minutes. With two shards it had put `desktop-1440`, `desktop-1366` and
+`tablet-768` in shard 1 and the three phone projects in shard 2. The desktop
+and tablet projects are where a 100-row ledger renders in full and where every
+row is measured for clipping, overflow and collisions; the phone projects skip
+the desktop-gated tests entirely. 1266 tests each, and a five-minute gap
+between them.
+
+**Three shards, not four.** Three brings the longest shard back to roughly two
+thirds of its previous time, which restores real margin under the cap, for the
+cost of ONE extra runner. Four would shave a little more off an already-safe
+number and cost a second extra setup — checkout, `npm ci`, Chromium install and
+the `webServer`'s own build, repeated again. Three is the smallest change that
+solves the problem.
+
+**Unchanged, deliberately:** `timeout-minutes: 20` on every job; no `--workers`
+anywhere and none in `playwright.config.ts`, so the count stays Playwright's
+`ceil(cpus / 2)` default — 1 on GitHub's 2-core runner; every project, every
+spec and every test; the CAPTCHA suite as its own job with no `needs:`, running
+exactly once; per-shard artifact names.
+
+**Coverage is identical, proved by identity** — project + file + full test
+title, never by count:
+
+| | tests |
+| --- | --- |
+| unsharded | 2532 (2532 unique identities) |
+| shard 1/3 | 844 |
+| shard 2/3 | 844 |
+| shard 3/3 | 844 |
+| union | 2532 — equal to the unsharded set |
+| pairwise intersections | 0 / 0 / 0 |
+| missing · duplicated | 0 · 0 |
+
+Every product suite survives the re-split intact: account-ledger 246,
+reconciliation-experience 372, statements-experience 414, money-experience 168,
+today-dashboard 138, accessibility 396, pwa 60 — each summing exactly across
+the three shards. All six viewport projects stay represented (1/3 →
+desktop-1440 + desktop-1366; 2/3 → phone-430 + tablet-768; 3/3 → phone-320 +
+phone-390). The CAPTCHA suite appears in **none** of them: it has its own
+config, its own port and its own job.
+
+**Runner minutes.** Three runners repeat the same setup, so total minutes rise
+by roughly one more setup-and-build (~3-4 minutes) on top of the two-shard
+cost. Wall clock is what improves, and the suite fits its budget again. Raising
+`timeout-minutes` would have been cheaper in minutes and would have deferred
+the same problem to the next gate that adds tests — which is precisely what
+happened between Gate 9b-c-c and this one, and why the cap is not the lever.
+
+**Playwright still does the splitting.** The workflow names no spec and no
+project; a spec name appears only inside a step TITLE, never anywhere that
+could select tests. A spec added tomorrow is distributed automatically.
+
+`scripts/ci/e2eShardContract.test.ts` was widened accordingly, and now also
+asserts that the `--shard` denominator matches the size of the matrix (a matrix
+of three running `--shard=N/2` would silently drop a third of the suite), that
+the CAPTCHA job carries no matrix and no `needs:`, and that the ledger specs
+were not excluded to buy time.
 
 - **Steps**:
   1. checkout, setup-node, `npm ci` (as A)

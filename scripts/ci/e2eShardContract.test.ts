@@ -8,8 +8,16 @@ import { describe, expect, it } from 'vitest'
  * At `39dc017` the main Playwright suite collected 2232 tests (up from 1788)
  * and, on one worker, ran past `timeout-minutes: 20`. GitHub killed the job:
  * the run is recorded as `cancelled`, and no test had failed. The approved
- * remedy was to split the suite across two runners — NOT to raise the cap,
- * drop a project, or thin the suite.
+ * remedy was to split the suite across runners — NOT to raise the cap, drop a
+ * project, or thin the suite.
+ *
+ * Gate 9b-d-c widened that split from two shards to THREE. At `64af9d3` the
+ * per-account ledger took the suite to 2532 tests and shard 1/2 was killed at
+ * 20m16s — again with no failing test — while shard 2/2 finished in 15m10s.
+ * The count was even; the COST was not, because Playwright had put the three
+ * desktop/tablet projects in one shard and the three phone projects in the
+ * other. Three was chosen over four: it restores the margin for one extra
+ * runner instead of two.
  *
  * That makes the sharding a contract rather than a convenience, and this file
  * is what keeps it one. Every assertion below is aimed at a specific way the
@@ -39,18 +47,30 @@ const runLines = codeOnly
   .filter((line) => /^\s*run:\s*npx playwright test/.test(line))
   .map((line) => line.trim())
 
-describe('the main suite is split into exactly two Playwright shards', () => {
-  it('declares a two-value shard matrix, and only two', () => {
+/** The single place the expected shard count lives. */
+const SHARDS = 3
+
+describe(`the main suite is split into exactly ${SHARDS} Playwright shards`, () => {
+  it('declares a three-value shard matrix, and only three', () => {
     const matrix = /matrix:\s*\n\s*shard:\s*\[([^\]]*)\]/.exec(codeOnly)
     expect(matrix, 'e2e.yml declares no shard matrix').toBeTruthy()
     const shards = matrix![1]!.split(',').map((v) => v.trim())
-    expect(shards).toEqual(['1', '2'])
+    expect(shards).toEqual(['1', '2', '3'])
   })
 
   it('the run command takes its shard FROM the matrix, never a hardcoded one', () => {
     const sharded = runLines.filter((line) => line.includes('--shard'))
     expect(sharded).toHaveLength(1)
-    expect(sharded[0]).toContain('--shard=${{ matrix.shard }}/2')
+    expect(sharded[0]).toContain(`--shard=\${{ matrix.shard }}/${SHARDS}`)
+  })
+
+  it('the denominator in the command matches the size of the matrix', () => {
+    // A matrix of three running `--shard=N/2` would silently drop a third of
+    // the suite: shard 3/2 does not exist, and the other two would overlap.
+    const matrix = /matrix:\s*\n\s*shard:\s*\[([^\]]*)\]/.exec(codeOnly)!
+    const declared = matrix[1]!.split(',').map((v) => v.trim()).length
+    const denominator = Number(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(codeOnly)![1])
+    expect(denominator).toBe(declared)
   })
 
   it('lets Playwright distribute the tests — no manual split by file or project', () => {
@@ -67,10 +87,10 @@ describe('the main suite is split into exactly two Playwright shards', () => {
     expect(codeOnly).toMatch(/fail-fast:\s*false/)
   })
 
-  it('runs the two shards side by side, on separate runners', () => {
-    expect(codeOnly).toMatch(/max-parallel:\s*2/)
-    // `runs-on` per job, never a shared self-hosted runner label that would
-    // put both shards back on one machine.
+  it('runs every shard side by side, on separate runners', () => {
+    expect(codeOnly).toMatch(new RegExp(`max-parallel:\\s*${SHARDS}`))
+    // `runs-on` per JOB (the matrixed one plus CAPTCHA), never a shared
+    // self-hosted label that would put the shards back on one machine.
     expect([...codeOnly.matchAll(/runs-on:\s*ubuntu-latest/g)]).toHaveLength(2)
   })
 
@@ -123,16 +143,52 @@ describe('the sharding buys time from runners, never from coverage', () => {
     ])
   })
 
-  it('the reconciliation suite that caused the overflow is still run, not excluded', () => {
+  it('the reconciliation suite that caused the first overflow is still run', () => {
     expect(codeOnly).not.toMatch(/reconciliation-experience/)
     expect(codeOnly).not.toMatch(/testIgnore/)
+  })
+
+  it('the ledger suite that caused THIS overflow is still run, not excluded', () => {
+    // Widening the split is the fix. Dropping the specs that made it necessary
+    // would be the opposite of one.
+    expect(codeOnly).not.toMatch(/account-ledger/)
+    expect(codeOnly).not.toMatch(/ledger-/)
+  })
+
+  it('a spec name may only appear in a step TITLE, never where it could select tests', () => {
+    // `- name: Main e2e suite, shard N of 3 (includes e2e/pwa.spec.ts)` is a
+    // description and is fine. A spec name in a `run:`, a `testMatch` or a
+    // `testIgnore` would mean the workflow, not Playwright, decides what runs.
+    const selecting = codeOnly
+      .split('\n')
+      .filter((line) => /\.spec\.ts/.test(line))
+      .filter((line) => !/^\s*- name:/.test(line))
+    expect(selecting).toEqual([])
+    expect(codeOnly).not.toMatch(/testMatch|testIgnore/)
   })
 })
 
 describe('the CAPTCHA-stub suite runs exactly once', () => {
-  it('is invoked from exactly one place', () => {
+  it('is invoked from exactly one `run:` line', () => {
     const captchaRuns = runLines.filter((line) => line.includes('playwright.captcha.config.ts'))
     expect(captchaRuns).toHaveLength(1)
+  })
+
+  it('lives in exactly one job, and that job carries no matrix', () => {
+    const jobsSection = codeOnly.slice(codeOnly.indexOf('\njobs:'))
+    const jobs = jobsSection.split(/\n(?=[ ]{2}[a-zA-Z][\w-]*:\s*\n)/).slice(1)
+    const captchaJobs = jobs.filter((job) => job.includes('playwright.captcha.config.ts'))
+    expect(captchaJobs).toHaveLength(1)
+    expect(captchaJobs[0]!, 'the CAPTCHA job is matrixed — it would run N times').not.toMatch(
+      /matrix:/,
+    )
+  })
+
+  it('does not wait on the shards — no `needs:` serialising it behind them', () => {
+    const jobsSection = codeOnly.slice(codeOnly.indexOf('\njobs:'))
+    const jobs = jobsSection.split(/\n(?=[ ]{2}[a-zA-Z][\w-]*:\s*\n)/).slice(1)
+    const captchaJob = jobs.find((job) => job.includes('playwright.captcha.config.ts'))!
+    expect(captchaJob).not.toMatch(/needs:/)
   })
 
   it('is NOT inside the sharded job, which would run it twice', () => {

@@ -4024,3 +4024,53 @@ verificat este același — aceleași 38 de PNG-uri plus `capture-report.json`.
 
 **Rămâne deschis:** `F-9b-2` este `OPEN — deferred to Gate 11`, iar Gate 9b-e
 (paginare/cursor) nu este început.
+
+## Gate 9b-d-b / 9b-d-c — ledgerul comis, apoi capacitatea E2E refăcută (2026-08-19)
+
+O intrare de RECONCILIERE. Nu modifică nimic din ce s-a consemnat mai sus.
+
+**Gate 9b-d-b — ce s-a întâmplat.** Produsul a fost comis corect:
+`64af9d3 feat(money): add per-account ledger`, 22 de fișiere, parent `9448400`.
+**CI `32251281973` a fost verde.** **E2E `32251281777` a ieșit `cancelled`** —
+nu printr-un test roșu, ci prin plafonul de 20 de minute: shard 1/2 a fost tăiat
+la **20m16s** cu `##[error]The operation was canceled.` și **zero markeri de
+eșec** în log, în timp ce shard 2/2 a trecut în 15m10s, iar CAPTCHA în 1m37s.
+Suita ajunsese la **2532 de teste** (1266 pe shard), față de 2232 la `39dc017`.
+
+**De ce a cedat exact shardul 1.** Playwright împarte TESTE, nu minute. La două
+shard-uri pusese `desktop-1440`, `desktop-1366` și `tablet-768` într-unul și
+cele trei proiecte de telefon în celălalt. Pe desktop și tabletă ledgerul de 100
+de rânduri se randează integral și fiecare rând este măsurat; proiectele de
+telefon sar peste testele gated pe desktop. Număr egal, cost inegal.
+
+**Decizia proprietarului:** `OWNER APPROVED — 2026-08-19 — EXTINDEREA SUITEI
+PRINCIPALE PLAYWRIGHT DE LA 2 LA EXACT 3 SHARD-URI.` Trei, nu patru: readuce
+shardul cel mai lung la circa două treimi din timpul lui, cu **un** runner în
+plus, nu doi.
+
+**Implementat, strict ca remediere de capacitate:** matricea `shard: [1, 2, 3]`,
+`max-parallel: 3`, `fail-fast: false`, comanda
+`npx playwright test --shard=${{ matrix.shard }}/3`. **`timeout-minutes: 20`
+NEMĂRIT** pe fiecare job; **zero `--workers`**; zero proiect, spec sau test
+eliminat; CAPTCHA rămâne job separat, fără `needs:`, rulat **exact o dată**;
+artefactele shardurilor au nume distincte.
+
+**Acoperire identică, demonstrată pe identități** (proiect + fișier + titlu
+complet): ne-shard-uit **2532** (2532 identități unice), **844 + 844 + 844**,
+reuniune **2532 = setul complet**, toate cele trei intersecții perechi **0**,
+zero lipsă, zero duplicat, toate cele 6 proiecte reprezentate. Fiecare suită de
+produs se regăsește integral: account-ledger 246, reconciliation-experience 372,
+statements-experience 414, money-experience 168, today-dashboard 138,
+accessibility 396, pwa 60. CAPTCHA nu apare în această reuniune.
+
+**Tradeoff:** trei runnere repetă același setup, deci minutele totale de runner
+cresc cu aproximativ încă un setup+build; câștigul este timpul de perete și
+faptul că suita încape din nou în bugetul ei. Mărirea plafonului ar fi amânat
+aceeași problemă până la următorul gate care adaugă teste — exact ce s-a
+întâmplat între Gate 9b-c-c și acesta.
+
+**Zero schimbare de produs** în această etapă: doar `.github/workflows/e2e.yml`,
+`scripts/ci/e2eShardContract.test.ts` și documentația. Ledgerul comis la
+`64af9d3` rămâne neatins, fără amend.
+
+**Gate 9b-e rămâne NEÎNCEPUT.** `F-9b-2` rămâne `OPEN — deferred to Gate 11`.
