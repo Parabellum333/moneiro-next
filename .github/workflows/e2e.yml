@@ -13,6 +13,13 @@ name: E2E (Playwright)
 # Gate 9b-d-c — widened from two shards to THREE. Two was enough until the
 # per-account ledger added 246 tests; see the job comment below.
 #
+# Gate 9b-e-c1 — every job now runs INSIDE the official, version-matched
+# Playwright container. `playwright install --with-deps` stalled in `apt` on
+# two consecutive runs (32256776411 attempt 1: one job for 18m51s;
+# 32269573326: three of four jobs for ~19m45s each, none reaching a test).
+# The image already ships the browsers and their system libraries, so that
+# step — and the browser cache that fed it — are gone entirely.
+#
 # Only the two suites confirmed Docker-free/secret-free in
 # docs/ci-architecture.md § 1.2/§ 2 are included here:
 #   - the main `e2e/` suite (playwright.config.ts — build+preview,
@@ -72,6 +79,18 @@ jobs:
     # automatically instead of silently landing outside the sharding rule.
     name: Playwright (main suite, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    # Gate 9b-e-c1 — the official image, pinned to the EXACT `@playwright/test`
+    # version in package-lock.json (1.61.1). Not `latest`, not a range: a
+    # browser built for a different Playwright than the one the project
+    # resolves is the one failure this change must not introduce, so the image
+    # tag and the lockfile move together or not at all.
+    #
+    # `--ipc=host` is Playwright's own documented recommendation: Chromium can
+    # exhaust the default 64MB /dev/shm and crash. Safe here because the only
+    # code this container runs is this repository's own.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
     timeout-minutes: 20
     strategy:
       # A red shard must not hide the other shards' results.
@@ -95,26 +114,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          # Keyed off @playwright/test's own resolved lockfile version —
-          # a new Playwright version always gets a fresh cache entry
-          # rather than silently reusing stale/incompatible browser
-          # binaries (docs/ci-architecture.md § 3, threat #3 — cache
-          # poisoning/staleness).
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Chromium
-        # Only Chromium — every project in both included configs uses
-        # `devices['Desktop Chrome']` exclusively (confirmed directly in
-        # playwright.config.ts / playwright.captcha.config.ts); no
-        # Firefox/WebKit install needed. `--with-deps` on a cache hit
-        # still ensures the OS-level shared libraries are present (the
-        # cache only covers the browser binary itself).
-        run: npx playwright install --with-deps chromium
+      # No browser cache and no `playwright install` step: the image ships the
+      # browsers at /ms-playwright and sets PLAYWRIGHT_BROWSERS_PATH to point
+      # there itself. Restoring a cache into ~/.cache/ms-playwright would be
+      # dead weight, and re-running the installer is exactly the `apt` call
+      # that stalled twice.
 
       - name: Main e2e suite, shard ${{ matrix.shard }} of 3 (includes e2e/pwa.spec.ts)
         # No `--workers`, and none in playwright.config.ts either: the count
@@ -156,6 +160,12 @@ jobs:
     # critical path by waiting.
     name: Playwright (CAPTCHA-stub suite)
     runs-on: ubuntu-latest
+    # The SAME pinned image as the sharded job — one browser build across every
+    # job in this workflow, so a green shard can never mean a different runtime
+    # from a red CAPTCHA run.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -173,14 +183,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # Same as the sharded job: the image supplies the browsers, so there is
+      # nothing to cache and nothing to install.
 
       - name: CAPTCHA-stub suite
         run: npx playwright test --config playwright.captcha.config.ts

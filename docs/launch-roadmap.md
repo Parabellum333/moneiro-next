@@ -4204,3 +4204,52 @@ deoarece forma este validată runtime, contractul SQL este verificat prin pgTAP
 etapă separată, fără editare manuală a fișierului generat.`
 
 Paginarea generală Transactions rămâne **neîncepută**.
+
+## Gate 9b-e-c / 9b-e-c1 — ledgerul comis, apoi blocajul `apt` eliminat (2026-08-19)
+
+O intrare de RECONCILIERE. Nu modifică nimic din ce s-a consemnat mai sus.
+
+**Gate 9b-e-c.** Produsul a fost comis corect:
+`7a96095 feat(money): paginate account ledger history`, 22 de fișiere, parent
+`63a4d21`. **CI `32269573220` a fost verde.** **E2E `32269573326` a ieșit
+`cancelled`** — dar nu printr-un test roșu: trei din patru joburi (shard 1/3,
+shard 3/3 și CAPTCHA) au fost tăiate la plafonul de 20 de minute **blocate în
+`npx playwright install --with-deps chromium`**, la sub-pasul de instalare a
+bibliotecilor de sistem prin `apt`, fără să ajungă să ruleze vreun test.
+Shardul 2/3 a trecut prin același pas în ~3 minute și a rulat **754 de teste cu
+succes**. Zero eșecuri reale în întreaga rulare.
+
+Era a doua apariție consecutivă: la `32256776411` attempt 1 același pas
+stagnase 18m 51s pe jobul CAPTCHA.
+
+**Decizia proprietarului:** `OWNER APPROVED — 2026-08-19 — REPLACE PER-JOB
+PLAYWRIGHT APT INSTALLATION WITH THE OFFICIAL VERSION-MATCHED PLAYWRIGHT
+CONTAINER.`
+
+**Gate 9b-e-c1, implementat strict ca infrastructură CI:** toate cele patru
+joburi rulează acum în imaginea oficială
+`mcr.microsoft.com/playwright:v1.61.1-noble`, cu `options: --ipc=host`. Tagul
+este pinuit la versiunea EXACTĂ `@playwright/test` din `package-lock.json`
+(1.61.1) — niciodată `latest`. Pașii `playwright install --with-deps` și
+cache-ul de browser au fost **eliminați** din ambele joburi; imaginea aduce
+browserele la `/ms-playwright` și își setează singură
+`PLAYWRIGHT_BROWSERS_PATH`.
+
+**Nemodificate:** `timeout-minutes: 20`, matricea `[1, 2, 3]`, `max-parallel: 3`,
+`fail-fast: false`, `--shard=N/3`, zero `--workers`, CAPTCHA job separat fără
+`needs:`, artefacte distincte, checkout/setup-node/`npm ci`. Zero retry, sleep
+sau timeout de shell adăugat.
+
+**Dovadă locală în imaginea pinuită, înainte de commit:** Chromium lansat REAL
+(149.0.7827.55), zero `apt`, zero `playwright install`, `npm ci` OK, listare
+2688 și shard-uri 896/896/896 identice cu gazda, câte un test reprezentativ pe
+fiecare shard (23/24/23), a11y ledger 14, **CAPTCHA 28/28**, webServer pornit în
+container pentru ambele bundle-uri.
+
+**Politica de upgrade:** tagul imaginii și `package-lock.json` se actualizează
+împreună, în același commit. Testul structural citește versiunea din lockfile,
+deci un bump care uită workflow-ul pică local, nu în CI.
+
+**Gate 9b-e ledger NU este închis** până când noul E2E nu este verde.
+Gate 9b-e-d și paginarea generală Transactions rămân **neîncepute**.
+`F-9b-e-1` și `F-9b-e-2` rămân OPEN.

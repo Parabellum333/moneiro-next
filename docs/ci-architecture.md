@@ -516,6 +516,76 @@ of three running `--shard=N/2` would silently drop a third of the suite), that
 the CAPTCHA job carries no matrix and no `needs:`, and that the ledger specs
 were not excluded to buy time.
 
+#### Gate 9b-e-c1 — the browsers come from a pinned image, not from `apt`
+
+Sharding fixed the capacity problem. It could not fix the next one, because the
+next one was never about test time.
+
+**Two consecutive incidents, same step.** `npx playwright install --with-deps
+chromium` runs `apt-get` to fetch Chromium's system libraries. It stalled:
+
+| Run | What stalled | For how long | Tests reached |
+| --- | --- | --- | --- |
+| `32256776411` attempt 1 | the CAPTCHA job | 18m 51s | none — killed at the cap |
+| `32269573326` | shard 1/3, shard 3/3 **and** CAPTCHA | ~19m 45s each | none — all three killed |
+
+In the second run shard 2/3 got through the same step in ~3 minutes and then
+passed **754 tests in 8.5m**, and the whole run contained **zero failing
+tests**. The bottleneck is the package mirror, not Chromium, not the suite, and
+not the sharding.
+
+**The fix is to stop installing what we can inherit.** Every job now runs inside
+the official image:
+
+```yaml
+container:
+  image: mcr.microsoft.com/playwright:v1.61.1-noble
+  options: --ipc=host
+```
+
+It ships the browsers at `/ms-playwright` — and sets
+`PLAYWRIGHT_BROWSERS_PATH` to that path itself — together with every system
+library they need. So both the installer step and the browser cache that fed it
+are **removed** from both jobs. `--ipc=host` is Playwright's own documented
+recommendation: Chromium can exhaust the default 64MB `/dev/shm` and crash. It
+is safe here because the only code these containers run is this repository's.
+
+**The version match is the contract.** The tag is pinned to the EXACT
+`@playwright/test` version resolved in `package-lock.json` — **1.61.1** — never
+`latest`, never a range. A browser built for a different Playwright than the
+project resolves is the one regression this change must not introduce. The
+resolved manifest digest at the time of writing is
+`sha256:cf0daee9b994042e011bc29f20cdff1a9f682a039b43fcd738f7d8a9d3bcd9d6`
+(amd64; the arm64 sibling is `sha256:824f1a78…`).
+
+**Upgrade policy: the image tag and `package-lock.json` move together, in the
+same commit, or not at all.** `scripts/ci/e2eShardContract.test.ts` reads the
+version out of the lockfile and asserts the tag equals
+`mcr.microsoft.com/playwright:v<version>-noble`, so a dependency bump that
+forgets the workflow fails the structural test rather than CI.
+
+**Proved locally before it was committed**, in the same pinned image: Chromium
+launched for real (149.0.7827.55) with no `apt` and no `playwright install`;
+`npm ci` succeeded; the suite listed **2688** tests and the shards **896 /
+896 / 896**, matching the host exactly; a representative slice of each shard
+passed (23 / 24 / 23); the a11y ledger scans passed (14); and the CAPTCHA suite
+passed **28/28**. The webServer built and served inside the container for both
+the main and the CAPTCHA bundles.
+
+**Unchanged, deliberately:** `timeout-minutes: 20` on every job, the three-shard
+matrix, `max-parallel: 3`, `fail-fast: false`, `--shard=N/3`, no `--workers`,
+CAPTCHA as its own job with no `needs:`, distinct artifact names, checkout,
+`setup-node` (Node 22, npm cache) and `npm ci`. No retry, no sleep, no shell
+timeout was added to paper over the stall.
+
+**Trade-off.** Each runner now pulls a ~900MB image instead of running `apt`.
+That cost is paid on every job, but it is a registry pull rather than a package
+manager negotiating with a mirror — the failure mode that cost two runs. It
+also makes the browser runtime reproducible: every job, every shard, every
+CAPTCHA run is the same image. The real runner-minute comparison can only be
+made from the first green run under this workflow, and is recorded there rather
+than estimated here.
+
 - **Steps**:
   1. checkout, setup-node, `npm ci` (as A)
   2. `npx playwright install --with-deps chromium` (Chromium only — this

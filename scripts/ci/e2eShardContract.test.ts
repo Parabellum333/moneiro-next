@@ -34,6 +34,17 @@ const ROOT = process.cwd()
 const workflow = readFileSync(resolve(ROOT, '.github/workflows/e2e.yml'), 'utf8')
 const playwrightConfig = readFileSync(resolve(ROOT, 'playwright.config.ts'), 'utf8')
 
+/**
+ * The EXACT resolved Playwright version, read from the lockfile rather than
+ * restated here. A hand-copied constant would drift the moment someone bumped
+ * the dependency, and the whole point of these assertions is that the image
+ * and the package can never disagree.
+ */
+const lockfile = JSON.parse(readFileSync(resolve(ROOT, 'package-lock.json'), 'utf8')) as {
+  packages: Record<string, { version?: string }>
+}
+const PLAYWRIGHT_VERSION = lockfile.packages['node_modules/@playwright/test']?.version
+
 /** The YAML with every full-line comment removed — the prose here legitimately
  *  names the things the code must not contain. */
 const codeOnly = workflow
@@ -165,6 +176,102 @@ describe('the sharding buys time from runners, never from coverage', () => {
       .filter((line) => !/^\s*- name:/.test(line))
     expect(selecting).toEqual([])
     expect(codeOnly).not.toMatch(/testMatch|testIgnore/)
+  })
+})
+
+/**
+ * Gate 9b-e-c1 — the browsers come from a pinned official image, not from an
+ * `apt` call on the runner.
+ *
+ * `playwright install --with-deps` stalled twice: once for 18m51s on a single
+ * job (run 32256776411 attempt 1) and once for ~19m45s on three of four jobs
+ * (run 32269573326), neither time reaching a test. The image already contains
+ * the browsers and their system libraries, so the installer and the cache that
+ * fed it are gone. These assertions stop them coming back, and stop the image
+ * drifting away from the version the project actually resolves.
+ */
+describe('every job runs in the pinned official Playwright container', () => {
+  const containerImages = [...codeOnly.matchAll(/image:\s*(\S+)/g)].map((m) => m[1]!)
+
+  it('the lockfile pins a resolvable Playwright version', () => {
+    expect(PLAYWRIGHT_VERSION, '@playwright/test missing from package-lock.json').toMatch(
+      /^\d+\.\d+\.\d+$/,
+    )
+  })
+
+  it('both jobs declare a container', () => {
+    expect([...codeOnly.matchAll(/container:/g)]).toHaveLength(2)
+    expect(containerImages).toHaveLength(2)
+  })
+
+  it('the image is the OFFICIAL Microsoft one, never a third party or a local build', () => {
+    for (const image of containerImages) {
+      expect(image).toMatch(/^mcr\.microsoft\.com\/playwright:/)
+    }
+  })
+
+  it('the image tag matches the lockfile version EXACTLY', () => {
+    // A browser built for a different Playwright than the project resolves is
+    // the one regression this change must not introduce.
+    for (const image of containerImages) {
+      expect(image).toBe(`mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble`)
+    }
+  })
+
+  it('every job uses the SAME image', () => {
+    expect(new Set(containerImages).size).toBe(1)
+  })
+
+  it('the image is never floating — no `latest`, no bare tag', () => {
+    for (const image of containerImages) {
+      expect(image).not.toMatch(/:latest$/)
+      expect(image).toMatch(/:v\d+\.\d+\.\d+-noble$/)
+    }
+  })
+
+  it('the base is noble, as the pinned tag says', () => {
+    for (const image of containerImages) expect(image).toMatch(/-noble$/)
+  })
+
+  it('each container passes --ipc=host, per Playwright own recommendation', () => {
+    expect([...codeOnly.matchAll(/options:\s*--ipc=host/g)]).toHaveLength(2)
+  })
+
+  it('no job installs browsers or system libraries any more', () => {
+    // The stall was here. It must not return in any form.
+    const steps = codeOnly.split('\n').filter((line) => /^\s*(run|uses):/.test(line))
+    for (const step of steps) {
+      expect(step, `a step still installs Playwright: ${step}`).not.toMatch(/playwright install/)
+      expect(step, `a step still installs deps: ${step}`).not.toMatch(/install-deps/)
+      expect(step, `a step still calls apt: ${step}`).not.toMatch(/apt-get|apt /)
+      expect(step, `a step still uses sudo: ${step}`).not.toMatch(/\bsudo\b/)
+    }
+  })
+
+  it('the redundant browser cache is gone', () => {
+    // The image supplies the browsers; caching them into a different path
+    // would be dead weight at best and a shadowing browser at worst.
+    expect(codeOnly).not.toMatch(/actions\/cache/)
+    expect(codeOnly).not.toMatch(/ms-playwright/)
+  })
+
+  it('nothing redirects Playwright away from the image browsers', () => {
+    // The image sets PLAYWRIGHT_BROWSERS_PATH=/ms-playwright itself; the
+    // workflow must not override it.
+    expect(codeOnly).not.toMatch(/PLAYWRIGHT_BROWSERS_PATH/)
+  })
+
+  it('the real setup still runs: checkout, node, npm ci', () => {
+    expect(codeOnly).toMatch(/actions\/checkout@/)
+    expect(codeOnly).toMatch(/actions\/setup-node@/)
+    expect(codeOnly).toMatch(/run:\s*npm ci/)
+  })
+
+  it('no retry, sleep or shell timeout was added to paper over the stall', () => {
+    const steps = codeOnly.split('\n').filter((line) => /^\s*run:/.test(line))
+    for (const step of steps) {
+      expect(step).not.toMatch(/\bsleep\b|\btimeout \d|--retries/)
+    }
   })
 })
 
