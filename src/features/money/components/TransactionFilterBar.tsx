@@ -42,7 +42,8 @@ export function TransactionFilterBar({
   accounts: AccountView[]
   categories: CategoryView[]
   currencies: string[]
-  types: TransactionType[]
+  /** Gate 9b-e-e-b — the static domain list, never derived from loaded rows. */
+  types: readonly TransactionType[]
   expanded: boolean
   onToggleExpanded: () => void
 }) {
@@ -92,7 +93,12 @@ export function TransactionFilterBar({
             data-testid="txn-search"
           />
         </div>
-        <div className="flex shrink-0 gap-2">
+        {/* Gate 9b-e-e-b — `flex-wrap`, and no `shrink-0`. With a filter
+            active both buttons render, and at 320px their combined
+            `whitespace-nowrap` width exceeded the content box: the reset
+            button ran 39px past the viewport. Wrapping is the fix; shrinking
+            would clip the labels instead. */}
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
             leadingIcon={<Filter className="h-5 w-5" aria-hidden="true" />}

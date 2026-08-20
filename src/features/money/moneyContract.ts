@@ -11,6 +11,23 @@
 export const TRANSACTIONS_QUERY_LIMIT = 100
 
 /**
+ * Premium 1.0 Gate 9b-e-e-b — the page size of `list_transactions_page`.
+ *
+ * The same 100, but it now means something entirely different: not "the newest
+ * hundred rows, and nothing beyond them exists as far as this screen is
+ * concerned", but "one page, with a sentinel proving whether more follow". The
+ * database normalises anything out of range to this ceiling, so the client and
+ * the server agree by construction rather than by comment.
+ */
+export const TRANSACTIONS_PAGE_LIMIT = 100
+
+/**
+ * In the query key, so a cache entry written by the single-page Gate 9a hook
+ * can never be read back by the paginated one.
+ */
+export const TRANSACTIONS_PAGE_CONTRACT = 'keyset-v1'
+
+/**
  * The Money tabs, in display order. `accounts` is the default so every
  * pre-existing link to `/app/money` (Today's "View accounts", the plan-limit
  * dialog's "manage existing accounts", AccountDetailPage's back link) keeps

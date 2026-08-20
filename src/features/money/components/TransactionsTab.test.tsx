@@ -1,21 +1,25 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { renderWithProviders } from '@/test/render'
-import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
-import { TRANSACTIONS_QUERY_LIMIT } from '../moneyContract'
+import type { AccountView, CategoryView } from '@/features/finance/model'
+import type { PagedTransaction } from '../transactionsPageService'
+import type { TransactionsPagination } from '../useTransactionsPage'
+import { EMPTY_FILTERS, UNCATEGORIZED } from '../transactionFilters'
+import type { TransactionFilterState } from '../transactionFilters'
 import { TransactionsTab } from './TransactionsTab'
 
 /**
- * Premium 1.0 Gate 9a — Money → Transactions: the list, the search, every
- * filter, the reset, and the strict separation between "no transactions" and
- * "nothing matched".
+ * Premium 1.0 Gate 9a — the list, the filters, the reset.
+ * Premium 1.0 Gate 9b-e-e-b — and now every distinct paginated state.
+ *
+ * The six STRUCTURAL filters are no longer applied here, so this suite does
+ * not test them here either: they are proved against real PostgreSQL. What is
+ * tested is that the tab renders the right state for each shape the hook can
+ * report, that the text filter's limitation is stated honestly while pages
+ * remain, and that no total is ever invented.
  */
-
-// The real edit/archive modals mount their own hooks; the list's own behaviour
-// is covered exhaustively in TransactionList.test.tsx, so this suite keeps the
-// write plumbing inert and focuses on the tab.
 vi.mock('@/features/finance/useFinance', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/finance/useFinance')>()
   const inert = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false })
@@ -53,254 +57,267 @@ const categories: CategoryView[] = [
 ]
 
 const txn = (
-  over: Partial<TransactionView> & Pick<TransactionView, 'id'>,
-): TransactionView => ({
+  over: Partial<PagedTransaction> & Pick<PagedTransaction, 'id'>,
+): PagedTransaction => ({
   type: 'expense', status: 'cleared', source: 'manual', account_id: 'acc-1',
   category_id: 'cat-1', amount: '25.0000', currency: 'RON', to_account_id: null,
   to_amount: null, to_currency: null, merchant: 'Kaufland', description: null,
-  occurred_at: '2026-08-18', base_amount: '25.0000', is_archived: false,
+  occurred_at: '2026-08-18', created_at: '2026-08-18T09:00:00.000Z',
+  base_amount: '25.0000', is_archived: false,
   ...over,
 })
 
-const TRANSACTIONS: TransactionView[] = [
+const ROWS: PagedTransaction[] = [
   txn({ id: 't1', merchant: 'Kaufland', occurred_at: '2026-08-18' }),
   txn({ id: 't2', merchant: 'Metrorex', category_id: 'cat-2', occurred_at: '2026-08-15' }),
   txn({ id: 't3', merchant: 'Salariu', type: 'income', category_id: null, amount: '4200.0000', occurred_at: '2026-08-10' }),
   txn({ id: 't4', merchant: 'Zbor Paris', account_id: 'acc-2', currency: 'EUR', amount: '210.0000', category_id: null, occurred_at: '2026-07-20' }),
 ]
 
-function render(over: Partial<Parameters<typeof TransactionsTab>[0]> = {}) {
-  return renderWithProviders(
+const fetchNextPage = vi.fn()
+
+function pagination(over: Partial<TransactionsPagination> = {}): TransactionsPagination {
+  const rows = over.rows ?? ROWS
+  const hasNextPage = over.hasNextPage ?? false
+  const pageCount = over.pageCount ?? (rows.length > 0 ? 1 : 0)
+  return {
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage,
+    ...over,
+    rows,
+    loadedCount: rows.length,
+    hasNextPage,
+    pageCount,
+    endReached: pageCount > 0 && !hasNextPage,
+  }
+}
+
+function render(
+  over: { pagination?: TransactionsPagination; filters?: TransactionFilterState } = {},
+) {
+  const onFiltersChange = vi.fn()
+  const utils = renderWithProviders(
     <TransactionsTab
-      transactions={TRANSACTIONS}
+      pagination={over.pagination ?? pagination()}
+      filters={over.filters ?? EMPTY_FILTERS}
+      onFiltersChange={onFiltersChange}
       accounts={accounts}
       categories={categories}
-      language="en"
-      isLoading={false}
-      isError={false}
-      {...over}
+      currencyOptions={['EUR', 'RON', 'USD']}
+      language="ro"
     />,
   )
+  return { ...utils, onFiltersChange }
 }
 
 const summary = () => screen.getByTestId('txn-results-summary')
-const rows = () => screen.queryAllByTestId(/^txn-edit-/).map((el) => el.getAttribute('data-testid'))
+const state = (name: string) => document.querySelector(`[data-money-state="${name}"]`)
+const loadMore = () => document.querySelector('[data-txn-action]')
 
-async function openFilters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByTestId('txn-filters-toggle'))
-}
-
-beforeAll(async () => {
-  await i18n.changeLanguage('en')
-})
-
-describe('TransactionsTab — list', () => {
-  it('renders every loaded transaction with its own merchant and currency', () => {
-    render()
-    expect(screen.getByText('Kaufland')).toBeInTheDocument()
-    expect(screen.getByText('Metrorex')).toBeInTheDocument()
-    expect(screen.getByText(/€210\.00/)).toBeInTheDocument()
-    expect(rows()).toHaveLength(4)
+describe('TransactionsTab — the distinct load states', () => {
+  it('renders the initial loading state and nothing else', () => {
+    render({ pagination: pagination({ rows: [], isLoading: true, pageCount: 0 }) })
+    expect(state('loading')).not.toBeNull()
+    expect(screen.queryByTestId('txn-results-summary')).toBeNull()
   })
 
-  it('states the result count and the exact set it searched', () => {
-    render()
-    expect(summary().textContent).toContain(i18n.t('money:money.resultsCount', { count: 4 }))
-    expect(summary().textContent).toContain(
-      i18n.t('money:money.scopeNoteFull', { count: 4 }),
-    )
+  it('renders an initial error, with no rows and no fabricated empty state', () => {
+    render({ pagination: pagination({ rows: [], isError: true, pageCount: 0 }) })
+    expect(state('error')).not.toBeNull()
+    expect(state('empty')).toBeNull()
+    expect(loadMore()).toBeNull()
   })
 
-  it('says it searched only the most recent page once the query cap is reached', () => {
-    const many = Array.from({ length: TRANSACTIONS_QUERY_LIMIT }, (_, i) =>
-      txn({ id: `t-${i}`, merchant: `Merchant ${i}` }),
-    )
-    render({ transactions: many })
-    expect(summary().textContent).toContain(
-      i18n.t('money:money.scopeNote', { count: TRANSACTIONS_QUERY_LIMIT }),
-    )
-    expect(summary().textContent).not.toContain(i18n.t('money:money.scopeNoteFull', { count: TRANSACTIONS_QUERY_LIMIT }))
+  it('distinguishes a database-empty household from a filtered result', () => {
+    render({ pagination: pagination({ rows: [], pageCount: 0 }) })
+    expect(state('empty')).not.toBeNull()
+    expect(state('structural-filter-empty')).toBeNull()
   })
 
-  it('renders dates localized, never as raw ISO', () => {
-    const { container } = render()
-    expect(container.textContent ?? '').not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/)
-    expect(screen.getByText(/Aug 18, 2026/)).toBeInTheDocument()
+  it('renders structural-filter-empty when a filter is active and nothing came back', () => {
+    render({
+      pagination: pagination({ rows: [], pageCount: 0 }),
+      filters: { ...EMPTY_FILTERS, type: 'income' },
+    })
+    expect(state('structural-filter-empty')).not.toBeNull()
+    expect(state('empty')).toBeNull()
   })
 })
 
-describe('TransactionsTab — search', () => {
-  it('narrows the list and updates the announced count', async () => {
+describe('TransactionsTab — Load more', () => {
+  it('offers Load more exactly while a next page exists', () => {
+    render({ pagination: pagination({ hasNextPage: true }) })
+    expect(loadMore()).not.toBeNull()
+    expect(loadMore()!.getAttribute('data-txn-action')).toBe('load-more')
+  })
+
+  it('removes Load more once the end is reached', () => {
+    render({ pagination: pagination({ hasNextPage: false }) })
+    expect(loadMore()).toBeNull()
+  })
+
+  it('calls fetchNextPage on click', async () => {
+    fetchNextPage.mockClear()
     const user = userEvent.setup()
-    render()
-    await user.type(screen.getByTestId('txn-search'), 'metro')
-
-    expect(rows()).toHaveLength(1)
-    expect(screen.getByText('Metrorex')).toBeInTheDocument()
-    expect(summary().textContent).toContain(i18n.t('money:money.resultsCount', { count: 1 }))
+    render({ pagination: pagination({ hasNextPage: true }) })
+    await user.click(loadMore() as HTMLElement)
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
-  it('announces results through a live region, so a screen reader hears the new count', () => {
-    render()
-    expect(summary()).toHaveAttribute('role', 'status')
-    expect(summary()).toHaveAttribute('aria-live', 'polite')
+  it('keeps the control in the DOM while the next page loads, marked busy', () => {
+    render({ pagination: pagination({ hasNextPage: true, isFetchingNextPage: true }) })
+    const button = loadMore()!
+    expect(button).not.toBeNull()
+    expect(button.getAttribute('aria-busy')).toBe('true')
   })
 
-  it('is reachable and operable from the keyboard alone', async () => {
-    const user = userEvent.setup()
-    render()
-    const search = screen.getByTestId('txn-search')
-    await user.click(search)
-    await user.keyboard('kauf')
-    expect(search).toHaveFocus()
-    expect(rows()).toHaveLength(1)
+  it('shows a next-page error beside the button and keeps every loaded row', () => {
+    render({ pagination: pagination({ hasNextPage: true, isNextPageError: true }) })
+    expect(state('next-page-error')).not.toBeNull()
+    // The section error must NOT be used for a next-page failure.
+    expect(state('error')).toBeNull()
+    expect(screen.getByText('Kaufland')).toBeTruthy()
+    expect(loadMore()!.getAttribute('data-txn-action')).toBe('retry')
   })
 
-  it('has a real label, not a placeholder standing in for one', () => {
-    render()
-    expect(
-      screen.getByLabelText(i18n.t('money:money.transactionsSearchLabel')),
-    ).toBeInTheDocument()
+  it('has no infinite scroll and no numbered pages', () => {
+    const { container } = render({ pagination: pagination({ hasNextPage: true }) })
+    expect(container.querySelector('[data-testid*="sentinel"]')).toBeNull()
+    expect(container.querySelector('nav[aria-label*="agin"]')).toBeNull()
   })
 })
 
-describe('TransactionsTab — filters', () => {
-  it('filters by account', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    await user.selectOptions(screen.getByTestId('txn-filter-account'), 'acc-2')
-    expect(rows()).toHaveLength(1)
-    expect(screen.getByText('Zbor Paris')).toBeInTheDocument()
+describe('TransactionsTab — the count is loaded, never total', () => {
+  it('says "loaded" while pages remain', () => {
+    render({ pagination: pagination({ hasNextPage: true }) })
+    expect(summary().textContent).toContain(i18n.t('money:money.loadedSoFar', { count: 4 }))
   })
 
-  it('filters by category, including a real "without a category" choice', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-
-    await user.selectOptions(screen.getByTestId('txn-filter-category'), 'cat-2')
-    expect(rows()).toHaveLength(1)
-
-    await user.selectOptions(
-      screen.getByTestId('txn-filter-category'),
-      screen.getByRole('option', { name: i18n.t('money:money.filterUncategorized') }),
-    )
-    expect(rows()).toHaveLength(2)
+  it('only says "all N that match" once the end is reached', () => {
+    render({ pagination: pagination({ hasNextPage: false }) })
+    expect(summary().textContent).toContain(i18n.t('money:money.allLoaded', { count: 4 }))
   })
 
-  it('filters by type', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    await user.selectOptions(screen.getByTestId('txn-filter-type'), 'income')
-    expect(rows()).toHaveLength(1)
-    expect(screen.getByText('Salariu')).toBeInTheDocument()
-  })
-
-  it('filters by currency, offering only currencies really present', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    const select = screen.getByTestId('txn-filter-currency')
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      i18n.t('money:money.filterAll'),
-      'EUR',
-      'RON',
-    ])
-    await user.selectOptions(select, 'EUR')
-    expect(rows()).toHaveLength(1)
-  })
-
-  it('filters by date range', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    await user.type(screen.getByTestId('txn-filter-from'), '2026-08-01')
-    expect(rows()).toHaveLength(3)
-    await user.type(screen.getByTestId('txn-filter-to'), '2026-08-16')
-    expect(rows()).toHaveLength(2)
-  })
-
-  it('combines filters with AND', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    await user.selectOptions(screen.getByTestId('txn-filter-account'), 'acc-1')
-    await user.selectOptions(screen.getByTestId('txn-filter-type'), 'income')
-    expect(rows()).toHaveLength(1)
-    expect(screen.getByText('Salariu')).toBeInTheDocument()
-  })
-
-  it('shows how many filters are active and resets every one of them', async () => {
-    const user = userEvent.setup()
-    render()
-    await openFilters(user)
-    await user.selectOptions(screen.getByTestId('txn-filter-account'), 'acc-1')
-    await user.selectOptions(screen.getByTestId('txn-filter-type'), 'expense')
-    expect(screen.getByTestId('txn-filters-toggle').textContent).toContain(
-      i18n.t('money:money.filtersActive', { count: 2 }),
-    )
-
-    await user.click(screen.getByTestId('txn-filters-reset'))
-    expect(rows()).toHaveLength(4)
-    expect(screen.queryByTestId('txn-filters-reset')).not.toBeInTheDocument()
-  })
-
-  it('exposes the filter panel as a real disclosure', async () => {
-    const user = userEvent.setup()
-    render()
-    const toggle = screen.getByTestId('txn-filters-toggle')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await openFilters(user)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  it('announces the count politely', () => {
+    render({ pagination: pagination({ hasNextPage: true }) })
+    expect(summary().getAttribute('aria-live')).toBe('polite')
+    expect(summary().getAttribute('role')).toBe('status')
   })
 })
 
-describe('TransactionsTab — empty states are never confused', () => {
-  it('shows the zero-transactions state, with no filter bar at all', () => {
-    render({ transactions: [] })
-    expect(screen.getByText(i18n.t('money:money.transactionsEmptyTitle'))).toBeInTheDocument()
-    expect(screen.queryByTestId('txn-search')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('txn-results-summary')).not.toBeInTheDocument()
+describe('TransactionsTab — the text filter is honest about its reach', () => {
+  it('states the scope while pages remain', () => {
+    render({
+      pagination: pagination({ hasNextPage: true }),
+      filters: { ...EMPTY_FILTERS, text: 'kaufland' },
+    })
+    expect(summary().textContent).toContain(i18n.t('money:money.textScopeNote', { count: 4 }))
   })
 
-  it('shows a DIFFERENT state when filters matched nothing, and offers a reset', async () => {
-    const user = userEvent.setup()
-    render()
-    await user.type(screen.getByTestId('txn-search'), 'zzzz')
-
-    expect(screen.getByText(i18n.t('money:money.filteredEmptyTitle'))).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('money:money.transactionsEmptyTitle'))).not.toBeInTheDocument()
-    expect(summary().textContent).toContain(i18n.t('money:money.resultsCount', { count: 0 }))
-    expect(
-      screen.getAllByRole('button', { name: i18n.t('money:money.filtersReset') }).length,
-    ).toBeGreaterThan(0)
+  it('does not state a scope caveat once everything is loaded', () => {
+    render({
+      pagination: pagination({ hasNextPage: false }),
+      filters: { ...EMPTY_FILTERS, text: 'kaufland' },
+    })
+    expect(summary().textContent).not.toContain(i18n.t('money:money.textScopeNote', { count: 4 }))
   })
 
-  it('reports an error distinctly from an empty list', () => {
-    render({ isError: true, transactions: [] })
-    expect(screen.getByText(i18n.t('money:money.sectionErrorTitle'))).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('money:money.transactionsEmptyTitle'))).not.toBeInTheDocument()
+  it('reports a text miss as PARTIAL while pages remain, and keeps Load more', () => {
+    render({
+      pagination: pagination({ hasNextPage: true }),
+      filters: { ...EMPTY_FILTERS, text: 'nu exista nicaieri' },
+    })
+    expect(state('text-empty-partial')).not.toBeNull()
+    expect(state('text-empty-complete')).toBeNull()
+    // The crucial part: the user can still reach the rest of the history.
+    expect(loadMore()).not.toBeNull()
   })
 
-  it('shows placeholders while loading, never an empty state', () => {
-    render({ isLoading: true, transactions: [] })
-    expect(screen.queryByText(i18n.t('money:money.transactionsEmptyTitle'))).not.toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('money:money.sectionErrorTitle'))).not.toBeInTheDocument()
+  it('reports a text miss as ABSOLUTE only when everything is loaded', () => {
+    render({
+      pagination: pagination({ hasNextPage: false }),
+      filters: { ...EMPTY_FILTERS, text: 'nu exista nicaieri' },
+    })
+    expect(state('text-empty-complete')).not.toBeNull()
+    expect(state('text-empty-partial')).toBeNull()
+    expect(loadMore()).toBeNull()
+  })
+
+  it('narrows the loaded rows, diacritic-insensitively', () => {
+    render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
+    expect(screen.getByText('Salariu')).toBeTruthy()
+    expect(screen.queryByText('Kaufland')).toBeNull()
+  })
+
+  it('does not change the loaded count when it narrows', () => {
+    render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
+    // The count is what was LOADED, not what the text filter left standing —
+    // conflating them is how a partial search reads as a total.
+    expect(summary().textContent).toContain(i18n.t('money:money.allLoaded', { count: 4 }))
   })
 })
 
-describe('TransactionsTab — create', () => {
-  it('opens the SAME transaction form the global Add flow uses', async () => {
+describe('TransactionsTab — filter options come from the contract, not the rows', () => {
+  /** The advanced filters live behind the bar's own expand toggle. */
+  async function expandFilters(user: ReturnType<typeof userEvent.setup>) {
+    const toggle = document.querySelector('[aria-expanded="false"]')
+    if (toggle) await user.click(toggle as HTMLElement)
+  }
+
+  it('offers all four transaction types even though the rows have two', async () => {
     const user = userEvent.setup()
     render()
-    await user.click(screen.getByTestId('money-add-transaction'))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await expandFilters(user)
+    const select = screen.getByLabelText(i18n.t('money:money.filterType')) as HTMLSelectElement
+    const values = [...select.options].map((o) => o.value).filter(Boolean)
+    expect(values).toEqual(['expense', 'income', 'transfer', 'adjustment'])
   })
 
-  it('cannot invite a transaction when there is no account to record it against', () => {
-    render({ accounts: [], transactions: [] })
-    expect(screen.queryByTestId('money-add-transaction')).not.toBeInTheDocument()
+  it('offers a currency that appears in NO loaded row', async () => {
+    const user = userEvent.setup()
+    render()
+    await expandFilters(user)
+    const select = screen.getByLabelText(i18n.t('money:money.filterCurrency')) as HTMLSelectElement
+    const values = [...select.options].map((o) => o.value).filter(Boolean)
+    // USD is offered by the household-scoped list even though no loaded row
+    // uses it — the exact case `currenciesIn(transactions)` could not serve.
+    expect(values).toContain('USD')
+  })
+
+  it('reports a filter change up rather than owning it', async () => {
+    const user = userEvent.setup()
+    const { onFiltersChange } = render()
+    await expandFilters(user)
+    await user.selectOptions(screen.getByLabelText(i18n.t('money:money.filterType')), 'income')
+    expect(onFiltersChange).toHaveBeenCalled()
+  })
+
+  it('offers the uncategorized sentinel as its own option', async () => {
+    const user = userEvent.setup()
+    render()
+    await expandFilters(user)
+    const select = screen.getByLabelText(i18n.t('money:money.filterCategory')) as HTMLSelectElement
+    expect([...select.options].map((o) => o.value)).toContain(UNCATEGORIZED)
+  })
+})
+
+describe('TransactionsTab — exposed state, for the capture run and the a11y scan', () => {
+  it('publishes the loaded, rendered and page counts', () => {
+    const { container } = render({ pagination: pagination({ hasNextPage: true }) })
+    const root = container.querySelector('[data-txn-loaded-count]')!
+    expect(root.getAttribute('data-txn-loaded-count')).toBe('4')
+    expect(root.getAttribute('data-txn-rendered-count')).toBe('4')
+    expect(root.getAttribute('data-txn-has-next-page')).toBe('true')
+    expect(root.getAttribute('data-txn-end-reached')).toBe('false')
+  })
+
+  it('reports rendered separately from loaded when text narrows', () => {
+    const { container } = render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
+    const root = container.querySelector('[data-txn-loaded-count]')!
+    expect(root.getAttribute('data-txn-loaded-count')).toBe('4')
+    expect(root.getAttribute('data-txn-rendered-count')).toBe('1')
   })
 })

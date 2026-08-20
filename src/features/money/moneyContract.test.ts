@@ -55,23 +55,32 @@ const ALL = walk('src/features/money')
 const SOURCES = ALL.filter((f) => !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))
 
 /**
- * Gate 9b-d-a — the ONE deliberate exception, named file by file.
+ * Gate 9b-d-a — the deliberate read exceptions, named file by file.
+ * Gate 9b-e-e-b — the list grew from two to four, and here is why.
  *
- * Gate 9a's rule was that Money must not smuggle in ad-hoc reads. The
- * per-account ledger needed a read that Money genuinely did not have: the
- * household-wide transactions query caps at 100 rows BEFORE any account
- * narrowing, so filtering it client-side would have shown a fraction of one
- * account's history and presented it as the history.
+ * Gate 9a's rule was that Money must not smuggle in ad-hoc reads. Two gates
+ * have since needed a read Money genuinely did not have, and in BOTH cases for
+ * the same underlying reason: the household-wide transactions query caps at
+ * 100 rows BEFORE any narrowing, so filtering it client-side shows a fraction
+ * of the data and presents it as the data.
  *
- * So the rule is narrowed, not dropped. Exactly two files may do this, and
- * `ledgerScope.test.ts` holds them to being household- AND account-scoped,
- * bounded by a `limit + 1` sentinel, and free of any client-side narrowing.
- * Every other file in Money is still forbidden from querying at all — which
- * is what these tests below now assert.
+ *   * 9b-d-a — the per-account ledger.
+ *   * 9b-e-e-b — the general list itself. Once the six structural filters move
+ *     into the database, Money owns a real paginated read: `useInfiniteQuery`,
+ *     a keyset cursor, and a household-scoped currency list for the filter
+ *     options.
+ *
+ * So the rule is narrowed, not dropped. Exactly four files may read, they are
+ * named here, and `ledgerScope.test.ts` plus
+ * `transactionsPageService.test.ts` hold them to being household-scoped,
+ * bounded by a `limit + 1` sentinel, and free of client-side narrowing. Every
+ * other file in Money is still forbidden from querying at all.
  */
 const LEDGER_READ_EXCEPTIONS = [
   'src/features/money/ledgerService.ts',
   'src/features/money/useLedger.ts',
+  'src/features/money/transactionsPageService.ts',
+  'src/features/money/useTransactionsPage.ts',
 ]
 
 const NON_LEDGER_SOURCES = SOURCES.filter((f) => !LEDGER_READ_EXCEPTIONS.includes(f))
@@ -80,7 +89,7 @@ const read = (file: string) => readFileSync(file, 'utf8')
 
 
 
-describe('the Gate 9b-d-a ledger exception is exactly two files, and they exist', () => {
+describe('the read exceptions are exactly four files, and they exist', () => {
 
   it('every excepted path is a real source file', () => {
 
@@ -94,15 +103,18 @@ describe('the Gate 9b-d-a ledger exception is exactly two files, and they exist'
 
 
 
-  it('the exception did not grow', () => {
+  it('the exception is exactly the four named files', () => {
 
-    expect(LEDGER_READ_EXCEPTIONS).toHaveLength(2)
+    // It grew once, deliberately, in Gate 9b-e-e-b. Any further growth must be
+    // a decision, not an accident, which is what this number enforces.
+
+    expect(LEDGER_READ_EXCEPTIONS).toHaveLength(4)
 
   })
 
 
 
-  it('the ledger read really is the only new query in Money', () => {
+  it('the named exceptions are the only files in Money that query at all', () => {
 
     const querying = SOURCES.filter((f) =>
 
@@ -156,11 +168,19 @@ describe('Money touches the database only through the hooks that already existed
 
     expect(page).toContain("from '@/features/finance/useFinance'")
 
-    for (const hook of ['useAccounts', 'useTransactions', 'useCategories']) {
+    // Gate 9b-e-e-b — `useTransactions` is gone from Money on purpose: the
+    // capped household-wide list is exactly what pagination replaces. Accounts
+    // and categories still come from the shared hooks.
+
+    for (const hook of ['useAccounts', 'useCategories']) {
 
       expect(page).toContain(hook)
 
     }
+
+    expect(page).not.toContain('useTransactions(')
+
+    expect(page).toContain('useTransactionsPage')
 
   })
 
@@ -170,7 +190,7 @@ describe('Money touches the database only through the hooks that already existed
 
     const hooks = read('src/features/finance/useFinance.ts')
 
-    for (const block of ['useAccounts', 'useTransactions', 'useCategories']) {
+    for (const block of ['useAccounts', 'useCategories']) {
 
       const start = hooks.indexOf(`export function ${block}(`)
 

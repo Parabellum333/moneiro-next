@@ -15,15 +15,34 @@ import { MONEY_MASTER_DETAIL_QUERY, MONEY_TABS, isMoneyTab } from './moneyContra
 
 const holder = vi.hoisted(() => ({
   accounts: { data: [] as AccountView[], isLoading: false, isPending: false, isError: false },
-  transactions: { data: [] as TransactionView[], isLoading: false, isPending: false, isError: false },
+  /**
+   * Gate 9b-e-e-b — the container reads a PAGINATED hook now, so the fixture
+   * is the shape that hook returns. `data`/`isPending` belonged to a single
+   * query and no longer exist here.
+   */
+  transactions: {
+    rows: [] as TransactionView[],
+    loadedCount: 0,
+    hasNextPage: false,
+    endReached: true,
+    pageCount: 1,
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => undefined,
+  },
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({
   useAccounts: () => holder.accounts,
-  useTransactions: () => holder.transactions,
   useCategories: () => ({ data: [] }),
   useHousehold: () => ({ data: 'household-1' }),
   useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('./useTransactionsPage', () => ({
+  useTransactionsPage: () => holder.transactions,
+  useTransactionCurrencies: () => ({ data: ['RON'] }),
 }))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => ({ data: { base_currency: 'RON' } }),
@@ -69,7 +88,18 @@ afterEach(() => {
 beforeEach(() => {
   restoreMedia = setMatchingMediaQueries([MONEY_MASTER_DETAIL_QUERY])
   holder.accounts = { data: [ACCOUNT, ACCOUNT_2], isLoading: false, isPending: false, isError: false }
-  holder.transactions = { data: [TXN], isLoading: false, isPending: false, isError: false }
+  holder.transactions = {
+    rows: [TXN],
+    loadedCount: [TXN].length,
+    hasNextPage: false,
+    endReached: true,
+    pageCount: 1,
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => undefined,
+  }
 })
 
 describe('MoneyPage — tabs', () => {
@@ -144,7 +174,18 @@ describe('MoneyPage — account selection lives in the URL', () => {
 describe('MoneyPage — partial failure', () => {
   it('keeps Accounts fully usable when the transactions query failed', async () => {
     const user = userEvent.setup()
-    holder.transactions = { data: [], isLoading: false, isPending: false, isError: true }
+    holder.transactions = {
+    rows: [],
+    loadedCount: [].length,
+    hasNextPage: false,
+    endReached: true,
+    pageCount: 1,
+    isLoading: false,
+    isError: true,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => undefined,
+  }
     render('/app/money')
 
     expect(screen.getByText('Everyday')).toBeInTheDocument()

@@ -417,15 +417,32 @@ test.describe('Ledger — Load more', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44)
   })
 
-  test('there is no infinite scroll — scrolling to the end fires no request', async ({ page }) => {
+  test('there is no infinite scroll — scrolling to the end fires no LEDGER request', async ({ page }) => {
+    /*
+     * The assertion used to count EVERY intercepted request. That was broader
+     * than the property: an unrelated background refetch (the entitlements
+     * query re-firing on its own schedule) lands in the wait window often
+     * enough to fail the test for a reason that has nothing to do with
+     * scrolling. Observed directly: the extra call was
+     * `rpc/get_household_entitlements`, never a ledger page.
+     *
+     * Counting the LEDGER page calls instead is strictly more precise about
+     * the thing being tested — that scrolling never loads a page — and immune
+     * to traffic this test was never about.
+     */
     const guard = await open(page, 'ledger-201')
-    const before = guard.intercepted.length
+    const ledgerCalls = () =>
+      guard.intercepted.filter((url) => url.includes('list_account_ledger_page')).length
+    const before = ledgerCalls()
+
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     await page.waitForTimeout(400)
+
     // Still exactly one page-worth of rows, and the button is still the only
     // way forward.
     await expect(page.locator('[data-ledger-row]')).toHaveCount(200)
-    expect(guard.intercepted.length).toBe(before)
+    expect(ledgerCalls()).toBe(before)
+    await expect(page.locator('[data-ledger-action]')).toHaveCount(1)
   })
 
   test('the loaded count is announced politely', async ({ page }) => {

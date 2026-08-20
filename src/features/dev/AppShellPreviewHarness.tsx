@@ -42,6 +42,14 @@ import {
   isEmergencyScenario,
 } from './emergencyFixtures'
 import type { EmergencyScenario } from './emergencyFixtures'
+import { TransactionsTab } from '@/features/money/components/TransactionsTab'
+import {
+  TRANSACTIONS_PAGE_SCENARIOS,
+  TRANSACTIONS_PAGE_SCENARIO_LABEL,
+  isTransactionsPageScenario,
+  transactionsPageFixtureFor,
+} from './transactionsPageFixtures'
+import type { TransactionsPageScenario } from './transactionsPageFixtures'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import {
@@ -52,6 +60,7 @@ import {
   RON_TRANSACTIONS,
 } from './moneyFixtures'
 import type { MoneyScenario } from './moneyFixtures'
+import type { TransactionFilterState } from '@/features/money/transactionFilters'
 import { FIXTURE_CATEGORIES, RON_ACCOUNTS } from './moneyFixtures'
 import { StatementsListView } from '@/features/reconciliation/components/StatementsListView'
 import { StatementDetailView } from '@/features/reconciliation/components/StatementDetailView'
@@ -166,6 +175,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...STATEMENT_SCENARIOS.map((s) => ({ slug: s, label: STATEMENT_SCENARIO_LABEL[s] })),
     ...RECONCILE_SCENARIOS.map((s) => ({ slug: s, label: RECONCILE_SCENARIO_LABEL[s] })),
     ...EMERGENCY_SCENARIOS.map((s) => ({ slug: s, label: EMERGENCY_SCENARIO_LABEL[s] })),
+    ...TRANSACTIONS_PAGE_SCENARIOS.map((s) => ({ slug: s, label: TRANSACTIONS_PAGE_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -250,6 +260,10 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
   const fixture = moneyFixtureFor(scenario)
   const [tab, setTab] = useState<MoneyTab>(fixture.tab)
   const [selected, setSelected] = useState<string | null>(fixture.selectedAccountId)
+  // Gate 9b-e-e-b — the filter state is real component state, seeded from the
+  // fixture. A capture of a filtered surface is therefore the product's own
+  // filtered render, reached through the same prop the container drives.
+  const [filters, setFilters] = useState<TransactionFilterState>(fixture.filters)
 
   const activeAccounts = fixture.accounts.data.filter((a) => !a.is_archived)
 
@@ -297,10 +311,12 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
         onSelectAccount={setSelected}
         accounts={fixture.accounts}
         transactions={fixture.transactions}
+        filters={filters}
+        onFiltersChange={setFilters}
+        currencyOptions={fixture.currencyOptions}
         categories={fixture.categories}
         language={i18n.language}
         defaultCurrency="RON"
-        initialSearch={fixture.initialSearch}
       />
 
       {/* The create/edit scenarios open the SAME shared form the product uses
@@ -806,6 +822,64 @@ function EmergencyPreview({ scenario, clean }: { scenario: EmergencyScenario; cl
   )
 }
 
+/**
+ * Gate 9b-e-e-b — Money -> Transactions, PAGINATED, on the real component.
+ *
+ * Mounts the REAL `TransactionsTab` — exactly what `MoneyView` renders — with
+ * a fixture page state and real, editable filter state. The real
+ * `filterByText` narrows the loaded rows, so the text-empty states are the
+ * product's own, not a drawing of them. The structural filters are NOT
+ * simulated here: the database applies those, so a filtered scenario supplies
+ * the rows the database would have returned. No query, no mutation, no
+ * backend; `fetchNextPage` is inert.
+ */
+function TransactionsPagePreview({
+  scenario,
+  clean,
+}: {
+  scenario: TransactionsPageScenario
+  clean: boolean
+}) {
+  const { i18n } = useTranslation()
+  const fixture = transactionsPageFixtureFor(scenario)
+  const [filters, setFilters] = useState<TransactionFilterState>(fixture.filters)
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test={fixture.routeUnderTest}
+      data-preview-surface="transactions-page-scenario"
+      data-txn-scenario={scenario}
+      data-txn-currency-options={fixture.currencyOptions.join(',')}
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {/* The same heading shape the real Money page has, so the capture is a
+          page and the a11y scan sees a valid heading order.
+
+          `fixture.note` explains the SCENARIO to a reviewer. That is dev copy,
+          not product copy, so in clean mode it is never emitted at all. */}
+      <header className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Bani</h1>
+        {!clean && (
+          <p className="text-sm text-ink-muted" data-dev-note="transactions-scenario">
+            {fixture.note}
+          </p>
+        )}
+      </header>
+      <TransactionsTab
+        pagination={fixture.pagination}
+        filters={filters}
+        onFiltersChange={setFilters}
+        accounts={fixture.accounts}
+        categories={fixture.categories}
+        currencyOptions={fixture.currencyOptions}
+        language={i18n.language}
+      />
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -860,6 +934,7 @@ type ResolvedPreview =
   | { kind: 'reconcile'; scenario: ReconcileScenario }
   | { kind: 'ledger'; scenario: LedgerScenario }
   | { kind: 'emergency'; scenario: EmergencyScenario }
+  | { kind: 'transactions-page'; scenario: TransactionsPageScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
@@ -869,6 +944,7 @@ function useResolvedPreview(): ResolvedPreview {
   if (isReconcileScenario(context)) return { kind: 'reconcile', scenario: context }
   if (isLedgerScenario(context)) return { kind: 'ledger', scenario: context }
   if (isEmergencyScenario(context)) return { kind: 'emergency', scenario: context }
+  if (isTransactionsPageScenario(context)) return { kind: 'transactions-page', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -883,6 +959,7 @@ function activePathFor(preview: ResolvedPreview): string {
   if (preview.kind === 'ledger') return '/app/money'
   // The emergency fund lives on a goal detail page, under Planning.
   if (preview.kind === 'emergency') return '/app/planning'
+  if (preview.kind === 'transactions-page') return '/app/money'
   return `/app/${preview.context}`
 }
 
@@ -942,6 +1019,9 @@ export function AppShellPreviewOutlet() {
   }
   if (preview.kind === 'emergency') {
     return <EmergencyPreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'transactions-page') {
+    return <TransactionsPagePreview scenario={preview.scenario} clean={clean} />
   }
   return <PreviewContent context={preview.context} clean={clean} />
 }

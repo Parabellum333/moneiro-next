@@ -2086,3 +2086,218 @@ and never per row. See "C. The FAB covered real controls" above and
 
 **The Gate 9b backlog stays explicitly open** — see the "Gate 9b backlog"
 section above. Gate 9a.2 shipped Gate 9a only; it started none of that work.
+
+## Gate 9b-e-e — Money → Transactions, paginated by keyset
+
+```
+OWNER APPROVED — 2026-08-20 — GATE 9b-e-e TRANSACTIONS PAGINATION CONTRACT
+```
+
+Nine decisions, recorded verbatim:
+
+1. **A dedicated keyset RPC**, not offset/range and not nested PostgREST
+   expressions.
+2. **The six structural filters move server-side**: account, category, type,
+   currency, date-from, date-to.
+3. **Text search stays client-side, temporarily**, over the loaded pages only,
+   with the limitation stated in the UI. Server-side normalisation plus
+   `pg_trgm` is a separate gate.
+4. **Loaded count + end reached**, never a total count.
+5. **Today gets its own bounded 6+1 query later** — not part of this lot.
+6. **The new RPCs use a boundary cast plus a runtime validator**;
+   `database.types.ts` stays untouched.
+7. **This lot is Money pagination plus the reconciliation enrichment fix.**
+8. **The reconciliation lookup is a `POST` RPC taking `uuid[]`**, not `.in(...)`
+   in a very long URL.
+9. **Transaction types are static domain options**; currencies come from a
+   complete household-scoped source, not from the current page.
+
+### Why offset was never an option
+
+Gate 9b-e-e-a established that the previous ordering was **not total**.
+`record_debt_payment` inserts up to three rows sharing one `occurred_at` (the
+payment date) and one `created_at` (`now()` is transaction-start time, one
+transaction); `reserve_goal_funds` does the same. So `(occurred_at,
+created_at)` is provably non-unique in real data, and PostgreSQL guarantees no
+stable order among ties. Any page boundary landing inside such a group can
+repeat a row or skip one.
+
+The seeded EXPLAIN data reproduces it: **6 rows share a single
+`(occurred_at, created_at)` pair**. The primary key closes the order.
+
+### The RPC
+
+```
+list_transactions_page(
+  p_household_id, p_limit,
+  p_cursor_occurred_at, p_cursor_created_at, p_cursor_id,
+  p_account_id, p_category_id, p_without_category,
+  p_type, p_currency, p_date_from, p_date_to)
+```
+
+`security invoker`, `search_path = ''`, fully-qualified relations, membership
+checked explicitly, `EXECUTE` revoked from `PUBLIC` and `anon` and granted to
+`authenticated`. Ordering is `occurred_at desc, created_at desc, id desc`, and
+the cursor is a **row-value comparison** in that same precedence — one
+indexable predicate, not three chained OR groups. A partial cursor is refused
+(`22023`) rather than silently degraded. The caller asks for `limit + 1`; the
+extra row is a sentinel the client drops, which is why there is no `count`
+anywhere.
+
+**One row per transaction.** Unlike the account ledger, this list must never
+emit a transfer twice, so there is no `union all` over the legs: the account
+and currency filters test both legs inside a single `WHERE`.
+
+Two more functions: `list_transaction_currencies` (the authoritative filter
+options — a currency used only in unloaded history is still offerable, which
+the old `currenciesIn(transactions)` could not do) and `get_transactions_by_ids`
+(below).
+
+### The index, measured rather than assumed
+
+`(household_id, occurred_at desc, created_at desc, id desc) WHERE is_archived
+= false`, measured with `EXPLAIN (ANALYZE, BUFFERS)` against **11 200
+transactions** in the household under test (plus a second household, 800
+transfers, 400 archived rows, and deliberate ties):
+
+| Query | Without the index | With it |
+| --- | --- | --- |
+| page 1, no filters | Incremental Sort, **111 buffers**, 0.153 ms | **Index Only Scan**, `Heap Fetches: 0`, **3 buffers**, 0.103 ms |
+| deep page (row ~5000) | Incremental Sort, **123 buffers**, 0.213 ms | **Index Only Scan**, cursor pushed into the *Index Cond*, **4 buffers**, 0.063 ms |
+
+The tri-column cursor becoming an `Index Cond` is the whole point of the
+design. Size: **736 kB** for ~11k live rows — larger than
+`transactions_household_date_idx` (176 kB) because it carries three more
+columns, smaller than `transactions_ledger_source_idx` (1344 kB) which already
+exists. Write cost is one more partial index, and archived rows are not in it.
+
+**Filtered queries keep using `transactions_household_date_idx` with an
+Incremental Sort** (309–580 buffers, all sub-millisecond at this size). No
+per-filter index was added: four to six composites for filter combinations is
+sprawl, and nothing measured justifies it yet. **The pre-existing
+`(household_id, occurred_at desc)` index was deliberately NOT dropped** — the
+filtered plans actively use it, and retiring it needs its own audit.
+
+### F-9b-e-e-2 — the reconciliation enrichment, fixed
+
+`buildCandidates()` enriched statement effects (account-scoped, bounded at
+1000) from the household-wide list capped at 100 newest rows. A transaction
+older than that hundred arrived as `undefined`, so its candidate was built with
+`description: null, merchant: null`.
+
+That is not cosmetic. `suggestMatches()` scores normalised text overlap at
+`0.1 * jaccard`, so an older transaction silently lost **up to 0.1 of its
+score** and the **`text_similar` reason** the UI shows as justification — a
+correct older match could be ranked below a wrong newer one. `txLabel()`
+degraded to a raw id fragment at the same time. Nothing disclosed any of it.
+
+`get_transactions_by_ids(p_household_id, p_transaction_ids uuid[])` fetches
+exactly the ids the candidates already reference. It is an RPC rather than
+`.in(...)` because 1500 uuids is roughly 55 kB of URL; POST carries the array
+in the body. The cap is `RECON_LIMITS.effects + RECON_LIMITS.matches` = 1500 —
+derived from the real bounds it feeds, not chosen to look round — and it is
+enforced in the database as well as the client.
+
+The test proves both directions against the REAL engine: without the
+transaction the score is lower by exactly 0.1 and `text_similar` is absent;
+with it, the suggestion is byte-identical to feeding the engine the transaction
+directly. **No score, no reason, no formula and no candidate eligibility
+changed.** The separate `external_id`/`reference` finding is explicitly NOT
+claimed as fixed, and a test asserts that `reference_match` still cannot fire.
+
+### The UI contract
+
+An explicit **"Încarcă mai multe"** button; no infinite scroll, no numbered
+pages. It stays in the DOM while the next page loads and reports `aria-busy`;
+a next-page failure renders beside it with Retry and never discards a loaded
+row; the loaded count is announced through `aria-live="polite"`; the button
+disappears only at end-reached.
+
+Four empty states that used to be one:
+
+| State | Meaning |
+| --- | --- |
+| `empty` | the household has no transactions at all |
+| `structural-filter-empty` | the six filters ran over the WHOLE household and matched nothing — absolute |
+| `text-empty-partial` | text matched nothing in the loaded pages, but pages remain — **not** absolute, and Load more stays |
+| `text-empty-complete` | text matched nothing and everything is loaded — now it is absolute |
+
+Wording: **"N tranzacții încărcate"** before the end, **"Toate cele N
+tranzacții care corespund filtrelor"** after it. Never "N results total".
+
+**A count was deliberately not added.** `count: 'exact'` costs a second full
+scan of the filtered set on every filter change, for a number that is stale the
+moment a concurrent write lands.
+
+### The text filter's limitation, stated
+
+While pages remain and the text filter is active, the summary adds: *"Căutarea
+text verifică cele N tranzacții încărcate. Pot exista potriviri în istoricul
+neîncărcat."* The count in the summary is the **loaded** count and does not
+move when the text filter narrows — conflating the two is exactly how a partial
+search reads as a total.
+
+Follow-up recorded: server-side search needs a normalised column plus
+`pg_trgm` plus `EXPLAIN` on real data. Neither `unaccent` nor `pg_trgm` is
+enabled today; the only extension this repository creates is `pg_cron`.
+
+### Reset after a mutation
+
+`invalidateQueries(['transactions'])` is **not** a reset for an infinite query
+— TanStack refetches every loaded page with the cursor it was originally
+fetched with, and those cursors go stale the moment an edit moves a row across
+a boundary. The hook subscribes to the query cache and turns an invalidation of
+the shared prefix into a real `resetQueries` for exactly its own key. Tested:
+after an invalidation the page count returns to 1, no new cursored call is
+made, and an unrelated query is untouched.
+
+The six structural filters are in the query key, so changing one is a different
+query that starts at page 1 by construction. The text filter is deliberately
+**not** in the key — keying on it would discard every loaded page on each
+keystroke.
+
+### Two defects found while proving this
+
+**A 320px overflow in the filter bar.** With a filter active both the toggle
+and the reset button render; the row was `flex shrink-0` with
+`whitespace-nowrap` labels, and the reset button ran **39px past the
+viewport**. Pre-existing — no scanned scenario had ever had an active filter at
+320px — and fixed by letting the row wrap. Shrinking would have clipped the
+labels instead.
+
+**Two over-broad "no infinite scroll" assertions.** The ledger's counted EVERY
+intercepted request, so an unrelated background refetch of
+`get_household_entitlements` landing in its 400 ms window failed it — observed
+directly, never a ledger page. Both that test and the new one now count the
+PAGE RPC specifically, which is strictly more precise about the property and
+immune to traffic the test was never about. The new one also had the opposite
+flaw: it counted `successfulExternalRequests`, which the guard keeps empty by
+construction, so it would have passed whatever happened.
+
+### Proof
+
+- **pgTAP, in real PostgreSQL**: **83 new assertions**, 643 across 23 files.
+  Two pages never intersect; their union is exactly the first 200 rows of the
+  unpaginated query; ties are broken by id; a cursor at the last row returns
+  nothing; every filter, both transfer legs, the cross-leg case; user B cannot
+  page A's household, cannot pair their own household with A's account or
+  category id, and cannot use A's cursor to reach A's rows.
+- **Unit/component**: 3422 tests, including the enrichment proof and 40 static
+  contract assertions (no offset/range/count, total order, `created_at`
+  selected, no giant `.in()`, `database.types.ts` absent from the diff, the
+  financial formulas absent from the diff, Today unchanged).
+- **Playwright**: the paginated surface at 320/390/430/768/1024/1280/1366/1440,
+  plus 13 new axe scans.
+- **Capture run**: 43 captures over all 24 scenarios, **zero assertion
+  failures** — zero duplicate ids, zero ids lost between pages, zero false
+  complete states, zero absolute text-empty while partial, zero missing or
+  stale Load more, zero raw ISO dates, zero dev copy, zero clipping, zero
+  overflow, zero FAB collisions, zero console errors, zero successful external
+  requests. Largest loaded set proved on screen: **247 rows**.
+
+### What is NOT in this lot
+
+Today's 6+1 query (Lot 2); server-side search, `unaccent`, `pg_trgm`, a
+generated search column, full-text search (Lot 3); a total count; infinite
+scroll; regenerating `database.types.ts` (Lot 4). `F-9b-e-2` and `F-9b-e-4`
+remain OPEN; `F-9b-2` remains OPEN, deferred to Gate 11.

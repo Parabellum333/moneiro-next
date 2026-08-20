@@ -62,7 +62,13 @@ export function TransactionList({ transactions, accounts, categories, language }
             const category = categories.find((c) => c.id === txn.category_id)
             const title = txn.merchant || txn.description || labelForType(txn.type, t) || '—'
             return (
-              <li key={txn.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={txn.id}
+                // Gate 9b-e-e-b — a stable row identity for the paginated
+                // capture run and its duplicate check. No behaviour, no styling.
+                data-txn-row={txn.id}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
                 <div className="flex min-w-0 flex-col">
                   {/* Only the free-text title may be cut; `title` keeps the
                       full value reachable (tooltip + accessible name). */}

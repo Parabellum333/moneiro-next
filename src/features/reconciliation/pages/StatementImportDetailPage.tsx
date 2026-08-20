@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAccounts, useCategories, useHousehold, useTransactions } from '@/features/finance/useFinance'
+import { useAccounts, useCategories, useHousehold } from '@/features/finance/useFinance'
+import { useTransactionLookup } from '../useTransactionLookup'
 import { formatIsoDate } from '@/i18n/format'
 import {
   useReconciliationItems,
@@ -48,7 +49,7 @@ export function StatementImportDetailPage() {
   const lines = useStatementLines({ importId })
   const matches = useStatementMatches(accountId)
   const effects = useTransactionEffects(accountId)
-  const transactions = useTransactions()
+
   const accounts = useAccounts()
   const categories = useCategories()
   const reconciliations = useReconciliations(accountId)
@@ -67,18 +68,41 @@ export function StatementImportDetailPage() {
     [importId, reconciliations.data, reconItems.data],
   )
 
+  /**
+   * Gate 9b-e-e-b (finding F-9b-e-e-2) — the enrichment source.
+   *
+   * This used to be `useTransactions()`: household-wide, capped at 100 newest
+   * rows, joined against effects that are account-scoped and bounded at 1000.
+   * A transaction older than that hundred arrived as `undefined`, so its
+   * candidate lost `merchant` and `description` — and with them the matching
+   * engine's `0.1 * jaccard` text overlap and the `text_similar` reason it
+   * displays. Now the ids the candidates already reference are fetched
+   * directly, so every candidate is enriched regardless of its age.
+   *
+   * The engine, its scores, its reasons and candidate eligibility are
+   * unchanged; only the two fields that were silently missing now arrive.
+   */
+  const enrichmentIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const e of effects.data?.rows ?? []) if (e.transaction_id) ids.add(e.transaction_id)
+    for (const m of matches.data?.rows ?? []) if (m.transaction_id) ids.add(m.transaction_id)
+    return [...ids]
+  }, [effects.data, matches.data])
+
+  const transactions = useTransactionLookup(enrichmentIds)
+
   const candidates = useMemo(
-    () => buildCandidates(effects.data?.rows ?? [], transactions.data ?? [], matches.data?.rows ?? []),
-    [effects.data, transactions.data, matches.data],
+    () => buildCandidates(effects.data?.rows ?? [], transactions.transactions, matches.data?.rows ?? []),
+    [effects.data, transactions.transactions, matches.data],
   )
 
   const txLabel = useMemo(() => {
-    const map = new Map((transactions.data ?? []).map((tx) => [tx.id, tx]))
+    const map = transactions.byId
     return (id: string) => {
       const tx = map.get(id)
       return tx?.description || tx?.merchant || id.slice(0, 8)
     }
-  }, [transactions.data])
+  }, [transactions.byId])
 
   // Already restricted to this import by the query; only filter/search here.
   const allLines = useMemo(() => lines.data?.rows ?? [], [lines.data])

@@ -228,7 +228,11 @@ describe('AppShellPreviewHarness (Gate 7a.1/7a.2)', () => {
   it('/dev/app-shell/money-filtered-empty shows a real filtered-empty state, not a zero-transactions one', async () => {
     renderHarness('/dev/app-shell/money-filtered-empty')
     await waitFor(() => screen.getByTestId('txn-search'))
-    expect(document.querySelector('[data-money-state="filtered-empty"]')).not.toBeNull()
+    // Gate 9b-e-e-b split the single `filtered-empty` state in three. This
+    // fixture is a COMPLETE page with a text miss, so the absolute wording is
+    // the honest one — and it must still never be the database-empty state.
+    expect(document.querySelector('[data-money-state="text-empty-complete"]')).not.toBeNull()
+    expect(document.querySelector('[data-money-state="text-empty-partial"]')).toBeNull()
     expect(document.querySelector('[data-money-state="empty"]')).toBeNull()
   })
 

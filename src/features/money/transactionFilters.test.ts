@@ -2,15 +2,28 @@ import { describe, expect, it } from 'vitest'
 import type { TransactionView } from '@/features/finance/model'
 import {
   activeFilterCount,
-  currenciesIn,
   EMPTY_FILTERS,
-  filterTransactions,
+  filterByText,
   hasActiveFilters,
+  hasStructuralFilters,
+  hasTextFilter,
+  isInvalidDateRange,
   searchKey,
-  typesIn,
+  structuralFiltersOf,
+  TRANSACTION_TYPE_OPTIONS,
   UNCATEGORIZED,
 } from './transactionFilters'
 
+/**
+ * Gate 9b-e-e-b split this module in two, and the tests follow the split.
+ *
+ * The six STRUCTURAL filters are no longer applied here at all — they are
+ * applied by `list_transactions_page` and proved against real PostgreSQL in
+ * `supabase/tests/transactions_keyset_pagination.test.sql`, where the question
+ * "does an empty result mean empty?" can actually be answered. What is tested
+ * here is the projection onto those six parameters, and the one filter that
+ * genuinely still runs in the browser: text.
+ */
 const txn = (
   over: Partial<TransactionView> & Pick<TransactionView, 'id'>,
 ): TransactionView => ({
@@ -32,215 +45,169 @@ const txn = (
   ...over,
 })
 
-const where = (
-  txns: TransactionView[],
-  over: Partial<typeof EMPTY_FILTERS>,
-): string[] => filterTransactions(txns, { ...EMPTY_FILTERS, ...over }).map((t) => t.id)
-
 describe('searchKey — diacritic and case insensitive', () => {
-  it('folds Romanian diacritics so "alimentatie" finds "Alimentație"', () => {
+  it('strips diacritics', () => {
     expect(searchKey('Alimentație')).toBe('alimentatie')
-    expect(searchKey('ȘTEFAN')).toBe('stefan')
-    expect(searchKey('Kaufland')).toBe('kaufland')
+    expect(searchKey('Împrumut')).toBe('imprumut')
+    expect(searchKey('Ștefan')).toBe('stefan')
+  })
+
+  it('lowercases', () => {
+    expect(searchKey('KAUFLAND')).toBe('kaufland')
+  })
+
+  it('is idempotent', () => {
+    expect(searchKey(searchKey('Alimentație'))).toBe('alimentatie')
   })
 })
 
-describe('filterTransactions — no filters', () => {
-  it('returns everything, in the exact order it was given', () => {
-    const rows = [txn({ id: 'a' }), txn({ id: 'b' }), txn({ id: 'c' })]
-    expect(filterTransactions(rows, EMPTY_FILTERS).map((t) => t.id)).toEqual(['a', 'b', 'c'])
-  })
-
-  it('never mutates or re-sorts the input', () => {
-    const rows = [txn({ id: 'b', occurred_at: '2026-01-01' }), txn({ id: 'a', occurred_at: '2026-12-31' })]
-    filterTransactions(rows, { ...EMPTY_FILTERS, text: 'kauf' })
-    expect(rows.map((t) => t.id)).toEqual(['b', 'a'])
-  })
-})
-
-describe('filterTransactions — text', () => {
+describe('filterByText — the ONLY filter still applied in the browser', () => {
   const rows = [
-    txn({ id: 'merchant', merchant: 'Kaufland', description: null }),
-    txn({ id: 'description', merchant: null, description: 'Cadou aniversare' }),
-    txn({ id: 'diacritics', merchant: 'Alimentație zilnică', description: null }),
-    txn({ id: 'neither', merchant: 'Lidl', description: 'Weekly shop' }),
+    txn({ id: 'a', merchant: 'Kaufland' }),
+    txn({ id: 'b', merchant: 'Alimentație zilnică' }),
+    txn({ id: 'c', merchant: null, description: 'Chirie august' }),
+    txn({ id: 'd', merchant: null, description: null }),
   ]
+  const ids = (text: string) => filterByText(rows, text).map((t) => t.id)
 
-  it('matches the merchant', () => {
-    expect(where(rows, { text: 'kauf' })).toEqual(['merchant'])
+  it('returns everything for an empty term', () => {
+    expect(ids('')).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids('   ')).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('matches the merchant, case- and diacritic-insensitively', () => {
+    expect(ids('kaufland')).toEqual(['a'])
+    expect(ids('alimentatie')).toEqual(['b'])
+    expect(ids('ALIMENTAȚIE')).toEqual(['b'])
   })
 
   it('matches the description too', () => {
-    expect(where(rows, { text: 'aniversare' })).toEqual(['description'])
+    expect(ids('chirie')).toEqual(['c'])
   })
 
-  it('ignores case and diacritics in both the needle and the value', () => {
-    expect(where(rows, { text: 'ALIMENTATIE' })).toEqual(['diacritics'])
-    expect(where(rows, { text: 'zilnică' })).toEqual(['diacritics'])
+  it('matches a substring, not only a prefix', () => {
+    expect(ids('land')).toEqual(['a'])
   })
 
-  it('treats a whitespace-only term as no filter at all', () => {
-    expect(where(rows, { text: '   ' })).toHaveLength(rows.length)
+  it('tolerates rows with neither field', () => {
+    expect(ids('anything')).toEqual([])
   })
 
-  it('returns nothing when nothing matches — never falls back to everything', () => {
-    expect(where(rows, { text: 'zzzz' })).toEqual([])
-  })
-})
-
-describe('filterTransactions — account', () => {
-  const rows = [
-    txn({ id: 'from', account_id: 'acc-1' }),
-    txn({ id: 'other', account_id: 'acc-2' }),
-    txn({ id: 'transfer', type: 'transfer', account_id: 'acc-2', to_account_id: 'acc-1' }),
-  ]
-
-  it('matches the owning account', () => {
-    expect(where(rows, { accountId: 'acc-1' }).sort()).toEqual(['from', 'transfer'])
+  it('preserves the order the query returned', () => {
+    expect(filterByText(rows, 'a').map((t) => t.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('finds a transfer from EITHER of its two accounts', () => {
-    expect(where(rows, { accountId: 'acc-2' }).sort()).toEqual(['other', 'transfer'])
+  it('does NOT apply any structural filter', () => {
+    // The whole point of the split: this function must not look at account,
+    // category, type, currency or dates, whatever the caller passes.
+    const other = [txn({ id: 'x', account_id: 'acc-9', type: 'income', currency: 'EUR' })]
+    expect(filterByText(other, '').map((t) => t.id)).toEqual(['x'])
   })
 })
 
-describe('filterTransactions — category', () => {
-  const rows = [
-    txn({ id: 'groceries', category_id: 'cat-1' }),
-    txn({ id: 'transport', category_id: 'cat-2' }),
-    txn({ id: 'none', category_id: null }),
-  ]
-
-  it('matches an exact category', () => {
-    expect(where(rows, { categoryId: 'cat-2' })).toEqual(['transport'])
+describe('structuralFiltersOf — the projection onto the six database filters', () => {
+  it('maps an empty state to all-null', () => {
+    expect(structuralFiltersOf(EMPTY_FILTERS)).toEqual({
+      accountId: null,
+      categoryId: null,
+      withoutCategory: false,
+      type: null,
+      currency: null,
+      from: null,
+      to: null,
+    })
   })
 
-  it('has a real, distinct "without a category" choice', () => {
-    expect(where(rows, { categoryId: UNCATEGORIZED })).toEqual(['none'])
-  })
-})
-
-describe('filterTransactions — type', () => {
-  const rows = [
-    txn({ id: 'expense', type: 'expense' }),
-    txn({ id: 'income', type: 'income' }),
-    txn({ id: 'transfer', type: 'transfer' }),
-    txn({ id: 'adjustment', type: 'adjustment' }),
-  ]
-
-  it.each(['expense', 'income', 'transfer', 'adjustment'] as const)('matches %s', (type) => {
-    expect(where(rows, { type })).toEqual([type])
-  })
-})
-
-describe('filterTransactions — currency', () => {
-  const rows = [
-    txn({ id: 'ron', currency: 'RON' }),
-    txn({ id: 'eur', currency: 'EUR' }),
-    txn({ id: 'cross', type: 'transfer', currency: 'RON', to_currency: 'EUR' }),
-  ]
-
-  it('matches a single-currency row', () => {
-    expect(where(rows, { currency: 'RON' }).sort()).toEqual(['cross', 'ron'])
+  it('never carries the text filter into the query', () => {
+    const s = structuralFiltersOf({ ...EMPTY_FILTERS, text: 'kaufland' })
+    expect(Object.values(s).every((v) => v === null || v === false)).toBe(true)
+    expect('text' in s).toBe(false)
   })
 
-  it('finds a cross-currency transfer from EITHER of its currencies, converting nothing', () => {
-    expect(where(rows, { currency: 'EUR' }).sort()).toEqual(['cross', 'eur'])
-  })
-})
-
-describe('filterTransactions — date range', () => {
-  const rows = [
-    txn({ id: 'jan', occurred_at: '2026-01-15' }),
-    txn({ id: 'jun', occurred_at: '2026-06-15' }),
-    txn({ id: 'dec', occurred_at: '2026-12-15' }),
-  ]
-
-  it('applies an open-ended lower bound', () => {
-    expect(where(rows, { from: '2026-06-01' })).toEqual(['jun', 'dec'])
+  it('turns the uncategorized sentinel into its own boolean', () => {
+    const s = structuralFiltersOf({ ...EMPTY_FILTERS, categoryId: UNCATEGORIZED })
+    expect(s.categoryId).toBeNull()
+    expect(s.withoutCategory).toBe(true)
   })
 
-  it('applies an open-ended upper bound', () => {
-    expect(where(rows, { to: '2026-06-30' })).toEqual(['jan', 'jun'])
+  it('keeps a real category id as an id', () => {
+    const s = structuralFiltersOf({ ...EMPTY_FILTERS, categoryId: 'cat-7' })
+    expect(s.categoryId).toBe('cat-7')
+    expect(s.withoutCategory).toBe(false)
   })
 
-  it('is inclusive on both ends', () => {
-    expect(where(rows, { from: '2026-06-15', to: '2026-06-15' })).toEqual(['jun'])
+  it('trims and blanks', () => {
+    const s = structuralFiltersOf({ ...EMPTY_FILTERS, accountId: '  ', currency: ' EUR ' })
+    expect(s.accountId).toBeNull()
+    expect(s.currency).toBe('EUR')
   })
 
-  it('compares the stored ISO day as-is, so no timezone can shift a row in or out', () => {
-    // A row exactly on the boundary stays on its stored side no matter what
-    // the machine's zone is.
-    const original = process.env.TZ
-    const results = new Set<string>()
-    for (const zone of ['UTC', 'Pacific/Kiritimati', 'Pacific/Midway']) {
-      process.env.TZ = zone
-      results.add(where(rows, { from: '2026-06-15', to: '2026-06-15' }).join(','))
-    }
-    process.env.TZ = original
-    expect([...results]).toEqual(['jun'])
+  it('passes every other filter through', () => {
+    const s = structuralFiltersOf({
+      text: 'ignored',
+      accountId: 'acc-1',
+      categoryId: 'cat-1',
+      type: 'transfer',
+      currency: 'EUR',
+      from: '2026-01-01',
+      to: '2026-12-31',
+    })
+    expect(s).toEqual({
+      accountId: 'acc-1',
+      categoryId: 'cat-1',
+      withoutCategory: false,
+      type: 'transfer',
+      currency: 'EUR',
+      from: '2026-01-01',
+      to: '2026-12-31',
+    })
   })
 })
 
-describe('filterTransactions — combinations', () => {
-  const rows = [
-    txn({ id: 'match', merchant: 'Kaufland', account_id: 'acc-1', type: 'expense', currency: 'RON', occurred_at: '2026-08-10' }),
-    txn({ id: 'wrong-account', merchant: 'Kaufland', account_id: 'acc-2', type: 'expense', currency: 'RON', occurred_at: '2026-08-10' }),
-    txn({ id: 'wrong-type', merchant: 'Kaufland', account_id: 'acc-1', type: 'income', currency: 'RON', occurred_at: '2026-08-10' }),
-    txn({ id: 'out-of-range', merchant: 'Kaufland', account_id: 'acc-1', type: 'expense', currency: 'RON', occurred_at: '2026-01-10' }),
-  ]
+describe('which filters are active', () => {
+  it('separates structural from text', () => {
+    const textOnly = { ...EMPTY_FILTERS, text: 'k' }
+    expect(hasStructuralFilters(textOnly)).toBe(false)
+    expect(hasTextFilter(textOnly)).toBe(true)
 
-  it('ANDs every active filter together', () => {
-    expect(
-      where(rows, {
-        text: 'kaufland',
-        accountId: 'acc-1',
-        type: 'expense',
-        currency: 'RON',
-        from: '2026-08-01',
-        to: '2026-08-31',
-      }),
-    ).toEqual(['match'])
+    const structuralOnly = { ...EMPTY_FILTERS, type: 'income' as const }
+    expect(hasStructuralFilters(structuralOnly)).toBe(true)
+    expect(hasTextFilter(structuralOnly)).toBe(false)
   })
 
-  it('yields an empty result rather than a partial match when the combination excludes everything', () => {
-    expect(where(rows, { accountId: 'acc-1', type: 'transfer' })).toEqual([])
-  })
-})
-
-describe('filter state helpers', () => {
-  it('reports no active filters for the empty state', () => {
-    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false)
+  it('counts every active filter', () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, text: 'k', type: 'income' })).toBe(2)
+    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false)
+    expect(hasActiveFilters({ ...EMPTY_FILTERS, from: '2026-01-01' })).toBe(true)
   })
 
-  it('counts each non-blank field once', () => {
-    expect(activeFilterCount({ ...EMPTY_FILTERS, text: 'a', accountId: 'acc-1' })).toBe(2)
-    expect(hasActiveFilters({ ...EMPTY_FILTERS, currency: 'EUR' })).toBe(true)
-  })
-
-  it('does not count a whitespace-only search term as an active filter', () => {
-    expect(activeFilterCount({ ...EMPTY_FILTERS, text: '   ' })).toBe(0)
+  it('treats the uncategorized sentinel as a structural filter', () => {
+    expect(hasStructuralFilters({ ...EMPTY_FILTERS, categoryId: UNCATEGORIZED })).toBe(true)
   })
 })
 
-describe('filter option sources', () => {
-  const rows = [
-    txn({ id: 'a', currency: 'RON', type: 'expense' }),
-    txn({ id: 'b', currency: 'EUR', type: 'income' }),
-    txn({ id: 'c', type: 'transfer', currency: 'RON', to_currency: 'USD' }),
-  ]
-
-  it('lists every currency present, including both legs of a transfer, sorted', () => {
-    expect(currenciesIn(rows)).toEqual(['EUR', 'RON', 'USD'])
+describe('isInvalidDateRange', () => {
+  it('accepts an open or ordered range', () => {
+    expect(isInvalidDateRange(EMPTY_FILTERS)).toBe(false)
+    expect(isInvalidDateRange({ ...EMPTY_FILTERS, from: '2026-01-01' })).toBe(false)
+    expect(isInvalidDateRange({ ...EMPTY_FILTERS, to: '2026-01-01' })).toBe(false)
+    expect(isInvalidDateRange({ ...EMPTY_FILTERS, from: '2026-01-01', to: '2026-01-01' })).toBe(false)
   })
 
-  it('lists only the types actually present, in domain order', () => {
-    expect(typesIn(rows)).toEqual(['expense', 'income', 'transfer'])
+  it('rejects an inverted range', () => {
+    expect(isInvalidDateRange({ ...EMPTY_FILTERS, from: '2026-02-01', to: '2026-01-01' })).toBe(true)
+  })
+})
+
+describe('TRANSACTION_TYPE_OPTIONS — static, never derived from loaded rows', () => {
+  it('is exactly the four types the domain defines', () => {
+    expect([...TRANSACTION_TYPE_OPTIONS]).toEqual(['expense', 'income', 'transfer', 'adjustment'])
   })
 
-  it('returns nothing for an empty page rather than inventing options', () => {
-    expect(currenciesIn([])).toEqual([])
-    expect(typesIn([])).toEqual([])
+  it('does not change with the data on screen', () => {
+    // The old `typesIn(transactions)` would have returned one entry here. A
+    // type present only in unloaded history must still be selectable.
+    expect(TRANSACTION_TYPE_OPTIONS).toHaveLength(4)
   })
 })

@@ -1,66 +1,74 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, ReceiptText, SearchX } from 'lucide-react'
-import { Button, EmptyState, ErrorState, Skeleton } from '@/components/ui'
+import { Alert, Button, EmptyState, ErrorState, Skeleton } from '@/components/ui'
 import { TransactionList } from '@/features/finance/components/TransactionList'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
-import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
-import { DESKTOP_ADD_BUTTON_CLASS, TRANSACTIONS_QUERY_LIMIT } from '../moneyContract'
+import type { AccountView, CategoryView } from '@/features/finance/model'
+import { DESKTOP_ADD_BUTTON_CLASS } from '../moneyContract'
 import {
-  currenciesIn,
   EMPTY_FILTERS,
-  filterTransactions,
+  filterByText,
   hasActiveFilters,
-  typesIn,
+  hasStructuralFilters,
+  hasTextFilter,
+  TRANSACTION_TYPE_OPTIONS,
 } from '../transactionFilters'
 import type { TransactionFilterState } from '../transactionFilters'
+import type { TransactionsPagination } from '../useTransactionsPage'
 import { TransactionFilterBar } from './TransactionFilterBar'
 
 /**
  * Premium 1.0 Gate 9a — Money's real Transactions tab.
+ * Premium 1.0 Gate 9b-e-e-b — now paginated by keyset.
  *
  * Reuses the existing `TransactionList` (with its inline edit/archive and its
  * own confirmation) and the existing `TransactionFormModal` for create — there
  * is no second list, no second form, no second validation and no second
- * payload anywhere in this gate.
+ * payload anywhere.
  *
- * Scope honesty: the underlying query is capped at 100 rows, so this tab never
- * claims to search "all transactions". It states, in words, exactly which set
- * was searched, and the result count always refers to that same set.
+ * The six structural filters are applied by the database, so an empty result
+ * really is empty. The TEXT filter still runs over the rows already loaded,
+ * which is a real limitation and is stated as one: while more pages remain,
+ * "no match" is reported as "no match in what is loaded", the Load more
+ * control stays, and the absolute wording is used only once the end has
+ * actually been reached.
+ *
+ * There is no total count. A count would be a second full scan of the filtered
+ * set for a number that is stale the moment a concurrent write lands, so the
+ * honest pair is the loaded count plus whether the end was reached.
  */
 export function TransactionsTab({
-  transactions,
+  pagination,
+  filters,
+  onFiltersChange,
   accounts,
   categories,
+  currencyOptions,
   language,
-  isLoading,
-  isError,
-  initialSearch = '',
 }: {
-  transactions: TransactionView[]
+  pagination: TransactionsPagination
+  filters: TransactionFilterState
+  onFiltersChange: (filters: TransactionFilterState) => void
   accounts: AccountView[]
   categories: CategoryView[]
+  /** Household-scoped currency options — never derived from the loaded pages. */
+  currencyOptions: string[]
   language: string
-  isLoading: boolean
-  isError: boolean
-  /** Dev-preview only: start with this search term already applied, so a
-   *  capture can show a real filtered state without DOM manipulation. */
-  initialSearch?: string
 }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
-  const [filters, setFilters] = useState<TransactionFilterState>({
-    ...EMPTY_FILTERS,
-    text: initialSearch,
-  })
   const [expanded, setExpanded] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts])
-  const visible = useMemo(() => filterTransactions(transactions, filters), [transactions, filters])
-  const currencies = useMemo(() => currenciesIn(transactions), [transactions])
-  const types = useMemo(() => typesIn(transactions), [transactions])
+  const rows = pagination.rows
+  const visible = useMemo(() => filterByText(rows, filters.text), [rows, filters.text])
 
-  if (isError) {
+  const structural = hasStructuralFilters(filters)
+  const textActive = hasTextFilter(filters)
+  const anyFilter = hasActiveFilters(filters)
+
+  if (pagination.isError) {
     return (
       <div data-money-state="error" data-money-section="transactions">
         <ErrorState tone="warning" title={t('money:money.sectionErrorTitle')}>
@@ -70,7 +78,7 @@ export function TransactionsTab({
     )
   }
 
-  if (isLoading) {
+  if (pagination.isLoading) {
     return (
       <div
         className="flex flex-col gap-3"
@@ -83,7 +91,6 @@ export function TransactionsTab({
     )
   }
 
-  const filtered = hasActiveFilters(filters)
   const addButton = (
     <Button
       leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
@@ -95,8 +102,58 @@ export function TransactionsTab({
     </Button>
   )
 
+  /** Nothing at all, and no filter to blame — the household really is empty. */
+  const databaseEmpty = rows.length === 0 && !structural
+  /** The structural filters ran over the WHOLE household and matched nothing. */
+  const structuralEmpty = rows.length === 0 && structural
+  /** Text matched nothing here, but pages remain, so it is not an absolute no. */
+  const textEmptyPartial = rows.length > 0 && visible.length === 0 && pagination.hasNextPage
+  /** Text matched nothing and there is nothing left to load. */
+  const textEmptyComplete = rows.length > 0 && visible.length === 0 && !pagination.hasNextPage
+
+  const loadMore = pagination.hasNextPage ? (
+    <div className="flex flex-col gap-2" data-money-section="transactions-more">
+      {/* The control stays in the DOM while the next page loads — replacing it
+          with a spinner would move focus and lose the button the user is
+          about to press again. */}
+      <Button
+        variant="secondary"
+        onClick={pagination.fetchNextPage}
+        disabled={pagination.isFetchingNextPage}
+        aria-busy={pagination.isFetchingNextPage}
+        className="min-h-touch self-start"
+        data-txn-action={pagination.isNextPageError ? 'retry' : 'load-more'}
+      >
+        {pagination.isFetchingNextPage
+          ? t('money:money.loadingMore')
+          : pagination.isNextPageError
+            ? t('common:retry')
+            : t('money:money.loadMore')}
+      </Button>
+      {/* A next-page failure is not a section failure: everything already on
+          screen was really loaded and stays exactly where it is. */}
+      {pagination.isNextPageError && (
+        <div data-money-state="next-page-error">
+          <Alert tone="warning">
+            <p>{t('money:money.nextPageError')}</p>
+            <p className="text-sm">{t('money:money.nextPageErrorHint')}</p>
+          </Alert>
+        </div>
+      )}
+    </div>
+  ) : null
+
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className="flex flex-col gap-4"
+      data-txn-loaded-count={String(pagination.loadedCount)}
+      data-txn-rendered-count={String(visible.length)}
+      data-txn-has-next-page={String(pagination.hasNextPage)}
+      data-txn-end-reached={String(pagination.endReached)}
+      data-txn-page-count={String(pagination.pageCount)}
+      data-txn-text-active={String(textActive)}
+      data-txn-structural-active={String(structural)}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight text-ink">
           {t('money:money.tabTransactions')}
@@ -104,16 +161,11 @@ export function TransactionsTab({
         {/* Gate 9a.1, Finding D — below `lg` the desktop FAB is absent and the
             bottom bar's centre button is THE Add action, so a page-level Add
             button here would be a second, competing mechanism for the same
-            thing. The empty state's own CTA below is contextual onboarding,
-            not a duplicate Add control, and stays visible. */}
-        {transactions.length > 0 && (
-          <div className={DESKTOP_ADD_BUTTON_CLASS}>{addButton}</div>
-        )}
+            thing. */}
+        {!databaseEmpty && <div className={DESKTOP_ADD_BUTTON_CLASS}>{addButton}</div>}
       </div>
 
-      {/* "You have no transactions" and "nothing matched your filters" are
-          different facts and get different screens — never the same state. */}
-      {transactions.length === 0 ? (
+      {databaseEmpty ? (
         <div data-money-state="empty" data-money-section="transactions">
           <EmptyState
             icon={ReceiptText}
@@ -126,47 +178,93 @@ export function TransactionsTab({
         <>
           <TransactionFilterBar
             filters={filters}
-            onChange={setFilters}
-            onReset={() => setFilters(EMPTY_FILTERS)}
+            onChange={onFiltersChange}
+            onReset={() => onFiltersChange(EMPTY_FILTERS)}
             accounts={activeAccounts}
             categories={categories}
-            currencies={currencies}
-            types={types}
+            currencies={currencyOptions}
+            types={TRANSACTION_TYPE_OPTIONS}
             expanded={expanded}
             onToggleExpanded={() => setExpanded((v) => !v)}
           />
 
-          {/* The count and the scope are announced together: a number without
-              the set it was counted over would be misleading. */}
+          {/* The loaded count and whether the end was reached, announced
+              together. There is no total: the database is never asked for one,
+              so none is ever stated. */}
           <p
             className="text-sm text-ink-muted"
             role="status"
             aria-live="polite"
             data-testid="txn-results-summary"
           >
-            {t('money:money.resultsCount', { count: visible.length })}
-            {' · '}
-            {transactions.length >= TRANSACTIONS_QUERY_LIMIT
-              ? t('money:money.scopeNote', { count: transactions.length })
-              : t('money:money.scopeNoteFull', { count: transactions.length })}
+            {pagination.endReached
+              ? t('money:money.allLoaded', { count: pagination.loadedCount })
+              : t('money:money.loadedSoFar', { count: pagination.loadedCount })}
+            {/* The text filter's real reach, stated whenever it is active and
+                anything remains unloaded. */}
+            {textActive && pagination.hasNextPage && (
+              <>
+                {' · '}
+                {t('money:money.textScopeNote', { count: pagination.loadedCount })}
+              </>
+            )}
           </p>
 
-          {visible.length === 0 ? (
-            <div data-money-state="filtered-empty" data-money-section="transactions">
+          {structuralEmpty && (
+            <div data-money-state="structural-filter-empty" data-money-section="transactions">
               <EmptyState
                 icon={SearchX}
                 title={t('money:money.filteredEmptyTitle')}
                 description={t('money:money.filteredEmptyBody')}
                 actions={
-                  filtered ? (
-                    <Button variant="secondary" onClick={() => setFilters(EMPTY_FILTERS)}>
+                  <Button variant="secondary" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
+                    {t('money:money.filtersReset')}
+                  </Button>
+                }
+              />
+            </div>
+          )}
+
+          {/* NOT an absolute "no results": more pages exist and the text filter
+              has not seen them. The Load more control below stays available. */}
+          {textEmptyPartial && (
+            <div data-money-state="text-empty-partial" data-money-section="transactions">
+              <EmptyState
+                icon={SearchX}
+                title={t('money:money.textEmptyPartialTitle')}
+                description={t('money:money.textEmptyPartialBody', {
+                  count: pagination.loadedCount,
+                })}
+                actions={
+                  anyFilter ? (
+                    <Button variant="secondary" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
                       {t('money:money.filtersReset')}
                     </Button>
                   ) : undefined
                 }
               />
             </div>
-          ) : (
+          )}
+
+          {/* Everything is loaded, so this really is an absolute no. */}
+          {textEmptyComplete && (
+            <div data-money-state="text-empty-complete" data-money-section="transactions">
+              <EmptyState
+                icon={SearchX}
+                title={t('money:money.textEmptyCompleteTitle')}
+                description={t('money:money.textEmptyCompleteBody')}
+                actions={
+                  anyFilter ? (
+                    <Button variant="secondary" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
+                      {t('money:money.filtersReset')}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </div>
+          )}
+
+          {visible.length > 0 && (
             <TransactionList
               transactions={visible}
               accounts={accounts}
@@ -174,6 +272,8 @@ export function TransactionsTab({
               language={language}
             />
           )}
+
+          {loadMore}
         </>
       )}
 

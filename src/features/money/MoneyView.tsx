@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, FileText, Tag } from 'lucide-react'
 import { PageHeader, Tabs } from '@/components/ui'
-import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
+import type { AccountView, CategoryView } from '@/features/finance/model'
+import type { TransactionsPagination } from './useTransactionsPage'
+import type { TransactionFilterState } from './transactionFilters'
 import { AccountsTab } from './components/AccountsTab'
 import { TransactionsTab } from './components/TransactionsTab'
 import type { MoneyTab } from './moneyContract'
@@ -19,13 +21,22 @@ export interface MoneyViewProps {
   selectedAccountId: string | null
   onSelectAccount: (id: string | null) => void
   accounts: MoneyQueryState<AccountView[]>
-  transactions: MoneyQueryState<TransactionView[]>
+  /**
+   * Gate 9b-e-e-b — the paginated transactions state. Not a `MoneyQueryState`
+   * any more: an infinite query has states a single query does not (a
+   * next-page failure that must not blank the list, an end-reached flag that
+   * decides whether a total may be stated at all).
+   */
+  transactions: TransactionsPagination
+  /** The filter state lives in the container: six of the seven are in the
+   *  query key, so the query and the filters cannot be owned separately. */
+  filters: TransactionFilterState
+  onFiltersChange: (filters: TransactionFilterState) => void
+  /** Household-scoped currency options, never derived from the loaded pages. */
+  currencyOptions: string[]
   categories: CategoryView[]
   language: string
   defaultCurrency: string
-  /** Dev-preview only: opens the Transactions tab with a search already
-   *  applied, so a capture can show a real filtered state. */
-  initialSearch?: string
 }
 
 /**
@@ -48,10 +59,12 @@ export function MoneyView({
   onSelectAccount,
   accounts,
   transactions,
+  filters,
+  onFiltersChange,
+  currencyOptions,
   categories,
   language,
   defaultCurrency,
-  initialSearch,
 }: MoneyViewProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -85,13 +98,13 @@ export function MoneyView({
               label: t('money:money.tabTransactions'),
               content: (
                 <TransactionsTab
-                  transactions={transactions.data}
+                  pagination={transactions}
+                  filters={filters}
+                  onFiltersChange={onFiltersChange}
                   accounts={accounts.data}
                   categories={categories}
+                  currencyOptions={currencyOptions}
                   language={language}
-                  isLoading={transactions.isLoading}
-                  isError={transactions.isError}
-                  initialSearch={initialSearch}
                 />
               ),
             },

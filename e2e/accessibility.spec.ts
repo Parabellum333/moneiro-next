@@ -540,6 +540,70 @@ test.describe('accessibility — emergency fund', () => {
   // capture run and by the unit tests.
 })
 
+test.describe('accessibility — transactions pagination', () => {
+  const DESKTOP_SCENARIOS = [
+    ['transactions-page-1', 'pw:Txn-desktop-page-1'],
+    ['transactions-page-end', 'pw:Txn-desktop-complete'],
+    ['transactions-next-loading', 'pw:Txn-desktop-next-loading'],
+    ['transactions-next-error', 'pw:Txn-desktop-next-error'],
+    ['transactions-empty', 'pw:Txn-desktop-empty'],
+    ['transactions-filter-empty', 'pw:Txn-desktop-filter-empty'],
+    ['transactions-text-partial-empty', 'pw:Txn-desktop-text-partial'],
+    ['transactions-multicurrency', 'pw:Txn-desktop-multicurrency'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  test('desktop, the expanded filter panel is scanned too', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/transactions-page-1?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // A real click on the real control, so the panel axe scans is the one a
+    // user would actually be looking at.
+    await page.getByTestId('txn-filters-toggle').click()
+    await expect(page.getByTestId('txn-filters-toggle')).toHaveAttribute('aria-expanded', 'true')
+    await checkA11y(page, 'pw:Txn-desktop-filters-open', testInfo.project.name)
+  })
+
+  const MOBILE_SCENARIOS = [
+    ['transactions-mobile-320', 'pw:Txn-mobile-page-1'],
+    ['transactions-next-error', 'pw:Txn-mobile-next-error'],
+    ['transactions-long-content', 'pw:Txn-mobile-long'],
+    ['transactions-text-partial-empty', 'pw:Txn-mobile-text-partial'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  // The filter scenarios (account, category, type, currency, date, combined,
+  // transfer legs, cross-leg) are a11y-identical to `transactions-page-1` —
+  // the same roles, the same labelling, a different row set — so scanning them
+  // would re-check the same properties. Their behaviour is proved by the
+  // capture run, the Chromium spec and pgTAP.
+})
+
 test.describe('accessibility — onboarding (desktop)', () => {
   test('step 1 (profile): no blocking a11y findings', async ({ page }, testInfo) => {
     skipUnlessProject(testInfo, DESKTOP_PROJECT)

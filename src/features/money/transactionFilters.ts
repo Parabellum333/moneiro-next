@@ -4,20 +4,27 @@ import type { TransactionType, TransactionView } from '@/features/finance/model'
  * Premium 1.0 Gate 9a — the pure search/filter domain behind Money →
  * Transactions.
  *
- * Everything here is a **client-side narrowing of an already-fetched,
- * already-bounded set**: `useTransactions()` returns the household's 100 most
- * recent rows (`listTransactions`, `.limit(100)`), and this module filters
- * exactly that array. It issues no request, adds no query, and never widens
- * the set — which is why the UI must always disclose the scope it searched
- * (see `TransactionsTab`). Gate 9a deliberately does not add server-side
- * pagination; that needs its own audit (Gate 9b).
+ * Gate 9b-e-e-b split it in two, because the two halves now live in different
+ * places and must not be confused again:
+ *
+ *   * the six STRUCTURAL filters (account, category, type, currency, date
+ *     from/to) are applied by `list_transactions_page` in PostgreSQL. They are
+ *     part of the query key, so changing one starts a new paginated query at
+ *     page 1. An empty result really means empty.
+ *
+ *   * the TEXT filter is still applied here, over the rows already loaded.
+ *     That is a deliberate, temporary limitation: normalising text for the
+ *     database needs an extension, a column and an index, which is its own
+ *     gate. The UI states the limitation in words while more pages remain, and
+ *     never reports an absolute "no results" until the end of the list has
+ *     actually been reached.
  *
  * Pure and total: same input, same output, no clock, no locale, no I/O.
  */
 
 /** `''` always means "no constraint" for that field. */
 export interface TransactionFilterState {
-  /** Free text, matched against merchant and description. */
+  /** Free text, matched against merchant and description. CLIENT-SIDE. */
   text: string
   /** Account id, or `''`. Matches either leg of a transfer. */
   accountId: string
@@ -48,15 +55,76 @@ export const EMPTY_FILTERS: TransactionFilterState = {
 }
 
 /**
- * Diacritic- and case-insensitive comparison key, so "Kaufland" matches
- * "kaufland" and "Alimentație" matches "alimentatie" — Romanian is a first
- * class language here, not an afterthought.
+ * The static, domain-defined transaction types, in a stable, meaningful order
+ * (never alphabetical by translated label).
+ *
+ * Gate 9b-e-e-b — these used to be derived from the rows that happened to be
+ * fetched (`typesIn`). With pagination that is doubly wrong: a type present
+ * only in unloaded history would not be offerable, and the option list would
+ * change under the user as pages load. The domain has exactly four types and
+ * the database enforces them with a CHECK constraint; that is the list.
  */
-export function searchKey(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
+export const TRANSACTION_TYPE_OPTIONS: readonly TransactionType[] = [
+  'expense',
+  'income',
+  'transfer',
+  'adjustment',
+]
+
+/** The six filters the DATABASE applies. `text` is deliberately absent. */
+export interface StructuralFilters {
+  accountId: string | null
+  categoryId: string | null
+  /** True when the user asked for rows with no category at all. */
+  withoutCategory: boolean
+  type: TransactionType | null
+  currency: string | null
+  from: string | null
+  to: string | null
+}
+
+const blankToNull = (value: string): string | null => {
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+/**
+ * Projects the UI's filter state onto the six the query understands.
+ *
+ * `UNCATEGORIZED` becomes its own boolean rather than a magic id: "this exact
+ * category" and "no category at all" are different questions, and the RPC
+ * refuses to be asked both at once.
+ */
+export function structuralFiltersOf(filters: TransactionFilterState): StructuralFilters {
+  const category = blankToNull(filters.categoryId)
+  return {
+    accountId: blankToNull(filters.accountId),
+    categoryId: category === UNCATEGORIZED ? null : category,
+    withoutCategory: category === UNCATEGORIZED,
+    type: filters.type === '' ? null : filters.type,
+    currency: blankToNull(filters.currency),
+    from: blankToNull(filters.from),
+    to: blankToNull(filters.to),
+  }
+}
+
+/** True when at least one of the six database filters is set. */
+export function hasStructuralFilters(filters: TransactionFilterState): boolean {
+  const s = structuralFiltersOf(filters)
+  return (
+    s.accountId !== null ||
+    s.categoryId !== null ||
+    s.withoutCategory ||
+    s.type !== null ||
+    s.currency !== null ||
+    s.from !== null ||
+    s.to !== null
+  )
+}
+
+/** True when the client-side text filter is set. */
+export function hasTextFilter(filters: TransactionFilterState): boolean {
+  return filters.text.trim() !== ''
 }
 
 export function activeFilterCount(filters: TransactionFilterState): number {
@@ -69,6 +137,28 @@ export function hasActiveFilters(filters: TransactionFilterState): boolean {
   return activeFilterCount(filters) > 0
 }
 
+/**
+ * An inverted range is a caller error, not an empty result: the RPC refuses
+ * it, and the UI must not send it in the first place.
+ */
+export function isInvalidDateRange(filters: TransactionFilterState): boolean {
+  const from = blankToNull(filters.from)
+  const to = blankToNull(filters.to)
+  return from !== null && to !== null && from > to
+}
+
+/**
+ * Diacritic- and case-insensitive comparison key, so "Kaufland" matches
+ * "kaufland" and "Alimentație" matches "alimentatie" — Romanian is a first
+ * class language here, not an afterthought.
+ */
+export function searchKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
+
 function matchesText(txn: TransactionView, needle: string): boolean {
   const key = searchKey(needle.trim())
   if (key === '') return true
@@ -77,67 +167,19 @@ function matchesText(txn: TransactionView, needle: string): boolean {
   )
 }
 
-function matchesAccount(txn: TransactionView, accountId: string): boolean {
-  if (accountId === '') return true
-  // A transfer belongs to BOTH of its accounts; filtering by either must find it.
-  return txn.account_id === accountId || txn.to_account_id === accountId
-}
-
-function matchesCategory(txn: TransactionView, categoryId: string): boolean {
-  if (categoryId === '') return true
-  if (categoryId === UNCATEGORIZED) return txn.category_id == null
-  return txn.category_id === categoryId
-}
-
-function matchesCurrency(txn: TransactionView, currency: string): boolean {
-  if (currency === '') return true
-  // Same reasoning as the account leg: a cross-currency transfer really does
-  // involve both currencies. Nothing is converted to make them comparable.
-  return txn.currency === currency || txn.to_currency === currency
-}
-
-function matchesDateRange(txn: TransactionView, from: string, to: string): boolean {
-  if (from !== '' && txn.occurred_at < from) return false
-  if (to !== '' && txn.occurred_at > to) return false
-  return true
-}
-
 /**
- * Narrows an already-fetched page of transactions. Order is preserved exactly
- * as the query returned it (occurred_at desc, then created_at desc), so the
- * result stays deterministic and never re-sorts under the user.
+ * Narrows the ALREADY-LOADED rows by the text filter only.
+ *
+ * Order is preserved exactly as the query returned it (occurred_at desc,
+ * created_at desc, id desc), so the result stays deterministic and never
+ * re-sorts under the user. The structural filters are not applied here — they
+ * were applied in the database, to the whole household, before these rows were
+ * ever chosen.
  */
-export function filterTransactions(
+export function filterByText(
   transactions: TransactionView[],
-  filters: TransactionFilterState,
+  text: string,
 ): TransactionView[] {
-  return transactions.filter(
-    (txn) =>
-      matchesText(txn, filters.text) &&
-      matchesAccount(txn, filters.accountId) &&
-      matchesCategory(txn, filters.categoryId) &&
-      (filters.type === '' || txn.type === filters.type) &&
-      matchesCurrency(txn, filters.currency) &&
-      matchesDateRange(txn, filters.from, filters.to),
-  )
-}
-
-/** Every currency present in the fetched page, sorted — the only honest source
- *  for a currency filter's options (never a hardcoded list). */
-export function currenciesIn(transactions: TransactionView[]): string[] {
-  const codes = new Set<string>()
-  for (const txn of transactions) {
-    codes.add(txn.currency)
-    if (txn.to_currency) codes.add(txn.to_currency)
-  }
-  return [...codes].sort()
-}
-
-/** Transaction types actually present in the fetched page, in a stable,
- *  domain-meaningful order (never alphabetical by translated label). */
-const TYPE_ORDER: TransactionType[] = ['expense', 'income', 'transfer', 'adjustment']
-
-export function typesIn(transactions: TransactionView[]): TransactionType[] {
-  const present = new Set(transactions.map((txn) => txn.type))
-  return TYPE_ORDER.filter((type) => present.has(type))
+  if (text.trim() === '') return transactions
+  return transactions.filter((txn) => matchesText(txn, text))
 }

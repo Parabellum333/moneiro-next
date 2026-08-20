@@ -6,6 +6,7 @@ import { renderWithProviders } from './render'
 import { expectNoA11yViolations } from './a11y'
 import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
 import { MoneyView } from '@/features/money/MoneyView'
+import { EMPTY_FILTERS } from '@/features/money/transactionFilters'
 import { MONEY_MASTER_DETAIL_QUERY } from '@/features/money/moneyContract'
 import { setMatchingMediaQueries } from './matchMedia'
 
@@ -75,6 +76,29 @@ const TRANSACTIONS: TransactionView[] = [
 
 const READY = { isLoading: false, isError: false }
 
+/**
+ * Gate 9b-e-e-b — the transactions prop is the PAGINATED state now, and the
+ * filter state is owned by the container. The default here is a complete,
+ * single-page result; individual tests override it to scan a specific state.
+ */
+function page(over: Partial<Parameters<typeof MoneyView>[0]['transactions']> = {}) {
+  const rows = over.rows ?? (TRANSACTIONS as unknown as Parameters<typeof MoneyView>[0]['transactions']['rows'])
+  const hasNextPage = over.hasNextPage ?? false
+  return {
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => undefined,
+    ...over,
+    rows,
+    loadedCount: rows.length,
+    hasNextPage,
+    pageCount: rows.length > 0 ? 1 : 0,
+    endReached: rows.length > 0 && !hasNextPage,
+  }
+}
+
 function renderMoney(over: Partial<Parameters<typeof MoneyView>[0]> = {}) {
   return renderWithProviders(
     <MoneyView
@@ -83,7 +107,10 @@ function renderMoney(over: Partial<Parameters<typeof MoneyView>[0]> = {}) {
       selectedAccountId="acc-1"
       onSelectAccount={vi.fn()}
       accounts={{ ...READY, data: ACCOUNTS }}
-      transactions={{ ...READY, data: TRANSACTIONS }}
+      transactions={page()}
+      filters={EMPTY_FILTERS}
+      onFiltersChange={vi.fn()}
+      currencyOptions={['EUR', 'RON']}
       categories={CATEGORIES}
       language="en"
       defaultCurrency="RON"
@@ -129,13 +156,13 @@ describe('a11y — Money', () => {
   })
 
   it('has no blocking findings in the empty and error states', async () => {
-    const empty = renderMoney({ accounts: { ...READY, data: [] }, transactions: { ...READY, data: [] } })
+    const empty = renderMoney({ accounts: { ...READY, data: [] }, transactions: page({ rows: [] }) })
     await expectNoA11yViolations(empty.container, 'page:Money')
     empty.unmount()
 
     const failed = renderMoney({
       activeTab: 'transactions',
-      transactions: { isLoading: false, isError: true, data: [] },
+      transactions: page({ rows: [], isError: true }),
     })
     await expectNoA11yViolations(failed.container, 'page:Money')
   })

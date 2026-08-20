@@ -4443,3 +4443,77 @@ din `receipts` și elimină `PostgrestVersion`), `F-9b-2` (amânat la Gate 11).
 `database.types.ts` rămâne **identic la octet** cu HEAD.
 
 Paginarea generală Transactions rămâne **neîncepută**.
+
+## Gate 9b-e-e-b — paginarea keyset pentru Money → Transactions (2026-08-20)
+
+Intrare NOUĂ, append-only. Nu modifică nimic din ce s-a consemnat mai sus.
+
+**Implementare + preview vizual. Zero commit, zero push, zero deploy, zero
+migrare remote.** Se așteaptă aprobarea vizuală a proprietarului.
+
+**Decizia proprietarului:**
+
+```
+OWNER APPROVED — 2026-08-20 — GATE 9b-e-e TRANSACTIONS PAGINATION CONTRACT
+```
+
+RPC keyset dedicat; cele șase filtre structurale mutate în bază; text search
+temporar client-side, cu limitarea scrisă; loaded count + end reached, fără
+total; Today primește ulterior propriul query 6+1; boundary cast + validator
+runtime, `database.types.ts` neatins; lotul curent = paginare Money +
+remedierea enrichment-ului de reconciliere; lookup prin RPC `POST` cu `uuid[]`;
+tipurile statice din contractul domeniului, monedele dintr-o sursă completă
+household-scoped.
+
+**De ce nu offset:** ordonarea anterioară NU era totală. `record_debt_payment`
+inserează până la trei rânduri cu același `occurred_at` și același `created_at`
+(`now()` este timpul de început al tranzacției), iar `reserve_goal_funds` la
+fel. Datele de test reproduc exact asta: **6 rânduri împart o singură pereche
+`(occurred_at, created_at)`**. Cheia primară închide ordinea.
+
+**Index, măsurat nu presupus.** `(household_id, occurred_at desc, created_at
+desc, id desc) WHERE is_archived = false`, cu `EXPLAIN (ANALYZE, BUFFERS)` pe
+**11.200 de tranzacții**: pagina 1 trece de la Incremental Sort cu **111
+buffers** la **Index Only Scan** cu **3 buffers** și `Heap Fetches: 0`; pagina
+adâncă (rândul ~5000) de la **123** la **4 buffers**, cu cursorul tri-componentă
+împins în *Index Cond*. Dimensiune: **736 kB**. Interogările filtrate folosesc
+în continuare `transactions_household_date_idx` (309–580 buffers, sub o
+milisecundă) — **nu s-a adăugat index per combinație de filtru** și **indexul
+existent NU a fost șters**.
+
+**F-9b-e-e-2 — REZOLVAT.** `buildCandidates()` îmbogățea effects (bounded 1000)
+din lista plafonată la 100. O tranzacție mai veche pierdea `merchant` și
+`description`, deci motorul pierdea **până la 0,1 din scor** și motivul
+`text_similar`, iar `txLabel` cădea pe un fragment de UUID. Acum se cer exact
+ID-urile de care e nevoie, prin `get_transactions_by_ids` (POST, `uuid[]`,
+plafon 1500 = `RECON_LIMITS.effects + matches`). Testul demonstrează ambele
+direcții pe motorul REAL: fără tranzacție scorul e mai mic cu exact 0,1 și
+lipsește `text_similar`; cu ea, sugestia e identică la bit cu varianta directă.
+**Zero modificare de scor, motive, formule sau eligibilitate.** Findingul
+`external_id`/`reference` rămâne separat și NU este declarat reparat.
+
+**Două defecte descoperite în timpul verificării, ambele reparate:** o depășire
+orizontală de **39px la 320px** în bara de filtre (rândul cu butoanele era
+`shrink-0` și `nowrap`; acum se înfășoară) și două aserțiuni „fără infinite
+scroll" prea largi — una număra ORICE cerere interceptată (pica din cauza unui
+refetch de `get_household_entitlements`), cealaltă număra
+`successfulExternalRequests`, care e mereu gol prin construcție. Ambele numără
+acum exact apelul RPC de pagină.
+
+**Dovezi:** pgTAP **83 de aserțiuni noi**, **643 în întreaga suită SQL** (23 de
+fișiere, verde); **3422 de teste unitare**, `npm test` exit 0; lint și
+typecheck curate; Playwright verde pe 320/390/430/768/1024/1280/1366/1440,
+inclusiv 13 scanări axe noi; **43 de capturi pe toate cele 24 de scenarii, cu
+ZERO eșecuri de aserțiune** — zero ID-uri duplicate, zero ID-uri pierdute între
+pagini, zero stări „complet" false, zero „niciun rezultat" absolut cât mai
+există pagini, zero ISO brut, zero copy dev, zero clipping, zero overflow, zero
+coliziuni FAB, zero erori de consolă, zero cereri externe reușite. Cel mai mare
+set încărcat dovedit pe ecran: **247 de rânduri**.
+
+**Neîncepute / neatinse:** Today 6+1 (Lotul 2); search server-side, `unaccent`,
+`pg_trgm`, coloană de căutare, full-text (Lotul 3); count total; infinite
+scroll; regenerarea `database.types.ts` (Lotul 4); `safeToSpend.ts`; formulele
+debt/reconciliation/matching/FX; `.github/workflows`; `package.json`/lockfile.
+
+**`F-9b-e-2` și `F-9b-e-4` rămân DESCHISE. `F-9b-2` rămâne DESCHIS — amânat la
+Gate 11.**

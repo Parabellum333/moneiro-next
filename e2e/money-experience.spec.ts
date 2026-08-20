@@ -95,14 +95,31 @@ test.describe('Money — responsive', () => {
 })
 
 test.describe('Money — the transactions tab is real', () => {
-  test('search narrows the list and the announced count follows it', async ({ page }) => {
+  test('search narrows the list, and the announced count stays the LOADED count', async ({ page }) => {
+    /*
+     * Gate 9b-e-e-b changed this contract deliberately.
+     *
+     * The summary used to report how many rows the filters left standing. With
+     * pagination that number is a trap: the text filter only sees the pages
+     * already loaded, so "1 result" would read as "one in your history" when it
+     * means "one in what happens to be on screen". The summary now reports what
+     * was LOADED — a fact that does not depend on the text filter at all — and
+     * the caveat about the filter's reach is stated separately.
+     */
     const guard = await openMoney(page, 'money-transactions-complete')
     const summary = page.getByTestId('txn-results-summary')
     const before = await summary.innerText()
+    const rowsBefore = await page.locator('main [data-txn-row]').count()
 
     await page.getByTestId('txn-search').fill('salary')
-    await expect(summary).not.toHaveText(before)
-    expect(await summary.innerText()).toMatch(/1\b/)
+
+    // The LIST narrows...
+    const rowsAfter = await page.locator('main [data-txn-row]').count()
+    expect(rowsAfter).toBeLessThan(rowsBefore)
+    expect(rowsAfter).toBeGreaterThan(0)
+
+    // ...while the loaded count, and therefore the summary, does not move.
+    await expect(summary).toHaveText(before)
     expectNoExternalTraffic(guard)
   })
 
@@ -124,16 +141,20 @@ test.describe('Money — the transactions tab is real', () => {
     }
   })
 
-  test('filtering to nothing shows the filtered-empty state, never the zero-transactions one', async ({ page }) => {
+  test('filtering to nothing shows a text-empty state, never the zero-transactions one', async ({ page }) => {
+    // Gate 9b-e-e-b split the single `filtered-empty` state in three. This
+    // fixture is a COMPLETE page, so the absolute wording is the honest one —
+    // and it must still never be the database-empty state.
     await openMoney(page, 'money-filtered-empty')
-    await expect(page.locator('[data-money-state="filtered-empty"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(0)
     await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
   })
 
   test('resetting the filters brings the whole page back', async ({ page }) => {
     await openMoney(page, 'money-filtered-empty')
     await page.getByTestId('txn-filters-reset').click()
-    await expect(page.locator('[data-money-state="filtered-empty"]')).toHaveCount(0)
+    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(0)
     await expect(page.getByTestId('txn-results-summary')).toBeVisible()
   })
 

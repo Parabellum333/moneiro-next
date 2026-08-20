@@ -1,4 +1,8 @@
 import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
+import type { PagedTransaction } from '@/features/money/transactionsPageService'
+import type { TransactionsPagination } from '@/features/money/useTransactionsPage'
+import { EMPTY_FILTERS } from '@/features/money/transactionFilters'
+import type { TransactionFilterState } from '@/features/money/transactionFilters'
 
 /**
  * Premium 1.0 Gate 9a — deterministic, entirely synthetic fixtures for the
@@ -90,9 +94,15 @@ export const FIXTURE_CATEGORIES: CategoryView[] = [
   { id: 'cat-salary', key: 'salary', name: null, kind: 'income', is_default: true, is_essential: false, is_archived: false },
 ]
 
+/**
+ * Gate 9b-e-e-b — fixtures are `PagedTransaction` now: the paginated RPC
+ * returns `created_at`, and without it no cursor exists. The default derives
+ * it from `occurred_at` so the fixture order matches the real keyset order;
+ * scenarios that need a TIE pass an explicit, repeated value.
+ */
 const txn = (
-  over: Partial<TransactionView> & Pick<TransactionView, 'id' | 'merchant' | 'amount' | 'occurred_at'>,
-): TransactionView => ({
+  over: Partial<PagedTransaction> & Pick<TransactionView, 'id' | 'merchant' | 'amount' | 'occurred_at'>,
+): PagedTransaction => ({
   type: 'expense',
   status: 'cleared',
   source: 'manual',
@@ -105,10 +115,11 @@ const txn = (
   description: null,
   base_amount: null,
   is_archived: false,
+  created_at: `${over.occurred_at}T10:00:00.000Z`,
   ...over,
 })
 
-export const RON_TRANSACTIONS: TransactionView[] = [
+export const RON_TRANSACTIONS: PagedTransaction[] = [
   txn({ id: 'txn-1', merchant: 'Fixture grocery store', amount: '86.4000', occurred_at: '2026-08-18', category_id: 'cat-groceries' }),
   txn({ id: 'txn-2', merchant: 'Fixture transport', amount: '32.0000', occurred_at: '2026-08-17', category_id: 'cat-transport' }),
   txn({ id: 'txn-3', merchant: 'Fixture salary', amount: '4200.0000', occurred_at: '2026-08-16', type: 'income', category_id: 'cat-salary' }),
@@ -132,7 +143,7 @@ export const RON_TRANSACTIONS: TransactionView[] = [
   txn({ id: 'txn-10', merchant: 'Fixture fuel', amount: '310.0000', occurred_at: '2026-07-24', category_id: 'cat-transport' }),
 ]
 
-export const MULTI_CURRENCY_TRANSACTIONS: TransactionView[] = [
+export const MULTI_CURRENCY_TRANSACTIONS: PagedTransaction[] = [
   ...RON_TRANSACTIONS.slice(0, 5),
   txn({ id: 'txn-eur-1', merchant: 'Fixture EUR subscription', amount: '45.0000', occurred_at: '2026-08-13', account_id: 'acc-eur', currency: 'EUR' }),
   txn({ id: 'txn-eur-2', merchant: 'Fixture EUR flight', amount: '210.0000', occurred_at: '2026-08-11', account_id: 'acc-eur', currency: 'EUR' }),
@@ -151,7 +162,7 @@ export const MULTI_CURRENCY_TRANSACTIONS: TransactionView[] = [
 ]
 
 /** A long, realistic page — enough rows to require real scrolling. */
-export const LONG_TRANSACTIONS: TransactionView[] = [
+export const LONG_TRANSACTIONS: PagedTransaction[] = [
   ...RON_TRANSACTIONS,
   ...Array.from({ length: 14 }, (_, i) =>
     txn({
@@ -213,15 +224,50 @@ export interface MoneyFixture {
   /** Pre-selected account for the desktop master-detail, if any. */
   selectedAccountId: string | null
   accounts: MoneyQueryFixture<AccountView[]>
-  transactions: MoneyQueryFixture<TransactionView[]>
+  /** Gate 9b-e-e-b — the real paginated shape, not a single-query fixture. */
+  transactions: TransactionsPagination
   categories: CategoryView[]
-  /** A search term the preview starts with — used by the filtered-empty and
-   *  filtered scenarios so a capture shows a real, non-trivial filter state. */
-  initialSearch: string
+  /** The filter state the preview starts with, so a capture can show a real
+   *  filtered surface without any DOM manipulation. */
+  filters: TransactionFilterState
+  /** Household-scoped currency options — the authoritative list, which is why
+   *  a scenario can offer a currency that appears in NO loaded row. */
+  currencyOptions: string[]
   /** Opens the shared transaction form, in create or edit mode. */
   openForm: 'none' | 'create' | 'edit'
   /** Renders the Free-plan limit dialog for the limit scenario. */
   showLimitDialog: boolean
+}
+
+/**
+ * Builds the paginated state a scenario stands for.
+ *
+ * `loadedCount`, `endReached` and `pageCount` are DERIVED here exactly as the
+ * real hook derives them — a fixture that could state them independently could
+ * describe a state the product can never actually be in.
+ */
+function pagination(
+  rows: PagedTransaction[],
+  over: Partial<TransactionsPagination> = {},
+): TransactionsPagination {
+  const finalRows = over.rows ?? rows
+  const hasNextPage = over.hasNextPage ?? false
+  const pageCount = over.pageCount ?? (finalRows.length > 0 ? 1 : 0)
+  return {
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => undefined,
+    ...over,
+    // Derived AFTER the spread: a fixture must not be able to claim a loaded
+    // count or an end-reached flag that disagrees with its own rows.
+    rows: finalRows,
+    loadedCount: finalRows.length,
+    hasNextPage,
+    pageCount,
+    endReached: pageCount > 0 && !hasNextPage,
+  }
 }
 
 const READY = { isLoading: false, isError: false }
@@ -230,9 +276,10 @@ const base = (over: Partial<MoneyFixture> = {}): MoneyFixture => ({
   tab: 'accounts',
   selectedAccountId: null,
   accounts: { ...READY, data: RON_ACCOUNTS },
-  transactions: { ...READY, data: RON_TRANSACTIONS },
+  transactions: pagination(RON_TRANSACTIONS),
   categories: FIXTURE_CATEGORIES,
-  initialSearch: '',
+  filters: EMPTY_FILTERS,
+  currencyOptions: ['EUR', 'RON'],
   openForm: 'none',
   showLimitDialog: false,
   ...over,
@@ -246,32 +293,37 @@ export function moneyFixtureFor(scenario: MoneyScenario): MoneyFixture {
       return base({
         tab: 'transactions',
         accounts: { ...READY, data: [...RON_ACCOUNTS, EUR_ACCOUNT] },
-        transactions: { ...READY, data: MULTI_CURRENCY_TRANSACTIONS },
+        transactions: pagination(MULTI_CURRENCY_TRANSACTIONS),
       })
     case 'money-zero-accounts':
       return base({
         accounts: { ...READY, data: [] },
-        transactions: { ...READY, data: [] },
+        transactions: pagination([]),
+        currencyOptions: [],
       })
     case 'money-zero-transactions':
-      return base({ tab: 'transactions', transactions: { ...READY, data: [] } })
+      return base({ tab: 'transactions', transactions: pagination([]), currencyOptions: [] })
     case 'money-filtered-empty':
-      return base({ tab: 'transactions', initialSearch: 'no such merchant' })
+      // Everything is loaded, so a text miss really is absolute.
+      return base({
+        tab: 'transactions',
+        filters: { ...EMPTY_FILTERS, text: 'no such merchant' },
+      })
     case 'money-partial-error':
       return base({
         tab: 'transactions',
-        transactions: { isLoading: false, isError: true, data: [] },
+        transactions: pagination([], { isError: true, pageCount: 0 }),
       })
     case 'money-loading':
       return base({
         tab: 'transactions',
         accounts: { isLoading: true, isError: false, data: [] },
-        transactions: { isLoading: true, isError: false, data: [] },
+        transactions: pagination([], { isLoading: true, pageCount: 0 }),
       })
     case 'money-limit-reached':
       return base({ showLimitDialog: true })
     case 'money-long-content':
-      return base({ tab: 'transactions', transactions: { ...READY, data: LONG_TRANSACTIONS } })
+      return base({ tab: 'transactions', transactions: pagination(LONG_TRANSACTIONS) })
     case 'money-account-detail':
       // Rendered by the REAL AccountDetailView, not by MoneyView — see the
       // harness. The fixture only names which account the route resolves to.
