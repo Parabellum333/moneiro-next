@@ -88,12 +88,10 @@ export async function summarizeEssentialSpend(
   // shape is validated above regardless, and the SQL contract is pinned by
   // `supabase/tests/emergency_fund_essential_spend.test.sql`. Regenerating the
   // types was attempted in this gate and reverted; see F-9b-e-4.
-  const rpc = getSupabaseClient().rpc as unknown as (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-
-  const { data, error } = await rpc('summarize_essential_spend', {
+  // Gate 9b-e-i — the missing-RPC boundary cast is gone: the generated types
+  // now describe `summarize_essential_spend`. The runtime validation below is
+  // unchanged.
+  const { data, error } = await getSupabaseClient().rpc('summarize_essential_spend', {
     p_household_id: householdId,
     p_since: window.since,
     p_until: window.until,

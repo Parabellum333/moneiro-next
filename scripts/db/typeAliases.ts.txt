@@ -1,0 +1,75 @@
+type Tbl = Database['public']['Tables']
+type Vw = Database['public']['Views']
+
+export type ProfileRow = Tbl['profiles']['Row']
+export type ProfileInsert = Tbl['profiles']['Insert']
+export type HouseholdRow = Tbl['households']['Row']
+export type HouseholdMemberRow = Tbl['household_members']['Row']
+export type AccountRow = Tbl['accounts']['Row']
+export type AccountInsert = Tbl['accounts']['Insert']
+export type CategoryRow = Tbl['categories']['Row']
+export type TransactionRow = Tbl['transactions']['Row']
+export type TransactionInsert = Tbl['transactions']['Insert']
+export type TransactionUpdate = Tbl['transactions']['Update']
+export type AccountBalanceRow = Vw['account_balances']['Row']
+export type RecurringRuleRow = Tbl['recurring_rules']['Row']
+export type RecurringRuleInsert = Tbl['recurring_rules']['Insert']
+export type RecurringOccurrenceRow = Tbl['recurring_occurrences']['Row']
+export type BudgetPeriodRow = Tbl['budget_periods']['Row']
+export type BudgetAllocationRow = Tbl['budget_allocations']['Insert']
+export type BudgetProgressRow = Vw['budget_progress']['Row']
+export type DebtDetailRow = Tbl['debt_details']['Row']
+export type DebtDetailInsert = Tbl['debt_details']['Insert']
+export type SavingsDetailRow = Tbl['savings_details']['Row']
+export type SavingsDetailInsert = Tbl['savings_details']['Insert']
+export type DebtPaymentRow = Tbl['debt_payments']['Row']
+export type DebtPaymentInsert = Tbl['debt_payments']['Insert']
+export type DebtRatePeriodRow = Tbl['debt_rate_periods']['Row']
+export type DebtRatePeriodInsert = Tbl['debt_rate_periods']['Insert']
+export type SavingsGoalRow = Tbl['savings_goals']['Row']
+export type SavingsGoalInsert = Tbl['savings_goals']['Insert']
+export type GoalReserveEventRow = Tbl['goal_reserve_events']['Row']
+export type SavingsRatePeriodRow = Tbl['savings_rate_periods']['Row']
+export type SavingsRatePeriodInsert = Tbl['savings_rate_periods']['Insert']
+export type SavingsInterestEventRow = Tbl['savings_interest_events']['Row']
+export type AccountReservedTotalRow = Vw['account_reserved_totals']['Row']
+export type GoalReservedTotalRow = Vw['goal_reserved_totals']['Row']
+export type BankStatementImportRow = Tbl['bank_statement_imports']['Row']
+export type BankStatementImportInsert = Tbl['bank_statement_imports']['Insert']
+export type BankStatementLineRow = Tbl['bank_statement_lines']['Row']
+export type BankStatementLineInsert = Tbl['bank_statement_lines']['Insert']
+export type StatementMatchRow = Tbl['statement_transaction_matches']['Row']
+export type StatementMatchInsert = Tbl['statement_transaction_matches']['Insert']
+export type AccountReconciliationRow = Tbl['account_reconciliations']['Row']
+export type ReconciliationItemRow = Tbl['reconciliation_items']['Row']
+export type ReconciliationAuditRow = Tbl['reconciliation_audit_events']['Row']
+export type TransactionEffectRow = Vw['transaction_effects']['Row']
+export type StatementImportProfileRow = Tbl['statement_import_profiles']['Row']
+export type StatementImportProfileInsert =
+  Tbl['statement_import_profiles']['Insert']
+export type StatementImportProfileUpdate =
+  Tbl['statement_import_profiles']['Update']
+
+/** Columns the client may write on a profile (id/timestamps excluded). */
+export type ProfileUpdate = {
+  display_name?: string | null
+  country_code?: string | null
+  fiscal_residence_country_code?: string | null
+  locale?: string | null
+  base_currency?: string | null
+  timezone?: string | null
+  simple_mode?: boolean
+  onboarding_completed?: boolean
+}
+
+export type FxRateRow = Tbl['fx_rates']['Row']
+export type FxRateInsert = Tbl['fx_rates']['Insert']
+export type FxSyncStateRow = Tbl['fx_sync_state']['Row']
+export type ReceiptRow = Tbl['receipts']['Row']
+export type ReceiptItemRow = Tbl['receipt_items']['Row']
+export type ReceiptAuditRow = Tbl['receipt_audit_events']['Row']
+
+/** Etapa 6A.3b — the single typed shape for get_household_entitlements()'s
+ *  return row. */
+export type HouseholdEntitlementsRow =
+  Database['public']['Functions']['get_household_entitlements']['Returns'][number]

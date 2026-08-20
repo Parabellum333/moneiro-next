@@ -8,7 +8,7 @@
 -- of another's ledger.
 
 begin;
-select plan(38);
+select plan(40);
 
 -- ---------------------------------------------------------------------------
 -- Shape and security of the function itself.
@@ -312,12 +312,18 @@ select is(
 
 -- ---------------------------------------------------------------------------
 -- The transfer legs carry the right money, in the right currency.
+--
+-- Gate 9b-e-i — money now leaves this function as `numeric(20,4)::text`, so the
+-- expectations are the exact decimal STRINGS the client receives rather than
+-- numerics. That is the point of the change: comparing against `500::numeric`
+-- would pass whether the wire carried "500.0000" or the double 500, which is
+-- exactly the blindness that let F-9b-e-h-1 ship.
 -- ---------------------------------------------------------------------------
 select is(
   (select r.amount from ctx, public.list_account_ledger_page(hh_a, acc, 100) r
     where r.description = 'xfer'),
-  500::numeric,
-  'the source leg carries the source amount');
+  '500.0000',
+  'the source leg carries the source amount, as an exact decimal string');
 
 select is(
   (select r.currency from ctx, public.list_account_ledger_page(hh_a, acc, 100) r
@@ -328,8 +334,21 @@ select is(
 select is(
   (select r.to_amount from ctx, public.list_account_ledger_page(hh_a, eur, 100) r
     where r.description = 'xfer'),
-  100::numeric,
-  'the destination row carries to_amount, which the client uses for its leg');
+  '100.0000',
+  'the destination row carries to_amount as an exact decimal string');
+
+-- The types themselves, so a future signature change cannot silently return to
+-- numeric while the value assertions above still happen to pass.
+select is(
+  (select pg_typeof(r.amount)::text from ctx, public.list_account_ledger_page(hh_a, acc, 100) r
+    where r.description = 'xfer'),
+  'text',
+  'the ledger emits amount as text, never numeric');
+select is(
+  (select pg_typeof(r.base_amount)::text from ctx, public.list_account_ledger_page(hh_a, acc, 100) r
+    where r.description = 'xfer'),
+  'text',
+  'the ledger emits base_amount as text, never numeric');
 
 select is(
   (select r.to_currency from ctx, public.list_account_ledger_page(hh_a, eur, 100) r

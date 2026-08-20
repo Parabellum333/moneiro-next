@@ -111,22 +111,21 @@ export function isTransactionRow(value: unknown): value is PagedTransaction {
 }
 
 /**
- * The boundary cast.
+ * Gate 9b-e-i — the boundary cast is GONE.
  *
- * `database.types.ts` is generated from the linked project and does not know
- * these functions. Regenerating it here is not mechanical churn — it drops all
- * 36 `| null` unions from the public Functions block and retypes the receipts
- * money columns (finding F-9b-e-4) — so the call is cast exactly as
- * `ledgerService.ts` and `essentialSpendService.ts` already do. Every row is
- * validated above regardless, and the SQL contract is pinned by
- * `supabase/tests/transactions_keyset_pagination.test.sql`.
+ * It existed because `database.types.ts` was generated from the linked project
+ * and did not know these functions (finding F-9b-e-2). The types are now
+ * generated from the local migrations by `scripts/db/generateTypes.mjs`, so the
+ * client knows every argument and every result column and the calls below are
+ * checked rather than asserted.
+ *
+ * The RUNTIME validation above is deliberately untouched. Static types describe
+ * what the schema promises; `isTransactionRow` checks what actually arrived,
+ * and those are different guarantees. F-9b-e-h-1 is exactly what happens when
+ * the second one is missing: the types said `amount: number` and were correct,
+ * while the application needed a string. Deleting the validator because a type
+ * now exists would remove the check that caught it.
  */
-function rpc() {
-  return getSupabaseClient().rpc as unknown as (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-}
 
 /**
  * One page of the household's transactions, newest first.
@@ -145,7 +144,7 @@ export async function listTransactionsPage(
   cursor: TransactionCursor | null = null,
   limit = TRANSACTIONS_PAGE_LIMIT,
 ): Promise<BoundedList<PagedTransaction>> {
-  const { data, error } = await rpc()('list_transactions_page', {
+  const { data, error } = await getSupabaseClient().rpc('list_transactions_page', {
     p_household_id: householdId,
     p_limit: limit,
     p_cursor_occurred_at: cursor?.occurredAt ?? null,
@@ -181,7 +180,7 @@ export async function listTransactionsPage(
  * why this is its own household-scoped read.
  */
 export async function listTransactionCurrencies(householdId: string): Promise<string[]> {
-  const { data, error } = await rpc()('list_transaction_currencies', {
+  const { data, error } = await getSupabaseClient().rpc('list_transaction_currencies', {
     p_household_id: householdId,
   })
   if (error) throw error

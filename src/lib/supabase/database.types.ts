@@ -1,9 +1,17 @@
 /**
  * Supabase Data API types.
- * Generated from the linked dev project schema via:
- *   supabase gen types --linked --schema public
- * Do not edit the generated block by hand — regenerate instead.
- * The convenience aliases at the bottom are what the app imports.
+ *
+ * GENERATED — do not edit by hand. Regenerate with:
+ *   node scripts/db/generateTypes.mjs
+ *
+ * The generator runs against the LOCAL stack replayed from
+ * `supabase/migrations`, never against a linked remote project, so these types
+ * describe the schema this repository actually defines.
+ *
+ * Three corrections are applied on top of the raw generator output, each
+ * derived from the live catalog and each asserted to match before it is
+ * applied. See `scripts/db/generateTypes.mjs` for the reasoning, and
+ * `scripts/db/generateTypes.test.ts` for the tests that pin it.
  */
 export type Json =
   | string
@@ -14,13 +22,72 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  // Lets createClient infer the right options instead of requiring
+  // createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY).
+  // The pinned CLI does not emit this; postgrest-js reads it to enable
+  // PostgREST 13+/14+ typing such as maxAffected.
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
+      account_deletion_operations: {
+        Row: {
+          attempt_count: number
+          last_error_code: string | null
+          operation_id: string
+          prepared_at: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          attempt_count?: number
+          last_error_code?: string | null
+          operation_id?: string
+          prepared_at?: string
+          state?: string
+          user_id: string
+        }
+        Update: {
+          attempt_count?: number
+          last_error_code?: string | null
+          operation_id?: string
+          prepared_at?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      account_deletion_tombstones: {
+        Row: {
+          created_at: string
+          expires_at: string
+          hash_version: number
+          id: string
+          resource_id_hmac: string
+          resource_type: string
+          test_mode: boolean
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          hash_version?: number
+          id?: string
+          resource_id_hmac: string
+          resource_type: string
+          test_mode: boolean
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          hash_version?: number
+          id?: string
+          resource_id_hmac?: string
+          resource_type?: string
+          test_mode?: boolean
+        }
+        Relationships: []
+      }
       account_reconciliations: {
         Row: {
           account_id: string
@@ -196,6 +263,7 @@ export type Database = {
         Row: {
           account_id: string
           client_request_id: string
+          committed_at: string | null
           created_at: string
           currency: string
           file_hash: string
@@ -214,6 +282,7 @@ export type Database = {
         Insert: {
           account_id: string
           client_request_id: string
+          committed_at?: string | null
           created_at?: string
           currency: string
           file_hash: string
@@ -232,6 +301,7 @@ export type Database = {
         Update: {
           account_id?: string
           client_request_id?: string
+          committed_at?: string | null
           created_at?: string
           currency?: string
           file_hash?: string
@@ -398,6 +468,94 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "bank_statement_imports"
             referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      billing_checkout_intents: {
+        Row: {
+          billing_period: string
+          checkout_expires_at: string | null
+          checkout_url: string | null
+          consumed_at: string | null
+          created_at: string
+          error_code: string | null
+          household_id: string
+          id: string
+          lease_expires_at: string | null
+          ls_checkout_id: string | null
+          ls_variant_id: string
+          requested_by: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          billing_period: string
+          checkout_expires_at?: string | null
+          checkout_url?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          household_id: string
+          id?: string
+          lease_expires_at?: string | null
+          ls_checkout_id?: string | null
+          ls_variant_id: string
+          requested_by: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          billing_period?: string
+          checkout_expires_at?: string | null
+          checkout_url?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          household_id?: string
+          id?: string
+          lease_expires_at?: string | null
+          ls_checkout_id?: string | null
+          ls_variant_id?: string
+          requested_by?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_checkout_intents_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_customers: {
+        Row: {
+          created_at: string
+          household_id: string
+          ls_customer_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          ls_customer_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          ls_customer_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_customers_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: true
+            referencedRelation: "households"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -987,6 +1145,30 @@ export type Database = {
           },
         ]
       }
+      fx_provider_rate_limits: {
+        Row: {
+          created_at: string
+          request_count: number
+          updated_at: string
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          created_at?: string
+          request_count?: number
+          updated_at?: string
+          user_id: string
+          window_start?: string
+        }
+        Update: {
+          created_at?: string
+          request_count?: number
+          updated_at?: string
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       fx_rates: {
         Row: {
           base_currency: string
@@ -1059,133 +1241,6 @@ export type Database = {
           last_status?: string
           quote_currency?: string
           source?: string
-        }
-        Relationships: []
-      }
-      receipts: {
-        Row: {
-          account_charge_amount: string
-          account_currency: string
-          client_request_id: string
-          content_fingerprint: string
-          created_at: string
-          created_by: string
-          description: string | null
-          discount: string | null
-          household_id: string
-          id: string
-          image_sha256: string
-          is_archived: boolean
-          merchant: string | null
-          ocr_locale: string | null
-          possible_duplicate_confirmed: boolean
-          receipt_currency: string
-          receipt_date: string
-          receipt_exchange_rate: string | null
-          receipt_exchange_rate_date: string | null
-          receipt_exchange_rate_origin: string | null
-          receipt_exchange_rate_provider: string | null
-          receipt_fx_rate_id: string | null
-          receipt_total: string
-          subtotal: string | null
-          tax: string | null
-          tip: string | null
-          transaction_id: string
-          updated_at: string
-        }
-        Insert: {
-          account_charge_amount: string
-          account_currency: string
-          client_request_id: string
-          content_fingerprint: string
-          created_at?: string
-          created_by: string
-          description?: string | null
-          discount?: string | null
-          household_id: string
-          id?: string
-          image_sha256: string
-          is_archived?: boolean
-          merchant?: string | null
-          ocr_locale?: string | null
-          possible_duplicate_confirmed?: boolean
-          receipt_currency: string
-          receipt_date: string
-          receipt_exchange_rate?: string | null
-          receipt_exchange_rate_date?: string | null
-          receipt_exchange_rate_origin?: string | null
-          receipt_exchange_rate_provider?: string | null
-          receipt_fx_rate_id?: string | null
-          receipt_total: string
-          subtotal?: string | null
-          tax?: string | null
-          tip?: string | null
-          transaction_id: string
-          updated_at?: string
-        }
-        Update: {
-          account_charge_amount?: string
-          account_currency?: string
-          is_archived?: boolean
-          merchant?: string | null
-          receipt_date?: string
-        }
-        Relationships: []
-      }
-      receipt_items: {
-        Row: {
-          created_at: string
-          description: string
-          household_id: string
-          id: string
-          line_total: string | null
-          position: number
-          quantity: string | null
-          receipt_id: string
-          unit_price: string | null
-        }
-        Insert: {
-          created_at?: string
-          description: string
-          household_id: string
-          id?: string
-          line_total?: string | null
-          position: number
-          quantity?: string | null
-          receipt_id: string
-          unit_price?: string | null
-        }
-        Update: {
-          description?: string
-          line_total?: string | null
-          position?: number
-          quantity?: string | null
-          unit_price?: string | null
-        }
-        Relationships: []
-      }
-      receipt_audit_events: {
-        Row: {
-          actor: string
-          created_at: string
-          detail: Json
-          event_type: string
-          household_id: string
-          id: string
-          receipt_id: string
-        }
-        Insert: {
-          actor: string
-          created_at?: string
-          detail?: Json
-          event_type: string
-          household_id: string
-          id?: string
-          receipt_id: string
-        }
-        Update: {
-          detail?: Json
-          event_type?: string
         }
         Relationships: []
       }
@@ -1387,6 +1442,203 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      receipt_audit_events: {
+        Row: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          household_id: string
+          id: string
+          receipt_id: string
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          detail?: Json
+          event_type: string
+          household_id: string
+          id?: string
+          receipt_id: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          detail?: Json
+          event_type?: string
+          household_id?: string
+          id?: string
+          receipt_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_audit_receipt_household_fk"
+            columns: ["receipt_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "receipts"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      receipt_items: {
+        Row: {
+          created_at: string
+          description: string
+          household_id: string
+          id: string
+          line_total: number | null
+          position: number
+          quantity: number | null
+          receipt_id: string
+          unit_price: number | null
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          household_id: string
+          id?: string
+          line_total?: number | null
+          position: number
+          quantity?: number | null
+          receipt_id: string
+          unit_price?: number | null
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          household_id?: string
+          id?: string
+          line_total?: number | null
+          position?: number
+          quantity?: number | null
+          receipt_id?: string
+          unit_price?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_items_receipt_household_fk"
+            columns: ["receipt_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "receipts"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      receipts: {
+        Row: {
+          account_charge_amount: number
+          account_currency: string
+          client_request_id: string
+          content_fingerprint: string
+          created_at: string
+          created_by: string
+          description: string | null
+          discount: number | null
+          household_id: string
+          id: string
+          image_sha256: string
+          is_archived: boolean
+          merchant: string | null
+          ocr_locale: string | null
+          possible_duplicate_confirmed: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate: number | null
+          receipt_exchange_rate_date: string | null
+          receipt_exchange_rate_origin: string | null
+          receipt_exchange_rate_provider: string | null
+          receipt_fx_rate_id: string | null
+          receipt_total: number
+          subtotal: number | null
+          tax: number | null
+          tip: number | null
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_charge_amount: number
+          account_currency: string
+          client_request_id: string
+          content_fingerprint: string
+          created_at?: string
+          created_by: string
+          description?: string | null
+          discount?: number | null
+          household_id: string
+          id?: string
+          image_sha256: string
+          is_archived?: boolean
+          merchant?: string | null
+          ocr_locale?: string | null
+          possible_duplicate_confirmed?: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate?: number | null
+          receipt_exchange_rate_date?: string | null
+          receipt_exchange_rate_origin?: string | null
+          receipt_exchange_rate_provider?: string | null
+          receipt_fx_rate_id?: string | null
+          receipt_total: number
+          subtotal?: number | null
+          tax?: number | null
+          tip?: number | null
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_charge_amount?: number
+          account_currency?: string
+          client_request_id?: string
+          content_fingerprint?: string
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          discount?: number | null
+          household_id?: string
+          id?: string
+          image_sha256?: string
+          is_archived?: boolean
+          merchant?: string | null
+          ocr_locale?: string | null
+          possible_duplicate_confirmed?: boolean
+          receipt_currency?: string
+          receipt_date?: string
+          receipt_exchange_rate?: number | null
+          receipt_exchange_rate_date?: string | null
+          receipt_exchange_rate_origin?: string | null
+          receipt_exchange_rate_provider?: string | null
+          receipt_fx_rate_id?: string | null
+          receipt_total?: number
+          subtotal?: number | null
+          tax?: number | null
+          tip?: number | null
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipts_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receipts_receipt_fx_rate_id_fkey"
+            columns: ["receipt_fx_rate_id"]
+            isOneToOne: false
+            referencedRelation: "fx_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receipts_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reconciliation_audit_events: {
         Row: {
@@ -2389,6 +2641,114 @@ export type Database = {
           },
         ]
       }
+      subscription_webhook_events: {
+        Row: {
+          event_name: string
+          id: string
+          ls_signature: string
+          processed_at: string
+          resource_id: string
+          resource_type: string
+          test_mode: boolean
+        }
+        Insert: {
+          event_name: string
+          id?: string
+          ls_signature: string
+          processed_at?: string
+          resource_id: string
+          resource_type: string
+          test_mode?: boolean
+        }
+        Update: {
+          event_name?: string
+          id?: string
+          ls_signature?: string
+          processed_at?: string
+          resource_id?: string
+          resource_type?: string
+          test_mode?: boolean
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          access_revoked_at: string | null
+          access_revoked_reason: string | null
+          created_at: string
+          ends_at: string | null
+          household_id: string
+          id: string
+          last_effective_payment_at: string | null
+          last_effective_payment_invoice_id: string | null
+          ls_customer_id: string
+          ls_subscription_id: string
+          pause_mode: string | null
+          provider_updated_at: string
+          renews_at: string | null
+          status: string
+          test_mode: boolean
+          trial_ends_at: string | null
+          updated_at: string
+          variant_id: string
+        }
+        Insert: {
+          access_revoked_at?: string | null
+          access_revoked_reason?: string | null
+          created_at?: string
+          ends_at?: string | null
+          household_id: string
+          id?: string
+          last_effective_payment_at?: string | null
+          last_effective_payment_invoice_id?: string | null
+          ls_customer_id: string
+          ls_subscription_id: string
+          pause_mode?: string | null
+          provider_updated_at: string
+          renews_at?: string | null
+          status: string
+          test_mode?: boolean
+          trial_ends_at?: string | null
+          updated_at?: string
+          variant_id: string
+        }
+        Update: {
+          access_revoked_at?: string | null
+          access_revoked_reason?: string | null
+          created_at?: string
+          ends_at?: string | null
+          household_id?: string
+          id?: string
+          last_effective_payment_at?: string | null
+          last_effective_payment_invoice_id?: string | null
+          ls_customer_id?: string
+          ls_subscription_id?: string
+          pause_mode?: string | null
+          provider_updated_at?: string
+          renews_at?: string | null
+          status?: string
+          test_mode?: boolean
+          trial_ends_at?: string | null
+          updated_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_household_customer_fkey"
+            columns: ["household_id", "ls_customer_id"]
+            isOneToOne: false
+            referencedRelation: "billing_customers"
+            referencedColumns: ["household_id", "ls_customer_id"]
+          },
+          {
+            foreignKeyName: "subscriptions_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transaction_splits: {
         Row: {
           amount: number
@@ -2445,6 +2805,7 @@ export type Database = {
           created_at: string
           currency: string
           description: string | null
+          description_search: string | null
           exchange_rate: number | null
           exchange_rate_date: string | null
           exchange_rate_origin: string | null
@@ -2454,6 +2815,7 @@ export type Database = {
           id: string
           is_archived: boolean
           merchant: string | null
+          merchant_search: string | null
           occurred_at: string
           source: string
           status: string
@@ -2478,6 +2840,7 @@ export type Database = {
           created_at?: string
           currency: string
           description?: string | null
+          description_search?: string | null
           exchange_rate?: number | null
           exchange_rate_date?: string | null
           exchange_rate_origin?: string | null
@@ -2487,6 +2850,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           merchant?: string | null
+          merchant_search?: string | null
           occurred_at: string
           source?: string
           status?: string
@@ -2511,6 +2875,7 @@ export type Database = {
           created_at?: string
           currency?: string
           description?: string | null
+          description_search?: string | null
           exchange_rate?: number | null
           exchange_rate_date?: string | null
           exchange_rate_origin?: string | null
@@ -2520,6 +2885,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           merchant?: string | null
+          merchant_search?: string | null
           occurred_at?: string
           source?: string
           status?: string
@@ -2832,69 +3198,9 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: undefined
       }
+      archive_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
       archive_savings_interest: {
         Args: { p_event_id: string }
-        Returns: undefined
-      }
-      archive_receipt: {
-        Args: { p_receipt_id: string }
-        Returns: undefined
-      }
-      restore_receipt: {
-        Args: { p_receipt_id: string }
-        Returns: undefined
-      }
-      record_receipt_expense: {
-        Args: {
-          p_client_request_id: string
-          p_account_id: string
-          p_category_id: string | null
-          p_status: string
-          p_note: string | null
-          p_merchant: string | null
-          p_description: string | null
-          p_receipt_date: string
-          p_receipt_currency: string
-          p_receipt_total: string
-          p_subtotal: string | null
-          p_tax: string | null
-          p_discount: string | null
-          p_tip: string | null
-          p_account_charge_amount: string
-          p_account_decimals: number
-          p_receipt_rate: string | null
-          p_receipt_rate_origin: string | null
-          p_receipt_fx_rate_id: string | null
-          p_receipt_rate_date: string | null
-          p_receipt_provider: string | null
-          p_base_rate: string | null
-          p_base_rate_origin: string | null
-          p_base_fx_rate_id: string | null
-          p_base_rate_date: string | null
-          p_base_provider: string | null
-          p_image_sha256: string
-          p_content_fingerprint: string
-          p_ocr_locale: string | null
-          p_possible_duplicate_confirmed: boolean
-          p_items: Json
-        }
-        Returns: Json
-      }
-      update_receipt_expense: {
-        Args: {
-          p_receipt_id: string
-          p_category_id: string | null
-          p_status: string
-          p_note: string | null
-          p_merchant: string | null
-          p_description: string | null
-          p_receipt_date: string
-          p_subtotal: string | null
-          p_tax: string | null
-          p_discount: string | null
-          p_tip: string | null
-          p_items: Json
-        }
         Returns: undefined
       }
       complete_account_reconciliation: {
@@ -2913,75 +3219,83 @@ export type Database = {
         Args: { p_match_id: string }
         Returns: undefined
       }
+      consume_fx_provider_quota: {
+        Args: { p_limit?: number; p_user_id: string; p_window_seconds?: number }
+        Returns: {
+          allowed: boolean
+          remaining: number
+          retry_after_seconds: number
+        }[]
+      }
       create_account_reconciliation: {
         Args: {
           p_account_id: string
           p_client_request_id: string
           p_closing_balance: string
-          p_import_id?: string
-          p_note?: string
+          p_import_id?: string | null
+          p_note?: string | null
           p_opening_balance: string
-          p_period_end?: string
-          p_period_start?: string
+          p_period_end?: string | null
+          p_period_start?: string | null
         }
         Returns: string
       }
       create_account_with_debt: {
         Args: {
-          p_allows_extra_payment?: boolean
-          p_annual_fee?: string
-          p_apr?: string
-          p_credit_limit?: string
-          p_creditor?: string
+          p_allows_extra_payment?: boolean | null
+          p_annual_fee?: string | null
+          p_apr?: string | null
+          p_credit_limit?: string | null
+          p_creditor?: string | null
           p_currency: string
           p_current_balance: string
-          p_due_day?: number
-          p_grace_period_days?: number
+          p_due_day?: number | null
+          p_grace_period_days?: number | null
           p_household_id: string
-          p_include_in_net_worth?: boolean
-          p_initial_principal?: string
-          p_institution?: string
-          p_interest_rate_type?: string
-          p_maturity_date?: string
-          p_min_payment?: string
-          p_min_payment_floor?: string
-          p_min_payment_mode?: string
-          p_min_payment_percent?: string
+          p_include_in_net_worth?: boolean | null
+          p_initial_principal?: string | null
+          p_institution?: string | null
+          p_interest_rate_type?: string | null
+          p_maturity_date?: string | null
+          p_min_payment?: string | null
+          p_min_payment_floor?: string | null
+          p_min_payment_mode?: string | null
+          p_min_payment_percent?: string | null
           p_name: string
-          p_next_payment_date?: string
-          p_payment_frequency?: string
-          p_product_kind?: string
-          p_promo_apr?: string
-          p_promo_end_date?: string
-          p_rate_reset_date?: string
-          p_scheduled_payment?: string
-          p_start_date?: string
-          p_statement_day?: number
-          p_strategy?: string
-          p_term_months?: number
+          p_next_payment_date?: string | null
+          p_payment_frequency?: string | null
+          p_product_kind?: string | null
+          p_promo_apr?: string | null
+          p_promo_end_date?: string | null
+          p_rate_reset_date?: string | null
+          p_scheduled_payment?: string | null
+          p_start_date?: string | null
+          p_statement_day?: number | null
+          p_strategy?: string | null
+          p_term_months?: number | null
           p_type: string
         }
         Returns: string
       }
       create_account_with_savings: {
         Args: {
-          p_apy?: string
-          p_available_for_spending?: boolean
-          p_compounding?: string
-          p_contribution_frequency?: string
+          p_apy?: string | null
+          p_available_for_spending?: boolean | null
+          p_compounding?: string | null
+          p_contribution_frequency?: string | null
           p_currency: string
           p_current_balance: string
-          p_goal_amount?: string
-          p_goal_date?: string
+          p_goal_amount?: string | null
+          p_goal_date?: string | null
           p_household_id: string
-          p_include_in_net_worth?: boolean
-          p_institution?: string
-          p_maturity_date?: string
+          p_include_in_net_worth?: boolean | null
+          p_institution?: string | null
+          p_maturity_date?: string | null
           p_name: string
-          p_notice_period_days?: number
-          p_planned_contribution?: string
-          p_savings_kind?: string
-          p_start_date?: string
+          p_notice_period_days?: number | null
+          p_planned_contribution?: string | null
+          p_savings_kind?: string | null
+          p_start_date?: string | null
         }
         Returns: string
       }
@@ -2997,45 +3311,167 @@ export type Database = {
       }
       create_transaction_from_statement_line: {
         Args: {
-          p_category_id?: string
+          p_category_id?: string | null
           p_client_request_id: string
           p_line_id: string
-          p_source_account_id?: string
-          p_to_amount?: string
-          p_transfer_exchange_rate?: string
+          p_source_account_id?: string | null
+          p_to_amount?: string | null
+          p_transfer_exchange_rate?: string | null
           p_type: string
         }
         Returns: string
       }
       ensure_personal_setup: { Args: never; Returns: string }
+      fail_checkout_intent: {
+        Args: { p_error_code: string; p_intent_id: string }
+        Returns: undefined
+      }
+      finalize_account_deletion: {
+        Args: { p_household_id: string; p_tombstones: Json; p_user_id: string }
+        Returns: undefined
+      }
+      finalize_checkout_intent: {
+        Args: {
+          p_checkout_expires_at: string
+          p_checkout_url: string
+          p_intent_id: string
+          p_ls_checkout_id: string
+        }
+        Returns: undefined
+      }
       generate_occurrences: {
         Args: { p_rule: string; p_until: string }
         Returns: number
       }
-      // Etapa 6A.3b — hand-maintained, not machine-regenerated: `supabase
-      // gen types --local` (the only remote-free variant of the repo's own
-      // generation mechanism) was tried first, but it drops every `| null`
-      // union from RPC Args/Returns shapes for this schema (a demonstrated
-      // CLI defect, not a real signature change — reproduced against this
-      // exact function and reverted rather than silently weakening every
-      // other RPC's types in this file). This entry mirrors
-      // get_household_entitlements(household_id)'s real `returns table (...)`
-      // in supabase/migrations/20260730094607_billing_entitlement_enforcement.sql
-      // exactly: `plan` is always 'free'/'pro' (never null); every other
-      // column is genuinely nullable (no subscription → status/
-      // effective_until are null; Pro → every limit is null).
       get_household_entitlements: {
         Args: { p_household_id: string }
         Returns: {
-          plan: string
-          status: string | null
-          effective_until: string | null
           accounts_limit: number | null
           budgets_limit: number | null
-          recurring_rules_limit: number | null
+          effective_until: string | null
           goals_limit: number | null
-          statement_imports_limit: number | null
+          plan: string
           receipt_ocr_limit: number | null
+          recurring_rules_limit: number | null
+          statement_imports_limit: number | null
+          status: string | null
+        }[]
+      }
+      get_ready_checkout_intent: {
+        Args: { p_household_id: string }
+        Returns: {
+          billing_period: string
+          checkout_expires_at: string
+          checkout_url: string
+          intent_id: string
+          ls_variant_id: string
+        }[]
+      }
+      get_transactions_by_ids: {
+        Args: { p_household_id: string; p_transaction_ids: string[] }
+        Returns: {
+          account_id: string
+          amount: string
+          base_amount: string | null
+          category_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          id: string
+          is_archived: boolean
+          merchant: string | null
+          occurred_at: string
+          source: string
+          status: string
+          to_account_id: string | null
+          to_amount: string | null
+          to_currency: string | null
+          type: string
+        }[]
+      }
+      household_plan_snapshot: {
+        Args: { p_household_id: string }
+        Returns: {
+          accounts_limit: number
+          budgets_limit: number
+          effective_until: string
+          goals_limit: number
+          plan: string
+          receipt_ocr_limit: number
+          recurring_rules_limit: number
+          statement_imports_limit: number
+          status: string
+        }[]
+      }
+      list_account_ledger_page: {
+        Args: {
+          p_account_id: string
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_occurred_at?: string | null
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          account_id: string
+          amount: string
+          base_amount: string | null
+          category_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          id: string
+          is_archived: boolean
+          merchant: string | null
+          occurred_at: string
+          source: string
+          status: string
+          to_account_id: string | null
+          to_amount: string | null
+          to_currency: string | null
+          type: string
+        }[]
+      }
+      list_transaction_currencies: {
+        Args: { p_household_id: string }
+        Returns: {
+          currency: string
+        }[]
+      }
+      list_transactions_page: {
+        Args: {
+          p_account_id?: string | null
+          p_category_id?: string | null
+          p_currency?: string | null
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_occurred_at?: string | null
+          p_date_from?: string | null
+          p_date_to?: string | null
+          p_household_id: string
+          p_limit?: number | null
+          p_search?: string | null
+          p_type?: string | null
+          p_without_category?: boolean | null
+        }
+        Returns: {
+          account_id: string
+          amount: string
+          base_amount: string | null
+          category_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          id: string
+          is_archived: boolean
+          merchant: string | null
+          occurred_at: string
+          source: string
+          status: string
+          to_account_id: string | null
+          to_amount: string | null
+          to_currency: string | null
+          type: string
         }[]
       }
       mark_occurrence_paid: {
@@ -3046,6 +3482,29 @@ export type Database = {
         Args: { p_occurrence: string }
         Returns: undefined
       }
+      process_lemon_squeezy_webhook: {
+        Args: {
+          p_event_name: string
+          p_ls_signature: string
+          p_payload: Json
+          p_resource_id: string
+          p_resource_type: string
+          p_test_mode: boolean
+        }
+        Returns: string
+      }
+      purge_expired_deletion_tombstones: { Args: never; Returns: undefined }
+      raise_entitlement_limit_exceeded: {
+        Args: {
+          p_current: number
+          p_feature: string
+          p_limit: number
+          p_limit_type: string
+          p_period?: string | null
+          p_plan: string
+        }
+        Returns: undefined
+      }
       record_card_charge: {
         Args: {
           p_amount: string
@@ -3053,7 +3512,7 @@ export type Database = {
           p_charge_date: string
           p_charge_kind: string
           p_client_request_id: string
-          p_notes?: string
+          p_notes?: string | null
         }
         Returns: string
       }
@@ -3062,24 +3521,64 @@ export type Database = {
           p_client_request_id: string
           p_debt_account_id: string
           p_fee_source_amount: string
-          p_fulfills_scheduled_payment?: boolean
+          p_fulfills_scheduled_payment?: boolean | null
           p_interest_source_amount: string
-          p_notes?: string
+          p_notes?: string | null
           p_payment_date: string
           p_payment_kind: string
           p_principal_debt_amount: string
           p_principal_source_amount: string
           p_source_account_id: string
           p_total_source_amount: string
-          p_transfer_exchange_rate?: string
+          p_transfer_exchange_rate?: string | null
         }
         Returns: string
+      }
+      record_deletion_attempt_failure: {
+        Args: { p_error_code: string; p_user_id: string }
+        Returns: undefined
+      }
+      record_receipt_expense: {
+        Args: {
+          p_account_charge_amount: string
+          p_account_decimals: number
+          p_account_id: string
+          p_base_fx_rate_id: string | null
+          p_base_provider: string | null
+          p_base_rate: string | null
+          p_base_rate_date: string | null
+          p_base_rate_origin: string | null
+          p_category_id: string | null
+          p_client_request_id: string
+          p_content_fingerprint: string
+          p_description: string | null
+          p_discount: string | null
+          p_image_sha256: string
+          p_items: Json
+          p_merchant: string | null
+          p_note: string | null
+          p_ocr_locale: string | null
+          p_possible_duplicate_confirmed: boolean
+          p_receipt_currency: string
+          p_receipt_date: string
+          p_receipt_fx_rate_id: string | null
+          p_receipt_provider: string | null
+          p_receipt_rate: string | null
+          p_receipt_rate_date: string | null
+          p_receipt_rate_origin: string | null
+          p_receipt_total: string
+          p_status: string
+          p_subtotal: string | null
+          p_tax: string | null
+          p_tip: string | null
+        }
+        Returns: Json
       }
       record_reconciliation_audit: {
         Args: {
           p_action: string
           p_household_id: string
-          p_metadata?: Json
+          p_metadata?: Json | null
           p_reconciliation_id: string
         }
         Returns: undefined
@@ -3090,7 +3589,7 @@ export type Database = {
           p_event_date: string
           p_fee_amount: string
           p_gross_amount: string
-          p_note?: string
+          p_note?: string | null
           p_savings_account_id: string
           p_withholding_amount: string
         }
@@ -3102,7 +3601,7 @@ export type Database = {
           p_amount: string
           p_client_request_id: string
           p_goal_id: string
-          p_note?: string
+          p_note?: string | null
           p_occurred_at: string
         }
         Returns: string
@@ -3111,65 +3610,96 @@ export type Database = {
         Args: { p_reconciliation_id: string }
         Returns: undefined
       }
+      reserve_checkout_intent: {
+        Args: {
+          p_billing_period: string
+          p_household_id: string
+          p_lease_seconds?: number | null
+          p_ls_variant_id: string
+          p_requested_by: string
+        }
+        Returns: {
+          checkout_expires_at: string
+          checkout_url: string
+          intent_id: string
+          lease_expires_at: string
+          outcome: string
+        }[]
+      }
       reserve_goal_funds: {
         Args: {
           p_account_id: string
           p_amount: string
           p_client_request_id: string
           p_goal_id: string
-          p_note?: string
+          p_note?: string | null
           p_occurred_at: string
         }
         Returns: string
       }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
+      restore_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
       save_debt_contract: {
         Args: {
           p_account_id: string
-          p_amortization_method?: string
-          p_balloon_amount?: string
-          p_contract_start_date?: string
-          p_contract_status?: string
-          p_contractual_payment_amount?: string
-          p_creditor?: string
-          p_current_apr?: string
-          p_day_count_basis?: string
-          p_first_payment_date?: string
-          p_initial_rate_effective_from?: string
-          p_interest_calculation_method?: string
-          p_interest_only_installments?: number
-          p_next_payment_date?: string
-          p_original_principal?: string
-          p_original_term_installments?: number
-          p_payment_frequency?: string
-          p_periodic_fee?: string
-          p_prepayment_penalty_type?: string
-          p_prepayment_penalty_value?: string
-          p_rate_type?: string
-          p_remaining_installments?: number
-          p_scheduled_maturity_date?: string
+          p_amortization_method?: string | null
+          p_balloon_amount?: string | null
+          p_contract_start_date?: string | null
+          p_contract_status?: string | null
+          p_contractual_payment_amount?: string | null
+          p_creditor?: string | null
+          p_current_apr?: string | null
+          p_day_count_basis?: string | null
+          p_first_payment_date?: string | null
+          p_initial_rate_effective_from?: string | null
+          p_interest_calculation_method?: string | null
+          p_interest_only_installments?: number | null
+          p_next_payment_date?: string | null
+          p_original_principal?: string | null
+          p_original_term_installments?: number | null
+          p_payment_frequency?: string | null
+          p_periodic_fee?: string | null
+          p_prepayment_penalty_type?: string | null
+          p_prepayment_penalty_value?: string | null
+          p_rate_type?: string | null
+          p_remaining_installments?: number | null
+          p_scheduled_maturity_date?: string | null
         }
         Returns: string
       }
       save_savings_goal: {
         Args: {
           p_currency: string
-          p_emergency_months?: number
+          p_emergency_months?: number | null
           p_funding_mode: string
           p_goal_id: string
           p_goal_type: string
-          p_household_id?: string
-          p_include_in_safe_to_spend?: boolean
-          p_linked_account_id?: string
-          p_note?: string
-          p_priority?: string
-          p_status?: string
+          p_household_id?: string | null
+          p_include_in_safe_to_spend?: boolean | null
+          p_linked_account_id?: string | null
+          p_note?: string | null
+          p_priority?: string | null
+          p_status?: string | null
           p_target_amount: string
-          p_target_date?: string
+          p_target_date?: string | null
           p_title: string
         }
         Returns: string
       }
+      summarize_essential_spend: {
+        Args: { p_household_id: string; p_since: string; p_until: string }
+        Returns: {
+          base_currency: string
+          cleared_count: number
+          cleared_total: string
+          pending_count: number
+          pending_total: string
+          unconverted_count: number
+          window_since: string
+          window_until: string
+        }[]
+      }
+      transaction_search_key: { Args: { p_value: string }; Returns: string }
       unconfirm_statement_match: {
         Args: { p_match_id: string }
         Returns: undefined
@@ -3177,56 +3707,77 @@ export type Database = {
       update_account_with_debt: {
         Args: {
           p_account_id: string
-          p_allows_extra_payment?: boolean
-          p_annual_fee?: string
-          p_apr?: string
-          p_credit_limit?: string
-          p_creditor?: string
-          p_due_day?: number
-          p_grace_period_days?: number
-          p_include_in_net_worth?: boolean
-          p_initial_principal?: string
-          p_institution?: string
-          p_interest_rate_type?: string
-          p_maturity_date?: string
-          p_min_payment?: string
-          p_min_payment_floor?: string
-          p_min_payment_mode?: string
-          p_min_payment_percent?: string
+          p_allows_extra_payment?: boolean | null
+          p_annual_fee?: string | null
+          p_apr?: string | null
+          p_credit_limit?: string | null
+          p_creditor?: string | null
+          p_due_day?: number | null
+          p_grace_period_days?: number | null
+          p_include_in_net_worth?: boolean | null
+          p_initial_principal?: string | null
+          p_institution?: string | null
+          p_interest_rate_type?: string | null
+          p_maturity_date?: string | null
+          p_min_payment?: string | null
+          p_min_payment_floor?: string | null
+          p_min_payment_mode?: string | null
+          p_min_payment_percent?: string | null
           p_name: string
-          p_next_payment_date?: string
-          p_payment_frequency?: string
-          p_product_kind?: string
-          p_promo_apr?: string
-          p_promo_end_date?: string
-          p_rate_reset_date?: string
-          p_scheduled_payment?: string
-          p_start_date?: string
-          p_statement_day?: number
-          p_strategy?: string
-          p_term_months?: number
+          p_next_payment_date?: string | null
+          p_payment_frequency?: string | null
+          p_product_kind?: string | null
+          p_promo_apr?: string | null
+          p_promo_end_date?: string | null
+          p_rate_reset_date?: string | null
+          p_scheduled_payment?: string | null
+          p_start_date?: string | null
+          p_statement_day?: number | null
+          p_strategy?: string | null
+          p_term_months?: number | null
         }
         Returns: undefined
       }
       update_account_with_savings: {
         Args: {
           p_account_id: string
-          p_apy?: string
-          p_available_for_spending?: boolean
-          p_compounding?: string
-          p_contribution_frequency?: string
-          p_goal_amount?: string
-          p_goal_date?: string
-          p_include_in_net_worth?: boolean
-          p_institution?: string
-          p_maturity_date?: string
+          p_apy?: string | null
+          p_available_for_spending?: boolean | null
+          p_compounding?: string | null
+          p_contribution_frequency?: string | null
+          p_goal_amount?: string | null
+          p_goal_date?: string | null
+          p_include_in_net_worth?: boolean | null
+          p_institution?: string | null
+          p_maturity_date?: string | null
           p_name: string
-          p_notice_period_days?: number
-          p_planned_contribution?: string
-          p_savings_kind?: string
-          p_start_date?: string
+          p_notice_period_days?: number | null
+          p_planned_contribution?: string | null
+          p_savings_kind?: string | null
+          p_start_date?: string | null
         }
         Returns: undefined
+      }
+      update_receipt_expense: {
+        Args: {
+          p_category_id: string | null
+          p_description: string | null
+          p_discount: string | null
+          p_items: Json
+          p_merchant: string | null
+          p_note: string | null
+          p_receipt_date: string
+          p_receipt_id: string
+          p_status: string
+          p_subtotal: string | null
+          p_tax: string | null
+          p_tip: string | null
+        }
+        Returns: undefined
+      }
+      verify_active_session: {
+        Args: { p_session_id: string; p_user_id: string }
+        Returns: boolean
       }
     }
     Enums: {

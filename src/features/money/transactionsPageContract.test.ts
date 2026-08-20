@@ -207,8 +207,27 @@ describe('what this gate must NOT have touched', () => {
     .map((line) => line.slice(3).trim())
     .filter(Boolean)
 
-  it('leaves database.types.ts alone', () => {
-    expect(changed).not.toContain('src/lib/supabase/database.types.ts')
+  /**
+   * Gate 9b-e-e-b asserted that `database.types.ts` was NOT touched, because
+   * that gate deliberately used a boundary cast rather than regenerating a file
+   * whose generation was known to be lossy (F-9b-e-4).
+   *
+   * Gate 9b-e-i removed the reason for that rule: generation is now lossless,
+   * local-only and reproducible, so the file IS regenerated and the cast is
+   * gone. Freezing the file would now freeze in the drift.
+   *
+   * The invariant that assertion really protected — "nobody hand-edits this
+   * file, and it never comes from a remote project" — is stronger now and is
+   * enforced where it belongs: `node scripts/db/generateTypes.mjs --check`
+   * fails if the committed file differs from what the local migrations
+   * generate, and `generateTypes.test.ts` pins the pipeline itself.
+   */
+  it('keeps database.types.ts machine-generated rather than hand-edited', () => {
+    const types = readFileSync(join(ROOT, 'src/lib/supabase/database.types.ts'), 'utf8')
+    expect(types).toContain('GENERATED — do not edit by hand')
+    expect(types).toContain('node scripts/db/generateTypes.mjs')
+    // The old header pointed at the linked REMOTE project. It must not return.
+    expect(types).not.toContain('--linked')
   })
 
   it.each([
@@ -223,11 +242,34 @@ describe('what this gate must NOT have touched', () => {
     expect(changed).not.toContain(file)
   })
 
-  it('leaves the workflows, package.json and the lockfile alone', () => {
+  /**
+   * The workflows and the LOCKFILE stay frozen — those are the changes that
+   * alter what CI runs or what code ships.
+   *
+   * `package.json` is no longer frozen outright, because Gate 9b-e-i added
+   * three script entries (`db:types`, `db:types:check`, `test:db:wire`). What
+   * actually matters is asserted directly instead: no dependency moved, and the
+   * lockfile is untouched. A frozen file was a proxy for that; this is the
+   * thing itself.
+   */
+  it('leaves the workflows and the lockfile alone', () => {
     for (const file of changed) {
       expect(file).not.toMatch(/^\.github\//)
-      expect(file).not.toMatch(/^package(-lock)?\.json$/)
+      expect(file).not.toBe('package-lock.json')
     }
+  })
+
+  it('adds no dependency, whatever else package.json gained', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      dependencies: Record<string, string>
+      devDependencies: Record<string, string>
+    }
+    const head = JSON.parse(
+      execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }),
+    ) as { dependencies: Record<string, string>; devDependencies: Record<string, string> }
+
+    expect(pkg.dependencies).toEqual(head.dependencies)
+    expect(pkg.devDependencies).toEqual(head.devDependencies)
   })
 
   it('leaves Today functionally untouched', () => {

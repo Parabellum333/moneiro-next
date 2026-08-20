@@ -2485,3 +2485,150 @@ ranking or relevance ordering; `unaccent`; `pg_trgm`; regenerating
 `search: null` and issues byte-for-byte the request it issued before. The
 account ledger and the reconciliation lookup are untouched. `F-9b-e-2`,
 `F-9b-e-4` and `F-9b-2` all remain OPEN.
+
+
+## Gate 9b-e-h / 9b-e-i — exact money on the wire, and lossless types
+
+### Gate 9b-e-h stopped, and why that was right
+
+Gate 9b-e-h was authorised to regenerate `database.types.ts` (Lot 4). It
+stopped before touching the file. Its own §5 required verifying the actual
+PostgREST JSON representation of money empirically, and doing so uncovered a
+shipped defect that made the gate's goal unreachable honestly: correct types
+could not be written for a schema that was itself wrong.
+
+### F-9b-e-h-1 — money crossed PostgREST as a JSON number
+
+PostgREST serialises a `numeric` as an **unquoted JSON number**. Measured
+against the local stack through `@supabase/supabase-js`:
+
+```
+list_transactions_page   ->  {"amount": 12.3400}  ->  JS number 12.34
+```
+
+Three RPCs declared their money columns `numeric` and never cast them:
+
+| RPC | Consumer | Failure |
+| --- | --- | --- |
+| `list_transactions_page` | Money → Transactions, Today's recent list | `isTransactionRow` **throws** |
+| `get_transactions_by_ids` | reconciliation enrichment | `isTransactionRow` **throws** |
+| `list_account_ledger_page` | account ledger | **silent** — its validator checks ids and dates but no money field, so a float entered the ledger unnoticed |
+
+`summarize_essential_spend` was already correct (`::numeric(20,4)::text`), as was
+the table path (`MONEY_SELECT` casts `amount::text`). The three keyset RPCs
+simply omitted the cast.
+
+**Why every suite stayed green.** 3 531 unit tests mock the RPC with string
+fixtures; 3 142 Playwright tests drive the dev harness, which serves static
+fixtures; 737 pgTAP assertions call the function in SQL, where `numeric` is
+still `numeric`. Nothing crossed the real PostgREST JSON boundary. The missing
+test class was the finding behind the finding.
+
+**It was latent, not live:** the migrations had been applied to zero remote
+projects, so the surfaces would have failed on first deploy.
+
+### The fix — in SQL, because it cannot be done anywhere else
+
+`20260820183500_rpc_money_text_contract.sql` retypes the money columns of the
+three RPCs to `text` and casts them `::numeric(20,4)::text`, matching the
+column definitions exactly so nothing is rounded.
+
+Repairing this in TypeScript is impossible rather than merely undesirable: by
+the time client code sees the value, `JSON.parse` has already produced a double.
+`String(12.34)` would faithfully stringify a number that had already lost the
+distinction it was meant to preserve. The cast must precede serialisation.
+
+`CREATE OR REPLACE` cannot change a `RETURNS TABLE` column type, so each
+function is dropped at its exact signature and recreated. The bodies were taken
+verbatim from `pg_get_functiondef` and machine-edited, then verified by undoing
+the two intended transformations and requiring the result to match the original
+character for character — every filter, guard, cursor rule, grant and ordering
+clause is what it replaced. All three remain SECURITY INVOKER with
+`search_path = ''`, EXECUTE revoked from PUBLIC/anon and granted to
+`authenticated`.
+
+### The test that was missing
+
+`supabase/tests/rpcWireContract.mjs` does a real HTTP round trip through the
+real client against the local stack: **180 assertions** over typeof, exact
+decimal content (`12.3400`, `0.0001`, `99999999.9999`, `-45.6700`,
+`200.0000`), nulls, transfers, pagination across a cursor, search, filters,
+cross-household refusal and anon refusal. It refuses any non-loopback host
+before issuing a request, and it is idempotent.
+
+It **fails against the pre-fix schema** — verified by restoring the old
+definition and re-running, which reported `12.3400 -> 12.34`, `-45.6700 ->
+-45.67` and `200.0000 -> 200`.
+
+Two fixture premises had to be corrected against the real schema rather than
+assumed: `transactions_amount_nonzero` forbids a zero amount, and a null
+`base_amount` cannot be written directly because `transactions_set_rates` fills
+it — the genuine null case is a foreign-currency row with no FX rate.
+
+Performance is unchanged: the unfiltered first page still plans as an Index
+Scan on `transactions_household_keyset_idx` at 0.23 ms, and search stays in the
+8–13 ms band measured in Gate 9b-e-g.
+
+### F-9b-e-4 — why generation was lossy, and what replaced it
+
+The committed file's header said it came from `supabase gen types --linked` —
+the **remote** project — and an in-file note (Etapa 6A.3b) recorded that
+`--local` had been tried and reverted because it "drops every `| null` union".
+The file was hand-maintained, had drifted **18 RPCs** behind the migrations, and
+typed one table's money `string` while typing the same `numeric(20,4)` columns
+on another table `number`.
+
+Re-investigated, the earlier author was right about the symptom. The limitation
+is real but narrow, and therefore mechanisable:
+
+| Difference | Class | Resolution |
+| --- | --- | --- |
+| 18 RPCs missing | A — real schema, stale file | generated |
+| `__InternalSupabase.PostgrestVersion` absent | B/E — generator-version output | injected; `postgrest-js` declares it optional and reads it for 13+/14+ typing |
+| 36 `\| null` unions in the Functions block | E — generator limitation | reproduced as 144 optional args + 27 required-but-nullable args + 29 nullable result columns |
+| receipts money `string` vs `number` | D — inconsistent manual drift | dropped; the columns are `numeric(20,4)` exactly like `transactions.amount` |
+| generated search columns absent | A | generated |
+| corrected RPC money | A | now generates as `text` |
+
+`scripts/db/generateTypes.mjs` is the one command. It runs `--local` only
+(`--linked` is refused), applies four corrections — each either derived from the
+live catalog or declared with a written reason, and each asserting its target
+exists — and **proves determinism on every run** by building twice and
+comparing. `--check` fails if the committed file differs.
+
+Nullability for the transaction RPCs is *derived*: the script asserts every
+result column is a real column of `public.transactions` and takes the
+catalog's nullability, so a renamed column fails generation instead of silently
+losing its null.
+
+The authoritative decisions: RPC money is `text`; ordinary `numeric` table
+columns stay generator-native `number`, because the column really is numeric and
+the app casts in the query (`MONEY_SELECT`) and types the result itself;
+genuinely nullable RPC outputs keep `| null`; `p_household_id` stays non-null
+because a caller passing null is a real bug.
+
+### Boundary casts
+
+Three of four removed — `transactionsPageService`, `transactionLookupService`,
+`essentialSpendService`. Runtime validation is deliberately untouched: a static
+type is a promise about the schema, a validator is a check on the response, and
+F-9b-e-h-1 is exactly what the second catches and the first cannot.
+
+The fourth, in `ledgerService.ts`, is now obsolete but was **not** removed:
+`ledgerService.ts` is on this gate's own do-not-modify list (§9), while §10
+lists the ledger service among the consumers whose obsolete casts to remove.
+Faced with that conflict the file was left alone. It compiles, behaves
+correctly, and is now receiving exact strings from the corrected RPC.
+
+### Findings
+
+- **F-9b-e-h-1 — CLOSED.** 180 boundary assertions pass; the same suite fails
+  against the pre-fix schema; no `public` function returns `amount numeric`.
+- **F-9b-e-4 — CLOSED.** Local-only, deterministic, guarded, documented, tested
+  (40 pipeline assertions), two consecutive generations byte-identical.
+- **F-9b-e-2 — NOT closed.** Its cause is gone: all 18 RPCs are typed and
+  nothing is forced to cast. But §11 requires the temporary casts to be
+  removed, and one remains in a file this gate may not edit. Closure needs one
+  owner decision, not more engineering.
+- **F-9b-2 — OPEN**, deferred to Gate 11, non-blocking.
+- `F-9b-e-1` was closed in Gate 9b-e-d-c.

@@ -4652,3 +4652,71 @@ lockfile-ul.
 **`F-9b-e-2`, `F-9b-e-4` și `F-9b-2` rămân DESCHISE.** Lotul 4 (regenerarea
 tipurilor) nu a început. Migrarea este committed, dar aplicată la **zero**
 proiecte remote.
+
+
+## Gate 9b-e-h / 9b-e-i — bani exacți pe fir și tipuri fără pierderi (2026-08-20)
+
+**Gate 9b-e-h s-a oprit corect.** Avea autorizația să regenereze
+`database.types.ts` (Lotul 4), dar §5 îi cerea să verifice empiric reprezentarea
+JSON reală a banilor prin PostgREST — iar verificarea a scos la iveală un defect
+deja livrat, care făcea imposibilă atingerea onestă a obiectivului: nu poți
+scrie tipuri corecte pentru o schemă care e ea însăși greșită.
+
+**F-9b-e-h-1.** PostgREST serializează `numeric` ca **număr JSON fără ghilimele**.
+Măsurat pe stiva locală, prin clientul real: `list_transactions_page` returna
+`{"amount": 12.3400}`, care după `JSON.parse` devine dublul IEEE `12.34`. Trei
+RPC-uri declarau banii `numeric` fără niciun cast:
+
+- `list_transactions_page` → `isTransactionRow` **aruncă** (Money → Tranzacții
+  ȘI lista recentă din Today);
+- `get_transactions_by_ids` → **aruncă** (îmbogățirea din reconciliere);
+- `list_account_ledger_page` → **tăcut**: validatorul ledgerului verifică
+  id-uri și date, dar niciun câmp monetar, deci un float intra neobservat.
+
+`summarize_essential_spend` era deja corect, la fel și calea prin tabel
+(`MONEY_SELECT` face `amount::text`). Cele trei funcții keyset pur și simplu
+omiseseră cast-ul.
+
+**De ce a rămas totul verde.** 3 531 de teste unitare folosesc mock-uri cu
+string-uri; 3 142 de teste Playwright folosesc harness-ul cu fixture statice;
+737 de aserțiuni pgTAP apelează funcția în SQL, unde `numeric` e tot `numeric`.
+Nimic nu traversa granița JSON reală a PostgREST. Defectul din spatele
+defectului era clasa de test care lipsea.
+
+**Nu era live:** migrările sunt aplicate la zero proiecte remote, deci
+suprafețele ar fi picat la primul deploy.
+
+**Reparația e în SQL, pentru că nicăieri altundeva nu se poate.** Migrarea
+`20260820183500_rpc_money_text_contract.sql` schimbă coloanele monetare ale
+celor trei RPC-uri în `text`, cu `::numeric(20,4)::text`. În TypeScript ar fi
+imposibil, nu doar nerecomandat: până ajunge codul client la valoare,
+`JSON.parse` a produs deja un dublu. Corpurile funcțiilor au fost luate
+verbatim din `pg_get_functiondef` și editate mecanic, apoi **verificate prin
+inversarea celor două transformări intenționate**, cerând ca rezultatul să
+coincidă caracter cu caracter cu originalul.
+
+**Testul care lipsea:** `supabase/tests/rpcWireContract.mjs` face un tur HTTP
+real prin clientul real — **180 de aserțiuni** peste typeof, conținut zecimal
+exact, null, transferuri, cursor, căutare, filtre, refuz cross-household și
+refuz anon. Refuză orice host non-loopback înainte de orice cerere. **Pică pe
+schema de dinainte de reparație** — verificat: `12.3400 → 12.34`,
+`200.0000 → 200`.
+
+**F-9b-e-4 — cauză și soluție.** Fișierul comis venea din
+`supabase gen types --linked` (proiectul REMOTE), era întreținut manual, rămăsese
+cu **18 RPC-uri** în urmă și tipa banii unei tabele `string` iar ai alteia
+`number`, deși ambele sunt `numeric(20,4)`. `scripts/db/generateTypes.mjs` este
+acum singura comandă: rulează doar `--local`, aplică patru corecții — fiecare
+derivată din catalogul viu sau declarată cu motiv scris, fiecare verificându-și
+ținta — și **demonstrează determinismul la fiecare rulare**, construind de două
+ori și comparând. `--check` pică dacă fișierul comis diferă.
+
+**Cast-uri de graniță:** trei din patru eliminate. Al patrulea, din
+`ledgerService.ts`, a rămas: fișierul este pe lista „nu modifica" a acestui
+gate (§9), în timp ce §10 îl enumeră între consumatorii de curățat. În fața
+conflictului, fișierul a fost lăsat neatins.
+
+**Findings:** `F-9b-e-h-1` ÎNCHIS; `F-9b-e-4` ÎNCHIS; `F-9b-e-2` **neînchis** —
+cauza a dispărut, dar §11 cere eliminarea tuturor cast-urilor temporare și unul
+rămâne într-un fișier pe care acest gate nu are voie să-l editeze; `F-9b-2`
+rămâne DESCHIS, amânat la Gate 11.

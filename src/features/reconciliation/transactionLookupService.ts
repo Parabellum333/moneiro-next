@@ -55,12 +55,11 @@ export async function getTransactionsByIds(
   // The same documented boundary cast as `ledgerService`, `essentialSpendService`
   // and `transactionsPageService`: `database.types.ts` does not know this
   // function and is deliberately not regenerated (F-9b-e-2, F-9b-e-4).
-  const rpc = getSupabaseClient().rpc as unknown as (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-
-  const { data, error } = await rpc('get_transactions_by_ids', {
+  // Gate 9b-e-i — the missing-RPC boundary cast is gone: `get_transactions_by_ids`
+  // is in the generated types now. `isTransactionRow` below still runs, because
+  // a static type is a promise about the schema and a validator is a check on
+  // the response.
+  const { data, error } = await getSupabaseClient().rpc('get_transactions_by_ids', {
     p_household_id: householdId,
     p_transaction_ids: unique,
   })
