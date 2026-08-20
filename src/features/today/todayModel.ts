@@ -13,8 +13,16 @@ import type { BillItem } from '@/features/planning/useSafeToSpend'
  * total below is scoped to exactly one currency code.
  */
 
-/** How many transactions Today shows. The query itself is capped at 100
- *  (`listTransactions`), so this is a display cap on an already-bounded set. */
+/**
+ * How many transactions Today shows.
+ *
+ * Gate 9b-e-f-b — this is now also the QUERY bound, not just a display slice:
+ * `useTodayTransactions()` asks `list_transactions_page` for exactly this many
+ * rows plus one sentinel, so the six rows on screen are the six the database
+ * chose under a total order, and "older ones exist" is measured rather than
+ * inferred from an array length. Before this gate the query fetched the newest
+ * 100 rows of the household and Today sliced six off the front.
+ */
 export const RECENT_TRANSACTIONS_LIMIT = 6
 
 /** How many upcoming obligations Today shows. The underlying set is already

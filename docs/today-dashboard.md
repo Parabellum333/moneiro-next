@@ -474,3 +474,151 @@ New:
 
 No dependency, no migration, no workflow, no deploy configuration, no
 `package-lock.json` change, and nothing under `.claude/`.
+
+
+## Gate 9b-e-f — Today's bounded 6+1 recent-transactions query (2026-08-20)
+
+Append-only. Nothing above this heading is rewritten; where this gate makes an
+earlier statement obsolete, the superseded line is named explicitly below.
+
+### Gate 9b-e-f-a — read-only contract audit
+
+A read-only audit established, before a line was changed:
+
+- **The contract already existed** and was recorded four times — twice in
+  `docs/money-experience.md` ("Today gets its own bounded 6+1 query later — not
+  part of this lot"; "What is NOT in this lot: Today's 6+1 query (Lot 2)") and
+  twice in `docs/launch-roadmap.md`. The four statements agree, so this gate
+  had no design question to answer.
+- **Today was the last production consumer of `useTransactions()`.** The two
+  reconciliation pages that appeared to call it turned out to carry only doc
+  comments recording that they used to.
+- **Today's money never came from the transaction list.** Net worth and
+  available are summed from `accounts`; Safe-to-Spend comes from the engine.
+  The recent list is display-only, which is why this gate carries no
+  financial-correctness risk.
+- **Two real defects, one of them invisible.** Today fetched 100 rows to render
+  6; and `listTransactions()` ordered by `(occurred_at, created_at)` with no
+  `id` tiebreaker. `record_debt_payment` and `reserve_goal_funds` each insert
+  2-3 rows sharing BOTH values, so which six rows Today showed — and in what
+  order — could change between fetches with no data change at all.
+- **No migration was needed.** `list_transactions_page` normalises its limit
+  with `least(greatest(coalesce(p_limit, 100), 1), 100)` and defaults every
+  filter to null, so `p_limit := 6` with no cursor and no filter was already a
+  legal call.
+
+### Owner decisions (OWNER APPROVED — 2026-08-20)
+
+1. Identifiers: **9b-e-f-a** (audit) → **9b-e-f-b** (implementation and
+   preview) → **9b-e-f-c** (commit, push, remote validation).
+2. **Option B is binding**: Today stays a fixed summary of at most 6
+   transactions, loaded deterministically through `list_transactions_page` with
+   `p_limit = 6` and a 6+1 sentinel.
+3. Today uses **none** of: `useTransactionsPage`, `useInfiniteQuery`, cursor
+   pagination in the UI, Load more, infinite scroll, a total count, or the old
+   `listTransactions` with its limit of 100.
+4. The section's link becomes `/app/money?tab=transactions`.
+5. Its label names the destination: **View all transactions** / **Vezi toate
+   tranzacțiile**, through i18n with both locales in parity.
+6. Because the link and its text change visibly, a visual preview is required.
+7. The stale `useTransactions` mocks in `ReconcilePage.test.tsx` and
+   `StatementImportDetailPage.test.tsx` are out of scope and stay as they are.
+
+### The read, section by section
+
+| Section | Source | Scope | Limit | Truncation |
+| --- | --- | --- | --- | --- |
+| Recent transactions | `useTodayTransactions()` → `listRecentTransactions()` → `list_transactions_page` | `p_household_id`, RLS, membership-checked in the RPC | `p_limit = 6`, fetched as 6+1 | the sentinel, never an array length |
+
+**This supersedes the "Recent transactions" row of the section → source → scope
+→ limit matrix earlier in this document**, which recorded
+`useTransactions()` / `listTransactions(householdId)` / "query capped at 100".
+Every other row of that matrix is unchanged.
+
+The behaviour, exactly:
+
+| Rows in the household | Rendered | Truncation note |
+| --- | --- | --- |
+| 0 | empty state (never an error) | no |
+| 1-5 | all of them | no |
+| exactly 6 | 6 | **no** |
+| 7 or more | 6 | yes |
+
+The "exactly 6" row is the case the previous implementation got wrong by
+construction: the note was shown when the fetched array was longer than the
+display slice, so it could only ever say "the cap was reached", which for a
+household whose entire history is six transactions is a claim the user cannot
+check and that happens to be false.
+
+### What did NOT change
+
+- No migration, and no change to `list_transactions_page`. The function Gate
+  9b-e-e-b added for Money is reused verbatim, which is also why this gate adds
+  no pgTAP: the database contract is identical.
+- No change to `safeToSpend.ts`, the ledger service or hook, the matching
+  engine, `reconMatching.ts`, `database.types.ts`, the workflows, `package.json`
+  or the lockfile.
+- No change to the card's visual structure beyond the link's destination and
+  label, and the note's new condition.
+- `todayFinancialContract.test.ts` is untouched and still green: net worth and
+  available still come from accounts, Safe-to-Spend still comes only from the
+  engine, and no file under `src/features/today/` performs money arithmetic
+  beyond `formatMoney` and `sumAmounts`.
+
+### Why Today does not reuse `useTransactionsPage()`
+
+It is an infinite query. Mounting it here would load and cache pages this
+surface can never display, and would bring cursor plumbing to a screen with no
+second page. What IS reused is the layer below: `listTransactionsPage()` owns
+the boundary cast, the runtime row validator that rejects money arriving as a
+JavaScript number, and the sentinel split. A second copy of that contract is
+exactly how the two would eventually disagree, so `todayTransactionsService.ts`
+holds no RPC call of its own — only the no-filter constant, the limit, and the
+`{ items, hasMore }` shape.
+
+### The query key
+
+`['transactions', householdId, 'today-recent', 6]`
+
+It stays under the shared `'transactions'` prefix on purpose: `useInvalidateFinance()`
+already invalidates that prefix after every create, edit, archive, import and
+reconcile, and TanStack matches by prefix — so this query refreshes after a
+write without one new invalidation call. Unlike Money's paginated query,
+invalidation here is a correct refresh rather than a stale-cursor hazard: there
+is one page, refetched from the start. `householdId` is in the key and nothing
+sets `placeholderData`, so a household switch renders its own loading state and
+can never show the previous household's rows.
+
+### Findings
+
+Reusing the RPC adds a fourth call-site of the documented boundary cast.
+**`F-9b-e-2` remains OPEN** (closing it needs a clean regeneration of
+`database.types.ts`, which is Lot 4 and depends on **`F-9b-e-4`**, also OPEN).
+**`F-9b-2` remains OPEN**, still deferred to Gate 11.
+
+**Superseding finding 2 of the Gate 8a findings list** ("`/app` has no
+transactions list route… the recent transactions section therefore links to
+`/app/money` (accounts)"): since Gate 9b-e-e-b, Money → Transactions IS a real
+paginated, filterable history, so the section now links to it directly. The
+other Gate 8a findings — offline/fetch-paused not surfaced, and the shell FAB
+backlog item — are unchanged and still open.
+
+### Files
+
+New:
+
+- `src/features/today/todayTransactionsService.ts` + `.test.ts`
+- `src/features/today/useTodayTransactions.ts` + `.test.tsx`
+- `src/features/today/todayTransactionsContract.test.ts`
+- `e2e/today-recent-transactions.spec.ts`
+
+Modified:
+
+- `src/features/today/TodayPage.tsx`, `TodayDashboard.tsx`,
+  `components/RecentTransactionsCard.tsx`, `todayModel.ts` (comment only)
+- `src/features/today/TodayPage.test.tsx`, `TodayDashboard.test.tsx`
+- `src/test/a11yToday.test.tsx`
+- `src/features/dev/todayFixtures.ts`
+- `src/i18n/locales/en/money.ts`, `src/i18n/locales/ro/money.ts`
+- `docs/today-dashboard.md`, `docs/money-experience.md`,
+  `docs/launch-roadmap.md`

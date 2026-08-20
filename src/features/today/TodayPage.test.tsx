@@ -13,7 +13,9 @@ import { renderWithProviders } from '@/test/render'
 const holder = vi.hoisted(() => ({
   profile: undefined as ProfileRow | undefined,
   accounts: { data: [] as AccountView[], isLoading: false, isPending: false, isError: false },
-  transactions: { data: [] as unknown[], isLoading: false, isPending: false, isError: false },
+  // Gate 9b-e-f-b — the bounded 6+1 read, mocked at the hook boundary. The
+  // container no longer calls `useTransactions()` at all.
+  recent: { items: [] as unknown[], hasMore: false, isLoading: false, isError: false },
 }))
 
 vi.mock('@/features/profile/useProfile', () => ({
@@ -24,10 +26,12 @@ vi.mock('@/features/profile/useProfileToday', () => ({
 }))
 vi.mock('@/features/finance/useFinance', () => ({
   useAccounts: () => holder.accounts,
-  useTransactions: () => holder.transactions,
   useCategories: () => ({ data: [] }),
   useHousehold: () => ({ data: 'household-1' }),
   useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('./useTodayTransactions', () => ({
+  useTodayTransactions: () => holder.recent,
 }))
 vi.mock('@/features/planning/components/GoalsTodayCard', () => ({
   GoalsTodayCard: () => <div data-testid="goals-card-stub" />,
@@ -86,7 +90,7 @@ beforeAll(async () => {
 beforeEach(() => {
   holder.profile = undefined
   holder.accounts = { data: [], isLoading: false, isPending: false, isError: false }
-  holder.transactions = { data: [], isLoading: false, isPending: false, isError: false }
+  holder.recent = { items: [], hasMore: false, isLoading: false, isError: false }
 })
 
 describe('TodayPage — first run (no account yet)', () => {
@@ -169,5 +173,64 @@ describe('TodayPage — dashboard', () => {
     holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: false }
     renderWithProviders(<TodayPage />)
     expect(screen.getByTestId('today-date-line').textContent).toContain('August 18, 2026')
+  })
+})
+
+/**
+ * Gate 9b-e-f-b — the container hands the bounded query straight through. It
+ * derives no "there is more" of its own, so a household with exactly the
+ * display cap and nothing older gets no truncation note, and one whose
+ * sentinel fired does.
+ */
+describe('TodayPage — recent transactions come from the bounded query', () => {
+  const row = (id: string) => ({
+    id,
+    type: 'expense' as const,
+    status: 'cleared' as const,
+    source: 'manual' as const,
+    account_id: 'acc-1',
+    category_id: null,
+    amount: '10.0000',
+    currency: 'RON',
+    to_account_id: null,
+    to_amount: null,
+    to_currency: null,
+    merchant: `Merchant ${id}`,
+    description: null,
+    occurred_at: '2026-08-18',
+    base_amount: '10.0000',
+    is_archived: false,
+  })
+
+  beforeEach(() => {
+    holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: false }
+  })
+
+  it('passes hasMore=false through as no truncation note', () => {
+    holder.recent = { items: [row('t1')], hasMore: false, isLoading: false, isError: false }
+    renderWithProviders(<TodayPage />)
+    expect(screen.getByText('Merchant t1')).toBeInTheDocument()
+    expect(screen.queryByTestId('today-recent-truncated')).not.toBeInTheDocument()
+  })
+
+  it('passes hasMore=true through as the truncation note', () => {
+    holder.recent = { items: [row('t1')], hasMore: true, isLoading: false, isError: false }
+    renderWithProviders(<TodayPage />)
+    expect(screen.getByTestId('today-recent-truncated')).toBeInTheDocument()
+  })
+
+  it('renders the section error, not an empty state, when the bounded query failed', () => {
+    holder.recent = { items: [], hasMore: false, isLoading: false, isError: true }
+    renderWithProviders(<TodayPage />)
+    expect(screen.getByText(i18n.t('money:today.sectionErrorTitle'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('money:today.recentEmptyTitle'))).not.toBeInTheDocument()
+  })
+
+  it('links onward to the Money transactions tab', () => {
+    holder.recent = { items: [row('t1')], hasMore: true, isLoading: false, isError: false }
+    renderWithProviders(<TodayPage />)
+    expect(
+      screen.getByRole('link', { name: i18n.t('money:today.viewAllTransactions') }),
+    ).toHaveAttribute('href', '/app/money?tab=transactions')
   })
 })

@@ -23,6 +23,7 @@ export default {
     balancesTitle: 'Averea ta netă',
     balancesNote: 'Total pe fiecare monedă, din conturile incluse în averea netă.',
     viewAccounts: 'Vezi conturile',
+    viewAllTransactions: 'Vezi toate tranzacțiile',
     goalsTitle: 'Obiective',
     viewGoals: 'Vezi obiectivele',
     depositMaturing: '{{name}} ajunge la maturitate curând',

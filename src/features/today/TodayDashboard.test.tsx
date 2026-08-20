@@ -129,7 +129,7 @@ function props(over: Partial<TodayDashboardProps> = {}): TodayDashboardProps {
     language: 'en',
     safeToSpend: safeToSpend(),
     accounts: { isLoading: false, isError: false, data: [RON_ACCOUNT] },
-    transactions: { isLoading: false, isError: false, data: [txn({ id: 't1', merchant: 'Bakery' })] },
+    transactions: { isLoading: false, isError: false, items: [txn({ id: 't1', merchant: 'Bakery' })], hasMore: false },
     categories: CATEGORIES,
     showDocuments: false,
     goals: <GoalsTodayView primary={null} progress={null} deposit={null} showEmpty />,
@@ -298,7 +298,8 @@ describe('TodayDashboard — multiple currencies', () => {
       transactions: {
         isLoading: false,
         isError: false,
-        data: [txn({ id: 't-eur', merchant: 'Flight', amount: '210.0000', currency: 'EUR' })],
+        items: [txn({ id: 't-eur', merchant: 'Flight', amount: '210.0000', currency: 'EUR' })],
+        hasMore: false,
       },
     })
     const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
@@ -340,7 +341,7 @@ describe('TodayDashboard — states', () => {
     render({
       safeToSpend: safeToSpend({ upcomingBills: [] }),
       accounts: { isLoading: false, isError: false, data: [] },
-      transactions: { isLoading: false, isError: false, data: [] },
+      transactions: { isLoading: false, isError: false, items: [], hasMore: false },
     })
     expect(screen.getByText(i18n.t('money:today.balancesEmptyTitle'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('money:today.obligationsEmptyTitle'))).toBeInTheDocument()
@@ -351,7 +352,7 @@ describe('TodayDashboard — states', () => {
   it('keeps every other section usable when Safe-to-Spend and transactions both fail', () => {
     render({
       safeToSpend: safeToSpend({ isError: true, result: undefined }),
-      transactions: { isLoading: false, isError: true, data: [] },
+      transactions: { isLoading: false, isError: true, items: [], hasMore: false },
     })
 
     // The two failed sections say so, distinctly from an empty state.
@@ -376,7 +377,7 @@ describe('TodayDashboard — states', () => {
     render({
       safeToSpend: safeToSpend({ isLoading: true, result: undefined }),
       accounts: { isLoading: true, isError: false, data: [] },
-      transactions: { isLoading: true, isError: false, data: [] },
+      transactions: { isLoading: true, isError: false, items: [], hasMore: false },
     })
     expect(screen.queryByText(i18n.t('money:today.balancesEmptyTitle'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('money:today.recentEmptyTitle'))).not.toBeInTheDocument()
@@ -389,7 +390,10 @@ describe('TodayDashboard — explicit limits', () => {
     const many = Array.from({ length: RECENT_TRANSACTIONS_LIMIT + 4 }, (_, i) =>
       txn({ id: `t-${i}`, merchant: `Merchant ${i}` }),
     )
-    render({ transactions: { isLoading: false, isError: false, data: many } })
+    // Gate 9b-e-f-b — the query cannot return more than the cap any more, so
+    // this is the DEFENSIVE path: `hasMore` is false and the note still has to
+    // appear, because dropping rows is itself proof that more exist.
+    render({ transactions: { isLoading: false, isError: false, items: many, hasMore: false } })
     const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
     expect(within(section).getAllByRole('listitem')).toHaveLength(RECENT_TRANSACTIONS_LIMIT)
     expect(
@@ -397,6 +401,60 @@ describe('TodayDashboard — explicit limits', () => {
         i18n.t('money:today.recentTruncated', { shown: RECENT_TRANSACTIONS_LIMIT }),
       ),
     ).toBeInTheDocument()
+  })
+
+  /**
+   * Gate 9b-e-f-b — the case a length-based note got wrong. A household whose
+   * entire history is exactly six transactions has nothing older, and the old
+   * `totalAvailable > shown` comparison could only say so by accident.
+   */
+  it('shows exactly the cap with NO truncation note when nothing older exists', () => {
+    const exact = Array.from({ length: RECENT_TRANSACTIONS_LIMIT }, (_, i) =>
+      txn({ id: `t-${i}`, merchant: `Merchant ${i}` }),
+    )
+    render({ transactions: { isLoading: false, isError: false, items: exact, hasMore: false } })
+    const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(RECENT_TRANSACTIONS_LIMIT)
+    expect(screen.queryByTestId('today-recent-truncated')).not.toBeInTheDocument()
+  })
+
+  it('shows the truncation note when the sentinel proved older rows exist', () => {
+    const exact = Array.from({ length: RECENT_TRANSACTIONS_LIMIT }, (_, i) =>
+      txn({ id: `t-${i}`, merchant: `Merchant ${i}` }),
+    )
+    render({ transactions: { isLoading: false, isError: false, items: exact, hasMore: true } })
+    expect(screen.getByTestId('today-recent-truncated')).toBeInTheDocument()
+  })
+
+  it.each([1, 3, 5])('shows all %i rows and no note below the cap', (count) => {
+    const some = Array.from({ length: count }, (_, i) => txn({ id: `t-${i}`, merchant: `M${i}` }))
+    render({ transactions: { isLoading: false, isError: false, items: some, hasMore: false } })
+    const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(count)
+    expect(screen.queryByTestId('today-recent-truncated')).not.toBeInTheDocument()
+  })
+
+  it('offers no Load more control — Today is a fixed summary, not a second list', () => {
+    render({
+      transactions: {
+        isLoading: false,
+        isError: false,
+        items: [txn({ id: 't1', merchant: 'Bakery' })],
+        hasMore: true,
+      },
+    })
+    const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
+    expect(within(section).queryAllByRole('button', { name: /load more|încarcă/i })).toHaveLength(0)
+    expect(section.querySelector('[data-txn-action]')).toBeNull()
+  })
+
+  it('links to the Money TRANSACTIONS tab, with a label that names the destination', () => {
+    render()
+    const section = screen.getByRole('region', { name: i18n.t('money:today.recentTitle') })
+    const link = within(section).getByRole('link', {
+      name: i18n.t('money:today.viewAllTransactions'),
+    })
+    expect(link).toHaveAttribute('href', '/app/money?tab=transactions')
   })
 
   it('caps the obligations list and says how many of how many are shown', () => {

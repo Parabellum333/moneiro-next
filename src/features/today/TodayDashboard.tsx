@@ -19,6 +19,24 @@ export interface TodayQuery<T> {
   data: T
 }
 
+/**
+ * Gate 9b-e-f-b — the recent-transactions section's own query shape.
+ *
+ * Deliberately NOT `TodayQuery<TransactionView[]>`: that carried the whole
+ * household-wide capped array, and the truncation note was derived from its
+ * LENGTH. A length can only ever say "the cap was reached", which for a
+ * household with exactly 100 transactions was simply wrong. `hasMore` comes
+ * from the query's `limit + 1` sentinel instead, so it is measured.
+ */
+export interface TodayRecentTransactions {
+  isLoading: boolean
+  isError: boolean
+  /** At most `RECENT_TRANSACTIONS_LIMIT` rows, bounded by the query itself. */
+  items: TransactionView[]
+  /** True only when a real further row exists beyond the ones supplied. */
+  hasMore: boolean
+}
+
 export interface TodayDashboardProps {
   /** From `profiles.display_name`; the greeting is neutral when absent. */
   displayName: string | null
@@ -29,7 +47,7 @@ export interface TodayDashboardProps {
   /** Exactly what `useSafeToSpend()` returned — never a re-derived copy. */
   safeToSpend: SafeToSpend
   accounts: TodayQuery<AccountView[]>
-  transactions: TodayQuery<TransactionView[]>
+  transactions: TodayRecentTransactions
   categories: CategoryView[]
   /** `true` when the Documents/receipts feature flag is on. */
   showDocuments: boolean
@@ -92,7 +110,13 @@ export function TodayDashboard({
 
   const totals = currencyTotalsFor(accounts.data)
   const obligations = obligationsFrom(safeToSpend.upcomingBills)
-  const recent = transactions.data.slice(0, RECENT_TRANSACTIONS_LIMIT)
+  // The query is already bounded to this limit, so the slice normally removes
+  // nothing. It stays because the display cap is this component's promise, not
+  // the caller's — and if a caller ever does hand over more rows, DROPPING them
+  // is itself proof that more exist, so the note must not depend on the
+  // sentinel alone.
+  const recent = transactions.items.slice(0, RECENT_TRANSACTIONS_LIMIT)
+  const hasMoreRecent = transactions.hasMore || transactions.items.length > recent.length
   const alerts = deriveTodayAlerts({
     hasAccounts: safeToSpend.hasAccounts,
     baseCurrency: safeToSpend.base,
@@ -148,7 +172,7 @@ export function TodayDashboard({
         language={language}
         isLoading={transactions.isLoading}
         isError={transactions.isError}
-        totalAvailable={transactions.data.length}
+        hasMore={hasMoreRecent}
       />
     </div>
   )

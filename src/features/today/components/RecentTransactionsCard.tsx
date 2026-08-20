@@ -11,6 +11,20 @@ import { TodaySection } from './TodaySection'
  * inline edit/archive), the same per-transaction currency, no conversion and
  * no aggregate. Search and filtering are explicitly NOT here — they belong to
  * the Money surface (Gate 9).
+ *
+ * Gate 9b-e-f-b — two changes, both about honesty rather than looks:
+ *
+ *  1. `hasMore` replaces the old `totalAvailable` count. The note used to
+ *     appear when the fetched array was longer than the display slice, i.e.
+ *     when the household-wide 100-row cap happened to hold more than six rows;
+ *     it now appears when the query's `limit + 1` sentinel PROVED older
+ *     history exists. There is still no total, and there is deliberately no
+ *     "load more" here — this is a fixed summary, not a second paginated list.
+ *  2. the action points at `/app/money?tab=transactions` and says so. It used
+ *     to read "View accounts" and land on the accounts tab, which was the only
+ *     honest wording while Money's transactions view was a capped, unpaginated
+ *     list; now that it is a real paginated, filterable history, sending a
+ *     reader who wants MORE TRANSACTIONS to the accounts list is a dead end.
  */
 export function RecentTransactionsCard({
   transactions,
@@ -19,7 +33,7 @@ export function RecentTransactionsCard({
   language,
   isLoading,
   isError,
-  totalAvailable,
+  hasMore,
 }: {
   /** Already sliced to the display limit by the caller. */
   transactions: TransactionView[]
@@ -28,8 +42,8 @@ export function RecentTransactionsCard({
   language: string
   isLoading: boolean
   isError: boolean
-  /** How many rows the (already capped) query returned, before the display slice. */
-  totalAvailable: number
+  /** Proven by the query's sentinel: older transactions exist beyond these. */
+  hasMore: boolean
 }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -38,8 +52,8 @@ export function RecentTransactionsCard({
       id="today-recent"
       title={t('money:today.recentTitle')}
       action={
-        <LinkButton to="/app/money" variant="ghost">
-          {t('money:today.viewAccounts')}
+        <LinkButton to="/app/money?tab=transactions" variant="ghost">
+          {t('money:today.viewAllTransactions')}
         </LinkButton>
       }
     >
@@ -69,8 +83,8 @@ export function RecentTransactionsCard({
             categories={categories}
             language={language}
           />
-          {totalAvailable > transactions.length && (
-            <p className="text-sm text-ink-subtle">
+          {hasMore && (
+            <p className="text-sm text-ink-subtle" data-testid="today-recent-truncated">
               {t('money:today.recentTruncated', { shown: transactions.length })}
             </p>
           )}

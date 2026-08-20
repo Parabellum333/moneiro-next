@@ -23,6 +23,7 @@ export default {
     balancesTitle: 'Your net worth',
     balancesNote: 'Total per currency, from accounts included in net worth.',
     viewAccounts: 'View accounts',
+    viewAllTransactions: 'View all transactions',
     goalsTitle: 'Goals',
     viewGoals: 'View goals',
     depositMaturing: '{{name}} is maturing soon',

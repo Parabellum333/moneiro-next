@@ -4517,3 +4517,66 @@ debt/reconciliation/matching/FX; `.github/workflows`; `package.json`/lockfile.
 
 **`F-9b-e-2` și `F-9b-e-4` rămân DESCHISE. `F-9b-2` rămâne DESCHIS — amânat la
 Gate 11.**
+
+
+## Gate 9b-e-f-b — interogarea 6+1 mărginită pentru tranzacțiile recente din Today (2026-08-20)
+
+**Lotul 2**, exact cum îl definise Lotul 1: „Today primește ulterior propriul
+query 6+1". Auditul read-only **9b-e-f-a** a stabilit că documentația fixa deja
+răspunsul în patru locuri, deci gate-ul nu a avut de ales între variante — a
+raportat contractul existent ca obligatoriu. Proprietarul l-a confirmat ca
+**Option B** pe 2026-08-20.
+
+**Fără migrare și fără modificarea RPC-ului.** `list_transactions_page` este
+refolosită întocmai: normalizează limita cu
+`least(greatest(coalesce(p_limit, 100), 1), 100)` și are toate filtrele
+implicit null, deci `p_limit := 6`, fără cursor și fără filtre era un apel
+legal din ziua în care a fost livrată. De aceea nu s-a adăugat pgTAP nou —
+contractul din bază de date este identic, iar cele 83 de aserțiuni ale Lotului
+1 îl acoperă deja.
+
+**Două defecte reale, dintre care unul invizibil.** Today cerea 100 de rânduri
+ca să afișeze 6. Mai grav, `listTransactions()` ordona după
+`(occurred_at, created_at)` fără departajare pe `id`, iar perechea aceea este
+demonstrabil neunică în date reale — `record_debt_payment` și
+`reserve_goal_funds` inserează fiecare două-trei rânduri cu ambele valori
+identice. PostgreSQL nu garantează nicio ordine stabilă între egalități, deci
+CARE șase tranzacții apăreau pe Today se putea schimba între două citiri, fără
+nicio modificare a datelor. Ordinea totală a RPC-ului închide asta.
+
+**`hasMore` este măsurat, nu dedus.** Vine din sentinelul 6+1, nu din
+`items.length === 6`. Diferența o face gospodăria al cărei întreg istoric are
+exact șase tranzacții: nota veche se declanșa pe `fetched.length > shown`, adică
+putea spune doar „s-a atins plafonul", și îi spunea „se afișează cele mai
+recente 6" cuiva care le vedea pe toate. Pe Today nu există niciun total, nici
+înainte, nici acum.
+
+**Today nu montează `useTransactionsPage()`** — ar fi un infinite query care
+încarcă și memorează pagini pe care suprafața asta nu le poate afișa niciodată.
+Se refolosește stratul de dedesubt: `listTransactionsPage()`, cu boundary
+cast-ul, validatorul de rulare (banii trebuie să sosească drept string) și
+separarea sentinelului. `todayTransactionsService.ts` nu conține deci niciun
+apel RPC propriu.
+
+**Linkul secțiunii s-a schimbat odată cu ea.** „Vezi conturile" → `/app/money`
+era singura formulare onestă cât timp vederea de tranzacții din Money era o
+listă plafonată și nepaginată; acum, când e un istoric real paginat și
+filtrabil, scrie **Vezi toate tranzacțiile** / **View all transactions** și
+duce la `/app/money?tab=transactions`. Un test static leagă URL-ul emis de
+Today exact de șirul pe care `MoneyPage.test.tsx` îl demonstrează deja că
+deschide tabul Transactions, deci niciunul nu poate devia fără ca celălalt să
+pice.
+
+**Contractul financiar al Today este neatins:** averea netă și disponibilul vin
+din conturi, Safe-to-Spend vine exclusiv din engine, tranzacțiile recente rămân
+strict de afișare, iar `todayFinancialContract.test.ts` rămâne nemodificat și
+verde.
+
+**Nemodificate:** `database.types.ts`, `safeToSpend.ts`, serviciul și hook-ul
+ledgerului, engine-ul de matching, `reconMatching.ts`, `transactionsPageService.ts`,
+`useTransactionsPage.ts`, `TransactionsTab.tsx`, migrarea keyset,
+`.github/workflows`, `package.json`, lockfile-ul, `a11yBaseline.json` și
+mock-urile stale din testele de reconciliere (în afara scopului prin decizia
+proprietarului).
+
+**`F-9b-e-2`, `F-9b-e-4` și `F-9b-2` rămân DESCHISE.**

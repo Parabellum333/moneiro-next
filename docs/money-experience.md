@@ -2301,3 +2301,56 @@ Today's 6+1 query (Lot 2); server-side search, `unaccent`, `pg_trgm`, a
 generated search column, full-text search (Lot 3); a total count; infinite
 scroll; regenerating `database.types.ts` (Lot 4). `F-9b-e-2` and `F-9b-e-4`
 remain OPEN; `F-9b-2` remains OPEN, deferred to Gate 11.
+
+
+## Gate 9b-e-f — Lot 2: Today's bounded 6+1 query
+
+Lot 1 (Gate 9b-e-e) explicitly left this out: *"Today gets its own bounded 6+1
+query later — not part of this lot."* This is that lot, and it is the whole of
+it — server-side search remains Lot 3 and regenerating `database.types.ts`
+remains Lot 4.
+
+**No migration, and no change to `list_transactions_page`.** The function is
+reused exactly as Lot 1 shipped it: it already clamps its limit with
+`least(greatest(coalesce(p_limit, 100), 1), 100)` and defaults every filter to
+null, so `p_limit := 6`, no cursor, no filters was a legal call from the day it
+landed. That is also why this gate adds no pgTAP — the database contract is
+byte-identical, and the 83 assertions Lot 1 wrote for this function already
+cover it.
+
+Today asked for 100 rows to render 6. Worse, `listTransactions()` ordered by
+`(occurred_at, created_at)` with no `id` tiebreaker, and that pair is provably
+non-unique in real data — `record_debt_payment` and `reserve_goal_funds` each
+insert two or three rows sharing both values. PostgreSQL guarantees no stable
+order among ties, so WHICH six transactions Today displayed could change
+between fetches with no data change at all. The keyset RPC's
+`(occurred_at, created_at, id)` closes that.
+
+`hasMore` comes from the 6+1 sentinel, not from `items.length === 6`. The
+difference is the household whose entire history is exactly six transactions:
+the old note fired on `fetched.length > shown`, which could only ever mean "the
+cap was reached", and said "showing the 6 most recent" to someone who was
+looking at all of them. There is still no total anywhere on Today.
+
+Today deliberately does NOT mount `useTransactionsPage()` — an infinite query
+would cache pages this surface can never display. It reuses the layer below:
+`listTransactionsPage()`, with its boundary cast, its runtime validator (money
+must arrive as a string) and its sentinel split. `todayTransactionsService.ts`
+therefore contains no RPC call of its own.
+
+The section's action changed with it. "View accounts" → `/app/money` was the
+only honest wording while Money's transactions view was a capped, unpaginated
+list; now that it is a real paginated, filterable history, it reads **View all
+transactions** / **Vezi toate tranzacțiile** and points at
+`/app/money?tab=transactions`. A static test pins Today's emitted URL to the
+exact string `MoneyPage.test.tsx` already proves resolves to the Transactions
+tab, so neither can drift without the other failing.
+
+### What is NOT in this lot
+
+Server-side search, `unaccent`, `pg_trgm`, a generated search column, full-text
+search (Lot 3); regenerating `database.types.ts` (Lot 4); a total count;
+infinite scroll; Load more on Today; any change to the RPC, the migration,
+`safeToSpend.ts`, the ledger, the matching engine or the workflows. The stale
+`useTransactions` mocks in the two reconciliation page tests are out of scope by
+owner decision. `F-9b-e-2`, `F-9b-e-4` and `F-9b-2` all remain OPEN.

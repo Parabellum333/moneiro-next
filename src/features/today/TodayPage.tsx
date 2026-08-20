@@ -12,10 +12,11 @@ import { Button, Card, Skeleton } from '@/components/ui'
 import { receiptScanEnabled } from '@/lib/env'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
-import { useAccounts, useCategories, useTransactions } from '@/features/finance/useFinance'
+import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
 import { TodayDashboard } from './TodayDashboard'
+import { useTodayTransactions } from './useTodayTransactions'
 
 const ONBOARDING_TOTAL = 3
 
@@ -30,15 +31,24 @@ const ONBOARDING_TOTAL = 3
  * exists anywhere under `src/features/today/` (asserted by
  * `todayFinancialContract.test.ts`).
  *
- * Every data source is an existing, household-scoped query — this gate added
- * no query, no service call and no migration. See `docs/today-dashboard.md`
- * for the section → source → scope → limit → timezone → currency matrix.
+ * Every data source is an existing, household-scoped query. See
+ * `docs/today-dashboard.md` for the section → source → scope → limit →
+ * timezone → currency matrix.
+ *
+ * Gate 9b-e-f-b replaced the recent-transactions source: `useTransactions()`
+ * fetched the newest 100 rows of the household so this page could render 6.
+ * `useTodayTransactions()` asks `list_transactions_page` for exactly 6 with a
+ * `+1` sentinel, which both cuts the payload and gives the list a TOTAL order
+ * — `(occurred_at, created_at)` alone is non-unique in real data, so which six
+ * rows appeared here was not previously stable. No migration and no RPC change
+ * was needed: the function Gate 9b-e-e-b added for Money is reused as is.
  */
 export function TodayPage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const profile = useProfile()
   const accountsQuery = useAccounts()
-  const transactionsQuery = useTransactions()
+  // Gate 9b-e-f-b — a bounded 6+1 read, not the household-wide capped list.
+  const recentTransactions = useTodayTransactions()
   const categoriesQuery = useCategories()
   const safeToSpend = useSafeToSpend()
   // The single household "today" (Gate 1/1b/1d) — the very same value
@@ -86,11 +96,7 @@ export function TodayPage() {
         isError: accountsQuery.isError,
         data: accounts,
       }}
-      transactions={{
-        isLoading: transactionsQuery.isLoading || transactionsQuery.isPending,
-        isError: transactionsQuery.isError,
-        data: transactionsQuery.data ?? [],
-      }}
+      transactions={recentTransactions}
       categories={categoriesQuery.data ?? []}
       showDocuments={receiptScanEnabled}
       goals={<GoalsTodayCard showEmpty />}

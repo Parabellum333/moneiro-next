@@ -231,16 +231,46 @@ const MULTI_CURRENCY_TRANSACTIONS: TransactionView[] = [
   { ...txn('txn-eur-2', '2026-08-11', '210.0000', 'EUR', 'Fixture EUR flight'), account_id: 'acc-eur' },
 ]
 
-/** More transactions than the display cap, to prove the truncation note. */
-const LONG_TRANSACTIONS: TransactionView[] = [
-  ...RON_TRANSACTIONS,
-  txn('txn-7', '2026-08-12', '19.9000', 'RON', 'Fixture coffee'),
-  txn('txn-8', '2026-08-11', '310.0000', 'RON', 'Fixture furniture'),
-  txn('txn-9', '2026-08-10', '74.2500', 'RON', 'Fixture fuel'),
-  txn('txn-10', '2026-08-09', '145.0000', 'RON', 'Fixture clothing'),
-  txn('txn-11', '2026-08-08', '22.0000', 'RON', 'Fixture parking'),
-  txn('txn-12', '2026-08-07', '660.0000', 'RON', 'Fixture repair'),
+/**
+ * Gate 9b-e-f-b — a transfer between two fixture accounts, as ONE row.
+ *
+ * A transfer is a single transaction with a destination leg, not two rows, and
+ * the paginated RPC is asserted (in pgTAP) never to emit it twice. The preview
+ * carries one so a reader can see that the summary agrees.
+ */
+const TRANSFER_TRANSACTIONS: TransactionView[] = [
+  {
+    ...txn('txn-transfer', '2026-08-18', '500.0000', 'RON', 'Fixture transfer to savings', 'transfer', null),
+    to_account_id: 'acc-savings',
+    to_amount: '500.0000',
+    to_currency: 'RON',
+  },
+  {
+    ...txn('txn-transfer-fx', '2026-08-17', '1000.0000', 'RON', 'Fixture transfer to EUR', 'transfer', null),
+    to_account_id: 'acc-eur',
+    to_amount: '200.0000',
+    to_currency: 'EUR',
+  },
+  ...RON_TRANSACTIONS.slice(1, 5),
 ]
+
+/**
+ * Gate 9b-e-f-b — the longest realistic strings, at the display cap.
+ *
+ * Exercises wrapping and clipping of the merchant and the category/date line
+ * at 320px without changing how many rows the query is allowed to return.
+ */
+const LONG_TEXT_TRANSACTIONS: TransactionView[] = [
+  txn('txn-lt-1', '2026-08-18', '1286.4500', 'RON', 'Fixture supermarket with an extremely long trading name S.R.L.', 'expense', 'cat-groceries'),
+  txn('txn-lt-2', '2026-08-17', '2450.0000', 'RON', 'Fixture municipal water and sewerage utility company', 'expense', 'cat-utilities'),
+  txn('txn-lt-3', '2026-08-16', '18420.0000', 'RON', 'Fixture employer payroll department monthly settlement', 'income', null),
+  txn('txn-lt-4', '2026-08-15', '99.9900', 'RON', 'Fixture neighbourhood pharmacy and medical supplies', 'expense'),
+  txn('txn-lt-5', '2026-08-14', '3175.5000', 'RON', 'Fixture housing association maintenance contribution', 'expense', 'cat-housing'),
+  txn('txn-lt-6', '2026-08-13', '64.0000', 'RON', 'Fixture artisan bakery and coffee roastery', 'expense', 'cat-groceries'),
+]
+
+/** Fewer rows than the display cap: every row shows, and no note appears. */
+const FEW_TRANSACTIONS: TransactionView[] = RON_TRANSACTIONS.slice(0, 3)
 
 const FIXTURE_GOAL: SavingsGoalView = {
   id: 'goal-1',
@@ -276,6 +306,15 @@ export const TODAY_SCENARIOS = [
   'today-partial-error',
   'today-loading',
   'today-long',
+  // Gate 9b-e-f-b — the bounded 6+1 read's own states. `hasMore` is a separate
+  // axis from the row count, so "exactly six, nothing older" and "six, with
+  // more behind them" are two scenarios rather than one.
+  'today-recent-few',
+  'today-recent-exact',
+  'today-recent-more',
+  'today-recent-transfer',
+  'today-recent-long-text',
+  'today-recent-error',
 ] as const
 export type TodayScenario = (typeof TODAY_SCENARIOS)[number]
 
@@ -292,6 +331,12 @@ export const TODAY_SCENARIO_LABEL: Record<TodayScenario, string> = {
   'today-partial-error': 'Partial failure',
   'today-loading': 'Loading',
   'today-long': 'Long content (scroll)',
+  'today-recent-few': 'Recent: fewer than the cap',
+  'today-recent-exact': 'Recent: exactly the cap, nothing older',
+  'today-recent-more': 'Recent: at the cap, more behind',
+  'today-recent-transfer': 'Recent: transfers (one row each)',
+  'today-recent-long-text': 'Recent: long merchant names',
+  'today-recent-error': 'Recent: this section alone failed',
 }
 
 /** Everything `TodayDashboard` needs, minus the goals slot the harness fills. */
@@ -305,7 +350,9 @@ const base = (over: Partial<TodayFixtureProps> = {}): TodayFixtureProps => ({
   language: 'en',
   safeToSpend: safeToSpendFixture(RON_ACCOUNTS, RON_BILLS),
   accounts: { isLoading: false, isError: false, data: RON_ACCOUNTS },
-  transactions: { isLoading: false, isError: false, data: RON_TRANSACTIONS },
+  // Gate 9b-e-f-b — `items` (already bounded to six by the query) plus the
+  // measured `hasMore`, never a household-wide array and a length comparison.
+  transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true },
   categories: FIXTURE_CATEGORIES,
   showDocuments: true,
   goalsFixture: 'populated',
@@ -321,7 +368,7 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
         base({
           safeToSpend: safeToSpendFixture([...RON_ACCOUNTS, EUR_ACCOUNT], [...RON_BILLS, EUR_BILL]),
           accounts: { isLoading: false, isError: false, data: [...RON_ACCOUNTS, EUR_ACCOUNT] },
-          transactions: { isLoading: false, isError: false, data: MULTI_CURRENCY_TRANSACTIONS },
+          transactions: { isLoading: false, isError: false, items: MULTI_CURRENCY_TRANSACTIONS, hasMore: true },
         }),
       )
     case 'today-empty':
@@ -330,7 +377,7 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
         base({
           safeToSpend: EMPTY_SAFE_TO_SPEND,
           accounts: { isLoading: false, isError: false, data: [] },
-          transactions: { isLoading: false, isError: false, data: [] },
+          transactions: { isLoading: false, isError: false, items: [], hasMore: false },
           goalsFixture: 'empty',
         }),
       )
@@ -338,7 +385,7 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
       return withLanguage(
         base({
           safeToSpend: ERROR_SAFE_TO_SPEND,
-          transactions: { isLoading: false, isError: true, data: [] },
+          transactions: { isLoading: false, isError: true, items: [], hasMore: false },
         }),
       )
     case 'today-loading':
@@ -346,15 +393,54 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
         base({
           safeToSpend: LOADING_SAFE_TO_SPEND,
           accounts: { isLoading: true, isError: false, data: [] },
-          transactions: { isLoading: true, isError: false, data: [] },
+          transactions: { isLoading: true, isError: false, items: [], hasMore: false },
           goalsFixture: 'hidden',
         }),
       )
     case 'today-long':
+      // Length now comes from the obligations, not from the transaction list:
+      // the query cannot return more than the display cap any more.
+      return withLanguage(base({ safeToSpend: safeToSpendFixture(RON_ACCOUNTS, LONG_BILLS) }))
+    case 'today-recent-few':
       return withLanguage(
         base({
-          safeToSpend: safeToSpendFixture(RON_ACCOUNTS, LONG_BILLS),
-          transactions: { isLoading: false, isError: false, data: LONG_TRANSACTIONS },
+          transactions: { isLoading: false, isError: false, items: FEW_TRANSACTIONS, hasMore: false },
+        }),
+      )
+    case 'today-recent-exact':
+      // Exactly the cap AND nothing older — the case a length-based note got
+      // wrong. No truncation note may appear here.
+      return withLanguage(
+        base({
+          transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: false },
+        }),
+      )
+    case 'today-recent-more':
+      return withLanguage(
+        base({
+          transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true },
+        }),
+      )
+    case 'today-recent-transfer':
+      return withLanguage(
+        base({
+          safeToSpend: safeToSpendFixture([...RON_ACCOUNTS, EUR_ACCOUNT], RON_BILLS),
+          accounts: { isLoading: false, isError: false, data: [...RON_ACCOUNTS, EUR_ACCOUNT] },
+          transactions: { isLoading: false, isError: false, items: TRANSFER_TRANSACTIONS, hasMore: true },
+        }),
+      )
+    case 'today-recent-long-text':
+      return withLanguage(
+        base({
+          transactions: { isLoading: false, isError: false, items: LONG_TEXT_TRANSACTIONS, hasMore: true },
+        }),
+      )
+    case 'today-recent-error':
+      // Only this section failed: everything else on the dashboard must stay
+      // fully usable, and the section must not read as "no transactions yet".
+      return withLanguage(
+        base({
+          transactions: { isLoading: false, isError: true, items: [], hasMore: false },
         }),
       )
     case 'today-complete':
