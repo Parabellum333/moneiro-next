@@ -2632,3 +2632,97 @@ correctly, and is now receiving exact strings from the corrected RPC.
   owner decision, not more engineering.
 - **F-9b-2 — OPEN**, deferred to Gate 11, non-blocking.
 - `F-9b-e-1` was closed in Gate 9b-e-d-c.
+
+
+## Gate 9b-e-j — the last obsolete cast, and Gate 9 closed
+
+### The conflict, resolved by the owner
+
+Gate 9b-e-i removed three of four missing-RPC boundary casts and had to leave
+the fourth. Its §9 protected `ledgerService.ts` from modification while its §10
+asked for the ledger service's obsolete casts to be removed. Faced with a
+prohibition and a task pointing at the same file, that gate respected the
+prohibition, left the cast, and reported the conflict rather than resolving it
+silently — which is why `F-9b-e-2` stayed open on a technicality rather than on
+any remaining engineering.
+
+The owner resolved it explicitly: `ledgerService.ts` was authorised for
+modification in Gate 9b-e-j, for that one purpose.
+
+### What changed
+
+One cast, in `listAccountLedgerPage`:
+
+```ts
+const rpc = getSupabaseClient().rpc as unknown as (…)   // removed
+const { data, error } = await getSupabaseClient().rpc('list_account_ledger_page', { … })
+```
+
+Everything else is untouched: the same six arguments, the same cursor
+semantics, the same `limit + 1` sentinel, the same `isLedgerRow` validation, the
+same error propagation, the same `bounded(valid, limit)`. No UI, no behaviour,
+no financial calculation, no migration, no regenerated types.
+
+### The generated contract is live, not decorative
+
+Removing a cast is only meaningful if something checks the call afterwards, so
+that was proved rather than assumed: assigning the RPC's `amount` to a `number`
+was tried and TypeScript rejected it —
+
+```
+ledgerService.ts(98,9): error TS2322: Type 'string' is not assignable to type 'number'.
+```
+
+The generated `list_account_ledger_page` contract types money as
+`amount: string`, `base_amount: string | null`, `to_amount: string | null`,
+matching the `numeric(20,4)::text` that Gate 9b-e-i gave the function. Before
+that gate the same column arrived as a JSON number and the cast erased any
+chance of noticing.
+
+`isLedgerRow` still checks ids and dates and still does not check money — the
+gap Gate 9b-e-i named. It is deliberately unchanged here, because this gate's
+scope was one cast. The money contract is now defended at four other layers:
+the SQL cast, two pgTAP `pg_typeof` assertions, the generated types, and the
+180-assertion PostgREST boundary test. Strengthening the runtime validator
+remains available as a small future improvement, not as an outstanding defect.
+
+### Structural guards
+
+`generateTypes.test.ts` now lists all four consumers with no exception, and
+adds assertions that the ledger calls the RPC through the generated contract,
+keeps its validation and sentinel, and that the generated Returns block types
+money as an exact decimal string.
+
+`transactionsPageContract.test.ts` no longer freezes `ledgerService.ts` as a
+file. A file-level freeze was only ever a proxy for "the ledger read did not
+change", so it is replaced by assertions on exactly that: the same RPC, the same
+six arguments, cursor helper, validator, sentinel and error propagation intact,
+and the cast absent.
+
+### Findings — final state for Gate 9
+
+| Finding | State |
+| --- | --- |
+| `F-9b-e-1` | CLOSED (Gate 9b-e-d-c) |
+| `F-9b-e-3` | CLOSED (Gate 9b-e-d-c) |
+| `F-9b-e-e-2` | CLOSED (Gate 9b-e-e-b) |
+| `F-9b-e-h-1` | CLOSED (Gate 9b-e-i) — money crosses PostgREST as an exact decimal string, proved at the real boundary |
+| `F-9b-e-4` | CLOSED (Gate 9b-e-i) — generation is local-only, deterministic, guarded, tested |
+| **`F-9b-e-2`** | **CLOSED (Gate 9b-e-j)** — all 18 RPCs generated, all four boundary casts removed, every consumer typechecks through the generated contract, runtime validation intact |
+| `F-9b-2` | **OPEN — formally deferred to Gate 11.** `ignoreLine`/`restoreLine` write status through PostgREST rather than an RPC. Reconciliation-only, no money involved, non-blocking. |
+
+### Gate 9 reconciliation
+
+Every Gate 9 family is delivered and owner-accepted: 9a (Core Money, with 9a.1
+responsive corrections and 9a.2 owner approval), 9b-a (query scope hardening),
+9b-b (Statements), 9b-c (Reconciliation), 9b-d (per-account ledger), 9b-e-b/-c
+(ledger keyset pagination), 9b-e-d (Emergency Fund financial correctness),
+9b-e-e (Transactions keyset pagination + reconciliation enrichment), 9b-e-f
+(Today's bounded 6+1 read), 9b-e-g (server-side search, Lot 3), 9b-e-h/-i
+(exact RPC money contracts and lossless types, Lot 4) and 9b-e-j (this).
+
+Lots 1–4 are complete. The migrations remain applied to zero remote projects,
+which is expected at this development stage. `F-9b-2` is the only open finding,
+is deferred by decision to Gate 11, and blocks nothing.
+
+**Gate 9 is closed. Gate 10 is next.**

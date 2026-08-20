@@ -173,10 +173,19 @@ describe('RPC money is typed as the exact decimal string it now is', () => {
 })
 
 describe('the missing-RPC boundary casts are gone and must not return', () => {
+  /**
+   * All four consumers, with no exception left.
+   *
+   * Gate 9b-e-i removed three and had to leave the ledger's in place: that gate
+   * protected `ledgerService.ts` from modification while also asking for its
+   * obsolete cast to go. Gate 9b-e-j resolved the conflict by explicit owner
+   * authorisation, so the list is complete and F-9b-e-2 closes with it.
+   */
   const CONSUMERS = [
     'src/features/money/transactionsPageService.ts',
     'src/features/reconciliation/transactionLookupService.ts',
     'src/features/planning/essentialSpendService.ts',
+    'src/features/money/ledgerService.ts',
   ]
 
   it.each(CONSUMERS)('%s no longer casts the rpc client', (file) => {
@@ -195,6 +204,43 @@ describe('the missing-RPC boundary casts are gone and must not return', () => {
     expect(service).toContain('function isMoneyString')
     expect(service).toContain("typeof value === 'string'")
     expect(service).toContain('transactions page contained a row of an unexpected shape')
+  })
+
+  it('the ledger calls list_account_ledger_page through the generated contract', () => {
+    const src = readFileSync(join(ROOT, 'src/features/money/ledgerService.ts'), 'utf8')
+    expect(src).toContain("getSupabaseClient().rpc('list_account_ledger_page'")
+    expect(src).not.toContain('rpc as unknown as')
+    // Every argument survives the removal — the cast went, the call did not.
+    for (const arg of [
+      'p_household_id', 'p_account_id', 'p_limit',
+      'p_cursor_occurred_at', 'p_cursor_created_at', 'p_cursor_id',
+    ]) {
+      expect(src).toContain(arg)
+    }
+  })
+
+  it('the ledger keeps its runtime validation, sentinel and error propagation', () => {
+    const src = readFileSync(join(ROOT, 'src/features/money/ledgerService.ts'), 'utf8')
+    expect(src).toContain('function isLedgerRow')
+    expect(src).toContain('rows.filter(isLedgerRow)')
+    expect(src).toContain('ledger page contained a row of an unexpected shape')
+    expect(src).toContain('if (error) throw error')
+    expect(src).toContain('bounded(valid, limit)')
+  })
+
+  /**
+   * The ledger's money is typed `string` by `LedgerTransaction`, and since
+   * Gate 9b-e-i the RPC really returns `numeric(20,4)::text`. The generated
+   * Returns block is what now makes that claim checkable at compile time —
+   * before, the cast erased it and a JSON number passed unnoticed.
+   */
+  it('the generated ledger contract types money as an exact decimal string', () => {
+    const block = TYPES.slice(TYPES.indexOf('      list_account_ledger_page: {'))
+    const returns = block.slice(block.indexOf('Returns: {'), block.indexOf('\n      }'))
+    expect(returns).toContain('amount: string')
+    expect(returns).toContain('base_amount: string | null')
+    expect(returns).toContain('to_amount: string | null')
+    expect(returns).not.toMatch(/\bamount: number/)
   })
 
   it('still refuses money that arrives as a number', () => {

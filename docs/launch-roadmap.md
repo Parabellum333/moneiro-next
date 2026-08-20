@@ -4720,3 +4720,46 @@ conflictului, fișierul a fost lăsat neatins.
 cauza a dispărut, dar §11 cere eliminarea tuturor cast-urilor temporare și unul
 rămâne într-un fișier pe care acest gate nu are voie să-l editeze; `F-9b-2`
 rămâne DESCHIS, amânat la Gate 11.
+
+
+## Gate 9b-e-j — ultimul cast obsolet eliminat, Gate 9 închis (2026-08-20)
+
+**Conflictul din Gate 9b-e-i, rezolvat de proprietar.** Acel gate eliminase trei
+din patru cast-uri de graniță și fusese nevoit să-l lase pe al patrulea: §9 îi
+interzicea să modifice `ledgerService.ts`, în timp ce §10 îi cerea să curețe
+cast-urile obsolete tocmai din ledger service. Pus în fața unei interdicții și a
+unei sarcini care arătau spre același fișier, a respectat interdicția și a
+raportat conflictul în loc să-l rezolve tăcut — de aceea `F-9b-e-2` rămăsese
+deschis pe un aspect formal, nu pe muncă rămasă. Proprietarul a autorizat
+explicit modificarea, exclusiv în acest scop.
+
+**Ce s-a schimbat:** un singur cast, în `listAccountLedgerPage`. Apelul trece
+acum prin tipurile generate. Neschimbate: cele șase argumente, semantica de
+cursor, sentinelul `limit + 1`, validarea `isLedgerRow`, propagarea erorilor,
+`bounded(valid, limit)`. Zero UI, zero comportament, zero calcul financiar,
+zero migrare, zero regenerare de tipuri.
+
+**Contractul generat este viu, nu decorativ** — demonstrat, nu presupus:
+atribuirea lui `amount` unui `number` a fost încercată și TypeScript a refuzat-o
+(`Type 'string' is not assignable to type 'number'`). Tipurile generate declară
+`amount: string`, `base_amount: string | null`, `to_amount: string | null`,
+potrivindu-se cu `numeric(20,4)::text` introdus de Gate 9b-e-i.
+
+`isLedgerRow` continuă să nu verifice banii la rulare — lipsa semnalată de Gate
+9b-e-i. A fost lăsată intenționat neatinsă, fiindcă scopul acestui gate era un
+singur cast; contractul monetar este apărat acum de cast-ul SQL, două aserțiuni
+pgTAP `pg_typeof`, tipurile generate și cele 180 de aserțiuni ale testului de
+graniță PostgREST.
+
+**Findings:** `F-9b-e-2` **ÎNCHIS** — toate cele 18 RPC-uri generate, toate cele
+patru cast-uri eliminate, toți consumatorii trec typecheck prin contractul
+generat, validarea la rulare intactă. `F-9b-e-1`, `F-9b-e-3`, `F-9b-e-e-2`,
+`F-9b-e-h-1` și `F-9b-e-4` erau deja închise. **`F-9b-2` rămâne DESCHIS, amânat
+formal la Gate 11** (doar reconciliere, fără bani implicați, neblocant).
+
+**Reconciliere Gate 9:** toate familiile — 9a, 9b-a, 9b-b, 9b-c, 9b-d, 9b-e-b/-c,
+9b-e-d, 9b-e-e, 9b-e-f, 9b-e-g, 9b-e-h/-i și 9b-e-j — sunt livrate și acceptate.
+Loturile 1–4 sunt complete. Migrările rămân aplicate la zero proiecte remote,
+ceea ce este așteptat la acest stadiu.
+
+**Gate 9 este ÎNCHIS. Urmează Gate 10.**

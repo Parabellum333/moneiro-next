@@ -233,13 +233,45 @@ describe('what this gate must NOT have touched', () => {
   it.each([
     'src/features/planning/safeToSpend.ts',
     'src/features/planning/domain/emergencyFund.ts',
-    'src/features/money/ledgerService.ts',
     'src/features/money/useLedger.ts',
     'src/features/money/ledgerModel.ts',
     'src/features/reconciliation/domain/statementMatchingEngine.ts',
     'src/features/reconciliation/reconMatching.ts',
   ])('leaves %s alone', (file) => {
     expect(changed).not.toContain(file)
+  })
+
+  /**
+   * `ledgerService.ts` left this frozen list in Gate 9b-e-j.
+   *
+   * It was frozen because Gate 9b-e-e-b had no business touching the ledger.
+   * Gate 9b-e-j had exactly one piece of business there — deleting the
+   * missing-RPC cast that Gate 9b-e-i had made obsolete but was forbidden to
+   * remove — so the freeze is replaced by assertions on what actually had to
+   * stay true. A file-level freeze was only ever a proxy for these.
+   */
+  it('keeps the ledger read behaviourally identical', () => {
+    const ledger = read('src/features/money/ledgerService.ts')
+
+    // The same RPC, with every argument it always had.
+    expect(ledger).toContain("getSupabaseClient().rpc('list_account_ledger_page'")
+    for (const arg of [
+      'p_household_id', 'p_account_id', 'p_limit',
+      'p_cursor_occurred_at', 'p_cursor_created_at', 'p_cursor_id',
+    ]) {
+      expect(ledger).toContain(arg)
+    }
+
+    // Cursor semantics, sentinel, validation and error propagation, unchanged.
+    expect(ledger).toContain('export function cursorAfter')
+    expect(ledger).toContain('function isLedgerRow')
+    expect(ledger).toContain('rows.filter(isLedgerRow)')
+    expect(ledger).toContain('ledger page contained a row of an unexpected shape')
+    expect(ledger).toContain('if (error) throw error')
+    expect(ledger).toContain('bounded(valid, limit)')
+
+    // The cast, and nothing else, is gone.
+    expect(ledger).not.toContain('rpc as unknown as')
   })
 
   /**

@@ -71,19 +71,22 @@ export async function listAccountLedgerPage(
   cursor: LedgerCursor | null = null,
   limit = LEDGER_QUERY_LIMIT,
 ): Promise<BoundedList<LedgerTransaction>> {
-  // `database.types.ts` is generated from the linked project and does not yet
-  // know this function. Regenerating it here would pull in ~960 lines of
-  // unrelated generator churn (a different CLI version formats the whole file
-  // differently), which does not belong in a ledger-pagination change — so the
-  // call is cast at the boundary, exactly as `asInsert`/`asUpdate` already do
-  // in `transactionsService.ts`. The shape is validated below regardless, and
-  // the SQL contract is pinned by `supabase/tests/ledger_keyset_pagination.test.sql`.
-  const rpc = getSupabaseClient().rpc as unknown as (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-
-  const { data, error } = await rpc('list_account_ledger_page', {
+  // Gate 9b-e-j — the boundary cast is gone. It existed because
+  // `database.types.ts` came from the linked project and did not know this
+  // function (finding F-9b-e-2); the types are now generated from the local
+  // migrations by `scripts/db/generateTypes.mjs`, so every argument and every
+  // result column is checked here rather than asserted away.
+  //
+  // Gate 9b-e-i corrected the function itself: its money columns are
+  // `numeric(20,4)::text`, so `amount` arrives as the exact decimal string
+  // `LedgerTransaction` has always claimed. Before that it was a `numeric`,
+  // which PostgREST serialises as a JSON number — and because `isLedgerRow`
+  // checks ids and dates but no money field, the ledger accepted the resulting
+  // double in silence. The type below is now true rather than merely declared.
+  //
+  // The shape is still validated at runtime: a static type is a promise about
+  // the schema, and a validator is a check on what actually arrived.
+  const { data, error } = await getSupabaseClient().rpc('list_account_ledger_page', {
     p_household_id: householdId,
     p_account_id: accountId,
     p_limit: limit,
