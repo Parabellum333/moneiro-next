@@ -20,10 +20,15 @@ import type { StructuralFilters } from './transactionFilters'
  * existing write — create, edit, archive, import, reconcile — reaches this
  * query without one new invalidation call, and none can be forgotten.
  *
- * The six structural filters are IN the key, so changing one is a different
- * query that naturally starts at page 1. The text filter is deliberately NOT
- * in the key: it runs over the loaded rows, so putting it there would throw
- * away every loaded page on each keystroke and re-fetch the same rows.
+ * Every filter is IN the key, so changing one is a different query that
+ * naturally starts at page 1 — including the search term since Gate 9b-e-g.
+ * That is exactly the behaviour wanted now that the term is applied by the
+ * database: the previously loaded pages answered a different question, and
+ * showing them under a new term would be showing stale results.
+ *
+ * The term reaching this hook is already DEBOUNCED by the container. Keying on
+ * every keystroke would issue a request per character; keying on a settled
+ * term issues one per search.
  */
 
 export interface TransactionsPagination {
@@ -60,6 +65,7 @@ export function transactionsPageQueryKey(
     filters.currency,
     filters.from,
     filters.to,
+    filters.search,
   ]
 }
 
@@ -68,11 +74,11 @@ export function useTransactionsPage(filters: StructuralFilters): TransactionsPag
   const householdId = household.data
   const queryClient = useQueryClient()
 
-  // Destructured so the memo depends on the seven VALUES rather than on the
+  // Destructured so the memo depends on the eight VALUES rather than on the
   // `filters` object. The container rebuilds that object on every render, so
   // depending on its reference would produce a new query key each time and
-  // reset the pagination on every keystroke in the unrelated text field.
-  const { accountId, categoryId, withoutCategory, type, currency, from, to } = filters
+  // reset the pagination on every unrelated re-render.
+  const { accountId, categoryId, withoutCategory, type, currency, from, to, search } = filters
 
   const queryKey = useMemo(
     () =>
@@ -84,8 +90,9 @@ export function useTransactionsPage(filters: StructuralFilters): TransactionsPag
         currency,
         from,
         to,
+        search,
       }),
-    [householdId, accountId, categoryId, withoutCategory, type, currency, from, to],
+    [householdId, accountId, categoryId, withoutCategory, type, currency, from, to, search],
   )
 
   /**
@@ -123,7 +130,7 @@ export function useTransactionsPage(filters: StructuralFilters): TransactionsPag
     queryFn: ({ pageParam }) =>
       listTransactionsPage(
         householdId!,
-        { accountId, categoryId, withoutCategory, type, currency, from, to },
+        { accountId, categoryId, withoutCategory, type, currency, from, to, search },
         pageParam ?? null,
       ),
     initialPageParam: null,

@@ -86,6 +86,7 @@ describe('useTodayTransactions — the query key', () => {
       currency: null,
       from: null,
       to: null,
+      search: null,
     })
     expect(JSON.stringify(todayRecentQueryKey('hh-1'))).not.toBe(JSON.stringify(money))
   })

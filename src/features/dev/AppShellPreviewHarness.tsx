@@ -826,12 +826,14 @@ function EmergencyPreview({ scenario, clean }: { scenario: EmergencyScenario; cl
  * Gate 9b-e-e-b — Money -> Transactions, PAGINATED, on the real component.
  *
  * Mounts the REAL `TransactionsTab` — exactly what `MoneyView` renders — with
- * a fixture page state and real, editable filter state. The real
- * `filterByText` narrows the loaded rows, so the text-empty states are the
- * product's own, not a drawing of them. The structural filters are NOT
- * simulated here: the database applies those, so a filtered scenario supplies
- * the rows the database would have returned. No query, no mutation, no
- * backend; `fetchNextPage` is inert.
+ * a fixture page state and real, editable filter state.
+ *
+ * Gate 9b-e-g — NO filter is simulated here any more, search included: the
+ * database applies all seven, so every scenario supplies exactly the rows the
+ * database would have returned and the component renders them unnarrowed.
+ * That is also what makes the search-found-deep scenario meaningful — its rows
+ * are ones a browser-side filter could never have reached. No query, no
+ * mutation, no backend; `fetchNextPage` is inert.
  */
 function TransactionsPagePreview({
   scenario,

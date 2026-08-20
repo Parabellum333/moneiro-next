@@ -14,7 +14,7 @@ import type { AccountView, CategoryView } from '@/features/finance/model'
  *
  * These are FIXTURES, not a second implementation. They supply the rows a page
  * would have returned and the flags the hook would have derived; the REAL
- * `TransactionsTab` renders every state from them, and the REAL `filterByText`
+ * `TransactionsTab` renders every state from them, and the real component
  * applies the text filter. Nothing here decides what a state looks like.
  *
  * The structural filters are NOT applied here either: the database applies
@@ -33,8 +33,12 @@ export const TRANSACTIONS_PAGE_SCENARIOS = [
   'transactions-next-retry',
   'transactions-empty',
   'transactions-filter-empty',
-  'transactions-text-partial-empty',
-  'transactions-text-complete-empty',
+  // Gate 9b-e-g — the search runs in the database, so a miss is a miss.
+  // The two scenarios that used to distinguish "no match here" from "no match
+  // anywhere" collapsed into one, because the distinction no longer exists.
+  'transactions-search-empty',
+  'transactions-search-found-deep',
+  'transactions-search-with-filter',
   'transactions-account-filter',
   'transactions-category-filter',
   'transactions-no-category',
@@ -68,8 +72,9 @@ export const TRANSACTIONS_PAGE_SCENARIO_LABEL: Record<TransactionsPageScenario, 
   'transactions-next-retry': 'Txn: retry succeeded',
   'transactions-empty': 'Txn: household empty',
   'transactions-filter-empty': 'Txn: structural filter empty',
-  'transactions-text-partial-empty': 'Txn: text empty, pages remain',
-  'transactions-text-complete-empty': 'Txn: text empty, all loaded',
+  'transactions-search-empty': 'Txn: search matched nothing (absolute)',
+  'transactions-search-found-deep': 'Txn: search found old history',
+  'transactions-search-with-filter': 'Txn: search + structural filter',
   'transactions-account-filter': 'Txn: account filter',
   'transactions-category-filter': 'Txn: category filter',
   'transactions-no-category': 'Txn: without category',
@@ -336,17 +341,33 @@ const FIXTURES: Record<TransactionsPageScenario, TransactionsPageFixture> = (() 
       pagination: pagination([]),
       note: 'The structural filters ran over the WHOLE household and matched nothing. This empty is absolute.',
     },
-    'transactions-text-partial-empty': {
+    'transactions-search-empty': {
       ...shell,
       filters: withFilters({ text: 'zzz nu exista' }),
-      pagination: pagination(page1, { hasNextPage: true, pageCount: 1 }),
-      note: 'Text matched nothing HERE, but pages remain — so it is not reported as an absolute no, and Load more stays.',
+      pagination: pagination([], { hasNextPage: false, pageCount: 1 }),
+      note: 'The search ran in the database over the WHOLE household and matched nothing. There is no partial variant of this state any more.',
     },
-    'transactions-text-complete-empty': {
+    'transactions-search-found-deep': {
       ...shell,
-      filters: withFilters({ text: 'zzz nu exista' }),
-      pagination: pagination(run(40), { hasNextPage: false, pageCount: 1 }),
-      note: 'Text matched nothing and everything is loaded — only now is the absolute wording honest.',
+      filters: withFilters({ text: 'kaufland' }),
+      // Two rows the old client-side filter could never have reached: they
+      // are not on the first page of the unfiltered list at all.
+      pagination: pagination(
+        run(200).filter((r) => (r.merchant ?? '').toLowerCase().includes('kaufland')).slice(0, 2),
+        { hasNextPage: false, pageCount: 1 },
+      ),
+      note: 'The search reached history that was never loaded — the whole point of moving it into the database.',
+    },
+    'transactions-search-with-filter': {
+      ...shell,
+      filters: withFilters({ text: 'kaufland', type: 'expense' }),
+      pagination: pagination(
+        run(200)
+          .filter((r) => (r.merchant ?? '').toLowerCase().includes('kaufland') && r.type === 'expense')
+          .slice(0, 3),
+        { hasNextPage: false, pageCount: 1 },
+      ),
+      note: 'Search AND a structural filter, both applied by the database in one query — not one narrowing the other in the browser.',
     },
     'transactions-account-filter': {
       ...shell,

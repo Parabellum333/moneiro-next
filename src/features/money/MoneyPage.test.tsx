@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { renderWithProviders } from '@/test/render'
@@ -32,6 +32,8 @@ const holder = vi.hoisted(() => ({
     isFetchingNextPage: false,
     fetchNextPage: () => undefined,
   },
+  /** Every `search` value the container has handed the query, in order. */
+  searchCalls: [] as (string | null)[],
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({
@@ -41,7 +43,10 @@ vi.mock('@/features/finance/useFinance', () => ({
   useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('./useTransactionsPage', () => ({
-  useTransactionsPage: () => holder.transactions,
+  useTransactionsPage: (filters: { search: string | null }) => {
+    holder.searchCalls.push(filters.search)
+    return holder.transactions
+  },
   useTransactionCurrencies: () => ({ data: ['RON'] }),
 }))
 vi.mock('@/features/profile/useProfile', () => ({
@@ -230,5 +235,109 @@ describe('MoneyPage — structure', () => {
     for (let i = 1; i < levels.length; i++) {
       expect(levels[i]! - levels[i - 1]!).toBeLessThanOrEqual(1)
     }
+  })
+})
+
+
+/**
+ * Premium 1.0 Gate 9b-e-g — the container debounces the search term.
+ *
+ * Gate 9a's contract said in as many words that "no request is issued by any
+ * control", because filtering happened in memory. Server-side search would
+ * have silently replaced that with one round trip per keystroke, so the term
+ * the QUERY sees trails the term the INPUT shows. These tests are about that
+ * gap: the input must stay immediate, and the query must not.
+ */
+describe('MoneyPage — the search term is debounced before it reaches the query', () => {
+  const searchBox = () => screen.getByTestId('txn-search') as HTMLInputElement
+
+  beforeEach(() => {
+    holder.searchCalls = []
+    holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: false }
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('exports the delay rather than hiding a magic number', async () => {
+    const { SEARCH_DEBOUNCE_MS } = await import('./MoneyPage')
+    expect(SEARCH_DEBOUNCE_MS).toBeGreaterThan(0)
+    expect(SEARCH_DEBOUNCE_MS).toBeLessThanOrEqual(1000)
+  })
+
+  it('shows every keystroke in the input immediately', async () => {
+    const user = userEvent.setup()
+    render('/app/money?tab=transactions')
+    await user.type(searchBox(), 'kau')
+    // The input is never held back — only the query is.
+    expect(searchBox().value).toBe('kau')
+  })
+
+  it('does not send a partial term to the query while typing continues', async () => {
+    vi.useFakeTimers()
+    render('/app/money?tab=transactions')
+    holder.searchCalls = []
+
+    // Three edits in quick succession, none separated by the full delay.
+    // `fireEvent` rather than `userEvent.type`: what is under test is the gap
+    // between a state change and the query, not the keystroke machinery, and
+    // userEvent's own timers deadlock against fake ones over a long string.
+    for (const value of ['k', 'kau', 'kaufland']) {
+      fireEvent.change(searchBox(), { target: { value } })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50)
+      })
+    }
+    expect(holder.searchCalls.filter(Boolean)).toEqual([])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(holder.searchCalls.at(-1)).toBe('kaufland')
+    // One settled term reached the query, not one per edit.
+    expect(new Set(holder.searchCalls.filter(Boolean)).size).toBe(1)
+  })
+
+  it('sends a trimmed term', async () => {
+    vi.useFakeTimers()
+    render('/app/money?tab=transactions')
+    fireEvent.change(searchBox(), { target: { value: '  kaufland  ' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(holder.searchCalls.at(-1)).toBe('kaufland')
+  })
+
+  it('treats a whitespace-only term as no search at all', async () => {
+    vi.useFakeTimers()
+    render('/app/money?tab=transactions')
+    holder.searchCalls = []
+    fireEvent.change(searchBox(), { target: { value: '   ' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(holder.searchCalls.every((v) => v === null)).toBe(true)
+  })
+
+  it('sends null, never an empty string, when the box is blank', () => {
+    render('/app/money?tab=transactions')
+    expect(holder.searchCalls.every((v) => v === null)).toBe(true)
+  })
+
+  it('clears immediately, without waiting out the delay', async () => {
+    vi.useFakeTimers()
+    render('/app/money?tab=transactions')
+    fireEvent.change(searchBox(), { target: { value: 'kaufland' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(holder.searchCalls.at(-1)).toBe('kaufland')
+
+    holder.searchCalls = []
+    fireEvent.change(searchBox(), { target: { value: '' } })
+    // No timer advance: emptying the box is a request to see everything again,
+    // and making the user wait for that is the one place the delay is felt.
+    expect(holder.searchCalls.at(-1)).toBeNull()
   })
 })

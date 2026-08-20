@@ -2354,3 +2354,134 @@ infinite scroll; Load more on Today; any change to the RPC, the migration,
 `safeToSpend.ts`, the ledger, the matching engine or the workflows. The stale
 `useTransactions` mocks in the two reconciliation page tests are out of scope by
 owner decision. `F-9b-e-2`, `F-9b-e-4` and `F-9b-2` all remain OPEN.
+
+
+## Gate 9b-e-g — Lot 3: server-side transaction search
+
+Gate 9b-e-e-b moved six filters into the database and left the seventh — text
+— running in the browser over the loaded pages, with the limitation stated in
+the UI. This lot closes that. All seven now run in PostgreSQL, over the whole
+household.
+
+### The contract, preserved exactly
+
+The audit found the existing promise stated unambiguously, so this gate had
+nothing to invent:
+
+| Property | Before | After |
+| --- | --- | --- |
+| Searchable fields | `merchant`, `description` | unchanged |
+| Case | insensitive | unchanged |
+| Diacritics | insensitive (`Alimentație` ≡ `alimentatie`) | unchanged |
+| Match shape | substring, anywhere in the value | unchanged |
+| Blank / whitespace term | no constraint | unchanged |
+| Scope | the loaded pages only | **the whole household** |
+| A miss means | "no match in what is loaded" | **"no match"** |
+
+No searchable field was added. Amount, currency, category name, account name,
+type, status and the stored date remain unsearchable, and pgTAP asserts each of
+those individually rather than leaving it to inspection.
+
+### Folding, in two languages that must agree
+
+`searchKey()` in `transactionFilters.ts` folds with
+`normalize('NFD') → strip \p{Diacritic} → toLowerCase`. The database mirrors it
+with `lower(regexp_replace(normalize(x, nfd), '[\u0300-\u036f]', '', 'g'))`.
+Characters that do not decompose — ß, ø, đ, æ — are left alone by both, so
+"strasse" still does not find "Straße"; that was never promised.
+
+The two implementations are pinned to one shared corpus:
+`transactionSearchParity.test.ts` asserts the TypeScript side and
+`supabase/tests/transaction_search.test.sql` asserts the SQL side, on the same
+inputs and the same expected strings. Neither can be "fixed" by editing the
+other.
+
+**`unaccent` was evaluated and rejected.** It exists in this stack, but
+`unaccent(text)` is STABLE, not IMMUTABLE (`provolatile = 's'`, verified), so it
+cannot back a generated column or an index expression without a wrapper that
+declares a stable function immutable — a lie the planner believes and that rots
+silently if the dictionary changes. `normalize()` is genuinely IMMUTABLE, needs
+no extension, and matches the client contract more closely.
+
+### Wildcards are user text, never syntax
+
+The folded term is escaped — backslash first, then `%`, then `_` — and the
+pattern uses `escape '\'`. Searching for a literal `50%` returns the one
+merchant containing it rather than the entire household; `cod_secret` does not
+match `codXsecret`. Everything is parameterised; there is no dynamic SQL in the
+function.
+
+**One real defect was found by the tests, not by review.** The first
+implementation trimmed with `btrim(p_search)`, whose one-argument form strips
+**spaces only**. A term of tabs or newlines therefore survived as a genuine
+search for whitespace while the client treated it as no search at all. pgTAP
+caught it; the trim is now a whitespace-class `regexp_replace`, and a test pins
+that it never returns to `btrim`.
+
+### Performance: measured, and the first answer was wrong
+
+Measured on 112 000 transactions, the target household holding 11 200 of them
+(10%), as `authenticated` with RLS in force.
+
+| Scenario | Access path | Rows removed | Buffers | Time |
+| --- | --- | --- | --- | --- |
+| First page, no search | `transactions_household_keyset_idx` | 0 | 10 | **0.21 ms** |
+| Whitespace-only term | `transactions_household_keyset_idx` | 0 | 15 | **0.10 ms** |
+| Selective term | `transactions_household_idx` | 11 189 | 361 | 10.4 ms |
+| Common term (3 733 hits) | `transactions_household_idx` | 7 467 | 328 | 10.1 ms |
+| Diacritic + case term | `transactions_household_idx` | 10 133 | 328 | 10.7 ms |
+| Term matching nothing | `transactions_household_idx` | 11 200 | 328 | 9.8 ms |
+| Deep page (search + cursor) | `transactions_household_keyset_idx` | 201 | 53 | 0.37 ms |
+| Search + date range | `transactions_household_keyset_idx` | 201 | 277 | 0.35 ms |
+| Two-character term | `transactions_household_keyset_idx` | 1 837 | 92 | 1.5 ms |
+
+The unfiltered path is unchanged, which was the point of measuring it.
+
+**The route there matters more than the numbers.** Folding inside the predicate
+made every candidate row pay a `normalize()` plus a regex on two columns:
+**3 279 ms** for a common term. The first fix attempted was `pg_trgm` +
+`btree_gin`, and it was built and measured before being discarded — a
+trigram-only index matched 37 333 rows across all households and ran in 357 ms,
+*worse than the sequential scan*, because `household_id` sat outside the index.
+Adding `btree_gin` fixed that (34 ms) but was still treating a symptom.
+
+Storing the folded text in two generated columns took the same query to
+**7.9 ms — 415× — with no index and no extension at all.** The GIN index was
+then measured to be worth nothing on top of that, so **this gate adds no index
+and installs no extension**; `pg_cron` remains the only extension this
+repository has ever created. A pgTAP assertion pins that, so re-adding one has
+to argue with a test.
+
+An earlier measurement in this gate reported 34 ms for the indexed case. It was
+taken as `postgres`, with RLS bypassed, and was therefore not the production
+path; every figure above was re-taken as `authenticated` through the real RPC.
+
+### What the UI stopped saying
+
+Three strings were **removed**, not reworded: `textScopeNote`,
+`textEmptyPartial*` and `textEmptyComplete*`. They existed to disclose that the
+search had only seen the downloaded rows. Keeping a disclaimer about a
+limitation that has been fixed is as misleading as having had no disclaimer
+before it. One state replaces two: `search-empty`, which is absolute.
+
+The search box, its label, its position and the surrounding layout are
+unchanged.
+
+### Debounce
+
+Gate 9a's contract says "no request is issued by any control", because nothing
+was fetched per keystroke. Server-side search would have quietly replaced that
+with one round trip per character, so `MoneyPage` debounces the term by
+`SEARCH_DEBOUNCE_MS` (300 ms) before it reaches the query key. The input still
+renders every keystroke immediately. **Clearing is deliberately not debounced**
+— emptying the box is a request to see everything again, and that is the one
+place a delay reads as lag.
+
+### What is NOT in this lot
+
+A total count; infinite scroll; searching any new field; full-text search,
+ranking or relevance ordering; `unaccent`; `pg_trgm`; regenerating
+`database.types.ts` (Lot 4). Today's bounded 6+1 read is untouched — it passes
+`search: null` and issues byte-for-byte the request it issued before. The
+account ledger and the reconciliation lookup are untouched. `F-9b-e-2`,
+`F-9b-e-4` and `F-9b-2` all remain OPEN.

@@ -3,7 +3,8 @@ import type { TransactionView } from '@/features/finance/model'
 import {
   activeFilterCount,
   EMPTY_FILTERS,
-  filterByText,
+  matchesSearch,
+  SEARCHABLE_FIELDS,
   hasActiveFilters,
   hasStructuralFilters,
   hasTextFilter,
@@ -61,18 +62,29 @@ describe('searchKey — diacritic and case insensitive', () => {
   })
 })
 
-describe('filterByText — the ONLY filter still applied in the browser', () => {
+/**
+ * Gate 9b-e-g — the browser no longer narrows anything; the database decides
+ * which rows come back. `matchesSearch` survives as the executable definition
+ * of what "matches" means, and these cases are the reference the SQL side is
+ * held to in `supabase/tests/transaction_search.test.sql`.
+ */
+describe('matchesSearch — the definition the database implements', () => {
   const rows = [
     txn({ id: 'a', merchant: 'Kaufland' }),
     txn({ id: 'b', merchant: 'Alimentație zilnică' }),
     txn({ id: 'c', merchant: null, description: 'Chirie august' }),
     txn({ id: 'd', merchant: null, description: null }),
   ]
-  const ids = (text: string) => filterByText(rows, text).map((t) => t.id)
+  const ids = (text: string) => rows.filter((r) => matchesSearch(r, text)).map((t) => t.id)
 
-  it('returns everything for an empty term', () => {
+  it('searches exactly two fields, and names them', () => {
+    expect(SEARCHABLE_FIELDS).toEqual(['merchant', 'description'])
+  })
+
+  it('an empty or whitespace-only term is not a search', () => {
     expect(ids('')).toEqual(['a', 'b', 'c', 'd'])
     expect(ids('   ')).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids('\t\n ')).toEqual(['a', 'b', 'c', 'd'])
   })
 
   it('matches the merchant, case- and diacritic-insensitively', () => {
@@ -89,23 +101,20 @@ describe('filterByText — the ONLY filter still applied in the browser', () => 
     expect(ids('land')).toEqual(['a'])
   })
 
-  it('tolerates rows with neither field', () => {
+  it('never matches a row with neither field', () => {
     expect(ids('anything')).toEqual([])
+    expect(ids('kaufland')).not.toContain('d')
   })
 
-  it('preserves the order the query returned', () => {
-    expect(filterByText(rows, 'a').map((t) => t.id)).toEqual(['a', 'b', 'c'])
-  })
-
-  it('does NOT apply any structural filter', () => {
-    // The whole point of the split: this function must not look at account,
-    // category, type, currency or dates, whatever the caller passes.
-    const other = [txn({ id: 'x', account_id: 'acc-9', type: 'income', currency: 'EUR' })]
-    expect(filterByText(other, '').map((t) => t.id)).toEqual(['x'])
+  it('looks at no other field', () => {
+    const other = txn({ id: 'x', account_id: 'acc-9', type: 'income', currency: 'EUR' })
+    expect(matchesSearch(other, 'acc-9')).toBe(false)
+    expect(matchesSearch(other, 'income')).toBe(false)
+    expect(matchesSearch(other, 'EUR')).toBe(false)
   })
 })
 
-describe('structuralFiltersOf — the projection onto the six database filters', () => {
+describe('structuralFiltersOf — the projection onto the database filters', () => {
   it('maps an empty state to all-null', () => {
     expect(structuralFiltersOf(EMPTY_FILTERS)).toEqual({
       accountId: null,
@@ -115,13 +124,35 @@ describe('structuralFiltersOf — the projection onto the six database filters',
       currency: null,
       from: null,
       to: null,
+      search: null,
     })
   })
 
-  it('never carries the text filter into the query', () => {
+  /**
+   * Gate 9b-e-g reversed this one. The text filter used to be deliberately
+   * excluded because it ran in the browser; it is now applied by the database,
+   * so excluding it would mean silently dropping the user's search.
+   */
+  it('carries the search term into the query as `search`', () => {
     const s = structuralFiltersOf({ ...EMPTY_FILTERS, text: 'kaufland' })
-    expect(Object.values(s).every((v) => v === null || v === false)).toBe(true)
+    expect(s.search).toBe('kaufland')
     expect('text' in s).toBe(false)
+  })
+
+  it('normalises a blank or whitespace-only term to null, never to an empty string', () => {
+    expect(structuralFiltersOf({ ...EMPTY_FILTERS, text: '' }).search).toBeNull()
+    expect(structuralFiltersOf({ ...EMPTY_FILTERS, text: '   ' }).search).toBeNull()
+    expect(structuralFiltersOf({ ...EMPTY_FILTERS, text: '\t\n' }).search).toBeNull()
+  })
+
+  it('trims the term, so " kaufland " and "kaufland" are one cache entry', () => {
+    expect(structuralFiltersOf({ ...EMPTY_FILTERS, text: '  kaufland  ' }).search).toBe('kaufland')
+  })
+
+  it('does NOT fold the term — folding is the database\'s job, done once', () => {
+    // Folding here as well would put two implementations of the contract in
+    // the codebase, which is exactly how they would drift apart.
+    expect(structuralFiltersOf({ ...EMPTY_FILTERS, text: 'ALIMENTAȚIE' }).search).toBe('ALIMENTAȚIE')
   })
 
   it('turns the uncategorized sentinel into its own boolean', () => {
@@ -142,9 +173,9 @@ describe('structuralFiltersOf — the projection onto the six database filters',
     expect(s.currency).toBe('EUR')
   })
 
-  it('passes every other filter through', () => {
+  it('passes every filter through, search included', () => {
     const s = structuralFiltersOf({
-      text: 'ignored',
+      text: 'kaufland',
       accountId: 'acc-1',
       categoryId: 'cat-1',
       type: 'transfer',
@@ -160,6 +191,7 @@ describe('structuralFiltersOf — the projection onto the six database filters',
       currency: 'EUR',
       from: '2026-01-01',
       to: '2026-12-31',
+      search: 'kaufland',
     })
   })
 })

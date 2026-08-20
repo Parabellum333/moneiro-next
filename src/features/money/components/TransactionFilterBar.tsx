@@ -21,9 +21,11 @@ import type { TransactionFilterState } from '../transactionFilters'
  * disclosure rather than a permanently expanded block: on a 390px phone six
  * always-open selects would push the list itself off-screen.
  *
- * No request is issued by any of these controls — filtering narrows an
- * already-fetched page in memory (see `transactionFilters.ts`), so there is
- * nothing to debounce and no per-keystroke traffic.
+ * Gate 9b-e-g — every control here now parameterises a real query, search
+ * included. The search box is still an uncontrolled-feeling, immediately
+ * responsive input: it renders from filter state on every keystroke, and the
+ * DEBOUNCE that keeps this from becoming one request per character lives in
+ * `MoneyPage`, next to the query it protects, rather than in this view.
  */
 export function TransactionFilterBar({
   filters,

@@ -8,7 +8,6 @@ import type { AccountView, CategoryView } from '@/features/finance/model'
 import { DESKTOP_ADD_BUTTON_CLASS } from '../moneyContract'
 import {
   EMPTY_FILTERS,
-  filterByText,
   hasActiveFilters,
   hasStructuralFilters,
   hasTextFilter,
@@ -27,16 +26,20 @@ import { TransactionFilterBar } from './TransactionFilterBar'
  * is no second list, no second form, no second validation and no second
  * payload anywhere.
  *
- * The six structural filters are applied by the database, so an empty result
- * really is empty. The TEXT filter still runs over the rows already loaded,
- * which is a real limitation and is stated as one: while more pages remain,
- * "no match" is reported as "no match in what is loaded", the Load more
- * control stays, and the absolute wording is used only once the end has
- * actually been reached.
+ * Gate 9b-e-g — ALL SEVEN filters are applied by the database now, search
+ * included, so an empty result really is empty and the rows the query returns
+ * ARE the result. Three consequences, all of them removals:
  *
- * There is no total count. A count would be a second full scan of the filtered
- * set for a number that is stale the moment a concurrent write lands, so the
- * honest pair is the loaded count plus whether the end was reached.
+ *   * the "no match in the transactions loaded" state is gone. It existed
+ *     because the search could not see unloaded history; it can now, so
+ *     reporting a partial answer would be describing a limitation that no
+ *     longer exists.
+ *   * the scope note beside the count is gone, for the same reason.
+ *   * nothing is narrowed in the browser, so there is no second count.
+ *
+ * There is still no total count. A count would be a second full scan of the
+ * filtered set for a number that is stale the moment a concurrent write lands,
+ * so the honest pair is the loaded count plus whether the end was reached.
  */
 export function TransactionsTab({
   pagination,
@@ -61,8 +64,9 @@ export function TransactionsTab({
   const [createOpen, setCreateOpen] = useState(false)
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts])
+  // Not narrowed, not re-sorted, not de-duplicated: these rows are exactly what
+  // the database matched, in the order it matched them.
   const rows = pagination.rows
-  const visible = useMemo(() => filterByText(rows, filters.text), [rows, filters.text])
 
   const structural = hasStructuralFilters(filters)
   const textActive = hasTextFilter(filters)
@@ -103,13 +107,16 @@ export function TransactionsTab({
   )
 
   /** Nothing at all, and no filter to blame — the household really is empty. */
-  const databaseEmpty = rows.length === 0 && !structural
-  /** The structural filters ran over the WHOLE household and matched nothing. */
-  const structuralEmpty = rows.length === 0 && structural
-  /** Text matched nothing here, but pages remain, so it is not an absolute no. */
-  const textEmptyPartial = rows.length > 0 && visible.length === 0 && pagination.hasNextPage
-  /** Text matched nothing and there is nothing left to load. */
-  const textEmptyComplete = rows.length > 0 && visible.length === 0 && !pagination.hasNextPage
+  const databaseEmpty = rows.length === 0 && !structural && !textActive
+  /** Structural filters only, run over the WHOLE household, matched nothing. */
+  const structuralEmpty = rows.length === 0 && structural && !textActive
+  /**
+   * A search matched nothing. Since Gate 9b-e-g this is ABSOLUTE — the term
+   * was compared against every non-archived row in the household, not against
+   * a downloaded prefix of it — so there is no longer a partial variant of
+   * this state to distinguish it from.
+   */
+  const searchEmpty = rows.length === 0 && textActive
 
   const loadMore = pagination.hasNextPage ? (
     <div className="flex flex-col gap-2" data-money-section="transactions-more">
@@ -147,11 +154,12 @@ export function TransactionsTab({
     <div
       className="flex flex-col gap-4"
       data-txn-loaded-count={String(pagination.loadedCount)}
-      data-txn-rendered-count={String(visible.length)}
+      data-txn-rendered-count={String(rows.length)}
       data-txn-has-next-page={String(pagination.hasNextPage)}
       data-txn-end-reached={String(pagination.endReached)}
       data-txn-page-count={String(pagination.pageCount)}
       data-txn-text-active={String(textActive)}
+      data-txn-search-server-side="true"
       data-txn-structural-active={String(structural)}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -190,7 +198,12 @@ export function TransactionsTab({
 
           {/* The loaded count and whether the end was reached, announced
               together. There is no total: the database is never asked for one,
-              so none is ever stated. */}
+              so none is ever stated.
+
+              Gate 9b-e-g removed the scope note that used to sit here. It
+              said the search had only checked the loaded rows, which is no
+              longer true — and a disclaimer about a limitation that has been
+              fixed is just as misleading as no disclaimer was before it. */}
           <p
             className="text-sm text-ink-muted"
             role="status"
@@ -200,14 +213,6 @@ export function TransactionsTab({
             {pagination.endReached
               ? t('money:money.allLoaded', { count: pagination.loadedCount })
               : t('money:money.loadedSoFar', { count: pagination.loadedCount })}
-            {/* The text filter's real reach, stated whenever it is active and
-                anything remains unloaded. */}
-            {textActive && pagination.hasNextPage && (
-              <>
-                {' · '}
-                {t('money:money.textScopeNote', { count: pagination.loadedCount })}
-              </>
-            )}
           </p>
 
           {structuralEmpty && (
@@ -225,16 +230,13 @@ export function TransactionsTab({
             </div>
           )}
 
-          {/* NOT an absolute "no results": more pages exist and the text filter
-              has not seen them. The Load more control below stays available. */}
-          {textEmptyPartial && (
-            <div data-money-state="text-empty-partial" data-money-section="transactions">
+          {/* The search ran over the whole household, so this IS the answer. */}
+          {searchEmpty && (
+            <div data-money-state="search-empty" data-money-section="transactions">
               <EmptyState
                 icon={SearchX}
-                title={t('money:money.textEmptyPartialTitle')}
-                description={t('money:money.textEmptyPartialBody', {
-                  count: pagination.loadedCount,
-                })}
+                title={t('money:money.searchEmptyTitle')}
+                description={t('money:money.searchEmptyBody')}
                 actions={
                   anyFilter ? (
                     <Button variant="secondary" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
@@ -246,27 +248,9 @@ export function TransactionsTab({
             </div>
           )}
 
-          {/* Everything is loaded, so this really is an absolute no. */}
-          {textEmptyComplete && (
-            <div data-money-state="text-empty-complete" data-money-section="transactions">
-              <EmptyState
-                icon={SearchX}
-                title={t('money:money.textEmptyCompleteTitle')}
-                description={t('money:money.textEmptyCompleteBody')}
-                actions={
-                  anyFilter ? (
-                    <Button variant="secondary" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
-                      {t('money:money.filtersReset')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </div>
-          )}
-
-          {visible.length > 0 && (
+          {rows.length > 0 && (
             <TransactionList
-              transactions={visible}
+              transactions={rows}
               accounts={accounts}
               categories={categories}
               language={language}

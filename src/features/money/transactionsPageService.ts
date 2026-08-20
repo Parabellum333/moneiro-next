@@ -19,6 +19,11 @@ import { TRANSACTIONS_PAGE_LIMIT } from './moneyContract'
  * coordinate is not defensive: `record_debt_payment` and `reserve_goal_funds`
  * each write 2-3 rows sharing one `occurred_at` AND one `created_at`, so
  * `(occurred_at, created_at)` is provably non-unique in real data.
+ *
+ * Premium 1.0 Gate 9b-e-g — the SEVENTH filter followed them. `p_search` is
+ * passed straight through: trimmed by `structuralFiltersOf`, folded and
+ * escaped by the database. Nothing here folds, lowercases or wildcards the
+ * term, because doing it in two places is how the two would disagree.
  */
 
 /**
@@ -153,6 +158,9 @@ export async function listTransactionsPage(
     p_currency: filters.currency,
     p_date_from: filters.from,
     p_date_to: filters.to,
+    // `null`, never `''`. The RPC treats a blank term as no search either way,
+    // but sending one canonical value keeps the query key single-valued.
+    p_search: filters.search,
   })
   if (error) throw error
 

@@ -95,32 +95,43 @@ test.describe('Money — responsive', () => {
 })
 
 test.describe('Money — the transactions tab is real', () => {
-  test('search narrows the list, and the announced count stays the LOADED count', async ({ page }) => {
+  test('typing a search term narrows NOTHING in the browser', async ({ page }) => {
     /*
-     * Gate 9b-e-e-b changed this contract deliberately.
+     * Gate 9b-e-g changed this contract deliberately, and this test is the
+     * clearest statement of it.
      *
-     * The summary used to report how many rows the filters left standing. With
-     * pagination that number is a trap: the text filter only sees the pages
-     * already loaded, so "1 result" would read as "one in your history" when it
-     * means "one in what happens to be on screen". The summary now reports what
-     * was LOADED — a fact that does not depend on the text filter at all — and
-     * the caveat about the filter's reach is stated separately.
+     * The text filter used to narrow the loaded rows in the browser, so typing
+     * here made rows disappear. It now parameterises a database query, and
+     * this harness serves a STATIC fixture page — so typing must leave the
+     * rendered rows exactly as they are. Rows vanishing on keystroke would
+     * mean the old client-side filter had come back, which is precisely the
+     * regression worth catching: it would silently re-narrow a result set the
+     * database had already decided.
+     *
+     * The real narrowing is proved where it now happens, against real
+     * PostgreSQL, in `supabase/tests/transaction_search.test.sql`.
      */
     const guard = await openMoney(page, 'money-transactions-complete')
     const summary = page.getByTestId('txn-results-summary')
     const before = await summary.innerText()
     const rowsBefore = await page.locator('main [data-txn-row]').count()
+    expect(rowsBefore).toBeGreaterThan(0)
 
     await page.getByTestId('txn-search').fill('salary')
 
-    // The LIST narrows...
-    const rowsAfter = await page.locator('main [data-txn-row]').count()
-    expect(rowsAfter).toBeLessThan(rowsBefore)
-    expect(rowsAfter).toBeGreaterThan(0)
-
-    // ...while the loaded count, and therefore the summary, does not move.
+    expect(await page.locator('main [data-txn-row]').count()).toBe(rowsBefore)
+    // The summary reports what was loaded, which the term does not change.
     await expect(summary).toHaveText(before)
+    // …and no caveat about unloaded history, because there is none to give.
+    expect(await summary.innerText()).not.toMatch(/Pot exista potriviri|There may be matches/i)
     expectNoExternalTraffic(guard)
+  })
+
+  test('the search box still shows what was typed', async ({ page }) => {
+    await openMoney(page, 'money-transactions-complete')
+    const box = page.getByTestId('txn-search')
+    await box.fill('salary')
+    await expect(box).toHaveValue('salary')
   })
 
   test('every filter control is reachable and operable from the keyboard', async ({ page }) => {
@@ -141,21 +152,44 @@ test.describe('Money — the transactions tab is real', () => {
     }
   })
 
-  test('filtering to nothing shows a text-empty state, never the zero-transactions one', async ({ page }) => {
-    // Gate 9b-e-e-b split the single `filtered-empty` state in three. This
-    // fixture is a COMPLETE page, so the absolute wording is the honest one —
-    // and it must still never be the database-empty state.
+  test('a search that matches nothing is absolute, and never the zero-transactions screen', async ({
+    page,
+  }) => {
+    // Gate 9b-e-e-b split the single `filtered-empty` state in three; Gate
+    // 9b-e-g collapsed the two text ones into one, because the search covers
+    // the whole household and a miss has no partial variant left. It must
+    // still never be the database-empty state.
     await openMoney(page, 'money-filtered-empty')
-    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(1)
     await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(0)
+    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(0)
     await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
   })
 
-  test('resetting the filters brings the whole page back', async ({ page }) => {
+  test('resetting the search leaves the miss behind and stops blaming a filter', async ({
+    page,
+  }) => {
+    /*
+     * This fixture is a search that matched nothing, so its page is empty. The
+     * harness serves static rows and has no query to re-run, which makes the
+     * reset show the honest consequence rather than a repopulated list: with
+     * no term and no rows, the surface is a household with no transactions,
+     * not a search that failed.
+     *
+     * That transition IS the property worth asserting. The two screens must
+     * never be the same one — a user who searched for a typo must not be told
+     * their household is empty, and a user with an empty household must not be
+     * told their search failed.
+     */
     await openMoney(page, 'money-filtered-empty')
+    await expect(page.getByTestId('txn-search')).not.toHaveValue('')
+    await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
+
     await page.getByTestId('txn-filters-reset').click()
-    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(0)
-    await expect(page.getByTestId('txn-results-summary')).toBeVisible()
+
+    await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(0)
+    await expect(page.locator('[data-money-state="empty"]')).toHaveCount(1)
   })
 
   test('dates are localized, never raw ISO', async ({ page }) => {

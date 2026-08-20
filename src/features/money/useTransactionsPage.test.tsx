@@ -62,6 +62,7 @@ const NO_FILTERS: StructuralFilters = {
   currency: null,
   from: null,
   to: null,
+  search: null,
 }
 
 const row = (id: string, occurredAt = '2026-08-18', createdAt = '2026-08-18T09:00:00.000Z') => ({
@@ -193,13 +194,14 @@ describe('useTransactionsPage', () => {
       expect(key).toContain('hh-1')
     })
 
-    it('contains every structural filter', () => {
+    it('contains every filter', () => {
       const key = transactionsPageQueryKey('hh-1', {
         accountId: 'acc-1',
         categoryId: 'cat-1',
         withoutCategory: false,
         type: 'transfer',
         currency: 'EUR',
+        search: 'kaufland',
         from: '2026-01-01',
         to: '2026-12-31',
       })
@@ -208,11 +210,27 @@ describe('useTransactionsPage', () => {
       }
     })
 
-    it('does NOT contain the text filter — it would discard loaded pages', () => {
+    /**
+     * Gate 9b-e-g reversed this. The term used to be kept OUT of the key
+     * because it ran in the browser and keying on it would have thrown away
+     * loaded pages for nothing. It is applied by the database now, so those
+     * pages answer a different question and discarding them is correct.
+     */
+    it('DOES contain the search term, so a new term is a new query', () => {
       const a = JSON.stringify(transactionsPageQueryKey('hh-1', NO_FILTERS))
-      const b = JSON.stringify(transactionsPageQueryKey('hh-1', NO_FILTERS))
+      const b = JSON.stringify(
+        transactionsPageQueryKey('hh-1', { ...NO_FILTERS, search: 'kaufland' }),
+      )
+      expect(a).not.toBe(b)
+      expect(b).toContain('kaufland')
+    })
+
+    it('is identical for two states that mean "no search"', () => {
+      // `structuralFiltersOf` normalises blank to null before this point; the
+      // key must not distinguish a null from a null.
+      const a = JSON.stringify(transactionsPageQueryKey('hh-1', NO_FILTERS))
+      const b = JSON.stringify(transactionsPageQueryKey('hh-1', { ...NO_FILTERS, search: null }))
       expect(a).toBe(b)
-      expect(a).not.toContain('text')
     })
 
     it('differs when a structural filter differs', () => {
@@ -242,6 +260,68 @@ describe('useTransactionsPage', () => {
     // The new query asked from the beginning, with the new filter.
     expect(state.calls.at(-1)!.cursor).toBeNull()
     expect(state.calls.at(-1)!.filters.type).toBe('income')
+  })
+
+  it('starts at page 1 when the SEARCH TERM changes', async () => {
+    state.pages = [
+      { rows: [row('a'), row('b')], isTruncated: true },
+      { rows: [row('c')], isTruncated: false },
+      { rows: [row('found-1')], isTruncated: false },
+    ]
+    const client = newClient()
+    const { rerender, result } = renderHook(
+      ({ filters }: { filters: StructuralFilters }) => useTransactionsPage(filters),
+      { wrapper: wrapper(client), initialProps: { filters: NO_FILTERS } },
+    )
+    await waitFor(() => expect(result.current.loadedCount).toBe(2))
+    result.current.fetchNextPage()
+    await waitFor(() => expect(result.current.pageCount).toBe(2))
+
+    rerender({ filters: { ...NO_FILTERS, search: 'kaufland' } })
+
+    await waitFor(() => expect(result.current.pageCount).toBe(1))
+    // Asked from the beginning, with the term, and nothing from before shown.
+    expect(state.calls.at(-1)!.cursor).toBeNull()
+    expect(state.calls.at(-1)!.filters.search).toBe('kaufland')
+    expect(result.current.rows.map((r) => r.id)).toEqual(['found-1'])
+  })
+
+  it('shows no row from the previous term while the new one is loading', async () => {
+    state.pages = [{ rows: [row('old-1'), row('old-2')], isTruncated: false }]
+    const client = newClient()
+    const { rerender, result } = renderHook(
+      ({ filters }: { filters: StructuralFilters }) => useTransactionsPage(filters),
+      { wrapper: wrapper(client), initialProps: { filters: NO_FILTERS } },
+    )
+    await waitFor(() => expect(result.current.loadedCount).toBe(2))
+
+    // The next call never settles, so this is the in-flight state.
+    state.pages = []
+    rerender({ filters: { ...NO_FILTERS, search: 'kaufland' } })
+
+    await waitFor(() => expect(result.current.rows).toEqual([]))
+    expect(result.current.rows.map((r) => r.id)).not.toContain('old-1')
+  })
+
+  it('clearing the term returns to the unfiltered query', async () => {
+    state.pages = [
+      { rows: [row('a'), row('b')], isTruncated: false },
+      { rows: [row('match')], isTruncated: false },
+      { rows: [row('a'), row('b')], isTruncated: false },
+    ]
+    const client = newClient()
+    const { rerender, result } = renderHook(
+      ({ filters }: { filters: StructuralFilters }) => useTransactionsPage(filters),
+      { wrapper: wrapper(client), initialProps: { filters: NO_FILTERS } },
+    )
+    await waitFor(() => expect(result.current.loadedCount).toBe(2))
+
+    rerender({ filters: { ...NO_FILTERS, search: 'kaufland' } })
+    await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(['match']))
+
+    rerender({ filters: NO_FILTERS })
+    await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(['a', 'b']))
+    expect(state.calls.at(-1)!.filters.search).toBeNull()
   })
 
   it('does not restart when only the object identity of the filters changes', async () => {

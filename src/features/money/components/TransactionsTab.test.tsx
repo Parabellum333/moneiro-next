@@ -116,6 +116,7 @@ function render(
 const summary = () => screen.getByTestId('txn-results-summary')
 const state = (name: string) => document.querySelector(`[data-money-state="${name}"]`)
 const loadMore = () => document.querySelector('[data-txn-action]')
+const root = () => document.querySelector('[data-txn-loaded-count]')!
 
 describe('TransactionsTab — the distinct load states', () => {
   it('renders the initial loading state and nothing else', () => {
@@ -208,54 +209,75 @@ describe('TransactionsTab — the count is loaded, never total', () => {
   })
 })
 
-describe('TransactionsTab — the text filter is honest about its reach', () => {
-  it('states the scope while pages remain', () => {
+/**
+ * Gate 9b-e-g — the search moved into the database, so the states that existed
+ * to describe its old, partial reach are gone. These tests replace them, and
+ * the first two are the ones that would catch a regression to the old model:
+ * the tab must not re-invent a "partial" answer, and must not re-add a
+ * disclaimer about history it can now actually see.
+ */
+describe('TransactionsTab — the search is server-side and says so by saying nothing', () => {
+  it('adds no scope caveat while pages remain — the search already saw them', () => {
     render({
       pagination: pagination({ hasNextPage: true }),
       filters: { ...EMPTY_FILTERS, text: 'kaufland' },
     })
-    expect(summary().textContent).toContain(i18n.t('money:money.textScopeNote', { count: 4 }))
+    const text = summary().textContent ?? ''
+    expect(text).not.toMatch(/încărcate\. Pot exista|transactions loaded\. There may be/)
   })
 
-  it('does not state a scope caveat once everything is loaded', () => {
-    render({
-      pagination: pagination({ hasNextPage: false }),
-      filters: { ...EMPTY_FILTERS, text: 'kaufland' },
-    })
-    expect(summary().textContent).not.toContain(i18n.t('money:money.textScopeNote', { count: 4 }))
+  it('marks itself as server-side, so the harness and e2e can assert the model', () => {
+    render({ filters: { ...EMPTY_FILTERS, text: 'kaufland' } })
+    expect(root().getAttribute('data-txn-search-server-side')).toBe('true')
   })
 
-  it('reports a text miss as PARTIAL while pages remain, and keeps Load more', () => {
+  it('reports a search miss as ABSOLUTE even while pages remain', () => {
     render({
-      pagination: pagination({ hasNextPage: true }),
+      pagination: pagination({ hasNextPage: true, rows: [] }),
       filters: { ...EMPTY_FILTERS, text: 'nu exista nicaieri' },
     })
-    expect(state('text-empty-partial')).not.toBeNull()
-    expect(state('text-empty-complete')).toBeNull()
-    // The crucial part: the user can still reach the rest of the history.
-    expect(loadMore()).not.toBeNull()
-  })
-
-  it('reports a text miss as ABSOLUTE only when everything is loaded', () => {
-    render({
-      pagination: pagination({ hasNextPage: false }),
-      filters: { ...EMPTY_FILTERS, text: 'nu exista nicaieri' },
-    })
-    expect(state('text-empty-complete')).not.toBeNull()
+    expect(state('search-empty')).not.toBeNull()
+    // The states that described a partial search must not come back.
     expect(state('text-empty-partial')).toBeNull()
+    expect(state('text-empty-complete')).toBeNull()
+  })
+
+  it('reports a search miss as ABSOLUTE when everything is loaded too', () => {
+    render({
+      pagination: pagination({ hasNextPage: false, rows: [] }),
+      filters: { ...EMPTY_FILTERS, text: 'nu exista nicaieri' },
+    })
+    expect(state('search-empty')).not.toBeNull()
     expect(loadMore()).toBeNull()
   })
 
-  it('narrows the loaded rows, diacritic-insensitively', () => {
-    render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
-    expect(screen.getByText('Salariu')).toBeTruthy()
-    expect(screen.queryByText('Kaufland')).toBeNull()
+  it('distinguishes a search miss from an unfiltered empty household', () => {
+    render({ pagination: pagination({ rows: [] }), filters: EMPTY_FILTERS })
+    expect(state('empty')).not.toBeNull()
+    expect(state('search-empty')).toBeNull()
   })
 
-  it('does not change the loaded count when it narrows', () => {
+  it('distinguishes a search miss from a structural-filter miss', () => {
+    render({
+      pagination: pagination({ rows: [] }),
+      filters: { ...EMPTY_FILTERS, type: 'income' },
+    })
+    expect(state('structural-filter-empty')).not.toBeNull()
+    expect(state('search-empty')).toBeNull()
+  })
+
+  it('renders exactly the rows the query returned, without narrowing them again', () => {
+    // Every row comes back even though none of them contains this term: the
+    // database decided what matched, and second-guessing it here could only
+    // ever hide rows it said were matches.
+    render({ filters: { ...EMPTY_FILTERS, text: 'zzz-not-in-any-row' } })
+    expect(screen.getByText('Salariu')).toBeTruthy()
+    expect(screen.getByText('Kaufland')).toBeTruthy()
+    expect(root().getAttribute('data-txn-rendered-count')).toBe('4')
+  })
+
+  it('reports the loaded count, which is now also the matched count', () => {
     render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
-    // The count is what was LOADED, not what the text filter left standing —
-    // conflating them is how a partial search reads as a total.
     expect(summary().textContent).toContain(i18n.t('money:money.allLoaded', { count: 4 }))
   })
 })
@@ -314,10 +336,14 @@ describe('TransactionsTab — exposed state, for the capture run and the a11y sc
     expect(root.getAttribute('data-txn-end-reached')).toBe('false')
   })
 
-  it('reports rendered separately from loaded when text narrows', () => {
+  it('reports rendered EQUAL to loaded — the browser narrows nothing now', () => {
     const { container } = render({ filters: { ...EMPTY_FILTERS, text: 'salariu' } })
     const root = container.querySelector('[data-txn-loaded-count]')!
+    // Before Gate 9b-e-g these could differ: the query loaded 4 and the
+    // browser filter left 1 standing. The database now returns exactly the
+    // matches, so a difference between the two would mean rows were being
+    // hidden after the database said they matched.
     expect(root.getAttribute('data-txn-loaded-count')).toBe('4')
-    expect(root.getAttribute('data-txn-rendered-count')).toBe('1')
+    expect(root.getAttribute('data-txn-rendered-count')).toBe('4')
   })
 })

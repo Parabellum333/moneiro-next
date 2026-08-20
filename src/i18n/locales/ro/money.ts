@@ -138,15 +138,11 @@ export default {
     loadingMore: 'Se încarcă…',
     nextPageError: 'Următoarele tranzacții nu au putut fi încărcate.',
     nextPageErrorHint: 'Ce este deja afișat rămâne neschimbat. Încearcă din nou.',
-    textScopeNote_one: 'Căutarea text verifică singura tranzacție încărcată. Pot exista potriviri în istoricul neîncărcat.',
-    textScopeNote_few: 'Căutarea text verifică cele {{count}} tranzacții încărcate. Pot exista potriviri în istoricul neîncărcat.',
-    textScopeNote_other: 'Căutarea text verifică cele {{count}} de tranzacții încărcate. Pot exista potriviri în istoricul neîncărcat.',
-    textEmptyPartialTitle: 'Nicio potrivire în tranzacțiile încărcate.',
-    textEmptyPartialBody_one: 'Căutarea a verificat o singură tranzacție. Încarcă mai multe pentru a căuta și în restul istoricului.',
-    textEmptyPartialBody_few: 'Căutarea a verificat cele {{count}} tranzacții încărcate. Încarcă mai multe pentru a căuta și în restul istoricului.',
-    textEmptyPartialBody_other: 'Căutarea a verificat cele {{count}} de tranzacții încărcate. Încarcă mai multe pentru a căuta și în restul istoricului.',
-    textEmptyCompleteTitle: 'Nicio tranzacție nu corespunde căutării și filtrelor.',
-    textEmptyCompleteBody: 'Tot istoricul care corespunde filtrelor este încărcat, deci nu mai există nimic de căutat.',
+    // Gate 9b-e-g — căutarea rulează în baza de date, peste tot istoricul
+    // gospodăriei, deci textul nu mai are nevoie de rezerve. Cheile pe care le
+    // înlocuiește descriau o limitare care nu mai există.
+    searchEmptyTitle: 'Nicio tranzacție nu corespunde căutării.',
+    searchEmptyBody: 'A fost căutat tot istoricul gospodăriei, nu doar tranzacțiile încărcate aici.',
     scopeNoteFull: 'Se caută în toate cele {{count}} tranzacții încărcate pentru această gospodărie.',
     filteredEmptyTitle: 'Nicio tranzacție nu corespunde acestor filtre',
     filteredEmptyBody: 'Încearcă alt termen de căutare sau resetează filtrele ca să le vezi pe toate.',

@@ -47,6 +47,7 @@ const NO_FILTERS: StructuralFilters = {
   currency: null,
   from: null,
   to: null,
+  search: null,
 }
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -98,6 +99,7 @@ describe('listTransactionsPage', () => {
       p_currency: null,
       p_date_from: null,
       p_date_to: null,
+      p_search: null,
     })
   })
 
@@ -113,7 +115,7 @@ describe('listTransactionsPage', () => {
     expect(args.p_cursor_id).toBe('abc')
   })
 
-  it('sends each structural filter verbatim', async () => {
+  it('sends each filter verbatim', async () => {
     await listTransactionsPage('hh-1', {
       accountId: 'acc-1',
       categoryId: 'cat-1',
@@ -122,6 +124,7 @@ describe('listTransactionsPage', () => {
       currency: 'EUR',
       from: '2026-01-01',
       to: '2026-12-31',
+      search: 'kaufland',
     })
     const args = captured.calls[0]!.args
     expect(args.p_account_id).toBe('acc-1')

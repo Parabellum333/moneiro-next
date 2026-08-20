@@ -12,8 +12,11 @@ select plan(83);
 -- ---------------------------------------------------------------------------
 -- Shape and security.
 -- ---------------------------------------------------------------------------
+-- Gate 9b-e-g appended p_search as the 13th argument and dropped the 12-arg
+-- signature, so this suite tracks the current one. Everything else it asserts
+-- about the function is unchanged and must stay true.
 select has_function('public', 'list_transactions_page',
-  array['uuid','integer','date','timestamptz','uuid','uuid','uuid','boolean','text','text','date','date'],
+  array['uuid','integer','date','timestamptz','uuid','uuid','uuid','boolean','text','text','date','date','text'],
   'list_transactions_page exists with the exact expected signature');
 select has_function('public', 'list_transaction_currencies', array['uuid'],
   'list_transaction_currencies exists');
@@ -41,13 +44,13 @@ select is((select p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pr
   'get_transactions_by_ids pins search_path');
 
 select ok(not has_function_privilege('public',
-  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date)', 'EXECUTE'),
+  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date,text)', 'EXECUTE'),
   'PUBLIC has no EXECUTE on the page function');
 select ok(not has_function_privilege('anon',
-  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date)', 'EXECUTE'),
+  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date,text)', 'EXECUTE'),
   'anon has no EXECUTE on the page function');
 select ok(has_function_privilege('authenticated',
-  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date)', 'EXECUTE'),
+  'public.list_transactions_page(uuid,integer,date,timestamptz,uuid,uuid,uuid,boolean,text,text,date,date,text)', 'EXECUTE'),
   'authenticated has EXECUTE on the page function');
 select ok(not has_function_privilege('anon', 'public.list_transaction_currencies(uuid)', 'EXECUTE'),
   'anon has no EXECUTE on the currency list');

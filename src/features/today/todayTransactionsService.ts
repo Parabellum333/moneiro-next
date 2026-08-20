@@ -38,6 +38,11 @@ import { RECENT_TRANSACTIONS_LIMIT } from './todayModel'
  * Every field is present and null/false rather than omitted, because the RPC
  * distinguishes "this exact category" from "no category at all" and a missing
  * argument would silently take a default rather than state the intent.
+ *
+ * Gate 9b-e-g added `search` to the shared filter shape. Today has never had a
+ * search box and still does not: `null` states that explicitly, the same way
+ * the other six fields do, and Today's read is byte-for-byte the request it
+ * was making before that gate.
  */
 export const TODAY_RECENT_FILTERS: StructuralFilters = Object.freeze({
   accountId: null,
@@ -47,6 +52,7 @@ export const TODAY_RECENT_FILTERS: StructuralFilters = Object.freeze({
   currency: null,
   from: null,
   to: null,
+  search: null,
 })
 
 /**

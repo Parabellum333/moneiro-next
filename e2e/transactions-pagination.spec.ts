@@ -28,8 +28,9 @@ const SCENARIOS = [
   'transactions-next-retry',
   'transactions-empty',
   'transactions-filter-empty',
-  'transactions-text-partial-empty',
-  'transactions-text-complete-empty',
+  'transactions-search-empty',
+  'transactions-search-found-deep',
+  'transactions-search-with-filter',
   'transactions-account-filter',
   'transactions-category-filter',
   'transactions-no-category',
@@ -214,18 +215,24 @@ test.describe('Transactions pagination — the empty states are distinct', () =>
     await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
   })
 
-  test('a text miss with pages remaining is NOT absolute, and keeps Load more', async ({ page }) => {
-    await open(page, 'transactions-text-partial-empty')
-    await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(1)
+  /**
+   * Gate 9b-e-g — the search runs in the database, so a miss is absolute and
+   * the two states that used to distinguish "here" from "anywhere" are gone.
+   * These assert both halves: the new state appears, and neither old one does.
+   */
+  test('a search miss is ABSOLUTE, with no partial variant left', async ({ page }) => {
+    await open(page, 'transactions-search-empty')
+    await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(0)
     await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(0)
-    await expect(page.locator(LOAD_MORE)).toHaveCount(1)
+    await expect(page.locator(LOAD_MORE)).toHaveCount(0)
   })
 
-  test('a text miss with everything loaded IS absolute', async ({ page }) => {
-    await open(page, 'transactions-text-complete-empty')
-    await expect(page.locator('[data-money-state="text-empty-complete"]')).toHaveCount(1)
-    await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(0)
-    await expect(page.locator(LOAD_MORE)).toHaveCount(0)
+  test('a search miss is not the same screen as an unfiltered empty household', async ({ page }) => {
+    await open(page, 'transactions-search-empty')
+    await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
+    await open(page, 'transactions-empty')
+    await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(0)
   })
 })
 
@@ -281,4 +288,53 @@ test.describe('Transactions pagination — narrow viewports', () => {
       }
     })
   }
+})
+
+test.describe('Transactions search — it runs in the database', () => {
+  test('the surface declares the search server-side', async ({ page }) => {
+    await open(page, 'transactions-search-found-deep')
+    await expect(page.locator(ROOT)).toHaveAttribute('data-txn-search-server-side', 'true')
+    await expect(page.locator(ROOT)).toHaveAttribute('data-txn-text-active', 'true')
+  })
+
+  test('a search reaches history that was never loaded', async ({ page }) => {
+    await open(page, 'transactions-search-found-deep')
+    const rows = page.locator('main [data-txn-row]')
+    await expect(rows).not.toHaveCount(0)
+    // Every row shown really matches the active term.
+    const text = (await page.locator('main').innerText()).toLowerCase()
+    expect(text).toContain('kaufland')
+    // …and the result is complete, not "what is loaded so far".
+    await expect(page.locator('[data-money-state="text-empty-partial"]')).toHaveCount(0)
+  })
+
+  test('the rendered count equals the loaded count — nothing is narrowed twice', async ({ page }) => {
+    for (const scenario of ['transactions-search-found-deep', 'transactions-page-1']) {
+      await open(page, scenario)
+      const root = page.locator(ROOT)
+      expect(await root.getAttribute('data-txn-rendered-count')).toBe(
+        await root.getAttribute('data-txn-loaded-count'),
+      )
+    }
+  })
+
+  test('the summary carries no "only what is loaded" caveat any more', async ({ page }) => {
+    await open(page, 'transactions-search-found-deep')
+    const summary = (await page.getByTestId('txn-results-summary').textContent()) ?? ''
+    expect(summary).not.toMatch(/Pot exista potriviri|There may be matches/i)
+  })
+
+  test('the search box is a real labelled control and keyboard reachable', async ({ page }) => {
+    await open(page, 'transactions-page-1')
+    const box = page.getByTestId('txn-search')
+    await expect(box).toBeVisible()
+    await box.focus()
+    await expect(box).toBeFocused()
+    const accessibleName = await box.evaluate((el) => {
+      const id = el.getAttribute('id')
+      const label = id ? document.querySelector(`label[for="${id}"]`) : null
+      return (label?.textContent ?? el.getAttribute('aria-label') ?? '').trim()
+    })
+    expect(accessibleName.length).toBeGreaterThan(0)
+  })
 })

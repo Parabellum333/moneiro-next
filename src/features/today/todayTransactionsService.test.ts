@@ -108,6 +108,8 @@ describe('listRecentTransactions — the call it makes', () => {
       currency: null,
       from: null,
       to: null,
+      // Gate 9b-e-g added search to the shared shape; Today never searches.
+      search: null,
     })
   })
 })

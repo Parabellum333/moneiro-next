@@ -163,16 +163,27 @@ describe('the onward link points at the transactions history', () => {
 })
 
 describe('the migration and the RPC are reused, not changed', () => {
-  it('this gate adds no migration', () => {
-    // Compare the numeric stamp, not the filename: '20260819215044_x.sql' is
-    // lexicographically greater than '20260819215044', so a raw string
-    // comparison would flag the very migration this gate reuses.
+  /**
+   * Gate 9b-e-f (Lot 2) added no migration, and this asserted it by checking
+   * that nothing followed the keyset one. Gate 9b-e-g legitimately does add a
+   * migration — for SEARCH, which Today does not use — so the blanket claim no
+   * longer holds and would only be kept by freezing unrelated work.
+   *
+   * What the assertion was really protecting is unchanged and is what it
+   * checks now: Today rides the shared RPC without a migration of its own, and
+   * nothing under `src/features/today/` reaches for SQL.
+   */
+  it('Today itself introduces no migration and no SQL of its own', () => {
     const stamps = readdirSync('supabase/migrations')
       .filter((f) => f.endsWith('.sql'))
       .map((f) => /^(\d+)/.exec(f)?.[1] ?? '')
-    const after = stamps.filter((stamp) => stamp > '20260819215044')
-    expect(after, `Lot 2 reuses list_transactions_page as is:\n${after.join('\n')}`).toEqual([])
     expect(stamps).toContain('20260819215044')
+
+    const named = readdirSync('supabase/migrations').filter((f) => /today/i.test(f))
+    expect(named, `no migration belongs to Today:\n${named.join('\n')}`).toEqual([])
+
+    const sqlish = TODAY_SOURCES.filter((f) => /\bcreate (or replace )?function\b|\bselect .* from public\./i.test(code(f)))
+    expect(sqlish, sqlish.join('\n')).toEqual([])
   })
 
   it('the keyset migration still normalises any requested limit into range', () => {

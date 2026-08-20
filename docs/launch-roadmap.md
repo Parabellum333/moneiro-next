@@ -4580,3 +4580,75 @@ mock-urile stale din testele de reconciliere (în afara scopului prin decizia
 proprietarului).
 
 **`F-9b-e-2`, `F-9b-e-4` și `F-9b-2` rămân DESCHISE.**
+
+
+## Gate 9b-e-g — căutare server-side pentru tranzacții (2026-08-20)
+
+**Lotul 3.** Gate 9b-e-e-b mutase șase filtre în baza de date și lăsase al
+șaptelea — textul — să ruleze în browser, doar peste paginile încărcate, cu
+limitarea scrisă explicit în interfață. Lotul acesta o închide: toate șapte
+rulează acum în PostgreSQL, peste tot istoricul gospodăriei.
+
+**Contractul vizibil este păstrat exact.** Câmpuri căutabile: `merchant` și
+`description`, niciunul nou. Insensibil la majuscule și la diacritice
+(`Alimentație` ≡ `alimentatie`). Potrivire de tip subșir. Termen gol sau format
+doar din spații albe = fără căutare. Singurul lucru schimbat este *acoperirea*:
+înainte „ce s-a încărcat", acum toată gospodăria.
+
+**Împăturirea textului există în două limbaje și trebuie să coincidă.**
+`searchKey()` face `normalize('NFD')` → elimină diacriticele → `toLowerCase`;
+baza de date face `lower(regexp_replace(normalize(x, nfd), '[\u0300-\u036f]',
+'', 'g'))`. Caracterele care nu se descompun — ß, ø, đ, æ — rămân neatinse în
+ambele. Cele două implementări sunt fixate pe același corpus, din ambele părți.
+
+**`unaccent` a fost evaluat și RESPINS:** este doar STABLE, nu IMMUTABLE, deci
+nu poate susține o coloană generată fără un wrapper care minte despre
+volatilitate. `normalize()` este IMMUTABLE nativ și nu cere nicio extensie.
+
+**Wildcard-urile sunt text, nu sintaxă.** Termenul este escape-uit — întâi
+backslash, apoi `%`, apoi `_` — cu `escape '\'`. O căutare după „50%" găsește
+exact comerciantul care conține acel text, nu toată gospodăria. Zero SQL
+dinamic.
+
+**Un defect real, găsit de teste, nu de citire.** Prima implementare folosea
+`btrim(p_search)`, care în forma cu un singur argument taie DOAR spații: un
+termen de taburi sau linii noi supraviețuia ca o căutare reală de spațiu alb,
+în timp ce clientul îl trata ca „fără căutare". pgTAP l-a prins; acum se
+folosește o clasă de spațiu alb, iar un test interzice revenirea la `btrim`.
+
+**Performanță măsurată — iar primul răspuns a fost greșit.** Împăturirea în
+interiorul predicatului costa `normalize()` plus un regex pe două coloane
+pentru fiecare rând candidat: **3 279 ms**. Prima reparație încercată,
+`pg_trgm` + `btree_gin`, a fost construită și măsurată înainte de a fi
+abandonată — un index doar-trigram potrivea 37 333 de rânduri din TOATE
+gospodăriile și rula în 357 ms, adică mai prost decât scanarea secvențială.
+Stocarea textului împăturit în două coloane generate a coborât aceeași
+interogare la **7,9 ms — de 415 ori — fără niciun index și fără nicio
+extensie.** Prin urmare **acest gate nu adaugă niciun index și nu instalează
+nicio extensie**; `pg_cron` rămâne singura extensie creată vreodată de acest
+repository, fapt fixat printr-o aserțiune pgTAP.
+
+O măsurătoare anterioară din acest gate raportase 34 ms pentru varianta
+indexată; fusese luată ca `postgres`, cu RLS ocolit, deci nu era calea de
+producție. Toate cifrele finale au fost reluate ca `authenticated`, prin RPC-ul
+real.
+
+**Ce a încetat interfața să spună.** Trei texte au fost ELIMINATE, nu
+reformulate: `textScopeNote`, `textEmptyPartial*` și `textEmptyComplete*`.
+Existau ca să declare că se căutase doar în ce era descărcat. A păstra o
+avertizare despre o limitare deja reparată este la fel de înșelător ca a nu fi
+avut una înainte. Două stări au devenit una: `search-empty`, absolută.
+
+**Debounce.** Contractul Gate 9a spunea că „niciun control nu emite cereri".
+Căutarea server-side ar fi înlocuit asta, tăcut, cu o cerere pe caracter, deci
+`MoneyPage` amână termenul cu `SEARCH_DEBOUNCE_MS` (300 ms). Inputul afișează
+în continuare fiecare tastă imediat. Ștergerea NU este amânată.
+
+**Neatinse:** Today 6+1 (trimite `search: null` și face exact aceeași cerere ca
+înainte), ledgerul de cont, căutarea din reconciliere, `database.types.ts`,
+`safeToSpend.ts`, engine-ul de matching, `.github/workflows`, `package.json` și
+lockfile-ul.
+
+**`F-9b-e-2`, `F-9b-e-4` și `F-9b-2` rămân DESCHISE.** Lotul 4 (regenerarea
+tipurilor) nu a început. Migrarea este committed, dar aplicată la **zero**
+proiecte remote.

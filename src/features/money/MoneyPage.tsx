@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useProfile } from '@/features/profile/useProfile'
@@ -19,14 +19,33 @@ import { useTransactionCurrencies, useTransactionsPage } from './useTransactions
  * next to the query they parameterise, is what makes "changing a filter starts
  * a new query at page 1" true by construction rather than by a `useEffect`.
  *
- * The seventh, `text`, is deliberately NOT in the key. It runs over the rows
- * already loaded, so keying on it would discard every loaded page on each
- * keystroke and re-fetch the same rows.
+ * Premium 1.0 Gate 9b-e-g — the seventh, `text`, joined them. It is applied by
+ * the database now, so it belongs in the key: the pages loaded for a previous
+ * term answered a different question, and continuing to show them would be
+ * showing stale results.
+ *
+ * That is also why the term is DEBOUNCED here rather than passed straight
+ * through. Before this gate the filter cost nothing — Gate 9a's contract says
+ * in as many words that "no request is issued by any control", because nothing
+ * was fetched per keystroke. Keying the query directly on the input would have
+ * quietly replaced that with one round trip per character. The input stays
+ * fully responsive because it renders from `filters.text` immediately; only
+ * the QUERY waits for the term to settle.
  *
  * Tab and account selection live in the URL (`?tab=`, `?account=`). The filter
  * state does not: it is transient UI state, and putting seven fields into the
  * URL would make every keystroke a history entry.
  */
+
+/**
+ * How long the term must stop changing before it is sent.
+ *
+ * Long enough that ordinary typing produces one request rather than one per
+ * character, short enough that it still feels like live search. Exported so
+ * the test asserts this number instead of restating a magic one.
+ */
+export const SEARCH_DEBOUNCE_MS = 300
+
 export function MoneyPage() {
   const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const [params, setParams] = useSearchParams()
@@ -35,7 +54,31 @@ export function MoneyPage() {
   const categoriesQuery = useCategories()
 
   const [filters, setFilters] = useState<TransactionFilterState>(EMPTY_FILTERS)
-  const structural = useMemo(() => structuralFiltersOf(filters), [filters])
+
+  /**
+   * The term the QUERY uses, which trails the input.
+   *
+   * Clearing is deliberately NOT debounced: emptying the box is a request to
+   * see everything again, and making the user wait 300ms to be told that is
+   * the one case where the delay is felt as lag rather than as smoothness.
+   */
+  const [debouncedText, setDebouncedText] = useState('')
+  const textRef = useRef(filters.text)
+  textRef.current = filters.text
+
+  useEffect(() => {
+    if (filters.text.trim() === '') {
+      setDebouncedText(filters.text)
+      return
+    }
+    const timer = setTimeout(() => setDebouncedText(textRef.current), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [filters.text])
+
+  const structural = useMemo(
+    () => structuralFiltersOf({ ...filters, text: debouncedText }),
+    [filters, debouncedText],
+  )
 
   const transactions = useTransactionsPage(structural)
   const currenciesQuery = useTransactionCurrencies()

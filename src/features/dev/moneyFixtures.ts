@@ -304,10 +304,14 @@ export function moneyFixtureFor(scenario: MoneyScenario): MoneyFixture {
     case 'money-zero-transactions':
       return base({ tab: 'transactions', transactions: pagination([]), currencyOptions: [] })
     case 'money-filtered-empty':
-      // Everything is loaded, so a text miss really is absolute.
+      // Gate 9b-e-g — the search runs in the database, so a term that matches
+      // nothing comes back as ZERO ROWS. The fixture supplies what the
+      // database would actually return, rather than a full page the browser
+      // would then have had to narrow to nothing.
       return base({
         tab: 'transactions',
         filters: { ...EMPTY_FILTERS, text: 'no such merchant' },
+        transactions: pagination([], { pageCount: 1 }),
       })
     case 'money-partial-error':
       return base({
