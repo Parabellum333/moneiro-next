@@ -50,6 +50,19 @@ import {
   transactionsPageFixtureFor,
 } from './transactionsPageFixtures'
 import type { TransactionsPageScenario } from './transactionsPageFixtures'
+import { DebtsView } from '@/features/planning/components/DebtsView'
+import { DebtContractView } from '@/features/planning/components/DebtContractView'
+import { DebtPaymentHistory } from '@/features/planning/components/DebtPaymentHistory'
+import { CardSimulatorPanel } from '@/features/planning/components/CardSimulatorPanel'
+import { PrepaymentSimulator } from '@/features/planning/components/PrepaymentSimulator'
+import { RateHistorySection } from '@/features/planning/components/RateHistorySection'
+import {
+  DEBT_SCENARIOS,
+  DEBT_SCENARIO_LABEL,
+  debtFixtureFor,
+  isDebtScenario,
+} from './debtFixtures'
+import type { DebtScenario } from './debtFixtures'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import {
@@ -176,6 +189,7 @@ function PreviewSwitcher({ current }: { current: string }) {
     ...RECONCILE_SCENARIOS.map((s) => ({ slug: s, label: RECONCILE_SCENARIO_LABEL[s] })),
     ...EMERGENCY_SCENARIOS.map((s) => ({ slug: s, label: EMERGENCY_SCENARIO_LABEL[s] })),
     ...TRANSACTIONS_PAGE_SCENARIOS.map((s) => ({ slug: s, label: TRANSACTIONS_PAGE_SCENARIO_LABEL[s] })),
+    ...DEBT_SCENARIOS.map((s) => ({ slug: s, label: DEBT_SCENARIO_LABEL[s] })),
   ]
   return (
     <nav aria-label="Dev preview context switcher" className="flex flex-wrap gap-2">
@@ -882,6 +896,108 @@ function TransactionsPagePreview({
   )
 }
 
+
+/**
+ * Premium 1.0 Gate 10-b — the REAL `DebtsView` and `DebtContractView`, rendered
+ * from static fixtures with no backend at all.
+ *
+ * Both are pure views since this gate, which is exactly what makes this
+ * possible: every state below — including a FAILED load and PENDING totals,
+ * neither of which was reachable before — comes from props.
+ *
+ * The history is the real `DebtPaymentHistory` too, fed the rows a keyset page
+ * would have returned. Nothing here re-implements a component, and nothing here
+ * computes a financial figure: the payoff estimates come from the real
+ * `estimatePayoff()` and the schedules from the real `generateSchedule()`.
+ *
+ * `capture=clean` suppresses only this harness's own switcher — never any page
+ * content, and never by DOM manipulation.
+ */
+function DebtsPreview({ scenario, clean }: { scenario: DebtScenario; clean: boolean }) {
+  const { i18n } = useTranslation()
+  const fixture = debtFixtureFor(scenario)
+  const noop = () => {}
+
+  if (fixture.kind === 'debts') {
+    return (
+      <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
+        {!clean && <PreviewSwitcher current={scenario} />}
+        {/* A real <h1>: the preview replaces the whole Plans page body, and the
+            a11y scan needs a valid heading order above DebtsView's own <h2>. */}
+        <header className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Planuri</h1>
+          {!clean && (
+            <p className="text-sm text-ink-muted" data-dev-note="debts-scenario">
+              {fixture.note}
+            </p>
+          )}
+        </header>
+        <DebtsView
+          debts={fixture.debts}
+          isLoading={fixture.isLoading}
+          isError={fixture.isError}
+          language={i18n.language}
+          onRetry={noop}
+          onDetails={noop}
+          onConfigure={noop}
+          onArchive={noop}
+          onPay={noop}
+          onCharge={noop}
+          renderHistory={(account) => {
+            const props = fixture.historyByAccount[account.id]
+            if (!props) return null
+            return <DebtPaymentHistory {...props} />
+          }}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {!clean && (
+        <p className="text-sm text-ink-muted" data-dev-note="debts-scenario">
+          {fixture.note}
+        </p>
+      )}
+      <DebtContractView
+        account={fixture.account}
+        debt={fixture.debt}
+        language={i18n.language}
+        isLoading={fixture.isLoading}
+        isError={fixture.isError}
+        owed={fixture.owed}
+        progressPct={fixture.progressPct}
+        totals={fixture.totals}
+        totalsLoading={fixture.totalsLoading}
+        contractual={fixture.contractual}
+        current={fixture.current}
+        onEditContract={noop}
+        history={<DebtPaymentHistory {...fixture.history} />}
+        cardSimulator={
+          fixture.account ? <CardSimulatorPanel account={fixture.account} debt={fixture.debt} /> : null
+        }
+        prepaymentSimulator={
+          fixture.account && fixture.debt ? (
+            <PrepaymentSimulator
+              account={fixture.account}
+              debt={fixture.debt}
+              ratePeriods={fixture.ratePeriods}
+              onUseAmount={noop}
+            />
+          ) : null
+        }
+        rateHistory={
+          fixture.debt ? (
+            <RateHistorySection debt={fixture.debt} periods={fixture.ratePeriods} canWrite={false} />
+          ) : null
+        }
+      />
+    </div>
+  )
+}
+
 function PreviewContent({ context, clean }: { context: PreviewContext; clean: boolean }) {
   return (
     <div className="flex flex-col gap-6" data-preview-mode={clean ? 'clean' : 'default'}>
@@ -937,6 +1053,7 @@ type ResolvedPreview =
   | { kind: 'ledger'; scenario: LedgerScenario }
   | { kind: 'emergency'; scenario: EmergencyScenario }
   | { kind: 'transactions-page'; scenario: TransactionsPageScenario }
+  | { kind: 'debts'; scenario: DebtScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
@@ -947,6 +1064,7 @@ function useResolvedPreview(): ResolvedPreview {
   if (isLedgerScenario(context)) return { kind: 'ledger', scenario: context }
   if (isEmergencyScenario(context)) return { kind: 'emergency', scenario: context }
   if (isTransactionsPageScenario(context)) return { kind: 'transactions-page', scenario: context }
+  if (isDebtScenario(context)) return { kind: 'debts', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -962,6 +1080,8 @@ function activePathFor(preview: ResolvedPreview): string {
   // The emergency fund lives on a goal detail page, under Planning.
   if (preview.kind === 'emergency') return '/app/planning'
   if (preview.kind === 'transactions-page') return '/app/money'
+  // Debts and the debt contract page both live under Plans in the real nav.
+  if (preview.kind === 'debts') return '/app/plans'
   return `/app/${preview.context}`
 }
 
@@ -1024,6 +1144,9 @@ export function AppShellPreviewOutlet() {
   }
   if (preview.kind === 'transactions-page') {
     return <TransactionsPagePreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'debts') {
+    return <DebtsPreview scenario={preview.scenario} clean={clean} />
   }
   return <PreviewContent context={preview.context} clean={clean} />
 }

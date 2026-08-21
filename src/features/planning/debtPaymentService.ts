@@ -1,13 +1,16 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
-import type { ChargeKind, DebtPaymentView, PaymentKind } from './model'
+import type { ChargeKind, PaymentKind } from './model'
 
-// Money crosses the RPC boundary as decimal strings (numeric server-side).
-const PAYMENT_SELECT =
-  'id, debt_account_id, source_account_id, payment_kind, payment_date, ' +
-  'source_currency, total_source_amount::text, principal_source_amount::text, ' +
-  'interest_source_amount::text, fee_source_amount::text, debt_currency, ' +
-  'principal_debt_amount::text, transfer_exchange_rate::text, ' +
-  'fulfills_scheduled_payment, notes, is_archived, created_at'
+/**
+ * Premium 1.0 Gate 10-b — this module is the WRITE side of debt payments.
+ *
+ * `listDebtPayments()` used to live here and read every payment the household
+ * had ever made, household-wide and unlimited, so that the Debts tab and the
+ * contract page could filter by account in the browser (finding F-10-1). It is
+ * gone. Reads now go through `debtPaymentsPageService.ts`: one keyset page of
+ * one debt at a time, with the totals computed by the database over the whole
+ * history rather than summed from whatever a page happened to load.
+ */
 
 export interface DebtPaymentInput {
   clientRequestId: string
@@ -32,19 +35,6 @@ export interface CardChargeInput {
   amount: string
   chargeDate: string
   notes: string | null
-}
-
-export async function listDebtPayments(
-  householdId: string,
-): Promise<DebtPaymentView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('debt_payments')
-    .select(PAYMENT_SELECT)
-    .eq('household_id', householdId)
-    .order('payment_date', { ascending: false })
-    .returns<DebtPaymentView[]>()
-  if (error) throw error
-  return data ?? []
 }
 
 /** Atomically records principal + interest + fee (retry-safe via the request id). */

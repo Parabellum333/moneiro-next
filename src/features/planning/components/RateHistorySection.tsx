@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { Badge, Button } from '@/components/ui'
 import { tk } from '@/i18n/tk'
+import { formatIsoDate } from '@/i18n/format'
 import type { DebtDetailView, DebtRatePeriodView } from '../model'
 import { useAddRatePeriod } from '../usePlanning'
 import { RateChangeModal } from './RateChangeModal'
@@ -22,7 +23,7 @@ interface Props {
  * The household is resolved by the mutation hook, so it is not passed here.
  */
 export function RateHistorySection({ debt, periods, canWrite }: Props) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const [open, setOpen] = useState(false)
   const addRate = useAddRatePeriod()
 
@@ -67,8 +68,10 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
               key={p.id}
               className="flex items-baseline justify-between gap-4 rounded-lg border border-border p-2"
             >
+              {/* `effective_from` is stored as `YYYY-MM-DD` — a machine value,
+                  not something to show a person. Gate 10-b. */}
               <span className="text-ink">
-                {p.effective_from} · {p.annual_rate}%
+                {formatIsoDate(p.effective_from, i18n.language)} · {p.annual_rate}%
               </span>
               <Badge tone="neutral">{tk(t, `debts:contract.source_${p.source}`)}</Badge>
             </li>

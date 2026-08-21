@@ -604,6 +604,80 @@ test.describe('accessibility — transactions pagination', () => {
   // capture run, the Chromium spec and pgTAP.
 })
 
+test.describe('accessibility — debt contracts (Gate 10-b)', () => {
+  const DESKTOP_SCENARIOS = [
+    ['debts-mixed', 'pw:Debts-desktop-mixed'],
+    ['debts-empty', 'pw:Debts-desktop-empty'],
+    ['debts-error', 'pw:Debts-desktop-error'],
+    ['debts-history-more', 'pw:Debts-desktop-history-more'],
+    ['debts-history-error', 'pw:Debts-desktop-history-error'],
+    ['debts-below-interest', 'pw:Debts-desktop-below-interest'],
+    ['debt-contract-loan', 'pw:DebtContract-desktop-loan'],
+    ['debt-contract-card', 'pw:DebtContract-desktop-card'],
+    ['debt-contract-error', 'pw:DebtContract-desktop-error'],
+    ['debt-contract-not-found', 'pw:DebtContract-desktop-not-found'],
+    ['debt-contract-totals-error', 'pw:DebtContract-desktop-totals-error'],
+    ['debt-contract-mixed-currency', 'pw:DebtContract-desktop-mixed-currency'],
+    ['debt-contract-long-schedule', 'pw:DebtContract-desktop-long-schedule'],
+    ['debt-contract-variable', 'pw:DebtContract-desktop-variable'],
+  ] as const
+
+  for (const [scenario, surface] of DESKTOP_SCENARIOS) {
+    test(`desktop, ${scenario}: no blocking a11y findings`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, DESKTOP_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  test('desktop, an EXPANDED amortization schedule is scanned too', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/debt-contract-long-schedule?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // A real click on the real control, so the 48-row table axe scans is the
+    // one a reader would actually be looking at.
+    const planned = page.locator('[data-contract-section="planned"] [data-amortization-rows]')
+    await planned.locator('[data-amortization-action="show-more"]').click()
+    await expect(planned).toHaveAttribute('data-amortization-rows', '48')
+    await checkA11y(page, 'pw:DebtContract-desktop-schedule-expanded', testInfo.project.name)
+  })
+
+  const MOBILE_SCENARIOS = [
+    ['debts-mixed', 'pw:Debts-mobile-mixed'],
+    ['debts-history-more', 'pw:Debts-mobile-history-more'],
+    ['debts-long-names', 'pw:Debts-mobile-long-names'],
+    ['debt-contract-loan', 'pw:DebtContract-mobile-loan'],
+    ['debt-contract-long-schedule', 'pw:DebtContract-mobile-long-schedule'],
+    ['debt-contract-mixed-currency', 'pw:DebtContract-mobile-mixed-currency'],
+  ] as const
+
+  for (const [scenario, surface] of MOBILE_SCENARIOS) {
+    test(`mobile, ${scenario}: no blocking a11y findings, no horizontal overflow`, async ({ page }, testInfo) => {
+      skipUnlessProject(testInfo, MOBILE_PROJECT)
+      await installNetworkGuard(page)
+      await page.goto(`/dev/app-shell/${scenario}?capture=clean`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow, `unexpected horizontal overflow on ${scenario} at 390px`).toBe(false)
+
+      await checkA11y(page, surface, testInfo.project.name)
+    })
+  }
+
+  // The remaining scenarios (loading, paid-off, unconfigured, no-min-payment,
+  // history-empty/end/loading/next-error/reversed, many, missing-terms,
+  // totals-loading) are a11y-identical to one already scanned above — the same
+  // roles, the same labelling, a different row set or a different message — so
+  // scanning them would re-check the same properties. Their behaviour is
+  // proved by the capture run, `e2e/debt-contracts.spec.ts` and the unit tests.
+})
+
 test.describe('accessibility — onboarding (desktop)', () => {
   test('step 1 (profile): no blocking a11y findings', async ({ page }, testInfo) => {
     skipUnlessProject(testInfo, DESKTOP_PROJECT)

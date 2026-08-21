@@ -4763,3 +4763,132 @@ Loturile 1–4 sunt complete. Migrările rămân aplicate la zero proiecte remot
 ceea ce este așteptat la acest stadiu.
 
 **Gate 9 este ÎNCHIS. Urmează Gate 10.**
+
+
+## Gate 10-b — Debt Contracts: citiri mărginite, overhaul și preview (2026-08-21)
+
+> **STARE: PREVIEW V1 GATA — ÎN AȘTEPTAREA APROBĂRII PROPRIETARULUI.**
+> Faza A (citiri mărginite) aprobată de proprietar la 2026-08-21. Faza B
+> (overhaul + preview) livrată în același gate. HEAD rămâne `15ba928`; nimic
+> nu este pus în staging, comis, împins sau aplicat la vreun proiect remote.
+
+Gate 10-b modernizează exact două suprafețe — tabul **Datorii** din Planuri și
+pagina **contractului de datorie** (`/app/plans/debt/:accountId`) — plus
+componentele pe care le compun (istoricul de plăți, graficul de amortizare).
+Neatinse: `record_debt_payment` și întregul motor de plăți (Etapa 3C.2),
+Archive/Restore (rămâne **Gate 11**), Simple/Advanced (rămâne **Gate 12**),
+`safeToSpend.ts`, motorul de reconciliere, aplicarea entitlement-urilor, cele
+**șase taburi** din Planuri și toate rutele existente.
+
+### F-10-1 (HIGH) — citire nemărginită a plăților de datorie
+
+**Descoperire.** Inventarul §2 al gate-ului a găsit `listDebtPayments()`:
+
+```ts
+.from('debt_payments').select(PAYMENT_SELECT)
+.eq('household_id', householdId)
+.order('payment_date', { ascending: false })   // fără .limit()
+```
+
+Citea **fiecare plată de datorie făcută vreodată de gospodărie**, la nivel de
+gospodărie, fără limită; atât `DebtsTab` cât și `DebtContractPage` o apelau și
+apoi filtrau după cont **în browser**. Aceeași clasă cu `F-9b-1`, pe care Gate
+9b-a a reparat-o peste tot **în afară** de datorii. Măsurat pe o gospodărie cu
+două datorii plătite lunar timp de zece ani (5 000 de plăți): planificatorul
+materializa și sorta toate cele 5 000 de rânduri, 632 de buffere, 7,17–10,0 ms,
+și trimitea fiecare rând clientului pentru a afișa o mână.
+
+**Corecție.** `list_debt_payments_page` — o pagină keyset per datorie, mărime 20,
+santinelă `limit + 1`, cursor complet `(payment_date, created_at, id)`, ordine
+descrescătoare încheiată în `id`, cursor parțial refuzat (`22023`), plafon impus
+în bază la 100, **fără niciun total**. Index măsurat, nu presupus:
+`debt_payments_keyset_idx (debt_account_id, payment_date desc, created_at desc,
+id desc)`. Pe 55 000 de plăți, 50 000 pe o singură datorie: **prima pagină
+0,651 ms**, **pagină adâncă 0,376 ms**, ambele Index Scan fără sortare. Niciun
+index preexistent nu a fost șters.
+
+Al treilea element al cursorului nu este defensiv: `payment_date` este un `DATE`
+și RPC-urile de plată înregistrează mai multe plăți pe aceeași datorie în
+aceeași zi; `created_at` se egalează la rândul lui când două plăți se scriu în
+aceeași tranzacție. Fixture-ul pgTAP reproduce ambele egalități, deliberat.
+
+**Stare finală: ÎNCHIS.** `listDebtPayments()` a fost ștearsă.
+`debtPaymentService.ts` este acum exclusiv partea de **scriere**.
+
+### F-10-2 (HIGH) — cifre financiare derivate dintr-o pagină trunchiată
+
+**Descoperire.** Inventarul §2 a concluzionat inițial — **greșit** — că fiecare
+consumator al plăților de datorie este de clasă A (doar afișare). Concluzia a
+fost retractată în timpul Fazei A: `DebtContractPage` însuma întregul istoric
+în browser și trimitea numărul de rate achitate mai departe:
+
+```ts
+const live = accountPayments.filter((p) => !p.is_archived)
+principal: sumAmounts(live.map((p) => p.principal_source_amount)), …
+count:     live.filter((p) => p.fulfills_scheduled_payment).length
+…
+contractualSchedule(debt, account, periods, paid.count)   // paidInstallments
+```
+
+Cauza ratării: clasificarea s-a făcut după **ce componentă randează rânduri**,
+nu după **ce se calculează din ele**. `sumAmounts(...)` și `paid.count` stăteau
+cu trei linii mai sus de randare și nu au fost urmărite până la
+`contractualSchedule`. Cu paginare, aceleași linii ar fi raportat suma primelor
+douăzeci de plăți drept totalul plătit vreodată — un număr greșit prezentat cu
+încredere totală — iar graficul ar fi marcat ratele greșite drept achitate.
+
+**Corecție.** `summarize_debt_payments` — calculează în bază, peste **întregul
+istoric**, independent de orice pagină: principal/dobândă/comision/total,
+`principal_paid_debt` în moneda datoriei, `scheduled_fulfilled_count`,
+`payment_count` și `archived_count`. Plățile anulate sunt excluse din fiecare
+total, exact ca din listă, dar rămân **numărate**. Decizia 4 a proprietarului
+(„nu deriva niciodată cifre financiare dintr-o pagină trunchiată; creează un RPC
+agregat dacă e nevoie") s-a declanșat efectiv; RPC-ul a fost aprobat explicit la
+2026-08-21.
+
+**Monede mixte.** Un credit în RON poate fi plătit dintr-un cont în EUR, caz în
+care `total_source_amount` este în euro iar contul în lei. Codul vechi le aduna
+și eticheta rezultatul cu moneda contului. Baza nu mai ghicește: raportează
+`source_currency_count` și numește moneda doar când există exact una. Interfața
+afișează atunci mesajul „monede mixte" și **principalul în moneda datoriei**,
+care este neambiguu.
+
+**Stare finală: ÎNCHIS.**
+
+### Contractul monetar
+
+Ambele funcții trimit banii ca `numeric(20,4)::text`, iar cursul de schimb ca
+`numeric(20,8)::text` — fiecare la **scara lui declarată**. O primă versiune
+folosea `numeric(30,12)` pentru curs, ceea ce ar fi adăugat patru zecimale
+inexistente; corectat după verificarea `information_schema`. `F-9b-e-h-1` nu se
+poate întoarce pe aceste două RPC-uri: 91 de aserțiuni pgTAP și 221 de aserțiuni
+noi peste PostgREST real o apără.
+
+### Overhaul (Faza B)
+
+Separare container / vedere pură pe ambele suprafețe: `DebtsView` și
+`DebtContractView` nu conțin nicio interogare, nicio mutație și niciun router,
+deci fiecare stare este accesibilă din props — inclusiv trei care **nu existau**:
+o încărcare **eșuată** a listei de datorii (înainte se randa ca „nicio datorie"),
+o încărcare **eșuată** a contului (înainte se randa ca „cont inexistent") și
+totaluri **în așteptare sau eșuate** (înainte imposibile, fiindcă se însumau în
+browser). Niciuna nu mai poate apărea ca zero.
+
+Graficul de amortizare randează **24 de rate** inițial și adaugă **24** la
+fiecare apăsare, în loc de 12-apoi-tot. Calculul este neschimbat: `rows` este
+întotdeauna graficul complet, iar dobânda totală, data achitării și simulatorul
+de rambursare anticipată se calculează peste tot graficul. Linia de sub tabel
+spune „24 din 360", ca 24 să nu se citească drept 360.
+
+Patru scurgeri de dată ISO brută au fost reparate pe aceste suprafețe:
+`AmortizationSchedule` (tabel și carduri), `DebtContractPage` (următoarea
+scadență) și `RateHistorySection` (`effective_from`). Trei ramuri ale paginii de
+contract nu aveau **niciun `<h1>`** — două dintre ele livrate așa; acum au.
+
+**Preview V1:** 60 de capturi, 29 de scenarii, 6 viewport-uri (320–1440), RO/EN
+și pseudo-RTL, zero eșecuri de aserțiune. Zero date ISO brute, zero copy de dev,
+zero overflow orizontal, zero celule tăiate, zero intersecții cu FAB-ul, zero
+erori de consolă, zero cereri externe reușite.
+
+**Findings:** `F-10-1` **ÎNCHIS**, `F-10-2` **ÎNCHIS**. `F-9b-2` rămâne
+**DESCHIS**, amânat formal la Gate 11, neatins de acest gate.

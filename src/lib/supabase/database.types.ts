@@ -3432,6 +3432,35 @@ export type Database = {
           type: string
         }[]
       }
+      list_debt_payments_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_payment_date?: string | null
+          p_debt_account_id: string
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          created_at: string
+          debt_account_id: string
+          debt_currency: string
+          fee_source_amount: string
+          fulfills_scheduled_payment: boolean
+          id: string
+          interest_source_amount: string
+          is_archived: boolean
+          notes: string | null
+          payment_date: string
+          payment_kind: string
+          principal_debt_amount: string
+          principal_source_amount: string
+          source_account_id: string
+          source_currency: string
+          total_source_amount: string
+          transfer_exchange_rate: string | null
+        }[]
+      }
       list_transaction_currencies: {
         Args: { p_household_id: string }
         Returns: {
@@ -3685,6 +3714,22 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      summarize_debt_payments: {
+        Args: { p_debt_account_id: string; p_household_id: string }
+        Returns: {
+          archived_count: number
+          debt_currency: string | null
+          fee_paid: string
+          interest_paid: string
+          payment_count: number
+          principal_paid: string
+          principal_paid_debt: string
+          scheduled_fulfilled_count: number
+          source_currency: string | null
+          source_currency_count: number
+          total_paid: string
+        }[]
       }
       summarize_essential_spend: {
         Args: { p_household_id: string; p_since: string; p_until: string }

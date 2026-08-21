@@ -25,7 +25,6 @@ import { archiveDebt, listDebts, upsertDebt } from './debtService'
 import type { DebtInput } from './debtService'
 import {
   archiveDebtPayment,
-  listDebtPayments,
   recordCardCharge,
   recordDebtPayment,
 } from './debtPaymentService'
@@ -287,15 +286,12 @@ export function useArchiveDebt() {
 }
 
 // --- Debt payments (Etapa 3C.2) ---------------------------------------------
-export function useDebtPayments() {
-  const household = useHousehold()
-  const id = household.data
-  return useQuery({
-    queryKey: ['debt-payments', id],
-    queryFn: () => listDebtPayments(id!),
-    enabled: Boolean(id),
-  })
-}
+//
+// Gate 10-b: the READ hook that used to sit here is gone. It loaded the whole
+// household's payment history into one cache entry and every debt card sliced
+// it in the browser. Reads live in `useDebtPayments.ts` now — one keyset page
+// per debt, plus a database-computed summary — and they key off the same
+// `'debt-payments'` prefix, so the invalidation below still reaches them.
 
 export function useRecordDebtPayment() {
   const invalidate = usePlanningInvalidate()

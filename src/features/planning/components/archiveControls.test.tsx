@@ -24,12 +24,47 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../usePlanning', () => ({
   useDebts: () => ({ data: h.debts, isLoading: false }),
-  useDebtPayments: () => ({ data: [], isLoading: false }),
   useArchiveDebt: () => ({ mutate: h.archiveDebtMutate, isPending: h.debtPending }),
   useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useSavingsInterestEvents: () => ({ data: [], isLoading: false }),
   useSavingsRatePeriods: () => ({ data: [], isLoading: false }),
   useArchiveSavingsInterest: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+// Gate 10-b — the payment history is its own bounded query now, in its own
+// module. This suite is about the archive controls, not about paging, so the
+// module is stubbed at its boundary rather than through TanStack.
+vi.mock('../useDebtPayments', () => ({
+  useDebtPaymentsPage: () => ({
+    rows: [],
+    loadedCount: 0,
+    hasNextPage: false,
+    endReached: true,
+    pageCount: 1,
+    isLoading: false,
+    isError: false,
+    isNextPageError: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+    retry: vi.fn(),
+  }),
+  useDebtPaymentTotals: () => ({
+    data: {
+      principalPaid: '0.0000',
+      interestPaid: '0.0000',
+      feePaid: '0.0000',
+      totalPaid: '0.0000',
+      sourceCurrency: null,
+      sourceCurrencyCount: 0,
+      principalPaidDebt: '0.0000',
+      debtCurrency: null,
+      scheduledFulfilledCount: 0,
+      paymentCount: 0,
+      archivedCount: 0,
+    },
+    isLoading: false,
+    isError: false,
+  }),
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({

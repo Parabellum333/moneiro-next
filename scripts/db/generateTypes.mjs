@@ -116,6 +116,7 @@ const ROW_SHAPED_FUNCTIONS = [
   { fn: 'list_transactions_page', table: 'transactions' },
   { fn: 'get_transactions_by_ids', table: 'transactions' },
   { fn: 'list_account_ledger_page', table: 'transactions' },
+  { fn: 'list_debt_payments_page', table: 'debt_payments' },
 ]
 
 /**
@@ -168,6 +169,16 @@ const RESULT_OVERRIDES = [
       'recurring_rules_limit', 'goals_limit', 'statement_imports_limit',
       'receipt_ocr_limit',
     ],
+  },
+  {
+    fn: 'summarize_debt_payments',
+    // `source_currency` is null WHENEVER the history is not single-currency:
+    // with no payments at all, and with payments from two different currencies,
+    // where naming one would be a lie. `debt_currency` is null only for a debt
+    // with no payments. The totals are never null — they coalesce to '0.0000'.
+    // Mirrors returns table (...) in
+    // 20260821154425_debt_payments_keyset_pagination.sql.
+    columns: ['source_currency', 'debt_currency'],
   },
 ]
 

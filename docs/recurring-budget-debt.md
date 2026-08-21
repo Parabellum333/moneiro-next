@@ -123,3 +123,70 @@ base has no `exchange_rate`/`base_amount`. A future FX service will supply
 **validated rates through a controlled, audited path** — never client-provided
 or invented values — after which base conversions (and cross-currency budget
 inclusion) can be filled in.
+
+
+## Reading a debt's payment history (Gate 10-b)
+
+The payment history is **paginated per debt**, and every figure derived from
+more than one page comes from the database.
+
+### The list
+
+`list_debt_payments_page(household, debt_account, limit, cursor…)` returns one
+keyset page of ONE debt account's payments, newest first.
+
+- **Page size 20**, normalised and capped at 100 by the database, so the client
+  and the server agree by construction rather than by comment.
+- **`limit + 1`**: the extra row is a sentinel proving more history exists. It
+  is dropped before the rows are returned, which keeps `isTruncated` measured
+  rather than guessed. There is no total count anywhere — an exact total would
+  be a second scan for a number that is stale the moment a payment lands.
+- **The cursor is a position, not a string**: `(payment_date, created_at, id)`,
+  all three or none. A partial cursor is refused with `22023` instead of
+  silently degrading to a weaker comparison. `payment_date` is a DATE and the
+  payment RPCs record several payments against one debt on one day, so the
+  tiebreakers are load-bearing, not defensive.
+- **Reversed (archived) payments are excluded IN THE QUERY**, not after the
+  limit. That is what the history has always shown; filtering after the limit
+  would produce pages that render three rows next to a "Load more" button.
+  Surfacing or restoring them is Gate 11's work.
+- **`Load more` is an explicit control.** Never infinite scroll: a request must
+  not fire because someone happened to scroll, and a failure must be retryable
+  where it happened.
+
+### The totals
+
+`summarize_debt_payments(household, debt_account)` computes what has actually
+been paid over the WHOLE history — principal, interest, fee, total, the
+debt-currency principal, the fulfilled-instalment count, and the live and
+reversed payment counts.
+
+It exists because the contract page states these as fact and feeds the
+fulfilled-instalment count into the amortization schedule as `paidInstallments`.
+Summing a loaded page would print the first twenty payments as the total ever
+paid, and mark the wrong instalments settled (finding F-10-2).
+
+**Mixed currencies.** A RON loan can be paid from a EUR account, so the
+source-side amounts are not always addable. The database reports
+`source_currency_count` and names `source_currency` only when there is exactly
+one. When there is more than one the interface says so and shows
+`principal_paid_debt`, which is always in the debt's own currency and therefore
+always a single honest figure. Lei are never added to euros under one label.
+
+### What does NOT come from the payment history
+
+Payoff strategy, the amortization terms and the repayment progress bar derive
+from the **account balance**, the **APR** and the **contract**, never from the
+payment list. `estimatePayoff` takes `{owed, apr, monthlyPayment}` and
+`orderDebts` takes `{id, owed, apr}`, where `owed` is
+`owedFromBalance(account.balance)`. This is why pagination could not affect
+them, and it must stay that way.
+
+### Rendering bounds
+
+The amortization schedule renders 24 instalments at a time (two years of monthly
+payments) and adds 24 per press. This bounds RENDERING ONLY: the schedule is
+generated in full and every derived figure — total interest, payoff date, the
+prepayment simulation — is computed over all of it. The line beneath the table
+states how many rows of how many are on screen, so "24" is never read as the
+length of the loan.

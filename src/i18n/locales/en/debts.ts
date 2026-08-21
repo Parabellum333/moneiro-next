@@ -11,6 +11,7 @@ export default {
     title: 'Debts',
     empty: 'No liability accounts',
     emptyBody: 'Mark a card or loan as a liability from the Money page.',
+    loadError: 'We could not load your debts.',
     configure: 'Configure',
     edit: 'Edit details',
     owed: 'Owed',
@@ -71,6 +72,25 @@ export default {
     historyTitle: 'Payment history',
     noHistory: 'No payments recorded.',
     reverse: 'Reverse payment',
+    historyError: 'We could not load the payment history.',
+    historyRetry: 'Try again',
+    loadingMore: 'Loading…',
+    loadMore: 'Load more',
+    loadMoreError: 'We could not load more payments. The ones below are still correct.',
+    // Gate 10-b — keyset pagination. English has no CLDR `few` category; those
+    // keys exist only to satisfy EN/RO key parity (dictionaries.test.ts) and
+    // are kept identical to `_other`.
+    loadedCount_one: 'Showing {{count}} payment.',
+    loadedCount_few: 'Showing {{count}} payments.',
+    loadedCount_other: 'Showing {{count}} payments.',
+    loadedCountPartial_one: 'Showing the most recent {{count}} payment.',
+    loadedCountPartial_few: 'Showing the most recent {{count}} payments.',
+    loadedCountPartial_other: 'Showing the most recent {{count}} payments.',
+    reversedCount_one: '{{count}} reversed payment is not shown or counted.',
+    reversedCount_few: '{{count}} reversed payments are not shown or counted.',
+    reversedCount_other: '{{count}} reversed payments are not shown or counted.',
+    mixedCurrencies:
+      'This debt was paid in {{count}} different currencies, so there is no single total to show. The principal below is in the debt currency.',
     kind_scheduled: 'Instalment',
     kind_extra: 'Extra',
     kind_card_payment: 'Card payment',
@@ -87,6 +107,7 @@ export default {
     addContract: 'Add contract',
     detailsButton: 'Details & schedule',
     backToDebts: 'Back to debts',
+    notFoundOrFailed: 'We could not load this debt. It may have been removed, or the request failed.',
     rate: {
       fixed: 'Fixed',
       variable: 'Variable',
@@ -134,8 +155,16 @@ export default {
     status_projected: 'Projected',
     scheduleCaption: 'Estimated repayment schedule',
     noSchedule: 'No schedule to show.',
-    showAll: 'Show all ({{count}})',
-    showFewer: 'Show fewer',
+    // Gate 10-b — the schedule renders in increments of 24. English has no
+    // CLDR `few` category; those keys exist only to satisfy EN/RO key parity
+    // (dictionaries.test.ts) and are kept identical to `_other`.
+    showMoreRows_one: 'Show {{count}} more instalment',
+    showMoreRows_few: 'Show {{count}} more instalments',
+    showMoreRows_other: 'Show {{count}} more instalments',
+    scheduleShowing: 'Showing {{shown}} of {{total}} instalments.',
+    scheduleComplete_one: 'The complete schedule: {{count}} instalment.',
+    scheduleComplete_few: 'The complete schedule: {{count}} instalments.',
+    scheduleComplete_other: 'The complete schedule: {{count}} instalments.',
     prepayTitle: 'Prepayment simulator',
     prepayMode: 'What do you want to reduce?',
     reduceTerm: 'Reduce the term (keep the payment)',
@@ -160,6 +189,7 @@ export default {
     progress: 'Repayment progress',
     nextDue: 'Next due',
     variableWarning: 'Variable rate: we assume it stays unchanged; the future amount may change.',
+    totalsError: 'We could not load what you have actually paid on this debt.',
     actuallyPaid: 'Actually paid',
     planned: 'Planned (contractual schedule)',
     estimated: 'Estimated (from today)',

@@ -135,7 +135,16 @@ async function sql(statement) {
 async function teardown() {
   await sql(`
     set role postgres;
+    -- Payments first: each one points at the transactions it created.
+    delete from public.debt_payments
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.debt_details
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.transactions
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.subscriptions
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.billing_customers
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.accounts
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
@@ -170,6 +179,19 @@ async function seed() {
 
   const hhA = await sql(`select id from public.households where created_by='${USER_A}'`)
   const hhB = await sql(`select id from public.households where created_by='${USER_B}'`)
+
+  // Household A needs five active accounts to cover the money RPCs plus both
+  // debt shapes, which is past the free plan's limit. That limit is a real
+  // product rule, correctly enforced, and is not what this suite is testing —
+  // so the fixture buys Pro rather than working around the trigger.
+  await sql(`
+    set role postgres;
+    insert into public.billing_customers (household_id, ls_customer_id)
+    values ('${hhA}','wire-pro-a') on conflict do nothing;
+    insert into public.subscriptions
+      (household_id, ls_customer_id, ls_subscription_id, variant_id, status, provider_updated_at)
+    values ('${hhA}','wire-pro-a','wire-pro-a-sub','variant-monthly','active', now())
+    on conflict do nothing;`)
 
   const accA = await sql(`
     set role postgres;
@@ -227,12 +249,57 @@ async function seed() {
     values ('${hhB}','expense','cleared','manual','${accB}', 77.7700,'RON', 77.7700,'RON', date '2026-08-01','B only');
   `)
 
-  return { hhA, hhB, accA, accB }
+  // -- Debts, for list_debt_payments_page ------------------------------------
+  //
+  // Written through `record_debt_payment`, not by direct insert: the payment
+  // rows are guarded to the RPCs, and going through the real writer is also the
+  // only way to get the transactions, the split and the identity rate the way
+  // the product actually stores them.
+  const accDebt = await sql(`
+    set role postgres;
+    insert into public.accounts (household_id, name, type, currency, initial_balance)
+    values ('${hhA}','Wire Loan','loan','RON',-500000) returning id;`)
+  const accDebtEur = await sql(`
+    set role postgres;
+    insert into public.accounts (household_id, name, type, currency, initial_balance)
+    values ('${hhA}','Wire EurCard','card','EUR',-5000) returning id;`)
+  const accDebtB = await sql(`
+    set role postgres;
+    insert into public.accounts (household_id, name, type, currency, initial_balance)
+    values ('${hhB}','B Loan','loan','RON',-9000) returning id;`)
+  await sql(`
+    set role postgres;
+    insert into public.debt_details (household_id, account_id, apr) values
+      ('${hhA}','${accDebt}', 7.5),
+      ('${hhA}','${accDebtEur}', 19.5),
+      ('${hhB}','${accDebtB}', 11.0);`)
+
+  // The same value range as the transactions above: a plain split with four
+  // decimals in every part, the smallest representable amount, a large one, and
+  // a cross-currency payment whose rate has EIGHT decimals rather than four.
+  await sql(`
+    set role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${USER_A}","role":"authenticated"}', false);
+    select public.record_debt_payment('43000000-0000-0000-0000-000000000001','${accDebt}','${accA}',
+      'extra', date '2026-08-01','1234.5678','1200.1234','30.4444','4.0000','1200.1234',null,false,'Wire debt exact');
+    select public.record_debt_payment('43000000-0000-0000-0000-000000000002','${accDebt}','${accA}',
+      'extra', date '2026-08-02','0.0001','0.0001','0','0','0.0001',null,false,'Wire debt tiny');
+    select public.record_debt_payment('43000000-0000-0000-0000-000000000003','${accDebt}','${accA}',
+      'extra', date '2026-08-03','9999.9999','9999.9999','0','0','9999.9999',null,false,'Wire debt huge');
+    select public.record_debt_payment('43000000-0000-0000-0000-000000000004','${accDebtEur}','${accA}',
+      'card_payment', date '2026-08-04','100','100','0','0','20.5000','0.20500000',false,'Wire debt fx');`)
+  await sql(`
+    set role authenticated;
+    select set_config('request.jwt.claims','{"sub":"${USER_B}","role":"authenticated"}', false);
+    select public.record_debt_payment('43000000-0000-0000-0000-0000000000b1','${accDebtB}','${accB}',
+      'extra', date '2026-08-01','40','40','0','0','40',null,false,'B debt only');`)
+
+  return { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB }
 }
 
 // ---------------------------------------------------------------------------
 async function main() {
-  const { hhA, hhB, accA, accB } = await seed()
+  const { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB } = await seed()
   const a = clientFor(tokenFor(USER_A))
   const anon = clientFor(null)
 
@@ -338,6 +405,161 @@ async function main() {
     check('ledger has no duplicate ids', new Set(ledgerIds).size === ledgerIds.length)
   }
 
+  // ---- list_debt_payments_page (Gate 10-b) --------------------------------
+  //
+  // The debt history was the last unbounded read in the product and now pages
+  // like everything else. It crosses PostgREST too, so it gets the same proof:
+  // the money must arrive as exact decimal strings, not as JSON numbers.
+  {
+    const { data, error } = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100,
+    })
+    check('list_debt_payments_page: succeeds', !error, error?.message)
+    check('list_debt_payments_page: returns rows', (data ?? []).length === 3,
+      `got ${(data ?? []).length}`)
+
+    for (const row of data ?? []) {
+      const at = `list_debt_payments_page[${row.notes}]`
+      checkMoneyField(`${at}.total_source_amount`, row.total_source_amount)
+      checkMoneyField(`${at}.principal_source_amount`, row.principal_source_amount)
+      checkMoneyField(`${at}.interest_source_amount`, row.interest_source_amount)
+      checkMoneyField(`${at}.fee_source_amount`, row.fee_source_amount)
+      checkMoneyField(`${at}.principal_debt_amount`, row.principal_debt_amount)
+      checkMoneyField(`${at}.transfer_exchange_rate`, row.transfer_exchange_rate, { nullable: true })
+      check(`${at}.payment_date is a string`, typeof row.payment_date === 'string')
+      check(`${at}.created_at is a string`, typeof row.created_at === 'string')
+      check(`${at}.is_archived is a boolean`, typeof row.is_archived === 'boolean')
+    }
+
+    const byNote = Object.fromEntries((data ?? []).map((r) => [r.notes, r]))
+    check('debt total preserved: 1234.5678', byNote['Wire debt exact']?.total_source_amount === '1234.5678',
+      `got ${JSON.stringify(byNote['Wire debt exact']?.total_source_amount)}`)
+    check('debt principal preserved: 1200.1234',
+      byNote['Wire debt exact']?.principal_source_amount === '1200.1234',
+      `got ${JSON.stringify(byNote['Wire debt exact']?.principal_source_amount)}`)
+    check('debt interest preserved: 30.4444',
+      byNote['Wire debt exact']?.interest_source_amount === '30.4444',
+      `got ${JSON.stringify(byNote['Wire debt exact']?.interest_source_amount)}`)
+    check('a whole-number fee keeps its trailing zeros: 4.0000',
+      byNote['Wire debt exact']?.fee_source_amount === '4.0000',
+      `got ${JSON.stringify(byNote['Wire debt exact']?.fee_source_amount)}`)
+    check('debt smallest amount preserved: 0.0001',
+      byNote['Wire debt tiny']?.total_source_amount === '0.0001',
+      `got ${JSON.stringify(byNote['Wire debt tiny']?.total_source_amount)}`)
+    check('debt large amount preserved: 9999.9999',
+      byNote['Wire debt huge']?.total_source_amount === '9999.9999',
+      `got ${JSON.stringify(byNote['Wire debt huge']?.total_source_amount)}`)
+
+    check('every row belongs to the requested debt',
+      (data ?? []).every((r) => r.debt_account_id === accDebt))
+    check('the other debt of the same household is absent',
+      !(data ?? []).some((r) => r.notes === 'Wire debt fx'))
+    check('another household\'s payment is absent',
+      !(data ?? []).some((r) => r.notes === 'B debt only'))
+    const debtIds = (data ?? []).map((r) => r.id)
+    check('debt history has no duplicate ids', new Set(debtIds).size === debtIds.length)
+    check('the history is newest first',
+      (data ?? []).every((r, i, all) => i === 0 || all[i - 1].payment_date >= r.payment_date))
+  }
+
+  // The rate is numeric(20,8): four decimals would have truncated it, and a
+  // JSON number would have made 0.205 an approximation.
+  {
+    const { data, error } = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebtEur, p_limit: 100,
+    })
+    check('list_debt_payments_page: the EUR debt succeeds', !error, error?.message)
+    check('the exchange rate keeps all eight decimals',
+      data?.[0]?.transfer_exchange_rate === '0.20500000',
+      `got ${JSON.stringify(data?.[0]?.transfer_exchange_rate)}`)
+    check('the cross-currency principal is exact in the debt currency',
+      data?.[0]?.principal_debt_amount === '20.5000',
+      `got ${JSON.stringify(data?.[0]?.principal_debt_amount)}`)
+  }
+
+  // ---- debt history paging across a cursor --------------------------------
+  {
+    const first = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 1,
+    })
+    check('debt page 1 returns limit + 1 sentinel', (first.data ?? []).length === 2,
+      `got ${(first.data ?? []).length}`)
+    const last = (first.data ?? [])[0]
+    const second = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 1,
+      p_cursor_payment_date: last.payment_date,
+      p_cursor_created_at: last.created_at,
+      p_cursor_id: last.id,
+    })
+    const page2 = (second.data ?? []).slice(0, 1)
+    check('debt pages do not intersect', !page2.some((r) => r.id === last.id))
+    check('debt page 2 money is still exact',
+      page2.every((r) => isExactMoney(r.total_source_amount)))
+
+    const partial = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 1,
+      p_cursor_payment_date: last.payment_date,
+    })
+    check('a partial debt cursor is refused', Boolean(partial.error), 'expected an error')
+
+    const capped = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100000,
+    })
+    check('an absurd debt page size is capped by the server, not the client',
+      !capped.error && (capped.data ?? []).length === 3, capped.error?.message)
+  }
+
+  // ---- summarize_debt_payments (Gate 10-b) --------------------------------
+  //
+  // The figures the contract page shows as "actually paid". They are computed
+  // over the whole history precisely so they never depend on a loaded page, and
+  // they cross the same boundary, so they need the same proof.
+  {
+    const { data, error } = await a.rpc('summarize_debt_payments', {
+      p_household_id: hhA, p_debt_account_id: accDebt,
+    })
+    check('summarize_debt_payments: succeeds', !error, error?.message)
+    const s = (data ?? [])[0]
+    check('summarize_debt_payments: returns one row', Boolean(s))
+    checkMoneyField('summarize_debt_payments.total_paid', s?.total_paid)
+    checkMoneyField('summarize_debt_payments.principal_paid', s?.principal_paid)
+    checkMoneyField('summarize_debt_payments.interest_paid', s?.interest_paid)
+    checkMoneyField('summarize_debt_payments.fee_paid', s?.fee_paid)
+    checkMoneyField('summarize_debt_payments.principal_paid_debt', s?.principal_paid_debt)
+
+    // 1234.5678 + 0.0001 + 9999.9999. A float sum of those three is
+    // 11234.567800000001, so an exact string here is a real result and not a
+    // coincidence of small numbers.
+    check('the summed total is exact to the last decimal', s?.total_paid === '11234.5678',
+      `got ${JSON.stringify(s?.total_paid)}`)
+    check('the summed principal is exact', s?.principal_paid === '11200.1234',
+      `got ${JSON.stringify(s?.principal_paid)}`)
+    check('the summed interest is exact', s?.interest_paid === '30.4444',
+      `got ${JSON.stringify(s?.interest_paid)}`)
+    check('the summed fee keeps its trailing zeros', s?.fee_paid === '4.0000',
+      `got ${JSON.stringify(s?.fee_paid)}`)
+    check('the live payment count is a number', s?.payment_count === 3,
+      `got ${JSON.stringify(s?.payment_count)}`)
+    check('nothing is archived in this fixture', s?.archived_count === 0,
+      `got ${JSON.stringify(s?.archived_count)}`)
+    check('a single-currency history names its currency', s?.source_currency === 'RON',
+      `got ${JSON.stringify(s?.source_currency)}`)
+    check('and counts exactly one source currency', s?.source_currency_count === 1,
+      `got ${JSON.stringify(s?.source_currency_count)}`)
+    check('the debt currency comes back too', s?.debt_currency === 'RON',
+      `got ${JSON.stringify(s?.debt_currency)}`)
+
+    const refused = await a.rpc('summarize_debt_payments', {
+      p_household_id: hhA, p_debt_account_id: accDebtB,
+    })
+    check('the summary cannot be pointed at another household\'s debt',
+      Boolean(refused.error), 'expected a refusal')
+    const anonSummary = await anon.rpc('summarize_debt_payments', {
+      p_household_id: hhA, p_debt_account_id: accDebt,
+    })
+    check('anon is refused on the summary', Boolean(anonSummary.error), 'expected a refusal')
+  }
+
   // ---- summarize_essential_spend, the pre-existing correct precedent ------
   {
     const { data, error } = await a.rpc('summarize_essential_spend', {
@@ -364,6 +586,23 @@ async function main() {
     check('anon is refused on the ledger', Boolean(anonLedger.error), 'expected a refusal')
     const anonIds = await anon.rpc('get_transactions_by_ids', { p_household_id: hhA, p_transaction_ids: [] })
     check('anon is refused on the id lookup', Boolean(anonIds.error), 'expected a refusal')
+
+    const crossDebtHousehold = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhB, p_debt_account_id: accDebtB, p_limit: 10,
+    })
+    check('a member cannot read another household\'s debt history',
+      Boolean(crossDebtHousehold.error), 'expected a refusal')
+
+    const mismatchedDebt = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebtB, p_limit: 10,
+    })
+    check('an own household id paired with another household\'s debt is refused',
+      Boolean(mismatchedDebt.error), 'expected a refusal')
+
+    const anonDebt = await anon.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 10,
+    })
+    check('anon is refused on the debt history', Boolean(anonDebt.error), 'expected a refusal')
   }
 
   // ---- report --------------------------------------------------------------

@@ -57,9 +57,15 @@ describe('BackLink consolidation (Gate 6)', () => {
   })
 
   it('the three originally-known duplicates now import the shared primitive instead of defining their own', () => {
+    // Gate 10-b split `DebtContractPage` into a container and a pure view, and
+    // the back link went with the pixels. The invariant is unchanged — that
+    // site uses the shared primitive and defines nothing of its own — so this
+    // points at the file that renders it now rather than at the file that used
+    // to. The "defined exactly once" check above is what actually guards the
+    // consolidation, and it sees every file in `src/`.
     const knownFiles = [
       'features/money/AccountDetailPage.tsx',
-      'features/planning/components/DebtContractPage.tsx',
+      'features/planning/components/DebtContractView.tsx',
       'features/planning/components/GoalDetailPage.tsx',
     ]
     for (const rel of knownFiles) {
