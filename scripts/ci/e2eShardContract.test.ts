@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest'
  * Gate 9b-c-c — the E2E sharding contract.
  *
  * At `39dc017` the main Playwright suite collected 2232 tests (up from 1788)
- * and, on one worker, ran past `timeout-minutes: 20`. GitHub killed the job:
- * the run is recorded as `cancelled`, and no test had failed. The approved
- * remedy was to split the suite across runners — NOT to raise the cap, drop a
- * project, or thin the suite.
+ * and, on one worker, ran past its then-cap of `timeout-minutes: 20`. GitHub
+ * killed the job: the run is recorded as `cancelled`, and no test had failed.
+ * The remedy approved AT THAT TIME was to split the suite across runners —
+ * not to raise the cap, drop a project, or thin the suite.
  *
  * Gate 9b-d-c widened that split from two shards to THREE. At `64af9d3` the
  * per-account ledger took the suite to 2532 tests and shard 1/2 was killed at
@@ -19,11 +19,26 @@ import { describe, expect, it } from 'vitest'
  * other. Three was chosen over four: it restores the margin for one extra
  * runner instead of two.
  *
+ * Gate 12-c.1 changed one of those numbers, deliberately and with a decision
+ * behind it. Gate 12-b took the suite from 1424 to 1528 tests; shard 1/3 was
+ * killed at the 20-minute cap with zero failures, zero flakes and zero
+ * Playwright test timeouts, while shard 3/3 finished at 19m05s — 55 seconds
+ * of headroom left. Three shards had run out of room, so the MAIN-SUITE cap
+ * became 30 minutes. What did NOT change: the shard count is still three, the
+ * suite was not thinned, no project was dropped, no worker was added, and
+ * CAPTCHA keeps its own 20-minute cap. Anything above 30, or a fourth shard,
+ * is a fresh owner decision.
+ *
+ * So the current policy is 30 for the main suite and 20 for CAPTCHA — the
+ * "the cap stays at 20 everywhere" rule above is history, not policy, and the
+ * assertions below encode the new numbers rather than the old one.
+ *
  * That makes the sharding a contract rather than a convenience, and this file
  * is what keeps it one. Every assertion below is aimed at a specific way the
- * fix could be quietly undone: the cap crept up, a second worker appeared, the
- * matrix lost a shard, a `--grep`/`--project` filter narrowed what runs, or
- * the CAPTCHA suite started running twice.
+ * fix could be quietly undone: a cap moved onto the wrong job or drifted from
+ * its decided value, a second worker appeared, the matrix lost a shard, a
+ * `--grep`/`--project` filter narrowed what runs, or the CAPTCHA suite started
+ * running twice.
  *
  * Static text analysis of the checked-in YAML, matching the convention of
  * `workflowSecurity.test.ts` in this same directory: no YAML parser (this repo
@@ -60,6 +75,42 @@ const runLines = codeOnly
 
 /** The single place the expected shard count lives. */
 const SHARDS = 3
+
+/**
+ * The two job caps, each pinned to its OWN job.
+ *
+ * Gate 12-c.1 made these two numbers different, which is exactly why they can
+ * no longer be checked as one set: an assertion over every `timeout-minutes` in
+ * the file would now pass if the two values were swapped — CAPTCHA given 30
+ * minutes it does not need and the main suite dropped back to a cap it has
+ * already been killed by. Each cap is therefore read from inside its own job
+ * block, located by NAME rather than by position, so reordering the file or
+ * adding a third job cannot quietly move a number onto the wrong job.
+ */
+const MAIN_SUITE_CAP = 30
+const CAPTCHA_CAP = 20
+
+/**
+ * The body of one job under `jobs:`, from its key to the next key at the same
+ * indentation. Text analysis, matching this directory's existing convention —
+ * this repo declares no YAML parser and may not add a dependency here.
+ */
+function jobBlock(name: string): string {
+  const start = new RegExp(`^ {2}${name}:\\s*$`, 'm').exec(codeOnly)
+  if (!start) throw new Error(`e2e.yml declares no job named "${name}"`)
+  const from = start.index + start[0].length
+  const rest = codeOnly.slice(from)
+  const next = /^ {2}[a-z0-9_-]+:\s*$/m.exec(rest)
+  return next ? rest.slice(0, next.index) : rest
+}
+
+function timeoutOf(name: string): number {
+  const found = [...jobBlock(name).matchAll(/^\s*timeout-minutes:\s*(\d+)\s*$/gm)]
+  if (found.length !== 1) {
+    throw new Error(`job "${name}" declares ${found.length} timeout-minutes settings, expected 1`)
+  }
+  return Number(found[0]![1])
+}
 
 describe(`the main suite is split into exactly ${SHARDS} Playwright shards`, () => {
   it('declares a three-value shard matrix, and only three', () => {
@@ -116,10 +167,35 @@ describe(`the main suite is split into exactly ${SHARDS} Playwright shards`, () 
 })
 
 describe('the sharding buys time from runners, never from coverage', () => {
-  it('the 20-minute cap is unchanged on every job', () => {
-    const timeouts = [...codeOnly.matchAll(/timeout-minutes:\s*(\d+)/g)].map((m) => Number(m[1]))
-    expect(timeouts.length).toBeGreaterThanOrEqual(2)
-    for (const t of timeouts) expect(t).toBe(20)
+  it(`the main suite is capped at exactly ${MAIN_SUITE_CAP} minutes`, () => {
+    // EXACTLY, not "at most": a lower number is as much a regression as a
+    // higher one. Shard 1/3 has already been killed at 20, so silently
+    // returning to it would re-break the suite while still satisfying a
+    // `<= 30` check.
+    expect(timeoutOf('playwright')).toBe(MAIN_SUITE_CAP)
+  })
+
+  it(`CAPTCHA keeps its own ${CAPTCHA_CAP}-minute cap`, () => {
+    // It has never come close (1m47s at 17123401). Raising it would hide a
+    // real slowdown in a suite small enough that one should be obvious.
+    expect(timeoutOf('captcha')).toBe(CAPTCHA_CAP)
+  })
+
+  it('the two caps are the only ones, and are not interchangeable', () => {
+    const all = [...codeOnly.matchAll(/^\s*timeout-minutes:\s*(\d+)\s*$/gm)].map((m) =>
+      Number(m[1]),
+    )
+    expect(all, 'e2e.yml should declare exactly two job timeouts').toHaveLength(2)
+    // Named per job above; asserted as a pair here so a swap fails loudly
+    // rather than passing because "the set of numbers is still {30, 20}".
+    expect(timeoutOf('playwright')).toBeGreaterThan(timeoutOf('captcha'))
+  })
+
+  it('raising the main-suite cap further requires changing this test', () => {
+    // Gate 12-c.1's decision, in executable form: 30 is the ceiling, and the
+    // next increase is an owner decision rather than a workflow edit.
+    expect(MAIN_SUITE_CAP).toBe(30)
+    expect(timeoutOf('playwright')).toBeLessThanOrEqual(MAIN_SUITE_CAP)
   })
 
   it('no job asks for more Playwright workers than it had before', () => {

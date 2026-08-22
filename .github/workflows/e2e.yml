@@ -56,11 +56,11 @@ concurrency:
 jobs:
   playwright:
     # Gate 9b-c-c — the main suite is SHARDED, not shortened. At 39dc017 it
-    # collected 2232 tests (up from 1788) and ran past this job's 20-minute cap
-    # on a single worker, so GitHub killed it — a capacity limit, not a failing
-    # test. Sharding across runners cuts the wall clock while
-    # `timeout-minutes: 20`, the worker count, every project and every test
-    # stay exactly as they were.
+    # collected 2232 tests (up from 1788) and ran past this job's then-20-minute
+    # cap on a single worker, so GitHub killed it — a capacity limit, not a
+    # failing test. That gate deliberately chose sharding over a bigger timeout:
+    # the cap, the worker count, every project and every test stayed exactly as
+    # they were, and only the wall clock moved.
     #
     # Gate 9b-d-c — TWO shards stopped being enough. At 64af9d3 the ledger took
     # the suite to 2532 tests (1266 per shard) and shard 1/2 was killed at
@@ -77,6 +77,20 @@ jobs:
     # `--shard` is Playwright's own mechanism: IT decides the split. Nothing
     # here names a file or a project, so a new spec is distributed
     # automatically instead of silently landing outside the sharding rule.
+    #
+    # Gate 12-c.1 — the main-suite cap is 30 minutes, and that is the CURRENT
+    # rule: 9b-c-c's "the cap stays at 20" is history, not policy. Gate 12-b
+    # took the suite from 1424 to 1528 tests; shard 1/3 was killed at the
+    # 20-minute cap with zero failures, zero flakes and zero Playwright test
+    # timeouts, while shard 3/3 finished at 19m05s — 55 seconds of headroom
+    # left. The suite was NOT thinned and the shard count was NOT raised: all
+    # three shards and every project and test stay exactly as they are, and
+    # only this job's cap moved. CAPTCHA keeps its own 20-minute cap below,
+    # which it has never come close to (1m47s).
+    #
+    # Above 30 minutes, or a different shard count, needs a fresh owner
+    # decision — `scripts/ci/e2eShardContract.test.ts` enforces both numbers
+    # so neither can drift without one.
     name: Playwright (main suite, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     # Gate 9b-e-c1 — the official image, pinned to the EXACT `@playwright/test`
@@ -91,7 +105,7 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.61.1-noble
       options: --ipc=host
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       # A red shard must not hide the other shards' results.
       fail-fast: false
