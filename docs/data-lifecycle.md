@@ -1822,3 +1822,56 @@ surface (7C.2c), which is the right granularity given the evidence above.
   checkout/portal" constraint this document does not relax.
 - `docs/security.md` § 5S.9a — the CSP/Edge-Function-header conventions any
   new export/delete Edge Function should follow.
+
+## 9. Gate 13-c-b — superseding data-lifecycle current state (2026-08-22)
+
+This section supersedes, without deleting, earlier planning statements wherever
+they imply a different current Production, retention, OCR, Sentry, or deletion
+status. Historical implementation evidence above remains append-only. This is a
+technical contract only: it does not establish legal sufficiency or compliance,
+and it avoids absolute deletion guarantees.
+
+### 9.1 Demonstrated technical behavior
+
+- Household-scoped application and billing rows follow the implemented
+  household/user deletion flow and existing foreign-key cascades described
+  above. Deletion is a two-phase saga: Phase 1 prepares the operation, creates
+  any required tombstones, and deletes household-scoped data; Phase 2 deletes
+  the Supabase Auth user. A Phase 2 failure can leave an
+  `account_deletion_operations` marker for a retry, so deletion must not be
+  described as universally instantaneous.
+- `account_deletion_tombstones` contain only the implemented HMAC-based technical
+  identifiers, expire no later than 90 days after creation, and are purged by the
+  implemented scheduled process.
+- Household export is generated and streamed without a server-side persisted
+  copy, within the existing export contract.
+- Raw OCR images are not persisted by the backend. Structured receipt data and
+  hashes remain subject to the normal household lifecycle; this statement does
+  not imply that a future enabled OCR feature has no external network metadata.
+- Browser-local session state, language preferences, mapping presets, downloaded
+  exports, or other local artifacts can remain on the user's device and may
+  require local deletion after the server-side account flow finishes.
+
+### 9.2 Retention not yet finalized
+
+No period is asserted for `subscription_webhook_events`, platform/application
+logs, backups, SMTP/Resend records, Lemon Squeezy records, Sentry records, or
+failed/incomplete deletion-operation markers beyond the behavior directly
+demonstrated above. Their retention, controller/processor treatment, deletion
+expectations, and user-facing disclosure require an owner decision, provider
+verification, and professional legal review before public launch. A provider's
+own retention is not inferred from Moneiro's household cascades.
+
+Sentry is conditional and remains disabled for the future Production
+infrastructure until region, retention, Privacy, and CSP decisions are recorded.
+OCR remains disabled for the initial launch; if it is enabled later, jsDelivr and
+Project Naptha must be documented as static-asset providers and their network
+metadata implications reviewed. No retention period is invented for either.
+
+### 9.3 Environment boundary
+
+The canonical existing project is `moneiro-dev`. The Supabase Production project
+does not yet exist and is scheduled for Gate 14-a; historical use of names such
+as `moneiro-prod` is not evidence of current remote Production state. Gate 13-c-b
+does not create a project, contact Supabase remote, apply migrations, deploy
+functions, configure providers, enable Sentry/OCR, or change any runtime data.

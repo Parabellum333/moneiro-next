@@ -5148,3 +5148,44 @@ nicio setare remote. Cerința este transferată obligatoriu la Gate 14-a/14-b:
 proiectul Supabase Production va fi creat pe Pro, iar protecția va fi activată
 înainte de lansare. Gate 13-b nu creează proiectul Production și nu aplică
 migrații.
+
+## Gate 13-c-a / Gate 13-c-b — legal audit and owner launch decisions (2026-08-22)
+
+Gate 13-c-a a auditat read-only identitatea operatorului, suprafețele publice,
+Privacy/Terms/Refund, contactul, billing-ul, retenția, furnizorii și accesibilitatea.
+Auditul nu a certificat conformitatea juridică și a lăsat deciziile comerciale și
+juridice la proprietar și la un profesionist calificat.
+
+În Gate 13-c-b, proprietarul a aprobat următoarea stare repo-only:
+
+- pentru closed beta, operatorul provizoriu este Andrei Teleaga, persoană fizică
+  din Republica Moldova; AT Nexus SRL nu este încă înregistrată și nu poate fi
+  prezentată drept entitate existentă;
+- `moneiro@moneiro.app` este confirmată de proprietar drept adresă operațională
+  care primește mesaje și rămâne canalul provizoriu de contact și suport;
+- closed beta este aprobat pentru Republica Moldova și România, în română și
+  engleză, cu vârsta minimă provizorie de 18 ani; bariera 503 nu este un mecanism
+  invite-only, iar nicio limitare tehnică după țară nu este afirmată;
+- Privacy, Terms și Refund rămân drafturi neefective, fără dată sau versiune
+  juridică și fără o afirmație că signup-ul actual colectează acceptare validă;
+- Lemon Squeezy rămâne în Test Mode. Nu sunt autorizate produse, variante,
+  checkout-uri, webhook-uri sau tranzacții Live, iar politica de refund de 14 zile
+  nu este declarată juridic finală;
+- Sentry rămâne dezactivat pentru viitoarea infrastructură Production până la
+  decizia privind regiunea, retenția, Privacy și CSP; OCR rămâne dezactivat la
+  lansarea inițială, iar CDN-urile sale trebuie documentate înainte de activare.
+
+Gate 13-c-b înregistrează decizii și reconciliază documentația; nu aprobă juridic
+documentele publice. Proiectul Supabase Production nu există încă și va fi creat
+separat în Gate 14-a. Nicio setare remote, migrare, aplicație, pagină publică sau
+configurație de billing nu a fost modificată în acest gate.
+
+Lansarea publică și plățile Live rămân blocate până la înregistrarea entității
+juridice, introducerea identității corecte, revizuirea juridică profesionistă,
+documente efective/datate/versionate, un mecanism de acceptare decis și
+implementat, configurarea Production, validarea separată a Lemon Squeezy Live și
+testele/rollback-ul gate-urilor ulterioare. Jurisdicția Republicii Moldova, GDPR,
+drepturile obligatorii România/UE, refund-ul, retențiile încă nedefinite și
+tranziția viitoare a contractelor, datelor și proprietății intelectuale către SRL
+rămân rezervate verificării juridice. Implementarea invite-only, dacă este
+necesară, primește propriul gate; Gate 13-c-b nu începe Gate 14.

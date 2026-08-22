@@ -910,3 +910,69 @@ absent from this list.
 - [ ] **Not in scope for 8A, intentionally**: any actual page/route/i18n
       code, any legal text, any deploy, any decision from § 6 — all
       deferred to 8B/8C and to Andrei.
+
+## 11. Gate 13-c-b — superseding current state (2026-08-22)
+
+This section supersedes, without deleting, historical statements in §§ 0–2 and
+§§ 7–10 wherever they describe the public surface, hosting, contact channel,
+unresolved owner decisions, legal readiness, Production availability, or launch
+status differently. Those sections remain the append-only record of the state at
+the time of each etapa; this section is the current owner-approved state. It is
+not legal advice, legal approval, or a compliance certification.
+
+### 11.1 Operator, contact, audience, and access
+
+- The provisional operator for closed beta is **Andrei Teleaga**, an individual
+  in the Republic of Moldova. **AT Nexus SRL is not registered and must not be
+  presented as an existing entity.** No IDNO, VAT identifier, legal address,
+  registered office, or registration number is asserted. A future transition of
+  contracts, data, and intellectual property to an SRL requires professional
+  legal review and a separate gate.
+- The owner confirms that `moneiro@moneiro.app` is operational and receives
+  messages. It is the provisional contact and support channel for beta; no SLA is
+  promised, and the owner remains responsible for it.
+- Moneiro remains a controlled/invitational closed beta for the Republic of
+  Moldova and Romania, in Romanian and English, with a provisional minimum age
+  of 18. The application is not documented as technically country-restricted,
+  and the current 503 maintenance barrier is not an invite-only mechanism. Any
+  invite-only implementation requires its own gate.
+
+### 11.2 Legal documents, jurisdiction, and billing
+
+- Privacy, Terms, and Refund remain visible **drafts** that are ineffective and
+  have not been professionally reviewed. Gate 13-c-b sets neither an effective
+  date nor a legal document version and does not claim that the current signup
+  collects valid acceptance. Acceptance mechanics, document versioning, and
+  retention of acceptance evidence require legal advice and a separate gate.
+- The Republic of Moldova remains only the provisional governing-law position
+  in the drafts. No final or exclusive jurisdiction, GDPR applicability,
+  LP195/2024 compliance, WCAG compliance, or consumer-law compliance is asserted.
+  Mandatory rights for users in Romania/the EU require professional review.
+- Lemon Squeezy remains in Test Mode. Prices and plans may be exercised for
+  technical tests but are not a Live commercial offer. No Live product, variant,
+  checkout, webhook, or real-money transaction is authorized. The 14-day refund
+  wording is not legally final and must be aligned with Lemon Squeezy and
+  applicable law before Live billing.
+- Sentry remains disabled for the future Production infrastructure until its
+  region, retention, Privacy disclosure, and CSP treatment are decided. OCR
+  remains disabled for the initial launch; if enabled later, the jsDelivr and
+  Project Naptha asset CDNs must be documented accurately.
+
+### 11.3 Conditions that continue to block public launch
+
+The Supabase Production project does not yet exist; its creation belongs to Gate
+14-a. Public launch and Live billing remain blocked until all of the following
+are complete: registration of the legal entity; correct legal identity details;
+professional review of Privacy, Terms, and Refund; effective, dated, and
+versioned documents; a decided and implemented acceptance mechanism; Production
+configuration; separate Lemon Squeezy Live configuration and validation; and the
+tests and rollback work required by later gates. Closed beta must keep the draft
+status visible and must not process Live payments.
+
+Professional review remains reserved for operator/controller/trader identity,
+the future SRL transition, jurisdiction, GDPR and Moldova data-protection scope,
+Romania/EU mandatory rights, consumer and e-commerce disclosures, refund and
+withdrawal rules, provider roles/transfers/retention, age eligibility,
+translation authority, acceptance enforceability, liability, warranties,
+suspension, changes to terms, and intellectual-property ownership. Gate 13-c-b
+records the owner's decisions only; it does not make any of those conclusions.
