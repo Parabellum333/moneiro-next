@@ -9,6 +9,24 @@ export default {
   saved: 'Modificările au fost salvate.',
   language: 'Limba aplicației',
   languageHint: 'Alege limba interfeței.',
+  // Premium 1.0 Gate 12-b — modul de afișare. Simplu și Avansat sunt egale,
+  // deci amândouă sunt numite: grupul este „Mod de afișare”.
+  displayMode: {
+    title: 'Mod de afișare',
+    simple: 'Simplu',
+    simpleDescription: 'Doar ce folosești zilnic.',
+    advanced: 'Avansat',
+    advancedDescription: 'Toate instrumentele, inclusiv cele detaliate.',
+    reassurance:
+      'Schimbarea modului nu șterge și nu oprește nimic. Datele tale rămân exact cum sunt.',
+    changedToSimple: 'Modul de afișare a fost schimbat în Simplu.',
+    changedToAdvanced: 'Modul de afișare a fost schimbat în Avansat.',
+    saveError: 'Nu am putut schimba modul de afișare. Încearcă din nou.',
+    advancedFeature: 'Aceasta este o funcție avansată.',
+    switchToAdvanced: 'Comută pe Avansat',
+    readOnlyInSimple:
+      'Ești în modul Simplu, așa că aceasta este afișată doar pentru citire. Comută pe Avansat ca să faci modificări.',
+  },
   // Etapa 6A.3b — secțiunea „Plan” din Settings. Etapa 6B.3a adaugă acțiuni
   // reale de checkout/portal (generate exclusiv de server — vezi PlanSection.tsx).
   plan: {

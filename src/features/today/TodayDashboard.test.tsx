@@ -129,6 +129,7 @@ function props(over: Partial<TodayDashboardProps> = {}): TodayDashboardProps {
     language: 'en',
     safeToSpend: safeToSpend(),
     accounts: { isLoading: false, isError: false, data: [RON_ACCOUNT] },
+    showAdvancedTools: true,
     transactions: { isLoading: false, isError: false, items: [txn({ id: 't1', merchant: 'Bakery' })], hasMore: false },
     categories: CATEGORIES,
     showDocuments: false,

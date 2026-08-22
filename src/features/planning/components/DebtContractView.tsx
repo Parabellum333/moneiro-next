@@ -33,6 +33,13 @@ export interface DebtContractViewProps {
   /** Gate 11-b (F-11-7) — write affordances are hidden from a viewer. */
   canWrite: boolean
   /** Slots — each is its own container, so this view stays hook-free. */
+  /**
+   * Gate 12-b — § 7's own-record explanation, when the page is read-only
+   * because of the display mode rather than because of the role. `null` in
+   * Advanced, and `null` for a viewer (whose read-only state is about
+   * permission, and is already communicated by the absent controls).
+   */
+  modeNotice?: ReactNode
   history: ReactNode
   cardSimulator: ReactNode
   prepaymentSimulator: ReactNode
@@ -70,6 +77,7 @@ export function DebtContractView({
   current,
   onEditContract,
   canWrite,
+  modeNotice = null,
   history,
   cardSimulator,
   prepaymentSimulator,
@@ -130,6 +138,10 @@ export function DebtContractView({
   return (
     <div className="flex flex-col gap-6" data-contract-state="ready">
       <BackLink to="/app/plans?tab=debts">{t('debts:contract.backToDebts')}</BackLink>
+
+      {/* Above the balance, not buried: the reader needs to know why the
+          Advanced actions are missing BEFORE they go looking for them. */}
+      {modeNotice}
 
       <PageHeader
         title={account.name}

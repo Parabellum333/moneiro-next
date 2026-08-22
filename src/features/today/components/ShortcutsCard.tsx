@@ -16,15 +16,29 @@ import { TodaySection } from './TodaySection'
  * two competing entry points on the same screen, which Gate 8a explicitly
  * forbids. The note below points at the real one instead.
  */
-export function ShortcutsCard({ showDocuments }: { showDocuments: boolean }) {
+export function ShortcutsCard({
+  showDocuments,
+  showAdvancedTools,
+}: {
+  showDocuments: boolean
+  /** Gate 12-b — § 6 Advanced-only Money tools (statements, converter). */
+  showAdvancedTools: boolean
+}) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
   const shortcuts: { to: string; label: string }[] = [
     { to: '/app/money', label: t('money:today.viewAccounts') },
     { to: '/app/plans?tab=recurring', label: t('money:today.shortcutRecurring') },
     { to: '/app/plans?tab=goals', label: t('money:today.shortcutGoals') },
-    { to: '/app/money/statements', label: t('money:today.shortcutStatements') },
-    { to: '/app/money/converter', label: t('money:today.shortcutConverter') },
+    // Gate 12-b — the same two § 6 Advanced-only tools as Money's own link
+    // row. A shortcut to a screen that would immediately redirect is worse
+    // than no shortcut.
+    ...(showAdvancedTools
+      ? [
+          { to: '/app/money/statements', label: t('money:today.shortcutStatements') },
+          { to: '/app/money/converter', label: t('money:today.shortcutConverter') },
+        ]
+      : []),
     ...(showDocuments
       ? [{ to: '/app/documents', label: t('money:today.shortcutDocuments') }]
       : []),

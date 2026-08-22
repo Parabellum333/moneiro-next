@@ -8,6 +8,25 @@ import { setMatchingMediaQueries } from '@/test/matchMedia'
 import { MONEY_MASTER_DETAIL_QUERY, MONEY_TABS, isMoneyTab } from './moneyContract'
 
 /**
+ * Gate 12-b — these containers now read the display mode. Advanced is the
+ * product exactly as it shipped before this gate, so mocking it here keeps
+ * every assertion in this file measuring what it always measured. The mode's
+ * own behaviour is covered in `src/features/displayMode/`.
+ */
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  useDisplayMode: () => ({
+    mode: 'advanced' as const,
+    isSimple: false,
+    isAdvanced: true,
+    setMode: vi.fn(),
+    isVisible: () => true,
+    isPending: false,
+    error: null,
+  }),
+}))
+
+
+/**
  * Premium 1.0 Gate 9a — the Money CONTAINER: which tab it shows, how tab and
  * account selection live in the URL, and that one failed query degrades only
  * its own tab.

@@ -114,6 +114,7 @@ function renderMoney(over: Partial<Parameters<typeof MoneyView>[0]> = {}) {
       categories={CATEGORIES}
       language="en"
       defaultCurrency="RON"
+      showAdvancedTools
       {...over}
     />,
   )

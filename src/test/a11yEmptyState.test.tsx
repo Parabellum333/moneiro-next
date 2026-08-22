@@ -3,6 +3,25 @@ import { screen, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render'
 import { expectNoA11yViolations } from './a11y'
 
+/**
+ * Gate 12-b — these containers now read the display mode. Advanced is the
+ * product exactly as it shipped before this gate, so mocking it here keeps
+ * every assertion in this file measuring what it always measured. The mode's
+ * own behaviour is covered in `src/features/displayMode/`.
+ */
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  useDisplayMode: () => ({
+    mode: 'advanced' as const,
+    isSimple: false,
+    isAdvanced: true,
+    setMode: vi.fn(),
+    isVisible: () => true,
+    isPending: false,
+    error: null,
+  }),
+}))
+
+
 /** Premium 1.0 Gate 4b — structural a11y for a real empty state: Money with
  *  zero accounts (EmptyState + a real "add first account" CTA). */
 

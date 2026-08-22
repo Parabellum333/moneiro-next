@@ -77,6 +77,9 @@ const base = {
   onArchive: vi.fn(),
   onPay: vi.fn(),
   onCharge: vi.fn(),
+  // Gate 12-b — Advanced is the shape every pre-existing case described.
+  showContractEditing: true,
+  showCardCharge: true,
   renderHistory: (a: AccountView) => <div data-history-for={a.id}>history</div>,
 }
 

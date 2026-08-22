@@ -1,16 +1,19 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
 import {
   Alert,
   Button,
   Card,
   Input,
   Logo,
+  SegmentedControl,
   Select,
-  Switch,
 } from '@/components/ui'
 import { useUpdateProfile } from '@/features/profile/useProfile'
+import { simpleModeFrom } from '@/features/displayMode/displayMode'
+import type { DisplayMode } from '@/features/displayMode/displayMode'
 import { getCountry } from '@/lib/regions/countries'
 import { detectTimeZone } from '@/lib/regions/timezones'
 import { countryName, currencyName } from '@/lib/regions/names'
@@ -30,7 +33,7 @@ import {
 const TOTAL_STEPS = 3
 
 export function OnboardingPage() {
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
+  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const navigate = useNavigate()
   const updateProfile = useUpdateProfile()
   const uiLocale = i18n.language
@@ -42,7 +45,10 @@ export function OnboardingPage() {
   const [locale, setLocale] = useState('')
   const [currency, setCurrency] = useState('')
   const [timezone, setTimezone] = useState(detectTimeZone())
-  const [simpleMode, setSimpleMode] = useState(false)
+  // Gate 12-b, owner decision 1 — Simple is the default for a NEW user. This
+  // seeds a first-time profile only; nobody who already has a saved
+  // `simple_mode` passes through here, so no existing user is migrated.
+  const [mode, setMode] = useState<DisplayMode>('simple')
 
   // Manual edits must survive a later country change.
   const touched = useRef({ fiscal: false, locale: false, currency: false })
@@ -105,7 +111,7 @@ export function OnboardingPage() {
         locale,
         base_currency: currency,
         timezone,
-        simple_mode: simpleMode,
+        simple_mode: simpleModeFrom(mode),
         onboarding_completed: true,
       },
       {
@@ -176,8 +182,8 @@ export function OnboardingPage() {
 
             {step === 3 && (
               <StepPreferences
-                simpleMode={simpleMode}
-                onSimpleMode={setSimpleMode}
+                mode={mode}
+                onMode={setMode}
                 summary={{
                   displayName: displayName.trim(),
                   country: countryCode ? countryName(countryCode, uiLocale) : '—',
@@ -233,7 +239,7 @@ function StepProfile({
   onChange: (v: string) => void
   error?: string
 }) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   return (
     <div className="flex flex-col gap-4">
       <StepHeader
@@ -274,7 +280,7 @@ function StepRegion(props: {
   onCurrency: (v: string) => void
   onTimezone: (v: string) => void
 }) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const err = (key: string) =>
     props.errors[key] ? tk(t, props.errors[key]!) : undefined
 
@@ -327,14 +333,20 @@ function StepRegion(props: {
   )
 }
 
-function StepPreferences({
-  simpleMode,
-  onSimpleMode,
+/**
+ * Exported (Gate 12-b) so the dev-only mode preview renders THIS component
+ * rather than a lookalike copy — the same reason `TodayFirstRun` is exported.
+ * It lives in a module the router already imports statically, so exporting it
+ * adds nothing to any production chunk.
+ */
+export function StepPreferences({
+  mode,
+  onMode,
   summary,
   submitError,
 }: {
-  simpleMode: boolean
-  onSimpleMode: (v: boolean) => void
+  mode: DisplayMode
+  onMode: (v: DisplayMode) => void
   summary: {
     displayName: string
     country: string
@@ -345,7 +357,7 @@ function StepPreferences({
   }
   submitError?: string
 }) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding'])
+  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const rows: { label: string; value: string }[] = [
     { label: t('onboarding:profile.displayName'), value: summary.displayName || '—' },
     { label: t('onboarding:region.country'), value: summary.country },
@@ -361,14 +373,52 @@ function StepPreferences({
         title={t('onboarding:preferences.title')}
         subtitle={t('onboarding:preferences.subtitle')}
       />
-      <Switch
-        label={t('onboarding:preferences.simpleMode')}
-        checked={simpleMode}
-        onChange={(e) => onSimpleMode(e.target.checked)}
-      />
-      <p className="text-sm text-ink-subtle">
-        {t('onboarding:preferences.simpleModeHint')}
-      </p>
+
+      {/* Gate 12-b — a named choice between two peers, with a CONCRETE preview
+          of what each one means. Someone signing up has no basis to answer
+          "simple or advanced?" in the abstract; they can answer "do I want
+          bank-statement reconciliation?". */}
+      <div className="flex flex-col gap-3" data-onboarding-mode="">
+        <h2 className="text-base font-medium text-ink">
+          {t('onboarding:preferences.modeTitle')}
+        </h2>
+        <SegmentedControl
+          options={[
+            {
+              value: 'simple',
+              label: t('settings:displayMode.simple'),
+              description: t('settings:displayMode.simpleDescription'),
+            },
+            {
+              value: 'advanced',
+              label: t('settings:displayMode.advanced'),
+              description: t('settings:displayMode.advancedDescription'),
+            },
+          ]}
+          value={mode}
+          onChange={onMode}
+          label={t('settings:displayMode.title')}
+          description={t('onboarding:preferences.modeHint')}
+          data-segmented="onboarding-mode"
+        />
+
+        <div className="rounded-lg border border-border p-4" data-onboarding-mode-preview={mode}>
+          <h3 className="text-sm font-semibold text-ink">
+            {t('onboarding:preferences.previewTitle')}
+          </h3>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {(mode === 'simple'
+              ? ['previewSimple1', 'previewSimple2', 'previewSimple3']
+              : ['previewAdvanced1', 'previewAdvanced2', 'previewAdvanced3']
+            ).map((key) => (
+              <li key={key} className="flex items-start gap-2 text-sm text-ink-muted">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{tk(t, `onboarding:preferences.${key}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
 
       <div className="rounded-lg border border-border">
         <h3 className="border-b border-border px-4 py-3 text-sm font-semibold text-ink">

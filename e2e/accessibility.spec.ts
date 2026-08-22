@@ -628,6 +628,15 @@ test.describe('accessibility — debt contracts (Gate 10-b)', () => {
     ['debts-all-reversed', 'pw:Debts-desktop-all-reversed'],
     ['debt-contract-viewer', 'pw:DebtContract-desktop-viewer'],
     ['debt-contract-reversed', 'pw:DebtContract-desktop-reversed'],
+    // Gate 12-b — the display mode.
+    ['mode-settings-simple', 'pw:Mode-desktop-settings-simple'],
+    ['mode-settings-advanced', 'pw:Mode-desktop-settings-advanced'],
+    ['mode-onboarding-simple', 'pw:Mode-desktop-onboarding-simple'],
+    ['mode-deeplink-redirect', 'pw:Mode-desktop-deeplink'],
+    ['mode-record-readonly', 'pw:Mode-desktop-record-readonly'],
+    ['mode-error', 'pw:Mode-desktop-error'],
+    ['debts-simple', 'pw:Mode-desktop-debts-simple'],
+    ['debts-simple-viewer', 'pw:Mode-desktop-debts-simple-viewer'],
   ] as const
 
   for (const [scenario, surface] of DESKTOP_SCENARIOS) {
@@ -676,6 +685,8 @@ test.describe('accessibility — debt contracts (Gate 10-b)', () => {
     ['debt-contract-mixed-currency', 'pw:DebtContract-mobile-mixed-currency'],
     ['debts-reversed-shown', 'pw:Debts-mobile-reversed-shown'],
     ['debts-viewer', 'pw:Debts-mobile-viewer'],
+    ['mode-settings-simple', 'pw:Mode-mobile-settings-simple'],
+    ['mode-onboarding-simple', 'pw:Mode-mobile-onboarding-simple'],
   ] as const
 
   for (const [scenario, surface] of MOBILE_SCENARIOS) {
@@ -736,7 +747,10 @@ test.describe('accessibility — onboarding (desktop)', () => {
     }
     await primaryStepButton(page).click()
 
-    await expect(page.getByRole('switch')).toBeVisible()
+    // Gate 12-b — step 3's mode control is a radio group naming both Simple
+    // and Advanced, not a switch that could only name one of them.
+    await expect(page.getByRole('radiogroup')).toBeVisible()
+    await expect(page.getByRole('radio')).toHaveCount(2)
     await checkA11y(page, 'pw:Onboarding-step3-final', testInfo.project.name)
   })
 })

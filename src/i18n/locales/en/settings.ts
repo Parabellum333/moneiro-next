@@ -9,6 +9,24 @@ export default {
   saved: 'Your changes have been saved.',
   language: 'App language',
   languageHint: 'Choose the interface language.',
+  // Premium 1.0 Gate 12-b — the display mode. Simple and Advanced are peers,
+  // so both are named: the group is "Display mode", never "Simple mode, off".
+  displayMode: {
+    title: 'Display mode',
+    simple: 'Simple',
+    simpleDescription: 'Just what you use every day.',
+    advanced: 'Advanced',
+    advancedDescription: 'Every tool, including the detailed ones.',
+    reassurance:
+      'Changing the mode never deletes or stops anything. Your data stays exactly as it is.',
+    changedToSimple: 'Display mode changed to Simple.',
+    changedToAdvanced: 'Display mode changed to Advanced.',
+    saveError: 'We could not change the display mode. Please try again.',
+    advancedFeature: 'This is an Advanced feature.',
+    switchToAdvanced: 'Switch to Advanced',
+    readOnlyInSimple:
+      'You are in Simple mode, so this is shown read-only. Switch to Advanced to make changes.',
+  },
   // Etapa 6A.3b — the Settings "Plan" section. Etapa 6B.3a adds real
   // checkout/portal actions (server-generated only — see PlanSection.tsx).
   plan: {

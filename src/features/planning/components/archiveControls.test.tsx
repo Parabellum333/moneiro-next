@@ -89,6 +89,25 @@ vi.mock('@/features/finance/components/TransferFormModal', () => ({
 import { DebtsTab } from './DebtsTab'
 import { SavingsTab } from './SavingsTab'
 
+/**
+ * Gate 12-b — these containers now read the display mode. Advanced is the
+ * product exactly as it shipped before this gate, so mocking it here keeps
+ * every assertion in this file measuring what it always measured. The mode's
+ * own behaviour is covered in `src/features/displayMode/`.
+ */
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  useDisplayMode: () => ({
+    mode: 'advanced' as const,
+    isSimple: false,
+    isAdvanced: true,
+    setMode: vi.fn(),
+    isVisible: () => true,
+    isPending: false,
+    error: null,
+  }),
+}))
+
+
 // --- Fixtures ---------------------------------------------------------------
 
 const loanAccount = {

@@ -37,6 +37,14 @@ export interface DebtsViewProps {
    * Debts tab simply never did.
    */
   canWrite: boolean
+  /**
+   * Gate 12-b — § 6 "Debts … + APR/contract editing" and "+ card-charge
+   * recording" are Advanced-only. The debt ACCOUNT, its balance, its APR, its
+   * strategy badge and recording a payment are NOT — they stay in both modes,
+   * because § 6 keeps "record payment" in Simple and § 2 forbids hiding data.
+   */
+  showContractEditing: boolean
+  showCardCharge: boolean
   isLoading: boolean
   /** The accounts or debts query failed: this is NOT an empty household. */
   isError: boolean
@@ -75,6 +83,8 @@ export interface DebtsViewProps {
 export function DebtsView({
   debts,
   canWrite,
+  showContractEditing,
+  showCardCharge,
   isLoading,
   isError,
   language,
@@ -139,8 +149,8 @@ export function DebtsView({
                       <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => onDetails(account.id)}>
                         {t('debts:contract.detailsButton')}
                       </Button>
-                      {canWrite && (
-                      <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => onConfigure(account.id)}>
+                      {canWrite && showContractEditing && (
+                      <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => onConfigure(account.id)} data-debt-action="configure">
                         {debt ? t('debts:debt.edit') : t('debts:debt.configure')}
                       </Button>
                       )}
@@ -161,9 +171,11 @@ export function DebtsView({
                           <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => onPay(account, 'card')}>
                             {t('debts:debt.pay')}
                           </Button>
-                          <Button variant="secondary" leadingIcon={<Receipt className="h-5 w-5" aria-hidden="true" />} onClick={() => onCharge(account)}>
+                          {showCardCharge && (
+                          <Button variant="secondary" leadingIcon={<Receipt className="h-5 w-5" aria-hidden="true" />} onClick={() => onCharge(account)} data-debt-action="card-charge">
                             {t('debts:debtPay.recordChargeShort')}
                           </Button>
+                          )}
                         </>
                       ) : (
                         <>

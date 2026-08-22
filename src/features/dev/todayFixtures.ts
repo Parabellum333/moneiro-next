@@ -350,6 +350,9 @@ const base = (over: Partial<TodayFixtureProps> = {}): TodayFixtureProps => ({
   language: 'en',
   safeToSpend: safeToSpendFixture(RON_ACCOUNTS, RON_BILLS),
   accounts: { isLoading: false, isError: false, data: RON_ACCOUNTS },
+  // Gate 12-b — Advanced by default, so every pre-existing Today fixture keeps
+  // describing exactly the screen it described before this gate.
+  showAdvancedTools: true,
   // Gate 9b-e-f-b — `items` (already bounded to six by the query) plus the
   // measured `hasMore`, never a household-wide array and a length comparison.
   transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true },

@@ -13,6 +13,8 @@ import {
 import { PrepaymentSimulator } from './PrepaymentSimulator'
 import { CardSimulatorPanel } from './CardSimulatorPanel'
 import { RateHistorySection } from './RateHistorySection'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
+import { AdvancedRecordNotice } from '@/features/displayMode/AdvancedRouteGuard'
 import { DebtPaymentHistorySection } from './DebtPaymentHistorySection'
 import { DebtPaymentModal } from './DebtPaymentModal'
 import { ContractModal } from './ContractModal'
@@ -70,6 +72,22 @@ export function DebtContractPage() {
   // until the role is known so viewers never see the action.
   const canWrite = role.data != null && role.data !== 'viewer'
 
+  /**
+   * Gate 12-b — § 7's own-record exception, in the one place it applies.
+   *
+   * This page is a detail view of the reader's OWN debt. In Simple it renders
+   * READ-ONLY rather than redirecting: bouncing someone away from their own
+   * contract reads as data loss even though nothing was deleted. All five
+   * approved conditions hold — the balance, terms and history stay fully
+   * visible; the Advanced actions are simply not rendered; the reason is
+   * stated on screen with a one-tap switch; the back link is untouched; and
+   * the behaviour is covered by tests.
+   */
+  const displayMode = useDisplayMode()
+  const contractEditing = displayMode.isVisible('debt.contractEditing')
+  const simulators = displayMode.isVisible('savings.simulator')
+  const rateHistoryVisible = displayMode.isVisible('savings.rateHistory')
+
   return (
     <>
       <DebtContractView
@@ -85,7 +103,10 @@ export function DebtContractPage() {
         contractual={contractual}
         current={current}
         onEditContract={() => setEditOpen(true)}
-        canWrite={canWrite}
+        canWrite={canWrite && contractEditing}
+        // Read-only BECAUSE of the mode, which is a different fact from
+        // read-only because of the role — and needs a different explanation.
+        modeNotice={displayMode.isSimple ? <AdvancedRecordNotice /> : null}
         history={
           account ? (
             <DebtPaymentHistorySection
@@ -95,11 +116,11 @@ export function DebtContractPage() {
             />
           ) : null
         }
-        cardSimulator={account ? <CardSimulatorPanel account={account} debt={debt} /> : null}
+        cardSimulator={simulators && account ? <CardSimulatorPanel account={account} debt={debt} /> : null}
         prepaymentSimulator={
           // The simulator's "use this amount" opens the payment modal, so it is
           // a write affordance too.
-          canWrite && debt && account ? (
+          canWrite && simulators && debt && account ? (
             <PrepaymentSimulator
               account={account}
               debt={debt}
@@ -109,7 +130,9 @@ export function DebtContractPage() {
           ) : null
         }
         rateHistory={
-          debt ? <RateHistorySection debt={debt} periods={periods} canWrite={canWrite} /> : null
+          debt && rateHistoryVisible ? (
+            <RateHistorySection debt={debt} periods={periods} canWrite={canWrite} />
+          ) : null
         }
       />
 

@@ -16,6 +16,7 @@ import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
 import { TodayDashboard } from './TodayDashboard'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useTodayTransactions } from './useTodayTransactions'
 
 const ONBOARDING_TOTAL = 3
@@ -46,6 +47,7 @@ const ONBOARDING_TOTAL = 3
 export function TodayPage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const profile = useProfile()
+  const displayMode = useDisplayMode()
   const accountsQuery = useAccounts()
   // Gate 9b-e-f-b — a bounded 6+1 read, not the household-wide capped list.
   const recentTransactions = useTodayTransactions()
@@ -99,6 +101,7 @@ export function TodayPage() {
       transactions={recentTransactions}
       categories={categoriesQuery.data ?? []}
       showDocuments={receiptScanEnabled}
+      showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
     />
   )

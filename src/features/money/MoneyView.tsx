@@ -37,6 +37,8 @@ export interface MoneyViewProps {
   categories: CategoryView[]
   language: string
   defaultCurrency: string
+  /** Gate 12-b — § 6 Advanced-only Money tools (statements, converter). */
+  showAdvancedTools: boolean
 }
 
 /**
@@ -65,6 +67,7 @@ export function MoneyView({
   categories,
   language,
   defaultCurrency,
+  showAdvancedTools,
 }: MoneyViewProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -112,7 +115,7 @@ export function MoneyView({
         />
       </div>
 
-      <MoneySecondaryLinks />
+      <MoneySecondaryLinks showAdvancedTools={showAdvancedTools} />
     </div>
   )
 }
@@ -122,12 +125,21 @@ export function MoneyView({
  * than rebuilt inside it — Categories, Statements and the Currency Converter.
  * Every destination already exists; none of their business logic is touched.
  */
-function MoneySecondaryLinks() {
+function MoneySecondaryLinks({ showAdvancedTools }: { showAdvancedTools: boolean }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const links = [
+    // Categories stays in both modes — § 6 keeps "add/use" out of Advanced.
     { to: '/app/money/categories', icon: Tag, label: t('money:money.openCategories') },
-    { to: '/app/money/statements', icon: FileText, label: t('money:money.openStatements') },
-    { to: '/app/money/converter', icon: ArrowLeftRight, label: t('money:money.openConverter') },
+    // Statements and the converter are § 6 Advanced-only: hidden from the
+    // primary navigation in Simple, still REACHABLE by URL (§ 7). Nothing is
+    // deleted and no import history becomes unreachable — the guard explains
+    // and offers the switch.
+    ...(showAdvancedTools
+      ? [
+          { to: '/app/money/statements', icon: FileText, label: t('money:money.openStatements') },
+          { to: '/app/money/converter', icon: ArrowLeftRight, label: t('money:money.openConverter') },
+        ]
+      : []),
   ]
 
   return (

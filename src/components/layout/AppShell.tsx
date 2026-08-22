@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Plus } from 'lucide-react'
+import { AdvancedRouteGuard } from '@/features/displayMode/AdvancedRouteGuard'
 import { Sidebar } from './Sidebar'
 import { MobileNavigation } from './MobileNavigation'
 import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
@@ -119,9 +120,18 @@ export function AppShell() {
           className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:pb-12 lg:pt-10 lg:ps-8 lg:pe-[var(--fab-gutter)] focus:outline-none"
         >
           <HouseholdGate>
-            <Suspense fallback={<RouteFallback />}>
-              <Outlet />
-            </Suspense>
+            {/* Gate 12-b — § 7's Advanced-route rule, applied in ONE place.
+                It sits here rather than in `routes.tsx` deliberately: the
+                route table, its paths and every deep-link literal stay exactly
+                as they were, and a future route inherits the rule by existing
+                rather than by remembering to opt in. It is purely a display
+                rule — it runs inside ProtectedRoute/ProfileGate, so it can
+                neither grant nor revoke anything. */}
+            <AdvancedRouteGuard>
+              <Suspense fallback={<RouteFallback />}>
+                <Outlet />
+              </Suspense>
+            </AdvancedRouteGuard>
           </HouseholdGate>
         </main>
       </div>

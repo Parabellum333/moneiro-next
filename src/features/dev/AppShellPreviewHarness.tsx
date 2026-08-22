@@ -63,6 +63,19 @@ import {
   isDebtScenario,
 } from './debtFixtures'
 import type { DebtScenario } from './debtFixtures'
+import {
+  MODE_SCENARIO_NOTES,
+  isModeScenario,
+  profileFixture,
+} from './modeFixtures'
+import type { ModeScenario } from './modeFixtures'
+import { profileQueryKey } from '@/features/profile/useProfile'
+import { ModeSection } from '@/features/settings/ModeSection'
+import { StepPreferences } from '@/features/onboarding/OnboardingPage'
+import {
+  AdvancedRecordNotice,
+  AdvancedRedirectNotice,
+} from '@/features/displayMode/AdvancedRouteGuard'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import {
@@ -331,6 +344,7 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
         categories={fixture.categories}
         language={i18n.language}
         defaultCurrency="RON"
+        showAdvancedTools
       />
 
       {/* The create/edit scenarios open the SAME shared form the product uses
@@ -935,6 +949,8 @@ function DebtsPreview({ scenario, clean }: { scenario: DebtScenario; clean: bool
         <DebtsView
           debts={fixture.debts}
           canWrite={fixture.canWrite}
+          showContractEditing={fixture.showContractEditing ?? true}
+          showCardCharge={fixture.showCardCharge ?? true}
           isLoading={fixture.isLoading}
           isError={fixture.isError}
           language={i18n.language}
@@ -1056,6 +1072,7 @@ type ResolvedPreview =
   | { kind: 'emergency'; scenario: EmergencyScenario }
   | { kind: 'transactions-page'; scenario: TransactionsPageScenario }
   | { kind: 'debts'; scenario: DebtScenario }
+  | { kind: 'mode'; scenario: ModeScenario }
 
 function useResolvedPreview(): ResolvedPreview {
   const { context } = useParams<{ context?: string }>()
@@ -1067,6 +1084,7 @@ function useResolvedPreview(): ResolvedPreview {
   if (isEmergencyScenario(context)) return { kind: 'emergency', scenario: context }
   if (isTransactionsPageScenario(context)) return { kind: 'transactions-page', scenario: context }
   if (isDebtScenario(context)) return { kind: 'debts', scenario: context }
+  if (isModeScenario(context)) return { kind: 'mode', scenario: context }
   return { kind: 'shell', context: isPreviewContext(context) ? context : 'today' }
 }
 
@@ -1084,6 +1102,8 @@ function activePathFor(preview: ResolvedPreview): string {
   if (preview.kind === 'transactions-page') return '/app/money'
   // Debts and the debt contract page both live under Plans in the real nav.
   if (preview.kind === 'debts') return '/app/plans'
+  // The display-mode control lives in Settings — Gate 3a §17.6, group #3.
+  if (preview.kind === 'mode') return '/app/settings'
   return `/app/${preview.context}`
 }
 
@@ -1116,6 +1136,78 @@ function useCleanCaptureMode(): boolean {
  * with fixture data instead of hanging on a real (placeholder-URL) network
  * round-trip — zero Supabase contact, zero backend contact.
  */
+
+/**
+ * Premium 1.0 Gate 12-b — the Simple/Advanced preview.
+ *
+ * It seeds the REAL profile query and renders the REAL components:
+ * `ModeSection`, onboarding's own step 3, and the two § 7 notices. Nothing
+ * here is a lookalike — the same rule Gate 8a set when it exported
+ * `TodayFirstRun` instead of rebuilding it, because a preview that draws its
+ * own version of a screen can look correct while the product is wrong.
+ *
+ * The DEBT-side visibility invariants (an active debt, a configured strategy
+ * shown as fact, a narrowed history) are previewed through the existing debt
+ * scenarios, which already render the real `DebtsView` end to end.
+ */
+function ModePreview({ scenario, clean }: { scenario: ModeScenario; clean: boolean }) {
+  const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const profile = profileFixture(scenario)
+
+  // Synchronously, before anything calls `useDisplayMode` — the same pattern
+  // and the same zero-network guarantee as `useSeedHouseholdFixture` below.
+  queryClient.setQueryData(profileQueryKey(user?.id), profile)
+
+  const isOnboarding = scenario === 'mode-onboarding-simple' || scenario === 'mode-onboarding-advanced'
+
+  return (
+    <div
+      className="flex flex-col gap-6"
+      data-preview-mode={clean ? 'clean' : 'default'}
+      data-route-under-test="/app/settings"
+      data-mode-scenario={scenario}
+      data-mode-state={profile.simple_mode ? 'simple' : 'advanced'}
+    >
+      {!clean && <PreviewSwitcher current={scenario} />}
+      {/* Onboarding's own step renders the page <h1> (StepHeader), so adding
+          one here would give the preview two — and every capture asserts
+          exactly one. */}
+      {!isOnboarding && (
+        <header className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            {MODE_SCENARIO_NOTES[scenario]}
+          </h1>
+        </header>
+      )}
+
+      {scenario === 'mode-deeplink-redirect' && (
+        <AdvancedRedirectNotice reason="statements.nav" />
+      )}
+      {scenario === 'mode-record-readonly' && <AdvancedRecordNotice />}
+
+      {isOnboarding ? (
+        <Card className="flex flex-col gap-6 p-6">
+          <StepPreferences
+            mode={scenario === 'mode-onboarding-simple' ? 'simple' : 'advanced'}
+            onMode={() => {}}
+            summary={{
+              displayName: 'Ana',
+              country: 'Rom\u00e2nia',
+              fiscal: 'Rom\u00e2nia',
+              locale: 'ro',
+              currency: 'RON',
+              timezone: 'Europe/Bucharest',
+            }}
+          />
+        </Card>
+      ) : (
+        <ModeSection />
+      )}
+    </div>
+  )
+}
+
 function useSeedHouseholdFixture(): void {
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -1149,6 +1241,9 @@ export function AppShellPreviewOutlet() {
   }
   if (preview.kind === 'debts') {
     return <DebtsPreview scenario={preview.scenario} clean={clean} />
+  }
+  if (preview.kind === 'mode') {
+    return <ModePreview scenario={preview.scenario} clean={clean} />
   }
   return <PreviewContent context={preview.context} clean={clean} />
 }

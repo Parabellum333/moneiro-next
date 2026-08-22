@@ -5007,3 +5007,126 @@ reversate estompate din 26 capturate, întoarcerea focusului verificată pe 4
 capturi ale dialogului de confirmare. Zero date ISO brute, zero copy de dev, zero
 overflow orizontal, zero celule tăiate, zero erori de consolă, zero cereri
 externe reușite.
+
+## Gate 12-b — Simple/Advanced devine un mod real (2026-08-22)
+
+Gate 12-a a auditat, fără să modifice nimic, ce ar însemna un mod Simple/Advanced
+real. Rezultatul cel mai important al auditului a fost că **cea mai mare parte a
+contractului era deja aprobată**: matricea din `docs/premium-product-contract.md`
+§ 6, regula deep-link din § 7, identitatea calculelor, independența față de
+autorizare și Free/Pro, zero ștergere de date, zero pauzare automată și grupul #3
+din Settings sunt **OWNER APPROVED — Gate 3a, 2026-08-13**. Gate 12-b le
+implementează; nu le redeschide.
+
+Al doilea rezultat al auditului: `simple_mode` era un boolean stocat, scris în
+exact două locuri (onboarding și Settings) și **citit nicăieri** pentru
+comportament. Decizia proprietarului din Gate 9b.1 — „Simple/Advanced devine un
+mod real, nu un flag stocat și necitit" — se închide aici.
+
+### Deciziile proprietarului (2026-08-22)
+
+1. **Simple este implicit pentru utilizatorii noi.** Utilizatorii existenți nu
+   sunt migrați: valoarea lor salvată rămâne exact cum este. Nicio migrare nu a
+   fost necesară — `OnboardingPage` scria deja explicit valoarea, deci implicitul
+   se schimbă în aplicație, nu în schemă.
+2. **Alegerea inițială stă în pasul 3 al onboarding-ului**, cu preview concret al
+   diferenței. Nu s-a adăugat niciun pas nou.
+3. **Sursa canonică este exclusiv `profiles.simple_mode`.** Fără localStorage,
+   fără household preference, fără device state, fără query parameter, fără
+   fallback paralel. Niciunul nu este necesar: `ProtectedRoute` împachetează deja
+   tot `/app/*` în `ProfileGate`, care blochează randarea până când profilul
+   există — deci în momentul în care orice suprafață se montează, modul este
+   încărcat și non-null. Nu există stare „mod necunoscut" și nici
+   flash-of-wrong-mode de evitat.
+4. **Deep links**: regula § 7, neschimbată. Redirect cu `replace`, mesaj
+   accesibil, o singură acțiune care schimbă modul permanent, fără auto-return în
+   V1, fără loop. Excepția own-record rămâne read-only, cu toate cele cinci
+   condiții.
+5. **Navigația**: nicio destinație top-level nu dispare. Cele șapte destinații,
+   cele șase Plans tabs și cele două Money tabs sunt identice în ambele moduri —
+   măsurat, nu presupus (`navigationParity: true`).
+6. **Activarea Advanced** este o singură acțiune care schimbă profilul permanent.
+   Fără temporary mode, fără per-session, fără `?advanced=1`, fără a doua sursă
+   de adevăr.
+7. **Fără dialog de confirmare.** Reassurance copy-ul este permanent și legat
+   prin `aria-describedby`, iar schimbarea este anunțată prin `aria-live polite`.
+8. **Query behaviour**: modul nu apare în niciun query key. Simple evită
+   query-uri doar acolo unde suprafața consumatoare nu este randată.
+9. **Free/Pro**: axe complet independente, ca în § 14.
+10. **Cross-device**: consistență eventuală prin profil, fără Realtime.
+11. **Controlul** este un radio group cu două opțiuni, nu Switch-ul existent.
+
+### F-12-1 — Settings scria șase câmpuri când i se cerea unul
+
+Constatare nouă a acestui gate, găsită citind codul, nu presupusă: comutatorul
+de mod din Settings era legat de **același buton Save** cu display name, țară,
+rezidență fiscală, monedă de bază și fus orar. O simplă schimbare de mod
+rescria cinci câmpuri regionale neînrudite ca efect secundar. În plus,
+`useState(profile.simple_mode)` era inițializat o singură dată, deci o
+schimbare făcută pe alt dispozitiv nu resincroniza niciodată controlul.
+
+**ÎNCHIS.** Modul își salvează acum exclusiv propriul câmp, imediat, pe modelul
+`useUiLanguage` — și revine vizual la valoarea reală dacă salvarea eșuează.
+`useDisplayMode.test.tsx` afirmă că payload-ul are exact o cheie și numește
+explicit cele cinci câmpuri care nu mai au voie să călătorească cu el.
+
+### De ce radio group și nu Switch
+
+Un Switch este o funcție și negația ei. Un mod cu două niveluri egale modelat ca
+Switch se anunță unui cititor de ecran drept „Mod simplu, oprit" — numește o
+opțiune și o descrie pe cealaltă doar prin absență. `SegmentedControl` este un
+`role="radiogroup"` real: numește grupul, numește ambele opțiuni, are o singură
+oprire în ordinea de tabulare, iar săgețile mută și selectează.
+
+### Modul este prezentare, și doar prezentare
+
+Regula este verificată **structural**, nu prin convenție:
+
+- niciun modul `.ts` din `finance`, `planning`, `reconciliation`, `fx`, `money`,
+  `today`, `billing`, `receipts` sau `statements` nu menționează modul —
+  prezentarea trăiește în `.tsx`, calculul în `.ts`;
+- doar cinci containere apelează `useDisplayMode`; nicio vedere pură nu importă
+  modulul, fiindcă primește un boolean;
+- niciun `queryKey` conține modul;
+- niciun apel `.rpc()` îl trimite ca argument;
+- `simple_mode` apare în migrări o singură dată, ca definiție de coloană —
+  niciodată într-o politică RLS sau într-un check.
+
+Regula de compunere pentru orice control conștient de mod este una singură:
+
+```
+modeVisible && roleAllowed && entitled
+```
+
+Modul este cel mai slab dintre cele trei și nu poate lărgi niciodată celelalte
+două. Un viewer nu vede controale de scriere în **niciun** mod — comutarea pe
+Advanced nu este o escaladare de privilegii.
+
+### O regresie de heading order, prinsă de axe
+
+`CardHeader` randează un `<h3>`. Sub `<h1>`-ul paginii, asta sare un nivel, iar
+axe a semnalat-o pe toate cele șase suprafețe noi. Secțiunea își randează acum
+propriul `<h2>`; primitiva comună nu a fost atinsă. Baza a11y nu a fost
+regenerată și a rămas byte-identical.
+
+### Preview V1
+
+57 de capturi, 22 de scenarii, 5 viewport-uri (320/390/768/1024/1440), RO/EN și
+pseudo-RTL, **zero eșecuri de aserțiune**.
+
+Zero controale Advanced vizibile în Simple, zero controale de scriere pentru
+viewer, zero datorii active ascunse, zero plăți scadente ascunse, zero erori
+ascunse, zero empty states false, zero redirect loops. Focus păstrat după
+comutare 4/4; nume accesibil 30/30; reassurance copy 30/30; rollback după
+salvare eșuată 3/3 (eroare afișată **și** control revenit la modul stocat).
+Zero nepotriviri de totaluri financiare între moduri, zero regresii de număr de
+cereri, paritate de navigație confirmată, zero eșecuri de reflow la 200%.
+Cea mai mică țintă tactilă măsurată: 76px. Zero date ISO brute, zero copy de
+dev, zero overflow orizontal, zero celule tăiate, zero erori de consolă, zero
+cereri externe reușite.
+
+### Ce rămâne
+
+`F-11-8`, `F-11-9`, `F-11-10` rămân **OPEN și amânate**. Restanța de consecvență
+a ciclurilor de viață rămâne **amânată**. `F-9b-2` și `F-11-2`…`F-11-7` rămân
+**ÎNCHISE**; `F-10-1` și `F-10-2` rămân **ÎNCHISE**.

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useProfile } from '@/features/profile/useProfile'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
+import { AdvancedRedirectNotice } from '@/features/displayMode/AdvancedRouteGuard'
 import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { MoneyView } from './MoneyView'
 import { isMoneyTab } from './moneyContract'
@@ -50,6 +52,7 @@ export function MoneyPage() {
   const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const [params, setParams] = useSearchParams()
   const profile = useProfile()
+  const displayMode = useDisplayMode()
   const accountsQuery = useAccounts()
   const categoriesQuery = useCategories()
 
@@ -118,7 +121,10 @@ export function MoneyPage() {
   }
 
   return (
-    <MoneyView
+    <>
+      {/* Shown only after an Advanced tool route redirected here (§ 7). */}
+      <AdvancedRedirectNotice />
+      <MoneyView
       activeTab={activeTab}
       onTabChange={setTab}
       selectedAccountId={selectedAccountId}
@@ -136,6 +142,8 @@ export function MoneyPage() {
       categories={categoriesQuery.data ?? []}
       language={i18n.language}
       defaultCurrency={profile.data?.base_currency ?? 'RON'}
-    />
+      showAdvancedTools={displayMode.isVisible('statements.nav')}
+      />
+    </>
   )
 }

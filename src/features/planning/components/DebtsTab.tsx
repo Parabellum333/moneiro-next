@@ -13,6 +13,7 @@ import type { PaymentIntent } from './DebtPaymentModal'
 import { CardChargeModal } from './CardChargeModal'
 import { DebtPaymentHistorySection } from './DebtPaymentHistorySection'
 import { DebtsView } from './DebtsView'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import type { DebtCardModel } from './DebtsView'
 
 /** Owed magnitude (positive) from a signed liability balance. */
@@ -45,6 +46,10 @@ export function DebtsTab() {
   // ONCE here and threaded down, so no pure view has to ask. Hidden until the
   // role is known, so a viewer never sees the action even for a frame.
   const canWrite = role.data != null && role.data !== 'viewer'
+  // Mode is read ONCE here and threaded down, exactly like `canWrite`. The
+  // pure view stays pure, and the two axes compose rather than substitute:
+  // a viewer sees neither control in either mode.
+  const displayMode = useDisplayMode()
 
   const [configFor, setConfigFor] = useState<string | null>(null)
   const [payFor, setPayFor] = useState<{ account: AccountView; intent: PaymentIntent } | null>(null)
@@ -99,6 +104,8 @@ export function DebtsTab() {
       <DebtsView
         debts={cards}
         canWrite={canWrite}
+        showContractEditing={displayMode.isVisible('debt.contractEditing')}
+        showCardCharge={displayMode.isVisible('debt.cardCharge')}
         isLoading={accounts.isLoading || debts.isLoading}
         // A failed query is not an empty household, and must never render as
         // one. Either query failing makes the list unknowable.

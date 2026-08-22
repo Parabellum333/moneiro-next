@@ -63,6 +63,10 @@ export const DEBT_SCENARIOS = [
   'debts-restore-error-overpay',
   'debts-restore-error-reconciled',
   'debts-all-reversed',
+  // Gate 12-b — the display mode over the same data.
+  'debts-simple',
+  'debts-simple-viewer',
+  'debts-simple-strategy',
   // The debt contract page.
   'debt-contract-loan',
   'debt-contract-card',
@@ -118,6 +122,9 @@ export const DEBT_SCENARIO_LABEL: Record<DebtScenario, string> = {
   'debts-restore-error-overpay': 'Debts: restore refused — would overpay',
   'debts-restore-error-reconciled': 'Debts: refused — reconciled',
   'debts-all-reversed': 'Debts: every payment reversed',
+  'debts-simple': 'Debts: SIMPLE mode',
+  'debts-simple-viewer': 'Debts: SIMPLE mode, viewer',
+  'debts-simple-strategy': 'Debts: SIMPLE mode, strategy configured in Advanced',
   'debt-contract-loan': 'Contract: a loan, in full',
   'debt-contract-card': 'Contract: a credit card',
   'debt-contract-loading': 'Contract: loading',
@@ -401,6 +408,9 @@ export interface DebtsTabFixture {
   debts: DebtCardModel[]
   /** Gate 11-b — false renders the surface exactly as a viewer sees it. */
   canWrite: boolean
+  /** Gate 12-b — § 6 Advanced-only debt tooling. Advanced unless a scenario says otherwise. */
+  showContractEditing?: boolean
+  showCardCharge?: boolean
   isLoading: boolean
   isError: boolean
   /** Per-account history props; anything absent falls back to the default. */
@@ -610,6 +620,47 @@ export function debtFixtureFor(scenario: DebtScenario): DebtFixture {
           'acc-card': history({ canWrite: false, payments: payments(2, { debt_account_id: 'acc-card', payment_kind: 'card_payment' }) }),
           'acc-loan': history({ canWrite: false, payments: payments(3), reversedCount: 1 }),
         },
+      }
+
+    // ---- Gate 12-b ------------------------------------------------------
+    // The SAME debts as `debts-mixed`, in Simple. What changes is which
+    // CONTROLS are offered; every figure, badge and due date is identical,
+    // which is what makes the pair a usable side-by-side proof.
+    case 'debts-simple':
+      return {
+        ...DEFAULT_TABS,
+        showContractEditing: false,
+        showCardCharge: false,
+        note: 'Simple: contract editing and card-charge recording are not offered. The debts, balances, APR and payment controls are unchanged.',
+        debts: [card(CARD, CARD_DETAIL, '4280.5000'), card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-card': history({ payments: payments(2, { debt_account_id: 'acc-card', payment_kind: 'card_payment' }) }),
+          'acc-loan': history({ payments: payments(3) }),
+        },
+      }
+
+    case 'debts-simple-viewer':
+      return {
+        ...DEFAULT_TABS,
+        canWrite: false,
+        showContractEditing: false,
+        showCardCharge: false,
+        note: 'Simple AND a viewer: the two axes compose — neither one can reveal what the other hides.',
+        debts: [card(CARD, CARD_DETAIL, '4280.5000'), card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-card': history({ canWrite: false, payments: payments(2, { debt_account_id: 'acc-card', payment_kind: 'card_payment' }) }),
+          'acc-loan': history({ canWrite: false, payments: payments(3) }),
+        },
+      }
+
+    case 'debts-simple-strategy':
+      return {
+        ...DEFAULT_TABS,
+        showContractEditing: false,
+        showCardCharge: false,
+        note: 'A payoff strategy configured in Advanced still APPLIES in Simple, so it is still stated. Hiding the control while hiding the fact would leave the reader unable to explain their own ordering.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: { 'acc-loan': history({ payments: payments(3) }) },
       }
 
     case 'debts-reverse-pending':

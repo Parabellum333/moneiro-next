@@ -6,6 +6,25 @@ import i18n from '@/i18n'
 import { renderWithProviders } from '@/test/render'
 
 /**
+ * Gate 12-b — these containers now read the display mode. Advanced is the
+ * product exactly as it shipped before this gate, so mocking it here keeps
+ * every assertion in this file measuring what it always measured. The mode's
+ * own behaviour is covered in `src/features/displayMode/`.
+ */
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  useDisplayMode: () => ({
+    mode: 'advanced' as const,
+    isSimple: false,
+    isAdvanced: true,
+    setMode: vi.fn(),
+    isVisible: () => true,
+    isPending: false,
+    error: null,
+  }),
+}))
+
+
+/**
  * Premium 1.0 Gate 8a — the Today CONTAINER: which branch it picks, and what
  * it hands to the (separately, exhaustively tested) `TodayDashboard` view.
  */

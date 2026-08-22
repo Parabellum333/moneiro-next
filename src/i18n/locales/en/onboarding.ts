@@ -24,6 +24,17 @@ export default {
     subtitle: 'The last steps before you begin.',
     simpleMode: 'Simple mode',
     simpleModeHint: 'Shows a leaner interface with the essential options.',
+    // Gate 12-b — step 3 now offers a real choice between two named peers,
+    // with a concrete preview of the difference rather than an adjective.
+    modeTitle: 'How much do you want to see?',
+    modeHint: 'You can change this at any time in Settings.',
+    previewTitle: 'What this means',
+    previewSimple1: 'Your balance, what you can safely spend, and recent activity',
+    previewSimple2: 'Add income, expenses and transfers; budgets, bills and goals',
+    previewSimple3: 'Detailed tools stay out of the way until you ask for them',
+    previewAdvanced1: 'Everything in Simple, plus every detailed tool',
+    previewAdvanced2: 'Bank statement import and reconciliation',
+    previewAdvanced3: 'Debt payoff strategy, contract terms and the savings simulator',
     summaryTitle: 'Summary of your choices',
   },
   validation: {

@@ -52,6 +52,13 @@ export interface TodayDashboardProps {
   /** `true` when the Documents/receipts feature flag is on. */
   showDocuments: boolean
   /**
+   * Gate 12-b — `true` in Advanced. Governs the two § 6 Advanced-only Money
+   * shortcuts only; every financial figure on Today is identical in both
+   * modes, which is what makes this a presentation flag and not a mode switch
+   * for the dashboard.
+   */
+  showAdvancedTools: boolean
+  /**
    * The goals card. Passed in rather than mounted here so the page container
    * and the dev harness can each supply the same real component with their
    * own data source (live hooks vs. static fixture) — there is no second
@@ -92,6 +99,7 @@ export function TodayDashboard({
   transactions,
   categories,
   showDocuments,
+  showAdvancedTools,
   goals,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
@@ -150,7 +158,7 @@ export function TodayDashboard({
           isLoading={accounts.isLoading}
           isError={accounts.isError}
         />
-        <ShortcutsCard showDocuments={showDocuments} />
+        <ShortcutsCard showDocuments={showDocuments} showAdvancedTools={showAdvancedTools} />
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

@@ -7,12 +7,12 @@ import {
   CardHeader,
   Input,
   Select,
-  Switch,
   useToast,
 } from '@/components/ui'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useProfile, useUpdateProfile } from '@/features/profile/useProfile'
+import { ModeSection } from './ModeSection'
 import { PlanSection } from './PlanSection'
 import { ExportSection } from './ExportSection'
 import { DeleteAccountSection } from './DeleteAccountSection'
@@ -51,7 +51,6 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
   const [fiscal, setFiscal] = useState(profile.fiscal_residence_country_code ?? '')
   const [currency, setCurrency] = useState(profile.base_currency ?? '')
   const [timezone, setTimezone] = useState(profile.timezone ?? '')
-  const [simpleMode, setSimpleMode] = useState(profile.simple_mode)
   const [nameError, setNameError] = useState<string | null>(null)
 
   const touched = useRef({ fiscal: false, currency: false })
@@ -89,7 +88,6 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         fiscal_residence_country_code: fiscal || null,
         base_currency: currency || null,
         timezone: timezone || null,
-        simple_mode: simpleMode,
       },
       {
         onSuccess: () => toast({ message: t('settings:saved'), tone: 'positive' }),
@@ -184,24 +182,17 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
         />
       </Card>
 
-      {/* Preferences */}
-      <Card className="flex flex-col gap-4">
-        <CardHeader title={t('onboarding:preferences.title')} />
-        <Switch
-          label={t('onboarding:preferences.simpleMode')}
-          checked={simpleMode}
-          onChange={(e) => setSimpleMode(e.target.checked)}
-        />
-        <p className="text-sm text-ink-subtle">
-          {t('onboarding:preferences.simpleModeHint')}
-        </p>
-      </Card>
-
+      {/* The Save button belongs to the profile/region form ABOVE it, and to
+          nothing below — Settings group #3 saves itself the moment it is
+          changed, exactly like the language switch. */}
       <div className="flex justify-end">
         <Button size="lg" onClick={save} loading={updateProfile.isPending}>
           {t('common:save')}
         </Button>
       </div>
+
+      {/* Settings group #3 — Simple/Advanced (Gate 3a §17.6). */}
+      <ModeSection />
 
       <InstallAppSection />
 
