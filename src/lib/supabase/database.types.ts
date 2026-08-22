@@ -3403,6 +3403,10 @@ export type Database = {
           status: string
         }[]
       }
+      ignore_statement_line: {
+        Args: { p_line_id: string; p_reason: string }
+        Returns: undefined
+      }
       list_account_ledger_page: {
         Args: {
           p_account_id: string
@@ -3439,6 +3443,7 @@ export type Database = {
           p_cursor_payment_date?: string | null
           p_debt_account_id: string
           p_household_id: string
+          p_include_archived?: boolean | null
           p_limit?: number | null
         }
         Returns: {
@@ -3666,8 +3671,16 @@ export type Database = {
         }
         Returns: string
       }
+      restore_debt_payment: {
+        Args: { p_payment_id: string }
+        Returns: undefined
+      }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
       restore_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
+      restore_statement_line: {
+        Args: { p_line_id: string }
+        Returns: undefined
+      }
       save_debt_contract: {
         Args: {
           p_account_id: string
@@ -3714,6 +3727,10 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      statement_line_is_locked: {
+        Args: { p_line_id: string }
+        Returns: boolean
       }
       summarize_debt_payments: {
         Args: { p_debt_account_id: string; p_household_id: string }

@@ -80,3 +80,18 @@ export async function archiveDebtPayment(paymentId: string): Promise<void> {
   })
   if (error) throw error
 }
+
+/**
+ * Premium 1.0 Gate 11-b — puts a reversed payment back.
+ *
+ * The mirror of `archiveDebtPayment`, and the half that never existed. The
+ * database re-checks everything the reversal was allowed to assume — restore
+ * order, the overpay ceiling, reconciliation locks — so a refusal here is a
+ * real statement about the debt and must be shown, not swallowed.
+ */
+export async function restoreDebtPayment(paymentId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_debt_payment', {
+    p_payment_id: paymentId,
+  })
+  if (error) throw error
+}

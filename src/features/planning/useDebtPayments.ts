@@ -47,6 +47,7 @@ export interface DebtPaymentsPagination {
 export function debtPaymentsPageQueryKey(
   householdId: string | undefined,
   debtAccountId: string | undefined,
+  includeArchived = false,
 ): unknown[] {
   return [
     'debt-payments',
@@ -55,19 +56,24 @@ export function debtPaymentsPageQueryKey(
     'page',
     DEBT_PAYMENTS_PAGE_LIMIT,
     DEBT_PAYMENTS_PAGE_CONTRACT,
+    // Gate 11-b — IN the key. Showing reversed payments is a different
+    // question, so it is a different cached answer; without this, toggling it
+    // would show the previous answer under the new label.
+    includeArchived,
   ]
 }
 
 export function useDebtPaymentsPage(
   debtAccountId: string | undefined,
+  includeArchived = false,
 ): DebtPaymentsPagination {
   const household = useHousehold()
   const householdId = household.data
   const queryClient = useQueryClient()
 
   const queryKey = useMemo(
-    () => debtPaymentsPageQueryKey(householdId, debtAccountId),
-    [householdId, debtAccountId],
+    () => debtPaymentsPageQueryKey(householdId, debtAccountId, includeArchived),
+    [householdId, debtAccountId, includeArchived],
   )
 
   /**
@@ -101,7 +107,10 @@ export function useDebtPaymentsPage(
   >({
     queryKey,
     queryFn: ({ pageParam }) =>
-      listDebtPaymentsPage(householdId!, debtAccountId!, pageParam ?? null),
+      listDebtPaymentsPage(
+        householdId!, debtAccountId!, pageParam ?? null,
+        DEBT_PAYMENTS_PAGE_LIMIT, includeArchived,
+      ),
     initialPageParam: null,
     // Derived from the LAST REAL ROW of the last page, never from a count and
     // never from the sentinel — `bounded()` has already dropped it. A page

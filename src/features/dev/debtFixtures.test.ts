@@ -92,8 +92,11 @@ describe('no fixture page exceeds the real page size', () => {
       expect(h.payments.length).toBeLessThanOrEqual(DEBT_PAYMENTS_PAGE_LIMIT)
       // A loading or failed history has no rows to show.
       if (h.isLoading || h.isError) expect(h.payments).toEqual([])
-      // Reversed payments are excluded by the query, so none may appear here.
-      expect(h.payments.some((p) => p.is_archived)).toBe(false)
+      // Reversed payments appear only when the fixture asked for them —
+      // `includeArchived` is the query's own flag, not a rendering choice.
+      if (!h.includeArchived) {
+        expect(h.payments.some((p) => p.is_archived)).toBe(false)
+      }
       for (const p of h.payments) {
         expect(p.payment_date).toMatch(ISO_DAY)
         expect(p.total_source_amount).toMatch(DECIMAL)
@@ -121,7 +124,13 @@ describe('no fixture page exceeds the real page size', () => {
     const histories = f.kind === 'debts' ? Object.values(f.historyByAccount) : [f.history]
     const rendered = histories.flatMap((h) =>
       h.payments.map((p) =>
-        [p.payment_date, p.total_source_amount, p.principal_source_amount, p.payment_kind].join('|'),
+        [
+          p.payment_date, p.total_source_amount, p.principal_source_amount,
+          p.payment_kind,
+          // A reversed row is struck through and badged, so it reads
+          // differently even with the same figures.
+          p.is_archived ? 'reversed' : 'active',
+        ].join('|'),
       ),
     )
     expect(new Set(rendered).size).toBe(rendered.length)

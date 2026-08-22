@@ -4892,3 +4892,118 @@ erori de consolă, zero cereri externe reușite.
 
 **Findings:** `F-10-1` **ÎNCHIS**, `F-10-2` **ÎNCHIS**. `F-9b-2` rămâne
 **DESCHIS**, amânat formal la Gate 11, neatins de acest gate.
+
+## Gate 11-b — Reverse/Restore pentru plăți și ciclul de viață al liniilor de extras (2026-08-22)
+
+Gate 11-a a auditat, fără să modifice nimic, jumătatea care lipsea din ciclul de
+viață al plăților de datorie și starea reală a `F-9b-2`. Gate 11-b implementează
+ce a rezultat de acolo.
+
+### Decizia proprietarului (2026-08-22)
+
+Aprobat: perechea Reverse/Restore pentru plățile de datorie, închiderea completă
+a `F-9b-2` pentru `ignoreLine`/`restoreLine`, plus `F-11-2`, `F-11-3`, `F-11-4`,
+`F-11-5`, `F-11-6` și `F-11-7`. Amânate explicit: `F-11-8`, `F-11-9`, `F-11-10`
+și restanța de consecvență a ciclurilor de viață.
+
+Terminologia din interfață rămâne **Reverse payment / Restore payment / badge
+„Reversed" / „Show reversed payments"** — niciodată „Archive payment". Funcția
+`archive_debt_payment` **nu** a fost redenumită și migrarea ei **nu** a fost
+atinsă; `restore_debt_payment` trăiește într-o migrare nouă.
+
+### Trei verbe care nu sunt același verb
+
+Distincția pe care acest gate o fixează, fiindcă interfața o confunda:
+
+- **Reverse** (plată) — mută bani înapoi și mută scadențarul datoriei. Este
+  reversibil, prin Restore. În baza de date se numește `archive_debt_payment`,
+  din motive istorice; în interfață nu se numește niciodată așa.
+- **Ignore** (linie de extras) — scoate o linie din reconciliere fără să atingă
+  vreo tranzacție. Reversibil, prin Restore.
+- **Archive** (datorie, cont) — scoate o entitate din listele active. Nu mută
+  bani.
+- **Delete** — nu există pe niciuna dintre aceste suprafețe, și nu a existat.
+
+### `F-9b-2` (deschis din Gate 9) — ÎNCHIS
+
+`ignoreLine` și `restoreLine` scriau `status` direct prin PostgREST, cu un
+`.update({ status })` pe `bank_statement_lines`. Acum apelează
+`ignore_statement_line(uuid, text)` și `restore_statement_line(uuid)`.
+
+Închiderea nu s-a oprit la client. Atât timp cât un client `authenticated` putea
+în continuare să rescrie coloanele protejate direct prin PostgREST, mutarea
+apelului în RPC ar fi fost o convenție, nu o garanție. De aceea gate-ul adaugă
+`guard_statement_line_lifecycle()`, un trigger `before update` care ridică
+`42501` dacă `app.recon_ctx` nu este `'on'` — steagul pe care doar RPC-urile de
+reconciliere îl pun. Cele patru RPC-uri care actualizează legitim liniile îl
+setează deja înainte de scriere, iar importul este **exclusiv INSERT**, deci un
+guard doar pe UPDATE închide gaura fără să atingă semantica importului. Acesta
+era `STOP`-ul din §6 al brief-ului: a fost verificat înainte de implementare, nu
+presupus.
+
+### Constatările Gate 11-a
+
+| Finding | Stare |
+| --- | --- |
+| `F-11-2` (HIGH) — refuzul bazei de date era înghițit | **ÎNCHIS** |
+| `F-11-3` (HIGH) — un Restore putea supraplăti datoria | **ÎNCHIS** |
+| `F-11-4` (HIGH) — Restore fără ordine | **ÎNCHIS** |
+| `F-11-5` (HIGH) — o plată reversată își pierdea paza picioarelor | **ÎNCHIS** |
+| `F-11-6` (HIGH) — liniile de extras scriptibile direct | **ÎNCHIS** |
+| `F-11-7` (MEDIUM) — un viewer vedea controale de scriere | **ÎNCHIS** |
+| `F-11-8`, `F-11-9`, `F-11-10` | **AMÂNATE prin decizia proprietarului** |
+| `F-10-1`, `F-10-2` | rămân **ÎNCHISE**, neatinse de acest gate |
+
+`F-11-2` merită numit exact: controlul de Reverse era `archive.mutate(id)` fără
+`onError`. Refuzul cel mai probabil al bazei de date — „reverse the later
+payments first" — producea un clic care nu făcea nimic și nu spunea nimic.
+Fiecare dintre cele patru refuzuri are acum un SQLSTATE stabil, un mesaj pe care
+`debtPaymentErrors.ts` îl traduce, și un test pgTAP care fixează formularea, ca
+cele două capete să nu se poată despărți în tăcere.
+
+`F-11-5` era o consecință a filtrului `p.is_archived = false` din
+`guard_transaction_owner()`: o plată reversată nu mai era recunoscută ca
+proprietară a picioarelor ei, deci acele tranzacții deveneau editabile direct.
+Filtrul a fost scos. O plată reversată **încă** își deține picioarele, iar
+singura cale înapoi rămâne `restore_debt_payment`.
+
+### O lecție despre `for update`
+
+Toate cele patru RPC-uri identifică rândul înainte să îl blocheze. Motivul nu
+este stilistic: `select ... for update` este verificat împotriva politicii RLS de
+**UPDATE**, nu de SELECT, deci pentru un viewer rândul pur și simplu dispărea, iar
+refuzul ieșea ca `22023 'payment not found'` în loc de `42501`. Un membru care nu
+are drept de scriere trebuie să afle că nu are drept de scriere, nu că plata nu
+există. Un ne-membru primește în continuare „not found", corect: RLS filtrează
+înaintea oricărei verificări, iar a numi gospodăria ar confirma că rândul există.
+
+### Paginarea și mulțimea încărcată
+
+`list_debt_payments_page` a primit `p_include_archived boolean default false`.
+Plățile reversate sunt excluse **în interogare**, nu filtrate în browser, deci
+comutatorul „Show reversed payments" schimbă ce se cere, nu ce se ascunde.
+Paginarea rămâne keyset, 20+1, fără `count` și fără `offset`.
+
+Un Restore poate readuce o plată **în afara paginii încărcate**: dacă mai există
+pagini sau pagina e plină, interfața spune asta, în loc să lase impresia că
+restaurarea nu a avut efect.
+
+### O regresie de contrast, prinsă de axe
+
+Prima versiune a rândului reversat îl estompa cu `opacity-60`. Asta compune
+fiecare culoare de prim-plan peste pagină și a coborât **cinci** elemente sub
+4,5:1 — inclusiv `text-ink-muted`, care trece peste tot altundeva în aplicație.
+Estomparea a fost scoasă. Starea „reversat" este purtată acum de trei canale
+independente — bordură punctată, sumă tăiată, badge cu text — niciunul dintre ele
+nefiind opacitate sau culoare singură. Baza a11y nu a fost regenerată și nu s-a
+schimbat.
+
+### Preview V1
+
+43 de capturi, 17 scenarii, 5 viewport-uri (320/390/768/1024/1440), RO/EN și
+pseudo-RTL, **zero eșecuri de aserțiune**. Zero controale de scriere pe cele 5
+capturi de viewer, zero refuzuri goale pe cele 6 capturi de refuz, zero rânduri
+reversate estompate din 26 capturate, întoarcerea focusului verificată pe 4
+capturi ale dialogului de confirmare. Zero date ISO brute, zero copy de dev, zero
+overflow orizontal, zero celule tăiate, zero erori de consolă, zero cereri
+externe reușite.

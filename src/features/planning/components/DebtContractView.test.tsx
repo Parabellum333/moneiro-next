@@ -117,6 +117,7 @@ const base = {
   contractual: sched(rows(5)),
   current: sched(rows(5)),
   onEditContract: vi.fn(),
+  canWrite: true,
   history: <div data-slot="history" />,
   cardSimulator: <div data-slot="card-sim" />,
   prepaymentSimulator: <div data-slot="prepay" />,
@@ -260,6 +261,26 @@ describe('DebtContractView — cards and loans differ', () => {
     renderView()
     expect(document.querySelector('[data-slot="prepay"]')).not.toBeNull()
     expect(document.querySelector('[data-slot="card-sim"]')).toBeNull()
+  })
+})
+
+describe('DebtContractView — a viewer (F-11-7)', () => {
+  it('sees no contract edit action', () => {
+    renderView({ canWrite: false })
+    expect(screen.queryByText('debts:contract.editContract')).toBeNull()
+    expect(screen.queryByText('debts:contract.addContract')).toBeNull()
+  })
+
+  it('still sees the balance, the totals and the history', () => {
+    renderView({ canWrite: false })
+    expect(document.querySelector('[data-contract-owed]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="contract-totals"]')).not.toBeNull()
+    expect(document.querySelector('[data-slot="history"]')).not.toBeNull()
+  })
+
+  it('a writable member sees the edit action', () => {
+    renderView({ canWrite: true })
+    expect(screen.getByText('debts:contract.editContract')).toBeInTheDocument()
   })
 })
 

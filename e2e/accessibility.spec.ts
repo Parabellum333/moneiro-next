@@ -620,6 +620,14 @@ test.describe('accessibility — debt contracts (Gate 10-b)', () => {
     ['debt-contract-mixed-currency', 'pw:DebtContract-desktop-mixed-currency'],
     ['debt-contract-long-schedule', 'pw:DebtContract-desktop-long-schedule'],
     ['debt-contract-variable', 'pw:DebtContract-desktop-variable'],
+    // Gate 11-b
+    ['debts-reversed-shown', 'pw:Debts-desktop-reversed-shown'],
+    ['debts-viewer', 'pw:Debts-desktop-viewer'],
+    ['debts-reverse-error-order', 'pw:Debts-desktop-reverse-error'],
+    ['debts-restore-success', 'pw:Debts-desktop-restore-notice'],
+    ['debts-all-reversed', 'pw:Debts-desktop-all-reversed'],
+    ['debt-contract-viewer', 'pw:DebtContract-desktop-viewer'],
+    ['debt-contract-reversed', 'pw:DebtContract-desktop-reversed'],
   ] as const
 
   for (const [scenario, surface] of DESKTOP_SCENARIOS) {
@@ -631,6 +639,20 @@ test.describe('accessibility — debt contracts (Gate 10-b)', () => {
       await checkA11y(page, surface, testInfo.project.name)
     })
   }
+
+  test('desktop, the reverse CONFIRMATION is scanned too', async ({ page }, testInfo) => {
+    skipUnlessProject(testInfo, DESKTOP_PROJECT)
+    await installNetworkGuard(page)
+    await page.goto('/dev/app-shell/debts-mixed?capture=clean')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // A real click on the real control, so the dialog axe scans is the one a
+    // reader would actually be looking at.
+    const reverse = page.locator('[data-debt-payment-action="reverse"]').first()
+    await reverse.scrollIntoViewIfNeeded()
+    await reverse.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await checkA11y(page, 'pw:Debts-desktop-reverse-confirm', testInfo.project.name)
+  })
 
   test('desktop, an EXPANDED amortization schedule is scanned too', async ({ page }, testInfo) => {
     skipUnlessProject(testInfo, DESKTOP_PROJECT)
@@ -652,6 +674,8 @@ test.describe('accessibility — debt contracts (Gate 10-b)', () => {
     ['debt-contract-loan', 'pw:DebtContract-mobile-loan'],
     ['debt-contract-long-schedule', 'pw:DebtContract-mobile-long-schedule'],
     ['debt-contract-mixed-currency', 'pw:DebtContract-mobile-mixed-currency'],
+    ['debts-reversed-shown', 'pw:Debts-mobile-reversed-shown'],
+    ['debts-viewer', 'pw:Debts-mobile-viewer'],
   ] as const
 
   for (const [scenario, surface] of MOBILE_SCENARIOS) {

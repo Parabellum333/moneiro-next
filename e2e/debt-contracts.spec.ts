@@ -38,6 +38,17 @@ const DEBTS_SCENARIOS = [
   'debts-history-reversed',
   'debts-long-names',
   'debts-many',
+  // Gate 11-b
+  'debts-viewer',
+  'debts-reverse-pending',
+  'debts-reverse-error-order',
+  'debts-reversed-shown',
+  'debts-restore-pending',
+  'debts-restore-success',
+  'debts-restore-error-order',
+  'debts-restore-error-overpay',
+  'debts-restore-error-reconciled',
+  'debts-all-reversed',
 ] as const
 
 const CONTRACT_SCENARIOS = [
@@ -53,6 +64,8 @@ const CONTRACT_SCENARIOS = [
   'debt-contract-long-schedule',
   'debt-contract-variable',
   'debt-contract-paid-off',
+  'debt-contract-viewer',
+  'debt-contract-reversed',
 ] as const
 
 const ALL = [...DEBTS_SCENARIOS, ...CONTRACT_SCENARIOS]
@@ -274,6 +287,122 @@ test.describe('Debt contracts — the amortization schedule', () => {
     await expect(
       page.locator(`[data-contract-section="estimated"] ${SHOW_MORE}`),
     ).toHaveCount(0)
+  })
+})
+
+test.describe('Debt contracts — reverse and restore (Gate 11-b)', () => {
+  test('reversing asks first — the control opens a question, not a mutation', async ({ page }) => {
+    await open(page, 'debts-mixed')
+    const reverse = page.locator('[data-debt-payment-action="reverse"]').first()
+    await reverse.scrollIntoViewIfNeeded()
+    await reverse.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    // The question names the payment rather than asking about "this row".
+    const body = await page.getByRole('dialog').innerText()
+    expect(body).toMatch(/\d/)
+  })
+
+  test('the question can be dismissed with Escape, and focus comes back', async ({ page }) => {
+    await open(page, 'debts-mixed')
+    const reverse = page.locator('[data-debt-payment-action="reverse"]').first()
+    await reverse.scrollIntoViewIfNeeded()
+    await reverse.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const focusReturned = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-debt-payment-action') === 'reverse',
+    )
+    expect(focusReturned, 'focus returned to the control that opened the dialog').toBe(true)
+  })
+
+  test('a reversed row is muted, badged and offers Restore instead of Reverse', async ({ page }) => {
+    await open(page, 'debts-reversed-shown')
+    const reversed = page.locator('[data-debt-payment-reversed]')
+    expect(await reversed.count()).toBeGreaterThan(0)
+    await expect(
+      reversed.first().locator('[data-debt-payment-action="restore"]'),
+    ).toHaveCount(1)
+    await expect(
+      reversed.first().locator('[data-debt-payment-action="reverse"]'),
+    ).toHaveCount(0)
+  })
+
+  test('the Show reversed toggle appears only once a reversal exists', async ({ page }) => {
+    await open(page, 'debts-history-end')
+    await expect(page.locator('[data-debt-history-toggle]')).toHaveCount(0)
+    await open(page, 'debts-reversed-shown')
+    await expect(page.locator('[data-debt-history-toggle]')).toHaveCount(1)
+  })
+
+  test('a refusal is shown, not swallowed (F-11-2)', async ({ page }) => {
+    for (const scenario of [
+      'debts-reverse-error-order',
+      'debts-restore-error-order',
+      'debts-restore-error-overpay',
+      'debts-restore-error-reconciled',
+    ]) {
+      await open(page, scenario)
+      await expect(page.locator('[data-debt-history-error]')).toHaveCount(1)
+      const text = await page.locator('[data-debt-history-error]').innerText()
+      expect(text.trim().length, `${scenario} showed an empty refusal`).toBeGreaterThan(20)
+    }
+  })
+
+  test('a restore that may have landed off-page says so', async ({ page }) => {
+    await open(page, 'debts-restore-success')
+    await expect(page.locator('[data-debt-history-notice]')).toHaveCount(1)
+  })
+
+  test('every payment appears exactly once, reversed rows included', async ({ page }) => {
+    await open(page, 'debts-reversed-shown')
+    const ids = await page
+      .locator('[data-debt-payment]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-debt-payment')))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.length).toBeLessThanOrEqual(20)
+  })
+
+  test('an all-reversed history is not the same screen as never having paid', async ({ page }) => {
+    await open(page, 'debts-all-reversed')
+    await expect(page.locator('[data-debt-history="empty"]')).toHaveCount(1)
+    const text = await page.locator('[data-debt-history="empty"]').innerText()
+    expect(text.length).toBeGreaterThan(10)
+  })
+
+  test('every reverse and restore control is a real touch target', async ({ page }) => {
+    await open(page, 'debts-reversed-shown')
+    const boxes = await page
+      .locator('[data-debt-payment-action]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+    expect(boxes.length).toBeGreaterThan(0)
+    for (const h of boxes) expect(h).toBeGreaterThanOrEqual(44)
+  })
+})
+
+test.describe('Debt contracts — a viewer sees no write controls (F-11-7)', () => {
+  const WRITE = '[data-debt-payment-action], [data-testid^="debt-archive-"]'
+
+  test('the Debts tab hides every write control', async ({ page }) => {
+    await open(page, 'debts-viewer')
+    await expect(page.locator(WRITE)).toHaveCount(0)
+    await expect(page.locator('[data-debt-actions="read-only"]').first()).toBeVisible()
+    // The read affordance stays.
+    expect(await page.locator('[data-debt-card]').count()).toBeGreaterThan(0)
+  })
+
+  test('and a writable member still has them', async ({ page }) => {
+    await open(page, 'debts-mixed')
+    await expect(page.locator('[data-debt-actions="write"]').first()).toBeVisible()
+    expect(await page.locator('[data-debt-payment-action]').count()).toBeGreaterThan(0)
+  })
+
+  test('the contract page hides the contract action from a viewer', async ({ page }) => {
+    await open(page, 'debt-contract-viewer')
+    await expect(page.locator('[data-debt-payment-action]')).toHaveCount(0)
+    // The balance and the totals are still there — reading is not writing.
+    await expect(page.locator('[data-contract-owed]')).toHaveCount(1)
+    await expect(page.locator('[data-testid="contract-totals"]')).toHaveCount(1)
   })
 })
 

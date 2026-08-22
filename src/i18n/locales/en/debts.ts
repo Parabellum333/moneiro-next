@@ -72,6 +72,18 @@ export default {
     historyTitle: 'Payment history',
     noHistory: 'No payments recorded.',
     reverse: 'Reverse payment',
+    // Gate 11-b — the other half of the lifecycle.
+    restore: 'Restore payment',
+    reversedBadge: 'Reversed',
+    showReversed: 'Show reversed payments',
+    noActiveHistory: 'No active payments. Every payment on this debt has been reversed.',
+    reverseConfirmTitle: 'Reverse this payment?',
+    reverseConfirmBody:
+      'The payment of {{amount}} from {{date}} will be reversed: the debt goes back up by its principal, its transactions are archived and the payment schedule rewinds. You can restore it afterwards.',
+    reverseSuccess: 'Payment reversed. The debt and the schedule are back to where they were.',
+    restoreSuccess: 'Payment restored.',
+    restoreSuccessOffPage:
+      'Payment restored. It went back to its own place in the history by date, so it may be further down the list.',
     historyError: 'We could not load the payment history.',
     historyRetry: 'Try again',
     loadingMore: 'Loading…',
@@ -95,6 +107,11 @@ export default {
     kind_extra: 'Extra',
     kind_card_payment: 'Card payment',
     err: {
+      reverseOrder: 'Reverse the payments made after this one first — the schedule is rebuilt in order.',
+      restoreOrder: 'Restore the earlier reversed payments first — they come back in the order they were reversed.',
+      overpay: 'Restoring this payment would repay more than you owe. Reverse a newer payment first, or leave this one reversed.',
+      reconciled: 'This payment is part of a completed reconciliation. Reopen that reconciliation first.',
+      notWritable: 'You do not have permission to change payments in this household.',
       principalRequired: 'Enter a positive principal.',
       doesNotBalance: 'The amounts do not add up: total ≠ principal + interest + fee.',
       rateRequired: 'Add the rate and the principal in the debt currency.',

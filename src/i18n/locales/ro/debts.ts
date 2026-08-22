@@ -72,6 +72,18 @@ export default {
     historyTitle: 'Istoric plăți',
     noHistory: 'Nicio plată înregistrată.',
     reverse: 'Anulează plata',
+    // Gate 11-b — cealalta jumatate a ciclului de viata.
+    restore: 'Restaurează plata',
+    reversedBadge: 'Anulată',
+    showReversed: 'Arată plățile anulate',
+    noActiveHistory: 'Nicio plată activă. Toate plățile acestei datorii au fost anulate.',
+    reverseConfirmTitle: 'Anulezi această plată?',
+    reverseConfirmBody:
+      'Plata de {{amount}} din {{date}} va fi anulată: datoria crește înapoi cu principalul ei, tranzacțiile sunt arhivate, iar calendarul plăților se dă înapoi. O poți restaura ulterior.',
+    reverseSuccess: 'Plată anulată. Datoria și calendarul au revenit unde erau.',
+    restoreSuccess: 'Plată restaurată.',
+    restoreSuccessOffPage:
+      'Plată restaurată. A revenit la locul ei din istoric, după dată, deci poate fi mai jos în listă.',
     historyError: 'Nu am putut încărca istoricul plăților.',
     historyRetry: 'Încearcă din nou',
     loadingMore: 'Se încarcă…',
@@ -92,6 +104,11 @@ export default {
     kind_extra: 'Suplimentară',
     kind_card_payment: 'Plată card',
     err: {
+      reverseOrder: 'Anulează întâi plățile făcute după aceasta — calendarul se reconstruiește în ordine.',
+      restoreOrder: 'Restaurează întâi plățile anulate mai vechi — revin în ordinea în care au fost anulate.',
+      overpay: 'Restaurarea acestei plăți ar rambursa mai mult decât datorezi. Anulează întâi o plată mai nouă sau las-o pe aceasta anulată.',
+      reconciled: 'Această plată face parte dintr-o reconciliere finalizată. Redeschide întâi acea reconciliere.',
+      notWritable: 'Nu ai permisiunea de a modifica plăți în această gospodărie.',
       principalRequired: 'Introdu un principal pozitiv.',
       doesNotBalance: 'Suma nu se închide: total ≠ principal + dobândă + comision.',
       rateRequired: 'Adaugă cursul și principalul în moneda datoriei.',

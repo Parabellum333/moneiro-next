@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, useToast } from '@/components/ui'
 import { fromMinorUnits, toMinorUnits } from '@/features/finance/money'
-import { useAccounts } from '@/features/finance/useFinance'
+import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import type { AccountView } from '@/features/finance/model'
 import { useArchiveDebt, useDebts } from '../usePlanning'
 import { estimatePayoff, orderDebts } from '../debtPayoff'
@@ -39,6 +39,12 @@ export function DebtsTab() {
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
+  const role = useHouseholdRole()
+
+  // Gate write affordances in the UI; RLS remains the real authority. Derived
+  // ONCE here and threaded down, so no pure view has to ask. Hidden until the
+  // role is known, so a viewer never sees the action even for a frame.
+  const canWrite = role.data != null && role.data !== 'viewer'
 
   const [configFor, setConfigFor] = useState<string | null>(null)
   const [payFor, setPayFor] = useState<{ account: AccountView; intent: PaymentIntent } | null>(null)
@@ -92,6 +98,7 @@ export function DebtsTab() {
     <>
       <DebtsView
         debts={cards}
+        canWrite={canWrite}
         isLoading={accounts.isLoading || debts.isLoading}
         // A failed query is not an empty household, and must never render as
         // one. Either query failing makes the list unknowable.
@@ -107,7 +114,11 @@ export function DebtsTab() {
         onPay={(account, intent) => setPayFor({ account, intent })}
         onCharge={setChargeFor}
         renderHistory={(account) => (
-          <DebtPaymentHistorySection debtAccountId={account.id} currency={account.currency} />
+          <DebtPaymentHistorySection
+            debtAccountId={account.id}
+            currency={account.currency}
+            canWrite={canWrite}
+          />
         )}
       />
 

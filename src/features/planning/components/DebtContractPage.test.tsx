@@ -31,6 +31,7 @@ vi.mock('../usePlanning', () => ({
   // ContractModal (rendered inert/closed) both call these unconditionally
   // — each has its own dedicated behavioral suite.
   useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useSaveDebtContract: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 

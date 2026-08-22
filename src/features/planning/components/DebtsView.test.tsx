@@ -67,6 +67,7 @@ const card = (over: Partial<DebtCardModel> = {}): DebtCardModel => ({
 })
 
 const base = {
+  canWrite: true,
   isLoading: false,
   isError: false,
   language: 'en',
@@ -184,6 +185,48 @@ describe('DebtsView — the cards', () => {
     renderView({ debts: [card({ debt: null, payoff: null })] })
     expect(screen.queryByTestId('debt-archive-debt-1')).toBeNull()
     expect(screen.getByRole('button', { name: /debts:debt.configure/ })).toBeInTheDocument()
+  })
+})
+
+describe('DebtsView — a viewer (F-11-7)', () => {
+  const writeControls = [
+    /debts:debt.configure/, /debts:debt.edit/, /debts:debt.archive/,
+    /debts:debt.pay/, /debts:debtPay.payScheduled/, /debts:debtPay.payExtra/,
+    /debts:debtPay.recordChargeShort/,
+  ]
+
+  it('sees no write control at all — they are absent, not disabled', () => {
+    renderView({ canWrite: false })
+    for (const name of writeControls) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+  })
+
+  it('still sees the debt, its balance and the way to its details', () => {
+    renderView({ canWrite: false })
+    expect(document.querySelector('[data-debt-owed="acc-loan"]')?.textContent).toMatch(/32,000/)
+    expect(
+      screen.getByRole('button', { name: /debts:contract.detailsButton/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('marks the action row read-only, so a capture can prove it', () => {
+    renderView({ canWrite: false })
+    expect(
+      document.querySelector('[data-debt-actions]')?.getAttribute('data-debt-actions'),
+    ).toBe('read-only')
+  })
+
+  it('a writable member sees them all', () => {
+    renderView({ canWrite: true })
+    for (const name of writeControls.filter((r) => !/pay$|configure/.test(String(r)))) {
+      // The card-only and loan-only controls differ; this fixture is a loan.
+      if (/recordChargeShort|debts:debt.pay/.test(String(name))) continue
+      expect(screen.queryByRole('button', { name })).not.toBeNull()
+    }
+    expect(
+      document.querySelector('[data-debt-actions]')?.getAttribute('data-debt-actions'),
+    ).toBe('write')
   })
 })
 

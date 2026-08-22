@@ -85,14 +85,21 @@ export function DebtContractPage() {
         contractual={contractual}
         current={current}
         onEditContract={() => setEditOpen(true)}
+        canWrite={canWrite}
         history={
           account ? (
-            <DebtPaymentHistorySection debtAccountId={account.id} currency={account.currency} />
+            <DebtPaymentHistorySection
+              debtAccountId={account.id}
+              currency={account.currency}
+              canWrite={canWrite}
+            />
           ) : null
         }
         cardSimulator={account ? <CardSimulatorPanel account={account} debt={debt} /> : null}
         prepaymentSimulator={
-          debt && account ? (
+          // The simulator's "use this amount" opens the payment modal, so it is
+          // a write affordance too.
+          canWrite && debt && account ? (
             <PrepaymentSimulator
               account={account}
               debt={debt}

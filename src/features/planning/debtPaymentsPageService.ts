@@ -127,11 +127,14 @@ export function isDebtPaymentRow(value: unknown): value is DebtPaymentView {
  * `isTruncated` measured rather than guessed. A page that exactly fills the
  * limit with no sentinel is COMPLETE.
  *
- * Reversed payments are excluded BY THE DATABASE, which is what the history has
- * always shown — the old component filtered them in the browser. Filtering
- * after the limit would produce pages that render three rows next to a "Load
- * more" button, so the filter belongs in the query. `summarizeDebtPayments`
- * still reports `archivedCount`.
+ * Reversed payments are excluded BY THE DATABASE unless `includeArchived` asks
+ * for them (Gate 11-b). Filtering after the limit would produce pages that
+ * render three rows next to a "Load more" button, so the filter belongs in the
+ * query either way — and a page of twenty is twenty visible rows in both modes.
+ *
+ * Including them WIDENS the set; it never reorders it. A restored payment
+ * reappears at its own chronological position, which is why the interface has
+ * to say where it went rather than assume the reader will spot it.
  *
  * Errors propagate. Returning an empty list on failure would be identical to
  * "this debt has never been paid", which is a different and much worse claim.
@@ -141,6 +144,7 @@ export async function listDebtPaymentsPage(
   debtAccountId: string,
   cursor: DebtPaymentCursor | null = null,
   limit = DEBT_PAYMENTS_PAGE_LIMIT,
+  includeArchived = false,
 ): Promise<BoundedList<DebtPaymentView>> {
   const { data, error } = await getSupabaseClient().rpc('list_debt_payments_page', {
     p_household_id: householdId,
@@ -149,6 +153,7 @@ export async function listDebtPaymentsPage(
     p_cursor_payment_date: cursor?.paymentDate ?? null,
     p_cursor_created_at: cursor?.createdAt ?? null,
     p_cursor_id: cursor?.id ?? null,
+    p_include_archived: includeArchived,
   })
   if (error) throw error
 

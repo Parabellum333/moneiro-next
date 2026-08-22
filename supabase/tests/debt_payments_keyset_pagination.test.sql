@@ -10,14 +10,21 @@
 -- Run with: npx supabase test db --local
 
 begin;
-select plan(91);
+select plan(98);
 
 -- ---------------------------------------------------------------------------
 -- Shape, security and indexes.
 -- ---------------------------------------------------------------------------
+-- Gate 11-b appended p_include_archived as the 7th argument and DROPPED the
+-- 6-arg signature, so this suite tracks the current one. Everything else it
+-- asserts about the function is unchanged and must stay true.
 select has_function('public', 'list_debt_payments_page',
-  array['uuid','uuid','integer','date','timestamptz','uuid'],
+  array['uuid','uuid','integer','date','timestamptz','uuid','boolean'],
   'list_debt_payments_page exists with the exact expected signature');
+select is(
+  (select count(*)::integer from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname = 'list_debt_payments_page'),
+  1, 'exactly one overload exists — the 6-arg version was dropped, not left beside it');
 
 select is((select p.prosecdef from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname = 'list_debt_payments_page'), false,
@@ -32,13 +39,13 @@ select is((select p.provolatile::text from pg_proc p join pg_namespace n on n.oi
   'list_debt_payments_page is STABLE, not VOLATILE');
 
 select ok(not has_function_privilege('public',
-  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid)', 'EXECUTE'),
+  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid,boolean)', 'EXECUTE'),
   'PUBLIC has no EXECUTE on the page function');
 select ok(not has_function_privilege('anon',
-  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid)', 'EXECUTE'),
+  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid,boolean)', 'EXECUTE'),
   'anon has no EXECUTE on the page function');
 select ok(has_function_privilege('authenticated',
-  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid)', 'EXECUTE'),
+  'public.list_debt_payments_page(uuid,uuid,integer,date,timestamptz,uuid,boolean)', 'EXECUTE'),
   'authenticated has EXECUTE on the page function');
 
 select ok((select relrowsecurity from pg_class where oid = 'public.debt_payments'::regclass),
@@ -443,6 +450,38 @@ select is(
 select is(
   (select count(*)::integer from ctx, public.list_debt_payments_page(hh_a, eurcard, 100) r),
   2, 'the EUR card has its own two-payment history');
+
+-- ---------------------------------------------------------------------------
+-- Gate 11-b — p_include_archived widens the set without reordering it.
+-- ---------------------------------------------------------------------------
+select is(
+  (select count(*)::integer from ctx,
+     public.list_debt_payments_page(hh_a, loan, 100, null, null, null, true) r
+   where r.is_archived = true),
+  1, 'asking for reversed payments returns the reversed one');
+select is(
+  (select count(*)::integer from ctx,
+     public.list_debt_payments_page(hh_a, loan, 100, null, null, null, false) r
+   where r.is_archived = true),
+  0, 'and the default still returns none');
+select is(
+  (select r.payment_date from ctx,
+     public.list_debt_payments_page(hh_a, loan, 1, null, null, null, true) r
+   order by r.payment_date desc limit 1),
+  '2026-12-31'::date,
+  'the reversed payment reappears at its own chronological position, which here is first');
+select is(
+  (select count(*)::integer from ctx,
+     public.list_debt_payments_page(hh_a, loan, 100, null, null, null, true) r),
+  101, 'including reversed payments still pages — the cap and the sentinel are unchanged');
+select is(
+  (select count(*)::integer from ctx,
+     public.list_debt_payments_page(hh_a, loan, 20, null, null, null, true) r),
+  21, 'a page of 20 with reversed included is still 20 + the sentinel');
+select throws_ok(
+  format($$ select * from public.list_debt_payments_page(%L::uuid, %L::uuid, 5, '2026-01-01'::date, null, null, true) $$,
+    (select hh_a from ctx), (select loan from ctx)),
+  '22023', null, 'a partial cursor is still refused when reversed payments are included');
 
 -- ---------------------------------------------------------------------------
 -- Money crosses as exact decimal text, at each column's own scale.

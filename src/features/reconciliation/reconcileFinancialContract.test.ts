@@ -202,25 +202,57 @@ describe('the engine result is displayed, never reinterpreted', () => {
   })
 })
 
-describe('F-9b-2 remains OPEN — deferred to Gate 11', () => {
-  it('ignoreLine still writes the status through PostgREST', () => {
+describe('F-9b-2 is CLOSED (Gate 11-b)', () => {
+  it('ignoreLine goes through an RPC, not a table write', () => {
     const service = read('src/features/reconciliation/reconciliationService.ts')
-    expect(service).toMatch(/export async function ignoreLine[\s\S]*?\.from\('bank_statement_lines'\)[\s\S]*?\.update\(\{ status: 'ignored'/)
+    expect(service).toMatch(
+      /export async function ignoreLine[\s\S]*?\.rpc\('ignore_statement_line'/,
+    )
   })
 
-  it('restoreLine still writes the status through PostgREST', () => {
+  it('restoreLine goes through an RPC, not a table write', () => {
     const service = read('src/features/reconciliation/reconciliationService.ts')
-    expect(service).toMatch(/export async function restoreLine[\s\S]*?\.from\('bank_statement_lines'\)[\s\S]*?\.update\(\{ status: 'unmatched'/)
+    expect(service).toMatch(
+      /export async function restoreLine[\s\S]*?\.rpc\('restore_statement_line'/,
+    )
   })
 
-  it('no RPC was created for either of them', () => {
+  it('NOTHING in the client updates bank_statement_lines any more', () => {
+    // The finding was never only about those two functions: the table's
+    // blanket UPDATE grant exposed raw_amount, fingerprint and booking_date
+    // just as easily. A guard trigger now refuses every client UPDATE, and
+    // this is the check that keeps the client honest about it.
+    // Comments are stripped first: the doc block above `ignoreLine` quotes the
+    // OLD `.update({ status })` call to explain what changed, and prose about
+    // code is not code.
     const service = read('src/features/reconciliation/reconciliationService.ts')
-    expect(service).not.toContain('ignore_statement_line')
-    expect(service).not.toContain('restore_statement_line')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+    const writes = [
+      ...service.matchAll(/\.from\('bank_statement_lines'\)\s*\n?\s*\.(\w+)\(/g),
+    ].map((m) => m[1])
+    expect(writes).not.toContain('update')
+    expect(writes).not.toContain('delete')
+    // The import still INSERTs — that path is untouched by the guard.
+    expect(writes).toContain('upsert')
   })
 
-  it('the contract module says so, in writing', () => {
-    expect(read('src/features/reconciliation/reconcileContract.ts')).toContain('F-9b-2')
+  it('the state machine the browser used to own is now enforced server-side', () => {
+    const migration = read(
+      'supabase/migrations/20260821215621_debt_payment_restore_and_line_lifecycle.sql',
+    )
+    expect(migration).toContain('only an open line can be ignored')
+    expect(migration).toContain('only an ignored line can be restored')
+    expect(migration).toContain('this line is part of a completed reconciliation')
+    expect(migration).toContain('guard_statement_line_lifecycle')
+  })
+
+  it('and both transitions are audited, which they never were', () => {
+    const migration = read(
+      'supabase/migrations/20260821215621_debt_payment_restore_and_line_lifecycle.sql',
+    )
+    expect(migration).toContain("'line_ignored'")
+    expect(migration).toContain("'line_restored'")
   })
 })
 
@@ -235,7 +267,11 @@ describe('the client calls only the RPCs that already existed', () => {
       'create_account_reconciliation',
       'create_reconciliation_adjustment',
       'create_transaction_from_statement_line',
+      // Gate 11-b — the two that close F-9b-2. Nothing else was added and
+      // nothing was renamed.
+      'ignore_statement_line',
       'reopen_account_reconciliation',
+      'restore_statement_line',
       'unconfirm_statement_match',
     ])
   })

@@ -28,6 +28,15 @@ export interface DebtCardModel {
 
 export interface DebtsViewProps {
   debts: DebtCardModel[]
+  /**
+   * Gate 11-b (F-11-7) — write affordances are HIDDEN from a viewer.
+   *
+   * This tab used not to know about roles at all, so a viewer saw Pay, Charge,
+   * Reverse and Archive and learned they could not use them only from a server
+   * refusal. `DebtContractPage` and `SavingsTab` already derived this; the
+   * Debts tab simply never did.
+   */
+  canWrite: boolean
   isLoading: boolean
   /** The accounts or debts query failed: this is NOT an empty household. */
   isError: boolean
@@ -65,6 +74,7 @@ export interface DebtsViewProps {
  */
 export function DebtsView({
   debts,
+  canWrite,
   isLoading,
   isError,
   language,
@@ -124,16 +134,19 @@ export function DebtsView({
                         {debt ? ` · ${t('debts:debt.apr')} ${debt.apr}` : ''}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2" data-debt-actions={canWrite ? 'write' : 'read-only'}>
+                      {/* Details is a READ action and stays for everyone. */}
                       <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={() => onDetails(account.id)}>
                         {t('debts:contract.detailsButton')}
                       </Button>
+                      {canWrite && (
                       <Button variant="secondary" leadingIcon={<Settings2 className="h-5 w-5" aria-hidden="true" />} onClick={() => onConfigure(account.id)}>
                         {debt ? t('debts:debt.edit') : t('debts:debt.configure')}
                       </Button>
+                      )}
                       {/* Micro-etapa 5B.1 (F-05) — soft-archive the debt setup.
                           The payment history, contract and schedule are kept. */}
-                      {debt && (
+                      {canWrite && debt && (
                         <Button
                           variant="ghost"
                           leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
@@ -143,7 +156,7 @@ export function DebtsView({
                           {t('debts:debt.archive')}
                         </Button>
                       )}
-                      {isCard ? (
+                      {!canWrite ? null : isCard ? (
                         <>
                           <Button leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => onPay(account, 'card')}>
                             {t('debts:debt.pay')}

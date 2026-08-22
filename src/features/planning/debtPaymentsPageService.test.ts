@@ -133,6 +133,33 @@ describe('listDebtPaymentsPage — what the client sends', () => {
   })
 })
 
+describe('listDebtPaymentsPage — reversed payments (Gate 11-b)', () => {
+  it('asks for active payments only by default', async () => {
+    captured.data = []
+    await listDebtPaymentsPage(HOUSEHOLD, DEBT)
+    expect(callAt().args.p_include_archived).toBe(false)
+  })
+
+  it('asks for them explicitly when the reader turns the toggle on', async () => {
+    captured.data = []
+    await listDebtPaymentsPage(HOUSEHOLD, DEBT, null, 20, true)
+    expect(callAt().args.p_include_archived).toBe(true)
+  })
+
+  it('accepts a reversed row without complaint when it asked for one', async () => {
+    captured.data = [row({ is_archived: true })]
+    const page = await listDebtPaymentsPage(HOUSEHOLD, DEBT, null, 20, true)
+    expect(page.rows[0]?.is_archived).toBe(true)
+  })
+
+  it('still refuses a row whose is_archived is not a boolean', async () => {
+    captured.data = [row({ is_archived: 'yes' })]
+    await expect(listDebtPaymentsPage(HOUSEHOLD, DEBT, null, 20, true)).rejects.toThrow(
+      /unexpected shape/,
+    )
+  })
+})
+
 describe('listDebtPaymentsPage — the sentinel', () => {
   it('drops the extra row and reports truncation from it, not from a count', async () => {
     captured.data = Array.from({ length: 4 }, (_, i) =>

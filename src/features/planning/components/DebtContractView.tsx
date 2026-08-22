@@ -30,6 +30,8 @@ export interface DebtContractViewProps {
   contractual: ContractSchedule | null
   current: ContractSchedule | null
   onEditContract: () => void
+  /** Gate 11-b (F-11-7) — write affordances are hidden from a viewer. */
+  canWrite: boolean
   /** Slots — each is its own container, so this view stays hook-free. */
   history: ReactNode
   cardSimulator: ReactNode
@@ -67,6 +69,7 @@ export function DebtContractView({
   contractual,
   current,
   onEditContract,
+  canWrite,
   history,
   cardSimulator,
   prepaymentSimulator,
@@ -137,9 +140,11 @@ export function DebtContractView({
           </>
         }
         actions={
-          <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={onEditContract}>
-            {debt?.contract_status === 'complete' ? t('debts:contract.editContract') : t('debts:contract.addContract')}
-          </Button>
+          canWrite ? (
+            <Button variant="secondary" leadingIcon={<FileText className="h-5 w-5" aria-hidden="true" />} onClick={onEditContract}>
+              {debt?.contract_status === 'complete' ? t('debts:contract.editContract') : t('debts:contract.addContract')}
+            </Button>
+          ) : undefined
         }
       />
 

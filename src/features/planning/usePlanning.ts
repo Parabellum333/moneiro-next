@@ -27,6 +27,7 @@ import {
   archiveDebtPayment,
   recordCardCharge,
   recordDebtPayment,
+  restoreDebtPayment,
 } from './debtPaymentService'
 import type { CardChargeInput, DebtPaymentInput } from './debtPaymentService'
 import {
@@ -305,6 +306,21 @@ export function useRecordCardCharge() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
     mutationFn: (input: CardChargeInput) => recordCardCharge(input),
+    onSuccess: invalidate,
+  })
+}
+
+/**
+ * Gate 11-b — the mirror of `useArchiveDebtPayment`.
+ *
+ * Shares the `'debt-payments'` prefix, so the same invalidation that follows a
+ * reversal follows a restore, and the paginated query resets to page 1 either
+ * way rather than refetching stale cursors.
+ */
+export function useRestoreDebtPayment() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({
+    mutationFn: (paymentId: string) => restoreDebtPayment(paymentId),
     onSuccess: invalidate,
   })
 }

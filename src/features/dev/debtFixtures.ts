@@ -52,6 +52,17 @@ export const DEBT_SCENARIOS = [
   'debts-history-reversed',
   'debts-long-names',
   'debts-many',
+  // Gate 11-b — the other half of the lifecycle, and the viewer.
+  'debts-viewer',
+  'debts-reverse-pending',
+  'debts-reverse-error-order',
+  'debts-reversed-shown',
+  'debts-restore-pending',
+  'debts-restore-success',
+  'debts-restore-error-order',
+  'debts-restore-error-overpay',
+  'debts-restore-error-reconciled',
+  'debts-all-reversed',
   // The debt contract page.
   'debt-contract-loan',
   'debt-contract-card',
@@ -65,6 +76,8 @@ export const DEBT_SCENARIOS = [
   'debt-contract-long-schedule',
   'debt-contract-variable',
   'debt-contract-paid-off',
+  'debt-contract-viewer',
+  'debt-contract-reversed',
 ] as const
 
 export type DebtScenario = (typeof DEBT_SCENARIOS)[number]
@@ -95,6 +108,16 @@ export const DEBT_SCENARIO_LABEL: Record<DebtScenario, string> = {
   'debts-history-reversed': 'Debts: reversed payments noted',
   'debts-long-names': 'Debts: long names and amounts',
   'debts-many': 'Debts: five debts at once',
+  'debts-viewer': 'Debts: a VIEWER sees no write controls',
+  'debts-reverse-pending': 'Debts: reverse in flight',
+  'debts-reverse-error-order': 'Debts: reverse refused — wrong order',
+  'debts-reversed-shown': 'Debts: reversed payments shown',
+  'debts-restore-pending': 'Debts: restore in flight',
+  'debts-restore-success': 'Debts: restored, and where it went',
+  'debts-restore-error-order': 'Debts: restore refused — wrong order',
+  'debts-restore-error-overpay': 'Debts: restore refused — would overpay',
+  'debts-restore-error-reconciled': 'Debts: refused — reconciled',
+  'debts-all-reversed': 'Debts: every payment reversed',
   'debt-contract-loan': 'Contract: a loan, in full',
   'debt-contract-card': 'Contract: a credit card',
   'debt-contract-loading': 'Contract: loading',
@@ -107,6 +130,8 @@ export const DEBT_SCENARIO_LABEL: Record<DebtScenario, string> = {
   'debt-contract-long-schedule': 'Contract: 360 instalments',
   'debt-contract-variable': 'Contract: variable rate',
   'debt-contract-paid-off': 'Contract: fully repaid',
+  'debt-contract-viewer': 'Contract: a VIEWER sees no write controls',
+  'debt-contract-reversed': 'Contract: a reversed payment in the history',
 }
 
 /* ------------------------------------------------------------------- builders */
@@ -258,7 +283,14 @@ function history(over: Partial<DebtPaymentHistoryProps> = {}): DebtPaymentHistor
     onLoadMore: () => {},
     onRetry: () => {},
     onReverse: () => {},
+    onRestore: () => {},
+    canWrite: true,
+    includeArchived: false,
+    onIncludeArchivedChange: () => {},
     reversingId: null,
+    restoringId: null,
+    mutationError: null,
+    mutationNotice: null,
     reversedCount: 0,
     ...over,
   }
@@ -358,10 +390,17 @@ function card(acc: AccountView, dbt: DebtDetailView | null, owed: string): DebtC
   }
 }
 
+/** A reversed payment, as `list_debt_payments_page` returns one. */
+function reversedPayment(n: number, accountId = 'acc-loan'): DebtPaymentView {
+  return { ...paymentAt(n, accountId), is_archived: true }
+}
+
 export interface DebtsTabFixture {
   kind: 'debts'
   note: string
   debts: DebtCardModel[]
+  /** Gate 11-b — false renders the surface exactly as a viewer sees it. */
+  canWrite: boolean
   isLoading: boolean
   isError: boolean
   /** Per-account history props; anything absent falls back to the default. */
@@ -371,6 +410,7 @@ export interface DebtsTabFixture {
 export interface DebtContractFixture {
   kind: 'contract'
   note: string
+  canWrite: boolean
   account: AccountView | null
   debt: DebtDetailView | null
   isLoading: boolean
@@ -387,14 +427,18 @@ export interface DebtContractFixture {
 
 export type DebtFixture = DebtsTabFixture | DebtContractFixture
 
-const DEFAULT_TABS: Pick<DebtsTabFixture, 'kind' | 'isLoading' | 'isError'> = {
+const DEFAULT_TABS: Pick<DebtsTabFixture, 'kind' | 'isLoading' | 'isError' | 'canWrite'> = {
   kind: 'debts',
+  canWrite: true,
   isLoading: false,
   isError: false,
 }
 
-const DEFAULT_CONTRACT: Pick<DebtContractFixture, 'kind' | 'isLoading' | 'isError' | 'totalsLoading'> = {
+const DEFAULT_CONTRACT: Pick<
+  DebtContractFixture, 'kind' | 'isLoading' | 'isError' | 'totalsLoading' | 'canWrite'
+> = {
   kind: 'contract',
+  canWrite: true,
   isLoading: false,
   isError: false,
   totalsLoading: false,
@@ -555,6 +599,151 @@ export function debtFixtureFor(scenario: DebtScenario): DebtFixture {
         },
       }
 
+
+    case 'debts-viewer':
+      return {
+        ...DEFAULT_TABS,
+        canWrite: false,
+        note: 'A viewer: every write control is absent, not disabled (F-11-7).',
+        debts: [card(CARD, CARD_DETAIL, '4280.5000'), card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-card': history({ canWrite: false, payments: payments(2, { debt_account_id: 'acc-card', payment_kind: 'card_payment' }) }),
+          'acc-loan': history({ canWrite: false, payments: payments(3), reversedCount: 1 }),
+        },
+      }
+
+    case 'debts-reverse-pending':
+      return {
+        ...DEFAULT_TABS,
+        note: 'A reversal is in flight — only that row shows progress.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({ payments: payments(4), reversingId: 'pay-acc-loan-0002' }),
+        },
+      }
+
+    case 'debts-reverse-error-order':
+      return {
+        ...DEFAULT_TABS,
+        note: 'The database refused: reverse the later payments first. Before this gate the click did nothing and said nothing (F-11-2).',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            payments: payments(4),
+            mutationError:
+              'Reverse the payments made after this one first — the schedule is rebuilt in order.',
+          }),
+        },
+      }
+
+    case 'debts-reversed-shown':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Show reversed payments is ON: reversed rows are muted, struck through and badged, with Restore.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            includeArchived: true,
+            reversedCount: 2,
+            payments: [
+              reversedPayment(1),
+              paymentAt(2, 'acc-loan'),
+              reversedPayment(3),
+              paymentAt(4, 'acc-loan'),
+              paymentAt(5, 'acc-loan'),
+            ],
+          }),
+        },
+      }
+
+    case 'debts-restore-pending':
+      return {
+        ...DEFAULT_TABS,
+        note: 'A restore is in flight.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            includeArchived: true,
+            reversedCount: 1,
+            payments: [reversedPayment(1), paymentAt(2, 'acc-loan'), paymentAt(3, 'acc-loan')],
+            restoringId: 'pay-acc-loan-0001',
+          }),
+        },
+      }
+
+    case 'debts-restore-success':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Restored — and the notice says the payment went back to its own place by date, which may be further down.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            payments: payments(DEBT_PAYMENTS_PAGE_LIMIT),
+            hasNextPage: true,
+            mutationNotice:
+              'Payment restored. It went back to its own place in the history by date, so it may be further down the list.',
+          }),
+        },
+      }
+
+    case 'debts-restore-error-order':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Restore refused: the earlier reversed payments come back first.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            includeArchived: true,
+            reversedCount: 2,
+            payments: [reversedPayment(1), reversedPayment(2), paymentAt(3, 'acc-loan')],
+            mutationError:
+              'Restore the earlier reversed payments first — they come back in the order they were reversed.',
+          }),
+        },
+      }
+
+    case 'debts-restore-error-overpay':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Restore refused: the headroom this reversal freed has since been used, so restoring would repay more than is owed.',
+        debts: [card(LOAN, LOAN_DETAIL, '0.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            includeArchived: true,
+            reversedCount: 1,
+            payments: [reversedPayment(1), paymentAt(2, 'acc-loan')],
+            mutationError:
+              'Restoring this payment would repay more than you owe. Reverse a newer payment first, or leave this one reversed.',
+          }),
+        },
+      }
+
+    case 'debts-restore-error-reconciled':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Refused: one of the payment legs is frozen by a completed reconciliation.',
+        debts: [card(LOAN, LOAN_DETAIL, '32000.0000')],
+        historyByAccount: {
+          'acc-loan': history({
+            includeArchived: true,
+            reversedCount: 1,
+            payments: [reversedPayment(1), paymentAt(2, 'acc-loan')],
+            mutationError:
+              'This payment is part of a completed reconciliation. Reopen that reconciliation first.',
+          }),
+        },
+      }
+
+    case 'debts-all-reversed':
+      return {
+        ...DEFAULT_TABS,
+        note: 'Every payment on this debt has been reversed — an empty ACTIVE history, which is not the same as never having paid.',
+        debts: [card(LOAN, LOAN_DETAIL, '50000.0000')],
+        historyByAccount: {
+          'acc-loan': history({ payments: [], reversedCount: 3 }),
+        },
+      }
+
     /* -------------------------------------------- the debt contract page */
     case 'debt-contract-loan':
       return {
@@ -712,6 +901,41 @@ export function debtFixtureFor(scenario: DebtScenario): DebtFixture {
         contractual: schedule(60, 60),
         current: NOTHING_LEFT,
         history: history({ payments: payments(5) }),
+        ratePeriods: [],
+      }
+
+    case 'debt-contract-viewer':
+      return {
+        ...DEFAULT_CONTRACT,
+        canWrite: false,
+        note: 'A viewer on the contract page: no edit, no simulator, no reverse.',
+        account: LOAN,
+        debt: LOAN_DETAIL,
+        owed: '32000.0000',
+        progressPct: 36,
+        totals: totals(),
+        contractual: schedule(60, 36),
+        current: schedule(18),
+        history: history({ canWrite: false, payments: payments(4) }),
+        ratePeriods: [],
+      }
+
+    case 'debt-contract-reversed':
+      return {
+        ...DEFAULT_CONTRACT,
+        note: 'A reversed payment in the contract history — excluded from every total above it.',
+        account: LOAN,
+        debt: LOAN_DETAIL,
+        owed: '32000.0000',
+        progressPct: 36,
+        totals: totals({ archivedCount: 1, paymentCount: 35 }),
+        contractual: schedule(60, 35),
+        current: schedule(18),
+        history: history({
+          includeArchived: true,
+          reversedCount: 1,
+          payments: [reversedPayment(1), paymentAt(2, 'acc-loan'), paymentAt(3, 'acc-loan')],
+        }),
         ratePeriods: [],
       }
   }

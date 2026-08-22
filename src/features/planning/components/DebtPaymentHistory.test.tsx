@@ -17,7 +17,12 @@ import type { DebtPaymentView } from '../model'
  * merely slow.
  */
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    // Interpolation is part of what is under test here: the confirmation has
+    // to name the amount and the day, so the mock must pass options through.
+    t: (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k),
+    i18n: { language: 'en' },
+  }),
 }))
 
 import type { DebtPaymentHistoryProps } from './DebtPaymentHistory'
@@ -55,6 +60,10 @@ const base = {
   onLoadMore: vi.fn(),
   onRetry: vi.fn(),
   onReverse: vi.fn(),
+  onRestore: vi.fn(),
+  canWrite: true,
+  includeArchived: false,
+  onIncludeArchivedChange: vi.fn(),
 }
 
 function renderHistory(over: Partial<DebtPaymentHistoryProps> = {}) {
@@ -95,12 +104,20 @@ describe('DebtPaymentHistory — an empty history', () => {
 
   it('still mentions reversed payments, which are not in the rows at all', () => {
     renderHistory({ payments: [], reversedCount: 2 })
-    expect(screen.getByText('debts:debtPay.reversedCount')).toBeInTheDocument()
+    expect(screen.getByText(/debts:debtPay\.reversedCount/)).toBeInTheDocument()
   })
 
   it('says nothing about reversals when there are none', () => {
     renderHistory({ payments: [] })
-    expect(screen.queryByText('debts:debtPay.reversedCount')).toBeNull()
+    expect(screen.queryByText(/debts:debtPay\.reversedCount/)).toBeNull()
+  })
+
+  it('distinguishes "never paid" from "everything was reversed"', () => {
+    // Both render zero rows. Only one of them means the debt was never paid.
+    renderHistory({ payments: [], reversedCount: 0 })
+    expect(screen.getByText('debts:debtPay.noHistory')).toBeInTheDocument()
+    renderHistory({ payments: [], reversedCount: 3 })
+    expect(screen.getByText('debts:debtPay.noActiveHistory')).toBeInTheDocument()
   })
 })
 
@@ -123,14 +140,42 @@ describe('DebtPaymentHistory — the rows', () => {
     expect(screen.queryByText(/RON|lei/)).toBeNull()
   })
 
-  it('reverses the payment it was asked to reverse', async () => {
+  it('asks before reversing, and reverses the payment it asked about', async () => {
     const onReverse = vi.fn()
     renderHistory({
       payments: [payment({ id: '44444444-4444-4444-8444-444444444444' })],
       onReverse,
     })
-    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.reverse' }))
+    // The control opens a question; it does not fire the mutation (F-11-2).
+    await userEvent.click(
+      screen.getByRole('button', { name: 'debts:debtPay.reverse' }),
+    )
+    expect(onReverse).not.toHaveBeenCalled()
+    expect(screen.getByText('debts:debtPay.reverseConfirmTitle')).toBeInTheDocument()
+
+    const confirm = screen
+      .getAllByRole('button', { name: 'debts:debtPay.reverse' })
+      .at(-1) as HTMLElement
+    await userEvent.click(confirm)
     expect(onReverse).toHaveBeenCalledWith('44444444-4444-4444-8444-444444444444')
+  })
+
+  it('reverses nothing when the question is cancelled', async () => {
+    const onReverse = vi.fn()
+    renderHistory({ payments: [payment()], onReverse })
+    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.reverse' }))
+    await userEvent.click(screen.getByRole('button', { name: 'common:cancel' }))
+    expect(onReverse).not.toHaveBeenCalled()
+  })
+
+  it('names the amount and the day in the question, not just "this payment"', async () => {
+    renderHistory({
+      payments: [payment({ total_source_amount: '540.0000', payment_date: '2026-08-01' })],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.reverse' }))
+    const body = screen.getByText(/reverseConfirmBody/)
+    expect(body.textContent).toMatch(/540/)
+    expect(body.textContent).toMatch(/Aug 1, 2026/)
   })
 
   it('disables only the button of the payment being reversed', () => {
@@ -144,6 +189,105 @@ describe('DebtPaymentHistory — the rows', () => {
     const buttons = screen.getAllByRole('button', { name: 'debts:debtPay.reverse' })
     expect(buttons[0]).toBeDisabled()
     expect(buttons[1]).not.toBeDisabled()
+  })
+})
+
+describe('DebtPaymentHistory — reversed payments (Gate 11-b)', () => {
+  const reversed = () => payment({ id: 'p-rev', is_archived: true })
+
+  it('renders a reversed row dashed, struck through and badged', () => {
+    renderHistory({ payments: [reversed()], includeArchived: true })
+    const row = document.querySelector('[data-debt-payment="p-rev"]')
+    expect(row?.getAttribute('data-debt-payment-reversed')).toBe('')
+    expect(row?.className).toContain('border-dashed')
+    expect(row?.querySelector('.line-through')).not.toBeNull()
+    expect(screen.getByText('debts:debtPay.reversedBadge')).toBeInTheDocument()
+  })
+
+  it('carries the reversal in more than one channel, and never in opacity', () => {
+    // axe flagged five elements at once when this row was faded: compositing
+    // 0.6 against the page took `text-ink-muted` from passing to 2.77:1. The
+    // state has to survive at full strength, and be readable without colour.
+    renderHistory({ payments: [reversed()], includeArchived: true })
+    const row = document.querySelector('[data-debt-payment="p-rev"]')
+    expect(row?.className).not.toContain('opacity-')
+    // Shape, typography and a worded badge — three independent signals.
+    expect(row?.className).toContain('border-dashed')
+    expect(row?.querySelector('.line-through')).not.toBeNull()
+    expect(screen.getByText('debts:debtPay.reversedBadge')).toBeInTheDocument()
+  })
+
+  it('offers Restore on a reversed row and Reverse on an active one', () => {
+    renderHistory({
+      payments: [reversed(), payment({ id: 'p-live' })],
+      includeArchived: true,
+    })
+    expect(
+      document.querySelector('[data-debt-payment="p-rev"] [data-debt-payment-action="restore"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[data-debt-payment="p-live"] [data-debt-payment-action="reverse"]'),
+    ).not.toBeNull()
+  })
+
+  it('restores without asking — restoring puts things back, it does not undo them', async () => {
+    const onRestore = vi.fn()
+    renderHistory({ payments: [reversed()], includeArchived: true, onRestore })
+    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.restore' }))
+    expect(onRestore).toHaveBeenCalledWith('p-rev')
+  })
+
+  it('disables only the row being restored', () => {
+    renderHistory({
+      payments: [reversed(), payment({ id: 'p2', is_archived: true })],
+      includeArchived: true,
+      restoringId: 'p-rev',
+    })
+    const buttons = screen.getAllByRole('button', { name: 'debts:debtPay.restore' })
+    expect(buttons[0]).toBeDisabled()
+    expect(buttons[1]).not.toBeDisabled()
+  })
+
+  it('offers the toggle once a reversal exists, and not before', () => {
+    renderHistory({ payments: [payment()], reversedCount: 0 })
+    expect(document.querySelector('[data-debt-history-toggle]')).toBeNull()
+    renderHistory({ payments: [payment()], reversedCount: 1 })
+    expect(document.querySelector('[data-debt-history-toggle]')).not.toBeNull()
+  })
+
+  it('reports the toggle change rather than filtering the rows itself', async () => {
+    const onIncludeArchivedChange = vi.fn()
+    renderHistory({ payments: [payment()], reversedCount: 1, onIncludeArchivedChange })
+    await userEvent.click(screen.getByRole('switch', { name: 'debts:debtPay.showReversed' }))
+    expect(onIncludeArchivedChange).toHaveBeenCalledWith(true)
+  })
+
+  it('shows a refusal from the database rather than swallowing it (F-11-2)', () => {
+    renderHistory({ payments: [payment()], mutationError: 'Reverse the later ones first.' })
+    expect(document.querySelector('[data-debt-history-error]')).not.toBeNull()
+    expect(screen.getByText('Reverse the later ones first.')).toBeInTheDocument()
+  })
+
+  it('shows a success notice, which the reverse control never had', () => {
+    renderHistory({ payments: [payment()], mutationNotice: 'Payment restored.' })
+    expect(document.querySelector('[data-debt-history-notice]')).not.toBeNull()
+  })
+})
+
+describe('DebtPaymentHistory — a viewer (F-11-7)', () => {
+  it('sees neither Reverse nor Restore', () => {
+    renderHistory({
+      payments: [payment(), payment({ id: 'p-rev', is_archived: true })],
+      includeArchived: true,
+      canWrite: false,
+    })
+    expect(screen.queryByRole('button', { name: 'debts:debtPay.reverse' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'debts:debtPay.restore' })).toBeNull()
+  })
+
+  it('still sees the payments themselves', () => {
+    renderHistory({ payments: [payment()], canWrite: false })
+    expect(document.querySelectorAll('[data-debt-payment]').length).toBe(1)
   })
 })
 

@@ -147,7 +147,10 @@ describe('Gate 9b-c changes none of this SQL', () => {
       'create_account_reconciliation',
       'create_reconciliation_adjustment',
       'create_transaction_from_statement_line',
+      // Gate 11-b — F-9b-2 closed; these two replaced direct table writes.
+      'ignore_statement_line',
       'reopen_account_reconciliation',
+      'restore_statement_line',
       'unconfirm_statement_match',
     ])
   })

@@ -232,19 +232,38 @@ export async function listLines(
   return bounded(data ?? [], RECON_LIMITS.lines)
 }
 
+/**
+ * Premium 1.0 Gate 11-b — F-9b-2 is closed.
+ *
+ * Both of these used to be `.from('bank_statement_lines').update({ status })`
+ * filtered by id alone. Three things were wrong with that, and only the first
+ * was in the finding's title:
+ *
+ *   * the state machine lived HERE, in `linePermissions()`, and nothing
+ *     enforced it — a direct call could ignore a line inside a completed
+ *     reconciliation, or slam a `matched` line back to `unmatched` while its
+ *     match rows still pointed at it;
+ *   * nothing was audited, while every other reconciliation state change
+ *     writes `reconciliation_audit_events`;
+ *   * the table's blanket UPDATE grant exposed `raw_amount`, `balance_delta`,
+ *     `fingerprint` and `booking_date` exactly as easily as the status.
+ *
+ * The rules are unchanged — they moved to where they can be enforced. A guard
+ * trigger now refuses any client UPDATE on that table, so these two RPCs are
+ * the only way through and this file cannot regress to the old shape.
+ */
 export async function ignoreLine(lineId: string, reason: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('bank_statement_lines')
-    .update({ status: 'ignored', ignored_reason: reason })
-    .eq('id', lineId)
+  const { error } = await getSupabaseClient().rpc('ignore_statement_line', {
+    p_line_id: lineId,
+    p_reason: reason,
+  })
   if (error) throw error
 }
 
 export async function restoreLine(lineId: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('bank_statement_lines')
-    .update({ status: 'unmatched', ignored_reason: null })
-    .eq('id', lineId)
+  const { error } = await getSupabaseClient().rpc('restore_statement_line', {
+    p_line_id: lineId,
+  })
   if (error) throw error
 }
 

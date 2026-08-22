@@ -135,6 +135,14 @@ async function sql(statement) {
 async function teardown() {
   await sql(`
     set role postgres;
+    delete from public.reconciliation_audit_events
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.statement_transaction_matches
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.bank_statement_lines
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.bank_statement_imports
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     -- Payments first: each one points at the transactions it created.
     delete from public.debt_payments
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
@@ -294,12 +302,29 @@ async function seed() {
     select public.record_debt_payment('43000000-0000-0000-0000-0000000000b1','${accDebtB}','${accB}',
       'extra', date '2026-08-01','40','40','0','0','40',null,false,'B debt only');`)
 
-  return { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB }
+  // -- One statement line, so Gate 11-b's closed write hole is testable at the
+  //    real boundary rather than only in SQL.
+  const importId = await sql(`
+    set role postgres;
+    insert into public.bank_statement_imports
+      (household_id, account_id, currency, format, file_hash, imported_by, client_request_id)
+    values ('${hhA}','${accA}','RON','csv','wirehash0001','${USER_A}', gen_random_uuid())
+    returning id;`)
+  const lineId = await sql(`
+    set role postgres;
+    insert into public.bank_statement_lines
+      (household_id, import_id, account_id, booking_date, description,
+       raw_amount, balance_delta, currency, fingerprint, status)
+    values ('${hhA}','${importId}','${accA}', date '2026-08-10','Wire line',
+            42.5000, 42.5000,'RON','fp-wire-0001','unmatched')
+    returning id;`)
+
+  return { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, lineId }
 }
 
 // ---------------------------------------------------------------------------
 async function main() {
-  const { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB } = await seed()
+  const { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, lineId } = await seed()
   const a = clientFor(tokenFor(USER_A))
   const anon = clientFor(null)
 
@@ -558,6 +583,162 @@ async function main() {
       p_household_id: hhA, p_debt_account_id: accDebt,
     })
     check('anon is refused on the summary', Boolean(anonSummary.error), 'expected a refusal')
+  }
+
+  // ---- Gate 11-b: reverse -> restore, across the real boundary -------------
+  //
+  // A round trip has to leave the money EXACTLY where it started. Anything that
+  // re-derives an amount on the way back — a rounding, a float, a recompute —
+  // shows up here and nowhere else.
+  {
+    const before = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100,
+    })
+    const rows = before.data ?? []
+    const newest = rows[0]
+    check('reverse/restore: the history starts with three payments', rows.length === 3)
+
+    const reversed = await a.rpc('archive_debt_payment', { p_payment_id: newest.id })
+    check('archive_debt_payment: succeeds', !reversed.error, reversed.error?.message)
+
+    const afterReverse = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100,
+    })
+    check('a reversed payment leaves the default list', (afterReverse.data ?? []).length === 2)
+
+    const withReversed = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100, p_include_archived: true,
+    })
+    check('and comes back when asked for', (withReversed.data ?? []).length === 3)
+    const flagged = (withReversed.data ?? []).filter((r) => r.is_archived === true)
+    check('exactly one row is flagged reversed', flagged.length === 1)
+    check('is_archived crosses as a real boolean', typeof flagged[0]?.is_archived === 'boolean')
+    for (const row of withReversed.data ?? []) {
+      checkMoneyField(`reversed-list[${row.notes}].total_source_amount`, row.total_source_amount)
+      checkMoneyField(`reversed-list[${row.notes}].principal_source_amount`, row.principal_source_amount)
+    }
+
+    const summaryReversed = await a.rpc('summarize_debt_payments', {
+      p_household_id: hhA, p_debt_account_id: accDebt,
+    })
+    check('the summary counts the reversal', summaryReversed.data?.[0]?.archived_count === 1)
+    check('and drops it from the total',
+      summaryReversed.data?.[0]?.total_paid !== '11234.5678',
+      `got ${JSON.stringify(summaryReversed.data?.[0]?.total_paid)}`)
+
+    const restored = await a.rpc('restore_debt_payment', { p_payment_id: newest.id })
+    check('restore_debt_payment: succeeds', !restored.error, restored.error?.message)
+
+    const after = await a.rpc('list_debt_payments_page', {
+      p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 100,
+    })
+    check('the payment is back in the default list', (after.data ?? []).length === 3)
+
+    // The whole point: byte-for-byte identity across the round trip.
+    const restoredRow = (after.data ?? []).find((r) => r.id === newest.id)
+    for (const field of [
+      'total_source_amount', 'principal_source_amount', 'interest_source_amount',
+      'fee_source_amount', 'principal_debt_amount', 'transfer_exchange_rate',
+    ]) {
+      check(`round trip preserved ${field} exactly`,
+        restoredRow?.[field] === newest[field],
+        `${JSON.stringify(newest[field])} -> ${JSON.stringify(restoredRow?.[field])}`)
+    }
+    check('and it is not flagged reversed any more', restoredRow?.is_archived === false)
+
+    const summaryBack = await a.rpc('summarize_debt_payments', {
+      p_household_id: hhA, p_debt_account_id: accDebt,
+    })
+    check('the summary total returns to exactly its original value',
+      summaryBack.data?.[0]?.total_paid === '11234.5678',
+      `got ${JSON.stringify(summaryBack.data?.[0]?.total_paid)}`)
+    check('and the reversed count returns to zero',
+      summaryBack.data?.[0]?.archived_count === 0)
+
+    // Idempotency, over HTTP rather than in SQL.
+    const again = await a.rpc('restore_debt_payment', { p_payment_id: newest.id })
+    check('restoring an active payment over the wire is idempotent', !again.error, again.error?.message)
+  }
+
+  // ---- Gate 11-b: the statement-line write hole is closed ------------------
+  {
+    // This is the finding itself: an authenticated MEMBER, using the ordinary
+    // Data API, must not be able to move a line's lifecycle or rewrite the
+    // bank's own numbers.
+    const status = await a.from('bank_statement_lines')
+      .update({ status: 'ignored', ignored_reason: 'direct' }).eq('id', lineId)
+    check('a direct status write is refused at the real boundary', Boolean(status.error),
+      'expected an error')
+
+    const amount = await a.from('bank_statement_lines')
+      .update({ raw_amount: 999999 }).eq('id', lineId)
+    check('a direct raw_amount write is refused', Boolean(amount.error), 'expected an error')
+
+    const fingerprint = await a.from('bank_statement_lines')
+      .update({ fingerprint: 'forged' }).eq('id', lineId)
+    check('a direct fingerprint write is refused', Boolean(fingerprint.error), 'expected an error')
+
+    // `raw_amount::text` is the cast `LINE_SELECT` uses. Reading the column
+    // WITHOUT it is the F-9b-e-h-1 shape, and both are asserted here so the
+    // cast is demonstrably load-bearing rather than decorative.
+    const untouched = await a.from('bank_statement_lines')
+      .select('status, raw_amount::text, fingerprint').eq('id', lineId).single()
+    check('and the line is exactly as it was', untouched.data?.status === 'unmatched',
+      `got ${JSON.stringify(untouched.data?.status)}`)
+    check('its amount is untouched, as exact decimal text',
+      untouched.data?.raw_amount === '42.5000',
+      `got ${JSON.stringify(untouched.data?.raw_amount)}`)
+    check('its fingerprint is untouched', untouched.data?.fingerprint === 'fp-wire-0001')
+
+    const uncast = await a.from('bank_statement_lines')
+      .select('raw_amount').eq('id', lineId).single()
+    check('WITHOUT the cast the same column arrives as a JSON number — which is why LINE_SELECT casts it',
+      typeof uncast.data?.raw_amount === 'number',
+      `got ${typeof uncast.data?.raw_amount}`)
+
+    // The RPC is the way through.
+    const ignored = await a.rpc('ignore_statement_line', {
+      p_line_id: lineId, p_reason: 'not my transaction',
+    })
+    check('ignore_statement_line: succeeds', !ignored.error, ignored.error?.message)
+    const afterIgnore = await a.from('bank_statement_lines')
+      .select('status, ignored_reason').eq('id', lineId).single()
+    check('the line is ignored', afterIgnore.data?.status === 'ignored')
+    check('with its reason', afterIgnore.data?.ignored_reason === 'not my transaction')
+
+    const restoredLine = await a.rpc('restore_statement_line', { p_line_id: lineId })
+    check('restore_statement_line: succeeds', !restoredLine.error, restoredLine.error?.message)
+    const afterRestore = await a.from('bank_statement_lines')
+      .select('status, ignored_reason').eq('id', lineId).single()
+    check('the line is unmatched again', afterRestore.data?.status === 'unmatched')
+    check('and the reason is cleared', afterRestore.data?.ignored_reason === null)
+
+    // Stable refusals, surfaced as real errors rather than empty results.
+    const noReason = await a.rpc('ignore_statement_line', { p_line_id: lineId, p_reason: '   ' })
+    check('a blank reason is refused over the wire', Boolean(noReason.error), 'expected an error')
+    const wrongState = await a.rpc('restore_statement_line', { p_line_id: lineId })
+    check('restoring an unmatched line is idempotent, not an error',
+      !wrongState.error, wrongState.error?.message)
+  }
+
+  // ---- Gate 11-b: isolation on the new RPCs --------------------------------
+  {
+    const anonRestore = await anon.rpc('restore_debt_payment', { p_payment_id: accDebt })
+    check('anon is refused on restore_debt_payment', Boolean(anonRestore.error), 'expected a refusal')
+    const anonIgnore = await anon.rpc('ignore_statement_line', {
+      p_line_id: lineId, p_reason: 'anon',
+    })
+    check('anon is refused on ignore_statement_line', Boolean(anonIgnore.error), 'expected a refusal')
+    const anonLine = await anon.from('bank_statement_lines').update({ status: 'ignored' }).eq('id', lineId)
+    check('anon cannot touch the table either', Boolean(anonLine.error), 'expected a refusal')
+
+    const b = clientFor(tokenFor(USER_B))
+    const crossLine = await b.rpc('ignore_statement_line', {
+      p_line_id: lineId, p_reason: 'not mine to ignore',
+    })
+    check('another household cannot ignore this line', Boolean(crossLine.error), 'expected a refusal')
+    const crossRestore = await b.rpc('restore_statement_line', { p_line_id: lineId })
+    check('nor restore it', Boolean(crossRestore.error), 'expected a refusal')
   }
 
   // ---- summarize_essential_spend, the pre-existing correct precedent ------

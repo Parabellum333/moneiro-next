@@ -934,6 +934,7 @@ function DebtsPreview({ scenario, clean }: { scenario: DebtScenario; clean: bool
         </header>
         <DebtsView
           debts={fixture.debts}
+          canWrite={fixture.canWrite}
           isLoading={fixture.isLoading}
           isError={fixture.isError}
           language={i18n.language}
@@ -974,12 +975,13 @@ function DebtsPreview({ scenario, clean }: { scenario: DebtScenario; clean: bool
         contractual={fixture.contractual}
         current={fixture.current}
         onEditContract={noop}
+        canWrite={fixture.canWrite}
         history={<DebtPaymentHistory {...fixture.history} />}
         cardSimulator={
           fixture.account ? <CardSimulatorPanel account={fixture.account} debt={fixture.debt} /> : null
         }
         prepaymentSimulator={
-          fixture.account && fixture.debt ? (
+          fixture.canWrite && fixture.account && fixture.debt ? (
             <PrepaymentSimulator
               account={fixture.account}
               debt={fixture.debt}
