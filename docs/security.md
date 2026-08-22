@@ -6032,3 +6032,51 @@ This blocker does **not** block Moneiro Premium 1.0 development.
 `list_organizations`/`list_organizations`/`list_projects`/`get_organization`,
 all read-only calls, zero write); 12C.2a was a code/doc audit only, zero
 repository change; this entry is documentation only.
+
+## 5S.32 — Gate 13-b: Supabase security decisions (2026-08-22)
+
+Gate 13-a identified two Supabase security-advisor warnings on `moneiro-dev`.
+Gate 13-b records the repository decisions for those two findings only.
+
+### `get_household_entitlements` is `SECURITY DEFINER` **by design**
+
+The advisor reports that `public.get_household_entitlements(p_household_id
+uuid)` is a `SECURITY DEFINER` function callable by the `authenticated` role
+through `/rest/v1/rpc/get_household_entitlements`. That client-callable,
+privileged read path is intentional in the existing repository contract.
+
+The client reads a household's derived plan and limits without direct access to
+the underlying billing tables. The function preserves that boundary: it reads
+the privileged source rows, verifies the caller's household membership, and
+returns the narrow entitlement result consumed by the client.
+
+What keeps the window narrow, all of it already in place:
+
+- `set search_path = ''` and fully-qualified relations, so no caller-controlled
+  schema can shadow anything it touches;
+- it takes a household id and **verifies the caller's membership of that
+  household** before returning anything; a mismatch raises the repository's
+  authorization error instead of returning another household's entitlements;
+- its body and delegated snapshot perform reads only;
+- its result contains derived plan/status/effective-date and limit fields, but
+  no customer id, subscription id, payment method, or other provider identifier;
+- `EXECUTE` is revoked from `PUBLIC` and `anon`; only `authenticated` holds it;
+- repository pgTAP coverage asserts that `anon` cannot execute it and that an
+  authenticated caller cannot read another household's entitlements.
+
+**Therefore: accepted, documented, not escalated.** A future change that makes
+this function write, or return a billing identifier, or drop the membership
+check, turns it into a real finding — that is the condition to watch, not the
+`SECURITY DEFINER` marker itself.
+
+### Leaked Password Protection is deferred to Production Pro
+
+Leaked Password Protection is disabled on `moneiro-dev` because its Supabase
+organization is on the Free plan, where the feature is unavailable. The owner
+decision for Gate 13-b is explicit: do not upgrade `moneiro-dev` and do not
+change any remote Supabase setting.
+
+Activation is transferred as a mandatory Gate 14-a/14-b requirement: create
+the separate Production project, select Pro, and enable Leaked Password
+Protection before launch. Gate 13-b is repository-only and performs none of
+those remote actions.

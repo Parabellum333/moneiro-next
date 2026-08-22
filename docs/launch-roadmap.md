@@ -5130,3 +5130,21 @@ cereri externe reușite.
 `F-11-8`, `F-11-9`, `F-11-10` rămân **OPEN și amânate**. Restanța de consecvență
 a ciclurilor de viață rămâne **amânată**. `F-9b-2` și `F-11-2`…`F-11-7` rămân
 **ÎNCHISE**; `F-10-1` și `F-10-2` rămân **ÎNCHISE**.
+
+## Gate 13-b — repository readiness reconciliation (2026-08-22)
+
+Auditul Gate 13-a a identificat o intrare a11y stale și o afirmație stale în
+runbook-ul de deploy. Gate 13-b le corectează repo-only: elimină exclusiv
+`pw:Onboarding-step3-final` / `heading-order` / `h3` din baseline, păstrând
+celelalte trei constatări Onboarding, și consemnează că numele
+`VITE_SUPABASE_URL` și `VITE_SUPABASE_PUBLISHABLE_KEY` există în GitHub
+Environment fără a afirma sau citi valorile lor. Decizia pentru RPC-ul
+`get_household_entitlements` rămas intenționat `SECURITY DEFINER` este
+documentată în `docs/security.md` pe baza contractului existent în repository.
+
+Leaked Password Protection rămâne dezactivată pe `moneiro-dev`: organizația
+este Free, proprietarul a decis să nu facă upgrade și Gate 13-b nu modifică
+nicio setare remote. Cerința este transferată obligatoriu la Gate 14-a/14-b:
+proiectul Supabase Production va fi creat pe Pro, iar protecția va fi activată
+înainte de lansare. Gate 13-b nu creează proiectul Production și nu aplică
+migrații.

@@ -67,12 +67,11 @@ remaining steps below, and no remote action was taken to produce it.
   (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) exist, and the
   variables `CLOUDFLARE_PAGES_PROJECT_NAME` (confirmed `moneiro`),
   `VITE_CAPTCHA_ENABLED` (`true`), and `VITE_TURNSTILE_SITE_KEY` are all
-  set. **Still missing**, per a read-only audit against
-  `scripts/ci/guardDeployConfig.mjs`'s required-value list:
-  `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` — both
-  unconditionally required; the guarded workflow would fail closed on
-  this step today. `VITE_SENTRY_ENABLED`/`VITE_SENTRY_DSN` are correctly
-  still unset, per this runbook's own § 7 gate.
+  set. Gate 13-b corrected a stale statement here: `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_PUBLISHABLE_KEY` are also present in the `production` GitHub
+  Environment. This was verified by a read-only, name-only listing; their
+  values were not read and are not asserted here. `VITE_SENTRY_ENABLED`/
+  `VITE_SENTRY_DSN` are correctly still unset, per this runbook's own § 7 gate.
 - **No code change needed to target `moneiro`**: `cloudflare-pages.yml`'s
   deploy step and the config guard both read `CLOUDFLARE_PAGES_PROJECT_NAME`
   from the GitHub variable at run time, not a hardcoded name.
