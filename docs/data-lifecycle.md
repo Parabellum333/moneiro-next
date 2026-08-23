@@ -1875,3 +1875,27 @@ does not yet exist and is scheduled for Gate 14-a; historical use of names such
 as `moneiro-prod` is not evidence of current remote Production state. Gate 13-c-b
 does not create a project, contact Supabase remote, apply migrations, deploy
 functions, configure providers, enable Sentry/OCR, or change any runtime data.
+
+## 10. Gate 14-a.2 — Production candidate current-state supersession (2026-08-23)
+
+This section supersedes, without deleting, § 9.3 only where that historical
+current-state text says `moneiro-prod` did not exist. The separate project does
+exist and contains the schema produced by the first 38 repository migrations:
+38 application tables and 5 views. Every application table has zero rows;
+`auth.users`, Storage buckets, and Storage objects also have count zero.
+
+Seven repository migrations remain unapplied:
+
+1. `20260819140812_ledger_keyset_pagination`
+2. `20260819175349_emergency_fund_essential_spend_summary`
+3. `20260819215044_transactions_keyset_pagination`
+4. `20260820150412_transaction_search`
+5. `20260820183500_rpc_money_text_contract`
+6. `20260821154425_debt_payments_keyset_pagination`
+7. `20260821215621_debt_payment_restore_and_line_lifecycle`
+
+There is no real user or application data requiring transfer or cleanup. The
+Free plan provides no automatic backups. No migration may be promoted for real
+users before a fresh rehearsal and an explicit rollback decision; future data
+remains blocked until the project is upgraded to Pro and the later readiness
+gates are complete. This section introduces no new retention period.

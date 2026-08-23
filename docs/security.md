@@ -6080,3 +6080,31 @@ Activation is transferred as a mandatory Gate 14-a/14-b requirement: create
 the separate Production project, select Pro, and enable Leaked Password
 Protection before launch. Gate 13-b is repository-only and performs none of
 those remote actions.
+
+## 5S.33 — Gate 14-a.1/a.2: Production provenance supersession (2026-08-23)
+
+This section supersedes, without deleting or rewriting, the recent current-state
+claim that a Production project still needed to be created. `moneiro-prod` has
+existed since 10 August 2026 in the separate `Moneiro Production` organization;
+it was created and configured during Etapa 12B.2–12B.6. It remains a
+Free/Nano Production candidate and is not approved for real users.
+
+The earlier configuration is preserved: email/password Auth with required email
+confirmation, custom SMTP, Cloudflare Turnstile, four non-billing Edge Functions
+(`fx-rates`, `export-household`, `account-deletion-status`, `delete-account`),
+and exactly three custom secret names:
+
+- `MONEIRO_ALLOWED_ORIGINS`;
+- `MONEIRO_APP_VERSION`;
+- `MONEIRO_DELETION_TOMBSTONE_SECRET`.
+
+No secret value is recorded here. Production has no Lemon Squeezy function or
+custom secret. The read-only Gate 14-a.1 audit found zero Auth users and zero
+application or Storage data. Leaked Password Protection and automatic backups
+are unavailable while the organization remains on Free; a Pro upgrade and
+activation of the required protections remain mandatory before any real user.
+
+Gate 14-a.1 and this Gate 14-a.2 documentation reconciliation performed no
+Supabase, Auth, SMTP, Turnstile, Edge Function, secret, plan, billing, or other
+remote mutation. The owner retained the existing candidate without cleaning,
+deleting, or recreating it.

@@ -5189,3 +5189,44 @@ drepturile obligatorii România/UE, refund-ul, retențiile încă nedefinite și
 tranziția viitoare a contractelor, datelor și proprietății intelectuale către SRL
 rămân rezervate verificării juridice. Implementarea invite-only, dacă este
 necesară, primește propriul gate; Gate 13-c-b nu începe Gate 14.
+
+## Gate 14-a / 14-a.1 / 14-a.2 — Production candidate retained (2026-08-23)
+
+Această secțiune înlocuiește ca stare curentă, fără a șterge istoricul,
+afirmațiile recente potrivit cărora proiectul Supabase Production nu exista.
+Auditul Gate 13-a l-a clasificat greșit ca inexistent: `moneiro-prod` exista deja
+din Etapa 12B.2–12B.6, într-o organizație separată. Gate 14-a nu l-a creat și nu
+l-a reconfigurat. Proprietarul a încercat să activeze Pro, dar nu îl poate activa
+în această etapă și a decis să nu reîncerce plata; proiectul rămâne Production
+candidate pe Free/Nano, nu este launch-ready.
+
+Gate 14-a.1 a demonstrat read-only proveniența și integritatea proiectului:
+cele 38 de migrații remote sunt prefixul ordonat exact al celor 45 din
+repository; următoarele șapte rămân neaplicate:
+
+1. `20260819140812_ledger_keyset_pagination`
+2. `20260819175349_emergency_fund_essential_spend_summary`
+3. `20260819215044_transactions_keyset_pagination`
+4. `20260820150412_transaction_search`
+5. `20260820183500_rpc_money_text_contract`
+6. `20260821154425_debt_payments_keyset_pagination`
+7. `20260821215621_debt_payment_restore_and_line_lifecycle`
+
+Toate tabelele aplicației, `auth.users`, bucket-urile și obiectele Storage au
+count zero. Cele patru Edge Functions non-billing și cele trei secrete custom
+sunt exact artefactele documentate în Etapa 12B; nicio funcție sau secret Lemon
+Squeezy nu există pe acest proiect.
+
+În Gate 14-a.2, proprietarul aprobă opțiunea A: proiectul este păstrat fără
+ștergere, recreare sau curățare. Lansarea publică, orice beta cu utilizatori
+externi și Live billing rămân blocate. Upgrade-ul la Pro, backup-urile automate
+și Leaked Password Protection sunt condiții obligatorii înainte de utilizatori
+reali. Gate 14-a se închide exclusiv ca provisioning/retention, nu ca
+launch-readiness; cele șapte migrații nu sunt aplicate în acest gate.
+
+`F-14-a-1` rămâne **OPEN, non-production, non-blocking**: `moneiro-dev` are un
+drift semantic neînregistrat în `public.unconfirm_statement_match(uuid)`, prin
+predicatul suplimentar `ri.is_archived = false`. Nu este remediat aici și
+`moneiro-dev` nu este schema-authority pentru rehearsal. Gate 15-a va folosi o
+bază fresh/throwaway construită exclusiv din toate cele 45 de migrații din
+repository; o eventuală remediere a dev necesită un gate separat.

@@ -976,3 +976,18 @@ withdrawal rules, provider roles/transfers/retention, age eligibility,
 translation authority, acceptance enforceability, liability, warranties,
 suspension, changes to terms, and intellectual-property ownership. Gate 13-c-b
 records the owner's decisions only; it does not make any of those conclusions.
+
+## 12. Gate 14-a.2 — Supabase Production candidate supersession (2026-08-23)
+
+This section supersedes only the current-state statement in § 11.3 that the
+Supabase Production project did not exist; the historical Gate 13-c-b record and
+all of its legal decisions remain unchanged. The separate `moneiro-prod`
+infrastructure exists as a Production candidate on the Free plan, but that
+technical fact is not a public, legal, or commercial launch.
+
+The public application remains behind the 503 maintenance barrier, with zero
+real users. Any external beta remains blocked. Privacy, Terms, and Refund remain
+drafts without professional approval or effective legal status, and Live
+billing remains blocked. `moneiro-prod` must not be represented as evidence that
+Moneiro has launched, that a commercial offer is live, or that the outstanding
+legal and readiness conditions have been satisfied.
