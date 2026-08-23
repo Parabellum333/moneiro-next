@@ -66,30 +66,41 @@ gate at this checkpoint.
 ## Gate 14-b-b
 
 - ID: `14-b-b`
-- Title: Production secrets and provider configuration
-- State: `AWAITING_OWNER`
-- Autonomy: RED
-- Prerequisites: explicit owner scope and credential/session entry; re-verify
-  current dashboard-only Auth/SMTP/CAPTCHA/redirect/secret-name state without
-  exposing values
-- Scope: only the exact missing configuration approved after the audit
-- Allowed mutations: none until separately authorized
-- Forbidden mutations: automatic secret/provider/billing/deploy changes
-- Stop conditions: absent explicit owner authorization or any scope mismatch
-- Validation: to be defined by the owner-approved gate
-- Commit: not authorized
-- Verdict: awaiting owner
-- Next: owner must decide whether to (1) provide authenticated read-only access
-  for the unknown dashboard-only fields, (2) keep Sentry disabled or authorize
-  a later region/retention/Privacy/CSP configuration gate, and (3) require a
-  technical invite-only mechanism before any external beta. Any mutation needs
-  a new exact scope.
+- Title: Authenticated Production configuration audit
+- State: `COMPLETE`
+- Autonomy: owner-authorized read-only audit; Gate 14-b-b.1 owner-controlled
+  CAPTCHA-secret rotation only
+- Prerequisites: authenticated Cloudflare and Supabase sessions; no value
+  exposure; exact Production targets; clean canonical preflight
+- Scope: audit Auth/SMTP/CAPTCHA/redirect/password/secret-name state, then rotate
+  only the exposed Turnstile secret through owner-performed value handling
+- Allowed mutations: the owner rotated the `moneiro-prod-auth` Turnstile secret
+  and replaced only the Supabase CAPTCHA-secret value; canonical documentation
+  in `docs/agent-handoff.md`, `docs/gate-queue.md`,
+  `docs/owner-decisions.md`, and `docs/launch-roadmap.md`
+- Forbidden mutations: every other Auth/provider/secret/Edge/SQL/migration/
+  billing/plan/deploy/user/data action; `moneiro-dev` remains untouched
+- Stop conditions: any further value exposure, changed public site key,
+  hostname/widget/Auth drift, failed save, or scope mismatch
+- Validation: Cloudflare rotation audit event present; public site key,
+  `moneiro.app` hostname, Managed mode, and no pre-clearance unchanged; Supabase
+  CAPTCHA active with Turnstile after reload; SMTP, redirects, signup, email
+  confirmation, providers, and password policy unchanged; no runtime user test
+- Commit: `docs(release): close authenticated production config audit`
+- Verdict: remote audit, controlled rotation, and canonical documentation
+  checkpoint complete; the old key was still inside Cloudflare's automatic
+  two-hour overlap window when documented, so later revocation was not claimed
+  as independently observed
+- Next: Gate 15-b remains `DEFERRED_UNTIL_PRO`. Sentry remains disabled, Live
+  billing/external beta/public launch remain blocked, and invite-only remains
+  unresolved without implementation.
 
 ## Gate 15-b
 
 - ID: `15-b`
 - Title: Seven Production migrations
 - State: `AWAITING_OWNER`
+- Deferral: `DEFERRED_UNTIL_PRO`
 - Autonomy: RED
 - Prerequisites: Gate 15-a GO; fresh proof that `moneiro-prod` is still the
   exact 38-migration prefix with zero users/application data/storage; unchanged
@@ -103,9 +114,10 @@ gate at this checkpoint.
 - Validation: to be defined by the owner-approved Production gate
 - Commit: not authorized
 - Verdict: awaiting owner
-- Next: owner must decide whether migration apply waits for Pro/backups or may
-  proceed on Free/Nano despite the documented lack of remote backups, then
-  authorize a dedicated Gate 15-b. No automatic apply, link, repair, or retry.
+- Next: wait until the owner funds and separately authorizes Pro, automatic
+  backups are available, and Leaked Password Protection is enabled. Only then
+  may a fresh dedicated Gate 15-b be considered. No automatic apply, link,
+  repair, or retry.
 
 ## Gates 16–19
 

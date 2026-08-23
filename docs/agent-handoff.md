@@ -23,7 +23,9 @@ Do not treat this snapshot or conversation memory as live Git/remote evidence.
   permanent HEAD; always derive the current one from Git.
 
 Gates 1–13, Gate 14-a, Gate 14-a.3, Gate 14-b-a, and Gate 15-a are complete.
-The active ordering and authorization are maintained in the queue.
+The authenticated Gate 14-b-b audit and its Gate 14-b-b.1 CAPTCHA-secret
+rotation are complete, including the authorized canonical documentation
+checkpoint. The active ordering and authorization are maintained in the queue.
 
 ## Production candidate
 
@@ -46,10 +48,9 @@ The active ordering and authorization are maintained in the queue.
   7. `20260821215621_debt_payment_restore_and_line_lifecycle`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
-- Historical custom secret names only: `MONEIRO_ALLOWED_ORIGINS`,
-  `MONEIRO_APP_VERSION`, `MONEIRO_DELETION_TOMBSTONE_SECRET`. Current names
-  could not be re-read without an authenticated dashboard/CLI session and are
-  therefore `UNKNOWN`, not re-asserted as current.
+- Current custom Edge Function secret names, re-audited without values:
+  `MONEIRO_ALLOWED_ORIGINS`, `MONEIRO_APP_VERSION`,
+  `MONEIRO_DELETION_TOMBSTONE_SECRET`; no unexpected custom name was present.
 - Zero application rows, Auth users, Storage buckets, and Storage objects at
   the 2026-08-23 audit
 - GitHub Environment `production` points to `moneiro-prod`; its publishable key
@@ -58,17 +59,34 @@ The active ordering and authorization are maintained in the queue.
 - Four deployed non-billing functions are `ACTIVE`, `verify_jwt=true`, and
   source-identical to the repository after LF normalization. Billing functions
   and the local-only FX helper are absent as intended.
-- Public Auth evidence confirms signup enabled, email confirmation required,
-  and email as the only enabled provider. Dashboard-only SMTP, CAPTCHA,
-  redirect, password-policy, and current secret-name fields remain `UNKNOWN`.
+- Authenticated Auth evidence confirms signup enabled, email confirmation
+  required, email as the only enabled provider, custom SMTP enabled, server-side
+  Cloudflare Turnstile CAPTCHA enabled, and exactly the Production site URL plus
+  the verify-email and reset-password redirects. The password policy remains a
+  minimum of 8 characters with no required character classes. Leaked Password
+  Protection remains disabled and unavailable on Free.
+- During the first authenticated audit, browser accessibility output surfaced
+  the populated CAPTCHA-secret field without a Reveal action. No value was
+  copied, retained, or entered into the repository. Gate 14-b-b.1 stopped the
+  audit and the owner personally rotated the `moneiro-prod-auth` Turnstile
+  secret, transferred the new value directly into `moneiro-prod`, and saved it.
+  Cloudflare audit evidence confirms the rotation; Supabase reload evidence
+  confirms CAPTCHA remains enabled with Turnstile. The public site key,
+  hostname, widget mode, pre-clearance, SMTP, redirects, signup, confirmation,
+  and password policy remain unchanged. At the documentation checkpoint, the
+  old key is in Cloudflare's standard automatic two-hour overlap window; its
+  later automatic revocation has not been independently observed by this gate.
 - Cloudflare history contains only the successful `prelaunch-validation`
   preview; `moneiro.app` and `www.moneiro.app` remain maintenance/503. Sentry
   production variables are absent and Sentry remains disabled; billing Edge
   Functions and Live billing configuration are absent.
 
-The owner cannot fund Pro currently. Public launch, any external beta, real
-users, and Live billing remain blocked. Pro, automatic backups, and Leaked
-Password Protection are mandatory before launch.
+The owner cannot fund Pro currently. Gate 15-b is
+`AWAITING_OWNER / DEFERRED_UNTIL_PRO`; no Production migration apply is
+authorized. Public launch, any external beta, real users, and Live billing
+remain blocked. Sentry remains disabled and invite-only remains unresolved.
+Pro, automatic backups, and Leaked Password Protection are mandatory before
+launch.
 
 ## Development project and open finding
 

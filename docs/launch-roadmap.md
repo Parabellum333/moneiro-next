@@ -5298,3 +5298,42 @@ Verdict Gate 15-a: **GO tehnic** pentru un Gate 15-b separat, exclusiv după
 re-auditul Production, decizia explicită privind Free versus Pro/backups,
 fereastra și rollback-ul aprobate și autorizarea proprietarului. Gate 14-b-b și
 Gate 15-b rămân RED/AWAITING_OWNER; Gate 16–19 rămân blocate.
+
+## Gate 14-b-b / 14-b-b.1 — authenticated Auth audit and CAPTCHA-secret rotation (2026-08-23)
+
+Auditul autentificat a închis câmpurile dashboard-only rămase necunoscute.
+`moneiro-prod` are custom SMTP activ, CAPTCHA server-side activ prin Cloudflare
+Turnstile, site URL Production și exact redirecturile verify-email/reset-password.
+Signup-ul și confirmarea emailului rămân active, email este singurul provider,
+iar politica parolei rămâne minimum 8 caractere fără clase obligatorii. Leaked
+Password Protection rămâne indisponibilă și dezactivată pe Free. Inventarul
+read-only a reconfirmat exact cele trei nume custom Edge Function documentate,
+fără a citi valori.
+
+În timpul primei inspecții, arborele tehnic de accesibilitate al dashboard-ului
+Supabase a returnat câmpul populat etichetat drept secret CAPTCHA, fără apăsarea
+controlului Reveal. Auditul s-a oprit imediat; valoarea nu a fost copiată,
+păstrată, reutilizată sau introdusă în repository. Proprietarul nu a acceptat
+închiderea incidentului fără rotație și a deschis Gate 14-b-b.1. El a rotit
+personal secretul widgetului Turnstile Production și a introdus personal noua
+valoare exclusiv în câmpul CAPTCHA secret din Supabase.
+
+Verificarea post-rotație, fără accesarea câmpului secret, confirmă evenimentul
+de rotație în auditul Cloudflare, același site key public, hostname-ul
+`moneiro.app`, modul Managed și lipsa pre-clearance. Supabase a reîncărcat
+configurația salvată cu CAPTCHA activ și provider Turnstile. SMTP,
+redirecturile, signup-ul, confirmarea emailului, providerii și politica parolei
+sunt neschimbate. La momentul documentării, cheia veche este încă în fereastra
+automată Cloudflare de suprapunere de două ore; revocarea automată ulterioară nu
+este pretinsă ca observată independent în acest gate. Nicio valoare de secret
+nu este consemnată. Nu s-a creat utilizator Production și nu s-a făcut test
+runtime care ar necesita date reale.
+
+Singurele mutații remote au fost rotația owner-controlled a secretului
+Turnstile și înlocuirea aceleiași valori în Supabase Auth. Nu s-au modificat
+site key-ul, widgetul, hostname-urile, SMTP, redirecturile, signup-ul, politica
+parolei, Edge Functions, alte secrete, SQL, migrații, planul, billing-ul,
+Sentry, `moneiro-dev` sau deploy-ul. Gate 15-b este
+**AWAITING_OWNER / DEFERRED_UNTIL_PRO**; Gates 16–19 rămân blocate. Auditul,
+rotația și checkpointul canonic de documentație sunt complete prin commitul
+autorizat `docs(release): close authenticated production config audit`.
