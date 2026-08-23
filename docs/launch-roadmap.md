@@ -5230,3 +5230,24 @@ predicatul suplimentar `ri.is_archived = false`. Nu este remediat aici și
 `moneiro-dev` nu este schema-authority pentru rehearsal. Gate 15-a va folosi o
 bază fresh/throwaway construită exclusiv din toate cele 45 de migrații din
 repository; o eventuală remediere a dev necesită un gate separat.
+
+## Gate 14-a.3 — Durable Agent Autopilot (2026-08-23)
+
+Pentru a reduce intervenția zilnică a proprietarului fără a extinde autonomia
+asupra Production, Master Batch 1 autorizează instalarea unui contract durable
+de operare. Sunt create `AGENTS.md`, adaptorul scurt `CLAUDE.md`, snapshot-ul
+`docs/agent-handoff.md`, queue-ul `docs/gate-queue.md` și registrul curent
+`docs/owner-decisions.md`; această intrare este a șasea și ultima cale Phase A.
+
+Contractul fixează o singură instanță writer, clasificarea GREEN/YELLOW/RED,
+startup-ul probatoriu, staging-ul numai pe căi literale, separarea strictă
+local/remote, interdicția valorilor de secrete și criteriile complete de
+închidere a unui gate. Gate 14-b-a (audit Production read-only) și Gate 15-a
+(rehearsal local fresh 45 și 38→45) sunt singurele gate-uri autorizate automat
+de acest batch. Orice mutație Production, secret/provider, billing, deploy, DNS,
+date reale sau rollback rămâne RED și necesită un gate explicit al
+proprietarului.
+
+Gate 14-a.3 instalează numai instrucțiuni și documentație. Nu contactează și nu
+modifică Supabase remote, GitHub Environment, Cloudflare, Lemon Squeezy, Sentry
+sau altă infrastructură Production.
