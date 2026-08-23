@@ -1,8 +1,8 @@
 # Moneiro gate queue
 
 This is the only source for the next permitted action. State changes require the
-active gate's authorized handoff update. There is no active gate at this
-committed Phase-A checkpoint.
+active gate's authorized handoff update. There is no automatic or in-progress
+gate at this checkpoint.
 
 ## Gate 14-a.3
 
@@ -27,8 +27,8 @@ committed Phase-A checkpoint.
 
 - ID: `14-b-a`
 - Title: Production configuration read-only audit
-- State: `AUTHORIZED_AUTO`
-- Autonomy: GREEN read-only
+- State: `COMPLETE`
+- Autonomy: completed read-only under Master Batch 1
 - Prerequisites: Gate 14-a.3 commit/push and exact-SHA CI/E2E success
 - Scope: GitHub Environment, Supabase Auth/Edge/secret-name/SMTP,
   Cloudflare, Sentry, Lemon Squeezy, and legal/product-flag inventory
@@ -39,15 +39,15 @@ committed Phase-A checkpoint.
 - Validation: current evidence classified READY, EXPECTED-BLOCKED-FREE,
   MISSING, TEST/DEV, UNKNOWN, or UNSAFE; zero values and zero mutation
 - Commit: none during the audit
-- Verdict: complete read-only report or STOP on first YELLOW/RED
-- Next: Gate 15-a if GREEN; otherwise owner decision
+- Verdict: complete; no blocker made the isolated local rehearsal unsafe
+- Next: Gate 15-a (completed)
 
 ## Gate 15-a
 
 - ID: `15-a`
 - Title: Fresh 45-migration and 38-to-45 local rehearsal
-- State: `AUTHORIZED_AUTO`
-- Autonomy: GREEN local-only
+- State: `COMPLETE`
+- Autonomy: completed local-only under Master Batch 1
 - Prerequisites: Gate 14-b-a GREEN; Docker/Supabase isolated; clean repository
 - Scope: fresh 45 apply, realistic 38-to-45 upgrade, synthetic data invariants,
   database/application validation, risk measurement, and local rollback rehearsal
@@ -60,8 +60,8 @@ committed Phase-A checkpoint.
 - Validation: migration count/order, pgTAP, wire, types, lint/advisors, exact
   money/RLS/functions/generated columns, EXPLAIN, rollback, full app validation
 - Commit: none during rehearsal; successful results enter the Phase-D docs commit
-- Verdict: GO or NO-GO for Gate 15-b
-- Next: final batch handoff update if GREEN
+- Verdict: GO technically for a separately owner-authorized Gate 15-b
+- Next: owner decision; no Production apply is authorized
 
 ## Gate 14-b-b
 
@@ -69,7 +69,9 @@ committed Phase-A checkpoint.
 - Title: Production secrets and provider configuration
 - State: `AWAITING_OWNER`
 - Autonomy: RED
-- Prerequisites: Gate 14-b-a report and explicit owner scope/credential entry
+- Prerequisites: explicit owner scope and credential/session entry; re-verify
+  current dashboard-only Auth/SMTP/CAPTCHA/redirect/secret-name state without
+  exposing values
 - Scope: only the exact missing configuration approved after the audit
 - Allowed mutations: none until separately authorized
 - Forbidden mutations: automatic secret/provider/billing/deploy changes
@@ -77,7 +79,11 @@ committed Phase-A checkpoint.
 - Validation: to be defined by the owner-approved gate
 - Commit: not authorized
 - Verdict: awaiting owner
-- Next: owner decision
+- Next: owner must decide whether to (1) provide authenticated read-only access
+  for the unknown dashboard-only fields, (2) keep Sentry disabled or authorize
+  a later region/retention/Privacy/CSP configuration gate, and (3) require a
+  technical invite-only mechanism before any external beta. Any mutation needs
+  a new exact scope.
 
 ## Gate 15-b
 
@@ -85,8 +91,11 @@ committed Phase-A checkpoint.
 - Title: Seven Production migrations
 - State: `AWAITING_OWNER`
 - Autonomy: RED
-- Prerequisites: Gate 15-a GO, Pro/readiness decision, rollback decision,
-  maintenance window, fresh Production re-audit, and explicit owner approval
+- Prerequisites: Gate 15-a GO; fresh proof that `moneiro-prod` is still the
+  exact 38-migration prefix with zero users/application data/storage; unchanged
+  maintenance/503; explicit decision whether to wait for Pro/automatic backups
+  or accept Free-plan rollback limits; approved maintenance window and rollback
+  procedure; exact seven-file scope; explicit owner approval
 - Scope: the seven known pending Production migrations only
 - Allowed mutations: none until separately authorized
 - Forbidden mutations: automatic Production SQL, repair, link, push, or retry
@@ -94,7 +103,9 @@ committed Phase-A checkpoint.
 - Validation: to be defined by the owner-approved Production gate
 - Commit: not authorized
 - Verdict: awaiting owner
-- Next: owner decision
+- Next: owner must decide whether migration apply waits for Pro/backups or may
+  proceed on Free/Nano despite the documented lack of remote backups, then
+  authorize a dedicated Gate 15-b. No automatic apply, link, repair, or retry.
 
 ## Gates 16–19
 

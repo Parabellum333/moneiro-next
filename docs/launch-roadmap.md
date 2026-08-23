@@ -5251,3 +5251,50 @@ proprietarului.
 Gate 14-a.3 instalează numai instrucțiuni și documentație. Nu contactează și nu
 modifică Supabase remote, GitHub Environment, Cloudflare, Lemon Squeezy, Sentry
 sau altă infrastructură Production.
+
+## Gate 14-b-a — Production configuration read-only audit (2026-08-23)
+
+Auditul read-only a reconfirmat că GitHub Environment `production` indică
+`moneiro-prod` coerent, inclusiv cheia publicabilă, iar CAPTCHA frontend și
+ținta Cloudflare sunt consistente. Proiectul rămâne Free/Nano,
+`ACTIVE_HEALTHY`, cu 38/45 migrații, zero date/utilizatori/Storage și exact
+patru Edge Functions non-billing ACTIVE, `verify_jwt=true`, identice cu sursa
+locală; funcțiile billing și helperul local nu sunt deployate. Singurul advisor
+de securitate este excepția `get_household_entitlements` deja acceptată și
+documentată.
+
+Istoricul Cloudflare dovedește numai preview-ul `prelaunch-validation`, în timp
+ce domeniile publice rămân 503. Sentry, OCR și Live billing rămân dezactivate
+sau absente conform deciziilor curente. Câmpurile disponibile numai într-o
+sesiune dashboard autentificată — SMTP/CAPTCHA server-side, redirecturile,
+politica parolei și numele curente ale secretelor custom — au fost clasificate
+`UNKNOWN`, fără a transforma documentația istorică în dovadă curentă. Ele nu
+afectează siguranța rehearsal-ului local. Zero valori de secrete și zero
+mutații remote/repository.
+
+## Gate 15-a — fresh 45 and 38→45 local rehearsal (2026-08-23)
+
+Un stack fresh a aplicat toate cele 45 de migrații în 54,118 s și a produs
+exact 38 tabele publice plus 5 view-uri. Un al doilea stack throwaway a pornit
+din prefixul exact de 38 și a aplicat cele șapte migrații în ordine pe 112.009
+tranzacții sintetice și fixture-uri de datorii/reconciliere. Timpii wall-clock
+au fost 3,616 / 3,296 / 3,456 / 7,316 / 3,365 / 3,322 / 3,398 s; rescrierea
+coloanelor generated STORED a fost hotspot-ul măsurat. Identitatea rândurilor,
+starea și toate valorile financiare au rămas
+neschimbate; coloanele generate au zero nepotriviri, iar indexurile, funcțiile,
+triggerul lifecycle, granturile și RLS sunt conforme.
+
+Pe ambele trasee, pgTAP a trecut 27 fișiere / 985 teste, contractul PostgREST
+459 aserțiuni, iar generarea tipurilor a fost deterministă și byte-identical.
+Lint-ul bazei conține numai avertismentele preexistente în primele 38 de
+migrații. Rollback-ul local a reconstruit schema 38 în 51,087 s și a restaurat
+checkpoint-ul exact în 5,565 s; această probă nu înlocuiește backup-ul remote
+indisponibil pe Free. Validarea aplicației a trecut lint, typecheck, 4.004 teste,
+320 teste de script, audit baseline, build și bundle check. Supabase/Docker au
+fost oprite, artefactele temporare eliminate, iar Production nu a fost
+contactată sau modificată.
+
+Verdict Gate 15-a: **GO tehnic** pentru un Gate 15-b separat, exclusiv după
+re-auditul Production, decizia explicită privind Free versus Pro/backups,
+fereastra și rollback-ul aprobate și autorizarea proprietarului. Gate 14-b-b și
+Gate 15-b rămân RED/AWAITING_OWNER; Gate 16–19 rămân blocate.
