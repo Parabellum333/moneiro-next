@@ -106,7 +106,7 @@ exist in this codebase today).
 | `/app/plans/debt/:accountId` | `DebtContractPage.tsx` | Full debt-contract wizard/edit | COMPLETE | — | Free & Pro |
 | `/app/plans/goals/:goalId` | `GoalDetailPage.tsx` | Goal detail, contributions, projections | COMPLETE | — | Free & Pro (goal count gated) |
 | `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
-| `/app/reports` | `ReportsPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero report logic anywhere in `src/features/reports/` | `showPlaceholderPages` (nav+route hidden/redirected in production; visible in dev/test) | undecided (§ 14) |
+| `/app/reports` | `ReportsPage.tsx`; `reportModel.ts`; `reportService.ts` | Bounded, exact report data contracts exist; no user-facing report surface yet | **PARTIAL** — the page is still a literal `<PagePlaceholder>` until Gate 28; Gate 27 completed only the audited data layer | `showPlaceholderPages` (nav+route hidden/redirected in production; visible in dev/test) | undecided (§ 14) |
 | `/app/ai` | `AiPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero AI logic anywhere in `src/features/ai/` | `showPlaceholderPages` (same as Reports) | undecided (§ 14) |
 | `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
 | `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note | COMPLETE, but **PARTIAL reachability** — reachable only via the mobile header menu sheet (`MOBILE_MENU`, `navigation.ts:98-103`); **no desktop entry point exists at all** (absent from `Sidebar.tsx`'s `NAV_ITEMS` loop and from `SettingsPage.tsx`) | — | Free & Pro |
@@ -333,6 +333,15 @@ Structure only — no library choice here (explicitly out of scope).
 - **Not decided here**: charting library, exact report catalog, Excel
   generation library — all Gates 5+ decisions once this contract is
   approved.
+
+Gate 27 now makes the minimum data families concrete without widening this UI
+contract: three authenticated, RLS-authoritative, read-only summaries provide
+daily income/expense, spending by category, and daily net worth for an inclusive
+maximum 366-day interval. Monetary values remain exact decimal strings;
+pending/cleared rows and source counts stay explicit; original currencies are
+never combined or converted; net worth uses the same signed effects as
+`account_balances`. Gate 28 still owns the page, filter controls, comparisons,
+chart/export implementation, navigation flag removal, and user-facing states.
 
 ### Ask Moneiro
 
@@ -813,7 +822,7 @@ Confirmed inventory, `src/lib/env.ts`:
 
 | Feature flag | Valoare implicită | Suprafața | Motivul | Criteriul de eliminare |
 |---|---|---|---|---|
-| `showPlaceholderPages` | `!isProduction` (true in dev/test, false in any real build) | Reports and AI nav entries + routes | Both are still `PagePlaceholder` stubs; must never appear as a clickable promise in production | Remove once Reports and AI both have real implementations — then always show them, unconditionally |
+| `showPlaceholderPages` | `!isProduction` (true in dev/test, false in any real build) | Reports and AI nav entries + routes | Both pages are still `PagePlaceholder` stubs; Reports has a Gate 27 data layer but no user-facing surface, so neither may appear as a clickable promise in production | Remove once Reports and AI both have real implementations — then always show them, unconditionally |
 | `captchaEnabled` (`VITE_CAPTCHA_ENABLED`) | `false` | Sign-in/sign-up CAPTCHA challenge | Opt-in until Turnstile is provisioned for the target environment | Remove once Turnstile (or a replacement) is permanently active everywhere it's needed |
 | `sentryEnabled` (`VITE_SENTRY_ENABLED`) | `false` | Global error monitoring | Opt-in until a DSN is wired for the target environment (`docs/launch-roadmap.md` § 9 decision log #7) | Becomes an environment-only toggle once Sentry is permanently live in production — not a product decision at that point |
 | `isSupabaseConfigured` (derived, not a manual flag) | computed from env vars | `ConfigGate` — blocks the entire app | Hard requirement, not a product toggle | n/a — always required |
@@ -828,9 +837,9 @@ signup-gating decisions are recorded in
 invite-session finding), not a `src/lib/env.ts` flag this document can
 inventory as one. Not touched, not implemented, by this gate.
 
-**Placeholder-uri reale care trebuie înlocuite în Premium**: exactly two —
-**Reports** (`ReportsPage.tsx`, zero logic) and **Ask Moneiro**
-(`AiPage.tsx`, zero logic). Gate 26 removed Documents' obsolete flag and
+**Placeholder-uri reale care trebuie înlocuite în Premium**: exactly two page
+surfaces — **Reports** (`ReportsPage.tsx`; its Gate 27 data layer is not yet
+rendered) and **Ask Moneiro** (`AiPage.tsx`, zero logic). Gate 26 removed Documents' obsolete flag and
 placeholder branch after completing its IA; it is a real, built-in feature.
 
 ## 16. Non-goals pentru Premium 1.0

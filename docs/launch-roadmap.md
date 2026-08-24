@@ -5688,3 +5688,43 @@ verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada remote se acumulează
 pentru `FINAL-REMOTE-VALIDATION`, iar Gate `27` — contractele de date Reports
 auditabile, construite exclusiv peste adevărul financiar existent — este
 următorul gate local autorizat.
+
+## Gate 27 — auditable Reports data contracts (2026-08-24)
+
+Gate `27` adaugă exclusiv stratul de date Reports. Trei RPC-uri autentificate
+`SECURITY INVOKER` furnizează cash flow zilnic, cheltuieli pe categorie și net
+worth zilnic, fiecare pe un interval inclusiv plafonat la 366 zile. Valorile
+monetare rămân `numeric` în PostgreSQL și traversează PostgREST ca text exact;
+valuta originală nu este convertită sau însumată cu alta, iar statusul
+pending/cleared, count-urile și datele-sursă păstrează proveniența. Net worth
+reutilizează exact efectele semnate din `account_balances`, inclusiv ambele
+picioare ale transferurilor și numai conturile active incluse în net worth.
+RLS rămâne autoritatea, iar execuția anonymous/public este refuzată.
+
+Migrarea `20260824180700_report_summary_contracts` este a 51-a din repository și
+adaugă două indexuri partial covering. Stack-ul fresh a trecut 33 fișiere pgTAP
+/ 1.289 aserțiuni, dintre care 30 focalizate, și 772 aserțiuni PostgREST.
+`EXPLAIN` a folosit exact cele două indexuri Reports. Rollback-ul la migrarea 50
+a eliminat cele trei funcții și ambele indexuri; resetul a restaurat toate cele
+51 de migrări; tipurile generate de două ori au fost byte-identice. DB lint a
+rămas la cele cinci avertismente preexistente.
+
+În timpul construirii testelor au fost corectate trei defecte deterministe ale
+harness-ului: fixture-ul inițial depășea limita Free de conturi, așteptările
+pgTAP nu includeau scala exactă `numeric(20,4)`, iar prima extensie wire nu
+propaga un ID de cont în scope. Niciunul nu a fost flaky sau defect de produs;
+fiecare a fost corectat în fixture/test înaintea rulărilor finale, fără retry
+ascuns și fără relaxarea unei aserțiuni.
+
+Validarea finală este green: 13 teste focalizate, lint, typecheck, 289 fișiere
+Vitest trecute plus unul skipped (4.142 teste trecute și trei skip-uri
+contractuale), 320 teste de script, audit-baseline, build și toate bugetele
+bundle, 3.962 teste Playwright trecute cu 724 skip-uri contractuale și 28 teste
+CAPTCHA. Supabase local a fost oprit înainte de Playwright și a rămas oprit.
+
+Nu s-a adăugat UI, chart, export, formulă financiară, conversie FX, entitlement,
+provider, secret, deploy sau mutație remote; `master` și calea protejată
+`.claude` sunt neatinse. Gate `27` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `28` — experiența Reports — este următorul
+gate local autorizat.

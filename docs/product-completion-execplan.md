@@ -55,7 +55,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 24 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Planning/import lifecycle is locally proven; remote proof deferred. |
 | 25 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded receipt/audit access, role composition, truthful states, rollback, full app, Playwright, and CAPTCHA proof are green. |
 | 26 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Documents IA, discoverability, shared on-device scan/review/save flow, role/prerequisite states, responsive/i18n/a11y proof, full app, Playwright, and CAPTCHA are locally green. |
-| 27 | AUTHORIZED_AUTO | Depends on stable financial truth; add auditable report summary contracts. |
+| 27 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded report summaries preserve exact decimals, currency/status provenance, canonical net-worth effects, RLS, rollback, and full local proof. |
 | 28 | AUTHORIZED_AUTO | Depends on 27; complete Reports UI, filters, comparisons, and explicit export. |
 | 29 | AUTHORIZED_AUTO | Add deterministic provider-free insight engine with source attribution. |
 | 30 | AUTHORIZED_AUTO | Depends on 29; complete the read-only Moneiro AI surface. |
@@ -170,6 +170,35 @@ authority.
   Production data, deploy, master, or protected .claude path was touched.
 - Next: Gate 27, auditable Reports data architecture and database summary
   contracts using only existing financial truth.
+
+## Gate 27 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 26 local-green commit b9afba2.
+- Implementation: migration 51 adds three bounded report RPCs and two partial
+  covering indexes. Daily cash flow and spending by category keep original
+  currency and pending/cleared status; daily net worth reuses the exact signed
+  effects of `account_balances`. Money crosses PostgREST only as exact text;
+  account/transaction/effect counts and source dates preserve explainability.
+- Security and scope: every RPC is SECURITY INVOKER with an empty search path,
+  RLS remains authoritative, and anon/public execution is denied. The inclusive
+  range is capped at 366 days. No FX total, new formula, write path, UI, chart,
+  export, entitlement, provider, or remote action was added.
+- Database proof: 30 focused assertions; 33 files / 1,289 full pgTAP
+  assertions; 772 PostgREST wire assertions; exact-index EXPLAIN for cash flow
+  and net worth; rollback to migration 50; reset to all 51 migrations;
+  byte-identical generated types; local DB lint with only five pre-existing
+  function-variable warnings.
+- Application proof: 13 focused service/migration tests; lint; typecheck; 289
+  passing Vitest files plus one skipped, 4,142 passing tests plus three
+  contractual skips; 320 script tests; audit baseline; production build and
+  every bundle budget; 3,962 full Playwright passes with 724 contractual skips;
+  28 CAPTCHA passes.
+- Environment: local Supabase was stopped before Playwright and remains
+  stopped. No remote project, provider, secret, Production data, deploy,
+  master, Reports UI, or protected .claude path was touched.
+- Next: Gate 28, Reports Overview in both display modes plus approved advanced
+  filters, comparisons, and explicit spreadsheet export.
 
 ## Production and remote deferrals
 

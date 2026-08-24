@@ -90,6 +90,27 @@ details) builds on these same invariants — same-household composite FKs, RLS
 functions. See [recurring-budget-debt.md](./recurring-budget-debt.md) for the
 full model and its invariants.
 
+## Reports
+
+Migration `20260824180700_report_summary_contracts` exposes three authenticated
+read-only summaries for the Reports surface:
+
+- cash flow is grouped by day, original transaction currency and explicit
+  pending/cleared status; it includes only active income/expense rows;
+- spending is grouped by current category identity, original currency and
+  status, with transaction counts and first/last source dates;
+- net worth is an end-of-day series over current active accounts marked
+  `include_in_net_worth`, using the exact signed effects from
+  `account_balances`: initial balance, income, adjustment, negative expense,
+  negative transfer source and positive transfer destination.
+
+All three contracts are `SECURITY INVOKER`, keep RLS authoritative, deny
+anonymous/public execution, validate ISO-shaped currency filters, and cap an
+inclusive date interval at 366 days. PostgreSQL numerics are returned as text;
+no `base_amount`, exchange rate, provider FX, or cross-currency total is used.
+Two partial covering indexes support the bounded transaction scans. Report UI,
+charts, comparisons and explicit spreadsheet export remain Gate 28.
+
 ## Billing & entitlements (Free/Pro)
 
 Household-scoped billing (Lemon Squeezy) builds on the same tenancy

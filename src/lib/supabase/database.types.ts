@@ -3392,6 +3392,61 @@ export type Database = {
           ls_variant_id: string
         }[]
       }
+      get_report_cash_flow_daily: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_category_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          currency: string
+          expense_amount: string
+          income_amount: string
+          report_date: string
+          status: string
+          transaction_count: number
+        }[]
+      }
+      get_report_net_worth_daily: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          account_count: number
+          currency: string
+          effect_count: number
+          net_worth: string
+          report_date: string
+        }[]
+      }
+      get_report_spending_by_category: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_category_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          category_id: string
+          category_key: string
+          category_name: string
+          currency: string
+          expense_amount: string
+          first_occurred_at: string
+          last_occurred_at: string
+          status: string
+          transaction_count: number
+        }[]
+      }
       get_transactions_by_ids: {
         Args: { p_household_id: string; p_transaction_ids: string[] }
         Returns: {

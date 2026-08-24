@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `26` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `27` is next on
+Track A gates without remote-green verdicts. Gates `23` through `27` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `28` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -57,8 +57,9 @@ classes:
   covers goals, reserve/interest events, recurring rules, budget periods and
   import profiles;
 - Documents is always discoverable, uses bounded receipt reads, and exposes one
-  shared on-device Capture -> Review -> Save flow; Reports and Moneiro AI
-  remain real placeholders hidden/redirected in production;
+  shared on-device Capture -> Review -> Save flow; Reports now has a bounded,
+  auditable data contract but its page, together with Moneiro AI, remains a
+  placeholder hidden/redirected in production until its own UI gate;
 - raw ISO display remains in recurring, goals/savings, receipts and some
   reconciliation UI; Settings does not yet implement the seven approved groups
   as an explicit structure and turns a profile load error into a loader;
@@ -227,6 +228,32 @@ remote project:
   Production data, provider, secret, deploy, `master`, or protected `.claude`
   path was touched.
 
+Gate `27` adds the Reports data architecture without adding a page, chart,
+export, formula, FX conversion, entitlement, write capability, or remote action:
+
+- three authenticated `SECURITY INVOKER` RPCs expose daily income/expense,
+  spending by current category identity, and daily net worth. Every query is
+  bounded to an inclusive maximum of 366 days, retains exact PostgreSQL numeric
+  values as text, keeps pending/cleared provenance explicit where applicable,
+  and returns one row per original currency instead of a false converted total;
+- net worth reuses the exact signed account effect contract from
+  `account_balances`, including both transfer legs and current active
+  `include_in_net_worth` accounts. Account and effect counts make each series
+  auditable. Report reads remain RLS-authoritative; anonymous/public execution
+  is denied;
+- migration `20260824180700_report_summary_contracts` is the 51st repository
+  migration and adds two partial covering indexes. A fresh local stack passed
+  33 pgTAP files / 1,289 assertions, including 30 focused assertions, plus 772
+  PostgREST wire assertions. `EXPLAIN` used both exact report indexes. Rollback
+  to migration 50 removed all three functions and both indexes; reset restored
+  all 51 migrations; generated types were byte-identical;
+- full application proof passes 289 Vitest files plus one skipped file, 4,142
+  tests plus three contractual skips, 320 script tests, audit-baseline, build
+  and every bundle budget, 3,962 Playwright passes with 724 contractual skips,
+  and 28 CAPTCHA passes. Supabase was stopped before browser validation; no
+  remote service, Production data, provider, secret, deploy, `master`, Reports
+  UI, or protected `.claude` path was touched.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -237,7 +264,7 @@ remote project:
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
 - Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
-  remain an exact ordered prefix; Track A now contains 50 repository migrations.
+  remain an exact ordered prefix; Track A now contains 51 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -251,6 +278,7 @@ remote project:
   10. `20260824131506_transaction_lifecycle`
   11. `20260824140550_planning_lifecycle_consistency`
   12. `20260824150716_receipt_bounded_data_access`
+  13. `20260824180700_report_summary_contracts`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

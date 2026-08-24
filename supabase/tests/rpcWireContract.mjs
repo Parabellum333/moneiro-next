@@ -297,6 +297,11 @@ async function seed() {
     insert into public.transactions
       (household_id, type, status, source, account_id, amount, currency, base_amount, base_currency, occurred_at, merchant)
     values ('${hhB}','expense','cleared','manual','${accB}', 77.7700,'RON', 77.7700,'RON', date '2026-08-01','B only');
+    insert into public.transactions
+      (household_id, type, status, source, account_id, category_id, amount,
+       currency, base_amount, base_currency, occurred_at, merchant)
+    values ('${hhA}','expense','pending','manual','${accA}','${categoryA}',
+      7.8901,'RON',7.8901,'RON',date '2026-08-08','Wire report category');
   `)
 
   // -- Debts, for list_debt_payments_page ------------------------------------
@@ -436,6 +441,7 @@ async function seed() {
     hhA,
     hhB,
     accA,
+    accEur,
     accB,
     accDebt,
     accDebtEur,
@@ -455,6 +461,7 @@ async function main() {
     hhA,
     hhB,
     accA,
+    accEur,
     accB,
     accDebt,
     accDebtEur,
@@ -1704,6 +1711,80 @@ async function main() {
     check('list_receipt_audit_events_page: returns the fixture', audit.data?.length === 1)
   }
 
+  // ---- Gate 27 report summaries -------------------------------------------
+  {
+    const filters = {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-11',
+      p_account_ids: null,
+      p_category_ids: null,
+      p_currencies: null,
+    }
+    const cashFlow = await a.rpc('get_report_cash_flow_daily', filters)
+    check('get_report_cash_flow_daily: succeeds', !cashFlow.error, cashFlow.error?.message)
+    check('get_report_cash_flow_daily: returns rows', (cashFlow.data ?? []).length > 0)
+    for (const row of cashFlow.data ?? []) {
+      checkMoneyField('report cash flow income_amount', row.income_amount)
+      checkMoneyField('report cash flow expense_amount', row.expense_amount)
+      check(
+        'report cash flow currency stays singular',
+        row.currency === 'RON' || row.currency === 'EUR',
+        `got ${JSON.stringify(row.currency)}`,
+      )
+      check(
+        'report cash flow status stays explicit',
+        row.status === 'cleared' || row.status === 'pending',
+        `got ${JSON.stringify(row.status)}`,
+      )
+    }
+    const huge = (cashFlow.data ?? []).find(
+      (row) => row.report_date === '2026-08-03' && row.currency === 'RON',
+    )
+    check(
+      'report cash flow preserves the largest fixture exactly',
+      huge?.expense_amount === '99999999.9999',
+      `got ${JSON.stringify(huge?.expense_amount)}`,
+    )
+
+    const spending = await a.rpc('get_report_spending_by_category', {
+      ...filters,
+      p_category_ids: [categoryA],
+    })
+    check('get_report_spending_by_category: succeeds', !spending.error, spending.error?.message)
+    check('category report returns exactly its pending fixture', spending.data?.length === 1)
+    checkMoneyField('category report expense_amount', spending.data?.[0]?.expense_amount)
+    check(
+      'category report preserves tiny precision',
+      spending.data?.[0]?.expense_amount === '7.8901',
+      `got ${JSON.stringify(spending.data?.[0]?.expense_amount)}`,
+    )
+    check('category report keeps status provenance', spending.data?.[0]?.status === 'pending')
+    check('category report keeps source count', spending.data?.[0]?.transaction_count === 1)
+
+    const netWorth = await a.rpc('get_report_net_worth_daily', {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-02',
+      p_account_ids: [accA, accEur],
+      p_currencies: null,
+    })
+    check('get_report_net_worth_daily: succeeds', !netWorth.error, netWorth.error?.message)
+    check('net-worth report keeps two dates by two currencies', netWorth.data?.length === 4)
+    for (const row of netWorth.data ?? []) {
+      checkMoneyField('report net_worth', row.net_worth)
+      check('net-worth account count is explainable', row.account_count === 1)
+      check('net-worth effect count is a non-negative integer', Number.isSafeInteger(row.effect_count) && row.effect_count >= 0)
+    }
+
+    const invalidRange = await a.rpc('get_report_cash_flow_daily', {
+      ...filters,
+      p_date_from: '2025-01-01',
+      p_date_to: '2026-01-02',
+    })
+    check('report ranges beyond 366 days are refused', Boolean(invalidRange.error), 'expected a refusal')
+  }
+
   // ---- authorization -------------------------------------------------------
   {
     const crossHousehold = await a.rpc('list_transactions_page', {
@@ -1820,6 +1901,23 @@ async function main() {
       p_limit: 10,
     })
     check('anon is refused on receipt pages', Boolean(anonReceipts.error), 'expected a refusal')
+
+    const crossReports = await a.rpc('get_report_cash_flow_daily', {
+      p_household_id: hhB,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-11',
+    })
+    check(
+      'a member receives no report row from another household',
+      !crossReports.error && crossReports.data?.length === 0,
+      crossReports.error?.message,
+    )
+    const anonReports = await anon.rpc('get_report_net_worth_daily', {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-02',
+    })
+    check('anon is refused on report summaries', Boolean(anonReports.error), 'expected a refusal')
   }
 
   // ---- report --------------------------------------------------------------
