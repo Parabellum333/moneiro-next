@@ -5504,3 +5504,29 @@ commitul distinct
 `feat(money): complete account and category lifecycle`, push normal și CI/E2E
 `success` pe SHA-ul exact. Gate `23` poate începe numai după această dovadă;
 toate interdicțiile Track B rămân neschimbate.
+
+## Owner override — local completion before final funding (2026-08-24)
+
+După push-ul Gate `22` la SHA-ul `62da4e7`, GitHub a refuzat CI și toate cele
+patru joburi E2E înainte de primul pas și fără alocarea unui runner. Annotation-ul
+GitHub identifică exclusiv plăți recente eșuate sau limita de spending; zero
+teste remote au rulat. Validarea locală Gate `22` rămâne integral green, dar nu
+este reclasificată drept remote-green. Starea canonică devine
+`LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED`.
+
+Proprietarul nu finanțează acum GitHub Actions, Supabase Pro sau alte servicii
+de lansare. Produsul se finalizează mai întâi local pe ramura
+`product/local-completion`, pornită exact din `62da4e7`, cu un commit distinct și
+profil local complet pentru fiecare gate. CI/E2E GitHub se acumulează pentru
+checkpoint-ul nou `FINAL-REMOTE-VALIDATION`, rămas
+`DEFERRED_UNTIL_OWNER_FUNDING`. Niciun run Gate `22` nu este relansat, nu se
+folosește `workflow_dispatch`, iar `master` nu este modificat, merged, rebased
+sau force-pushed în această perioadă.
+
+Gate `23` și restul gate-urilor Track A `AUTHORIZED_AUTO` sunt deblocate și pot
+primi numai verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Track B rămâne
+integral blocat: fără plăți, SQL/migrări remote, Supabase Pro/backups/LPP,
+secrete/Auth/Edge, Cloudflare/DNS, Sentry, Lemon Squeezy Live, utilizatori/date
+Production ori deploy. La checkpoint-ul final finanțat se vor rezolva GitHub
+Actions billing, integrarea controlată în `master`, CI/E2E exact-SHA și apoi,
+numai prin gate-urile owner existente, condițiile Production și lansarea.

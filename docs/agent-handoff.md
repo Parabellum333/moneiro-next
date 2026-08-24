@@ -27,14 +27,18 @@ The authenticated Gate 14-b-b audit and its Gate 14-b-b.1 CAPTCHA-secret
 rotation are complete, including the authorized canonical documentation
 checkpoint. The active ordering and authorization are maintained in the queue.
 
-Master Batch 2 now authorizes a separate **Track A — local Product
-Completion**. Its canonical plan contains 25 gates (`20-a`, `20-b`, then
-`21`–`43`). Gates `20-a`, `20-b`, and `21` are complete and green in exact-SHA
-CI/E2E at `59f10d3`, `cf5b52a`, and `04b626a`, respectively. Gate `22` has
-complete local proof and is awaiting its distinct commit plus exact-SHA CI/E2E;
-Gate `23` cannot begin before that proof. Track A may use only local/throwaway
-Supabase and synthetic data. It does not relax any Production prohibition
-below.
+Master Batch 2 authorizes a separate **Track A — local Product Completion**.
+Its local plan contains 25 gates (`20-a`, `20-b`, then `21`–`43`) plus the
+distinct deferred `FINAL-REMOTE-VALIDATION` checkpoint. Gates `20-a`, `20-b`,
+and `21` are complete and green in exact-SHA CI/E2E at `59f10d3`, `cf5b52a`,
+and `04b626a`. Gate `22` is
+`LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
+green, while GitHub refused CI/E2E before runner allocation solely because of
+billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
+Track A gates without remote-green verdicts. Work continues on
+`product/local-completion`; `master` stays untouched after `62da4e7`. Track A
+may use only local/throwaway Supabase and synthetic data and does not relax any
+Production prohibition below.
 
 The 2026-08-24 read-only remaining-work audit found these concrete Track A
 classes:
@@ -246,6 +250,11 @@ did not use `moneiro-dev` as authority.
 - No Production mutation, migration, deploy, provider, billing, DNS, legal, or
   user/data action without its explicit owner gate.
 - Production migration apply and rollback authority remain owner-only.
+- GitHub Actions billing is `DEFERRED_UNTIL_FINAL_LAUNCH_FUNDING`. Do not rerun
+  failed Gate 22 workflows, dispatch workflows, merge/rebase/force-push, or
+  update `master` during local completion. Each local gate receives the exact
+  classification `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; accumulated remote
+  proof belongs only to `FINAL-REMOTE-VALIDATION` after owner funding.
 
 ## Update rule
 
