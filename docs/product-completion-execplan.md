@@ -57,7 +57,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 26 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Documents IA, discoverability, shared on-device scan/review/save flow, role/prerequisite states, responsive/i18n/a11y proof, full app, Playwright, and CAPTCHA are locally green. |
 | 27 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded report summaries preserve exact decimals, currency/status provenance, canonical net-worth effects, RLS, rollback, and full local proof. |
 | 28 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Reports UI, exact per-currency filters/comparisons, and owner-only explicit XLSX export are locally complete; remote validation is accumulated for the final checkpoint. |
-| 29 | AUTHORIZED_AUTO | Add deterministic provider-free insight engine with source attribution. |
+| 29 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Deterministic provider-free insight engine copies authoritative outputs with source attribution, explicit uncertainty and fail-closed source states; no provider/network/write/calculation path exists. |
 | 30 | AUTHORIZED_AUTO | Depends on 29; complete the read-only Moneiro AI surface. |
 | 31 | AUTHORIZED_AUTO | Complete the locked seven-group Settings and Help contract. |
 | 32 | AUTHORIZED_AUTO | Depends on shipped top-level surfaces; close truthful state matrices. |
@@ -229,6 +229,32 @@ authority.
   Production data, deploy, master, or protected .claude path was touched.
 - Next: Gate 29, the provider-free, deterministic, read-only Moneiro AI
   explanation engine.
+
+## Gate 29 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 28 local-green commit `8e09ad3`.
+- Implementation: a pure local router answers the five approved question
+  families — Safe-to-Spend, overdue obligations, cash flow, budget progress and
+  debt interest — by copying already-computed typed outputs. Each result carries
+  its authoritative product route, an explanation code and explicit uncertainty;
+  missing/loading/error/offline/incomplete sources fail closed with no facts.
+- Safety and exactness: provider, network, writes, financial calculations,
+  suggestions and actions are all explicitly `none`. Exact decimal strings are
+  never parsed or recomputed, multiple currencies remain separate, overdue state
+  is accepted only from the existing classifier, and debt schedules remain
+  labelled estimates. Structural tests prove no provider SDK/dependency,
+  Supabase/env/network/mutation primitive or alternate money calculation.
+- Application proof: 16 focused tests; lint; typecheck; 296 passing Vitest files
+  plus one skipped, 4,179 passing tests plus three contractual skips; 320 script
+  tests; 33 a11y tests with exactly the three existing Onboarding findings;
+  audit-baseline; production build. Every fail-level bundle budget passes; the
+  pre-existing absolute-total warning remains 654.01 KiB. Full browser proof
+  passes 3,980 Playwright tests with 778 contractual skips and 28 CAPTCHA tests.
+- Boundary: no UI, route, navigation, i18n, database, provider, secret or remote
+  change was made. `/app/ai` remains the Gate 30 placeholder.
+- Next: Gate 30, the read-only Moneiro AI surface with preset questions and
+  explicit unavailable/offline states.
 
 ## Production and remote deferrals
 

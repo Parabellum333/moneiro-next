@@ -116,6 +116,21 @@ Categories and Net Worth with exact decimal money as text. No spreadsheet
 formula, FX conversion, mixed-currency aggregate or alternate financial formula
 is used.
 
+## Moneiro AI deterministic explanation layer
+
+Gate 29 adds a read-only explanation boundary over existing authoritative
+outputs; it does not add a financial engine. Its five source families are the
+existing Safe-to-Spend result, Today overdue classification, Reports cash-flow
+summary, budget-progress rows and debt amortization result.
+
+The layer copies exact decimal strings and source metadata. It never parses or
+adds money, derives a new date/status, converts currencies, combines currencies,
+or replaces the underlying calculation. Multiple currencies remain separate;
+foreign/unconverted rows and estimated debt schedules are disclosed as
+uncertainties. An absent, loading, failed, offline or structurally incomplete
+source yields an unavailable result with no fallback facts. Provider, network,
+writes, suggestions and executable actions are absent.
+
 ## Billing & entitlements (Free/Pro)
 
 Household-scoped billing (Lemon Squeezy) builds on the same tenancy

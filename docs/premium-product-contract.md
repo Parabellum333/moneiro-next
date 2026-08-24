@@ -107,7 +107,7 @@ exist in this codebase today).
 | `/app/plans/goals/:goalId` | `GoalDetailPage.tsx` | Goal detail, contributions, projections | COMPLETE | — | Free & Pro (goal count gated) |
 | `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
 | `/app/reports` | `ReportsPage.tsx`; `ReportsView.tsx`; `reportModel.ts`; `reportService.ts`; `reportWorkbook.ts` | Bounded per-currency overview in both modes; Advanced filters, equal-period comparison and owner-only explicit workbook export | COMPLETE (Gate 28); built-in and unflagged | — | Free & Pro; display mode changes presentation, not entitlement (§ 14) |
-| `/app/ai` | `AiPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero AI logic anywhere in `src/features/ai/` | `showAiPlaceholderPage` | undecided (§ 14) |
+| `/app/ai` | `AiPage.tsx`; `insightModel.ts`; `insightEngine.ts` | Provider-free deterministic explanation engine over five existing product outputs; no rendered AI experience yet | **PARTIAL (Gate 29)** — engine complete; page remains literal `<PagePlaceholder>` until Gate 30 | `showAiPlaceholderPage` | undecided (§ 14) |
 | `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
 | `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note | COMPLETE, but **PARTIAL reachability** — reachable only via the mobile header menu sheet (`MOBILE_MENU`, `navigation.ts:98-103`); **no desktop entry point exists at all** (absent from `Sidebar.tsx`'s `NAV_ITEMS` loop and from `SettingsPage.tsx`) | — | Free & Pro |
 | `/dev/*`, `/dev/ui` (13+ harness routes) | Various `*Harness.tsx` | Isolated component/flow harnesses for local dev and Playwright | INTERNAL | `import.meta.env.DEV` / `VITE_E2E` | n/a |
@@ -346,30 +346,32 @@ an equal-length previous-period comparison and owner-only explicit workbook
 export. Exact money remains text in the workbook, Reports is unflagged, and no
 new formula, FX aggregate, entitlement or pricing distinction was introduced.
 
-### Ask Moneiro
+### Moneiro AI
 
 - **Poziționarea în navigație**: the 6th of the seven primary destinations
   (already reserved: `id: 'ai'`, `navigation.ts:34-40`).
-- **Ce întrebări poate primi**: questions about the user's own already-loaded
-  financial data — "why is my Safe-to-Spend lower this month," "which bills
-  are overdue," "explain this interest calculation" — grounded in real,
-  already-computed numbers, never invented figures.
+- **Catalogul determinist Gate 29**: Safe-to-Spend breakdown, overdue
+  obligations, cash flow, budget progress and debt interest. The engine receives
+  typed, already-computed product outputs and never invents or recomputes a
+  figure.
 - **Ce nu poate face**: create, edit, archive, or delete anything; move
   money; change settings; access another household's data. Read-only,
   explicitly, in Premium 1.0 (§ 16).
-- **Relația cu insight-urile deterministe**: Ask Moneiro should surface and
-  explain the *same* deterministic calculations Today/Reports already show
+- **Relația cu insight-urile deterministe**: Moneiro AI surfaces and explains
+  the *same* deterministic calculations Today/Reports/Plans already show
   (Safe-to-Spend's own breakdown, budget progress, overdue bills) — it is a
   conversational lens onto existing, auditable math, never a second,
   independent source of truth.
-- **Stări quota/offline/unavailable**: needs its own explicit states — no
-  quota/rate-limit infrastructure for an AI provider exists anywhere in this
-  codebase today (confirmed: no AI SDK dependency in `package.json`, no
-  `src/features/ai/*` logic beyond the placeholder). This is new
-  infrastructure for a future gate, not something to assume already exists.
+- **Stări offline/unavailable**: the Gate 29 engine fails closed for missing,
+  loading, error, offline or incomplete sources and emits no fallback facts.
+  Gate 30 owns their rendered states. There is no quota state because the local
+  engine has no provider and makes no network request.
 - **Read-only în Premium 1.0**: explicit, mandatory — see § 16.
 - **Provider**: not chosen here (explicitly out of scope) — cost/architecture
   evaluation is its own future gate per `docs/launch-roadmap.md` § 9 item 3.
+- **Output boundary**: source attribution and uncertainties are explicit;
+  suggestions and actions are empty, and provider/network/writes/new financial
+  calculations are declared absent and structurally tested.
 
 ### Settings
 
@@ -1136,10 +1138,11 @@ destinației este **`Moneiro AI`**. Reguli obligatorii pentru Gates 5+:
 - furnizorul AI **rămâne neselectat** — nu este parte din această decizie;
 - Moneiro AI **rămâne read-only** în Premium 1.0 (§ 5, § 16) — nicio
   acțiune financiară executabilă prin AI;
-- **implementarea rămâne blocată** până la gate-urile proprii de
-  securitate, cost și evaluare a furnizorului (`docs/launch-roadmap.md` § 9
-  item 3) — această decizie aprobă doar numele, nu declanșează construirea
-  funcției.
+- la Gate 3a, **implementarea rămânea blocată** până la gate-urile proprii.
+  Deciziile ulterioare `OD-019`/`OD-021` au autorizat explicit varianta locală,
+  fără provider: Gate 29 livrează motorul determinist, iar Gate 30 rămâne
+  responsabil pentru suprafața UI. Selectarea sau folosirea unui provider rămâne
+  blocată.
 
 ---
 

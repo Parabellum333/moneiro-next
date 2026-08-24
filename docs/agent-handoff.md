@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `28` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `29` is next on
+Track A gates without remote-green verdicts. Gates `23` through `29` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `30` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -59,7 +59,8 @@ classes:
 - Documents is always discoverable, uses bounded receipt reads, and exposes one
   shared on-device Capture -> Review -> Save flow; Reports is now an
   unconditional production destination backed by its bounded, auditable data
-  contract, while only Moneiro AI remains a flag-gated placeholder;
+  contract. Moneiro AI now has a provider-free deterministic engine, while its
+  page remains a flag-gated placeholder until Gate `30`;
 - raw ISO display remains in recurring, goals/savings, receipts and some
   reconciliation UI; Settings does not yet implement the seven approved groups
   as an explicit structure and turns a profile load error into a loader;
@@ -283,6 +284,34 @@ RLS, migrations, entitlements, pricing, or any remote system:
 
 No Supabase instance, remote service, provider, secret, Production data,
 deploy, `master`, or protected `.claude` path was touched.
+
+Gate `29` adds the provider-free Moneiro AI explanation engine without adding
+UI, a provider, SDK, secret, network request, mutation, financial formula or
+remote action:
+
+- the five approved questions cover Safe-to-Spend, overdue obligations, cash
+  flow, budget progress and debt interest. The engine accepts only typed,
+  already-computed product outputs and copies exact decimal strings without
+  parsing, aggregation, conversion or reclassification;
+- each ready answer exposes a deterministic explanation code, authoritative
+  source id/route and explicit uncertainty. Multiple currencies remain separate,
+  foreign/unconverted rows are disclosed, and a debt schedule stays labelled as
+  an estimate. Missing, loading, error, offline or incomplete inputs fail closed
+  with no fallback facts;
+- the capability contract fixes provider/network/writes/financial calculations/
+  suggestions to `none`, and actions are always empty. Structural tests forbid
+  provider dependencies, environment/config reads, network/Supabase/mutation
+  primitives and alternate money calculations;
+- local proof passes 16 focused tests, lint, typecheck, 296 Vitest files plus one
+  skipped / 4,179 tests plus three skips, 320 script tests, 33 a11y tests,
+  audit-baseline and the production build. Every fail-level bundle budget passes
+  with the existing 654.01 KiB absolute-total warning. Browser proof passes
+  3,980 Playwright tests plus 778 contractual skips and 28 CAPTCHA tests.
+
+The `/app/ai` page, navigation flag, localized experience and preset-question UI
+remain unchanged and belong exclusively to Gate `30`. No Supabase instance,
+remote service, provider, secret, Production data, deploy, `master`, or protected
+`.claude` path was touched.
 
 ## Production candidate
 

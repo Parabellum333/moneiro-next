@@ -6109,3 +6109,26 @@ Gate 14-a.1 and this Gate 14-a.2 documentation reconciliation performed no
 Supabase, Auth, SMTP, Turnstile, Edge Function, secret, plan, billing, or other
 remote mutation. The owner retained the existing candidate without cleaning,
 deleting, or recreating it.
+
+## 5S.34 — Gate 29: provider-free Moneiro AI boundary (2026-08-24)
+
+Gate 29 introduces only a deterministic, repository-local explanation engine.
+It has no provider SDK or dependency, reads no environment variable or secret,
+makes no network or Supabase call, imports no mutation service, and exposes no
+write or executable action. Its capability contract declares provider, network,
+writes, financial calculations and suggestions as `none`; every answer carries
+an empty actions list.
+
+Inputs are typed outputs already produced by the audited product domains. The
+engine copies them, adds source attribution and explicit uncertainty, and fails
+closed without facts when a source is missing, loading, failed, offline or
+incomplete. It does not parse/recalculate exact decimal money, classify an
+overdue bill, combine currencies or turn an estimated debt schedule into a
+guarantee. Structural tests scan the model, engine and dependency manifest for
+provider/network/Supabase/environment/mutation and alternate money-calculation
+primitives.
+
+No user prompt, provider context, telemetry, remote inference, financial advice
+claim, UI, database access, Production system or secret is part of Gate 29.
+Gate 30 may render only the bounded preset experience over this contract; any
+provider adapter remains deferred to its separately authorized later gates.

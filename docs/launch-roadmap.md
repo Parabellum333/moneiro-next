@@ -5775,3 +5775,35 @@ de bază de date. `master` și calea protejată `.claude` rămân neatinse. Gate
 primește verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se
 acumulează pentru `FINAL-REMOTE-VALIDATION`, iar Gate `29` — motorul Moneiro AI
 determinist, read-only și fără provider — este următorul gate local autorizat.
+
+## Gate 29 — deterministic Moneiro AI insight engine (2026-08-24)
+
+Gate `29` adaugă stratul local de explicație Moneiro AI, fără a construi încă
+suprafața `/app/ai`. Catalogul închis acoperă Safe-to-Spend, obligațiile deja
+clasificate overdue, cash flow, progresul bugetelor și dobânda din graficul de
+rambursare. Fiecare rezultat copiază output-ul tipat existent, păstrează sumele
+decimal exact ca text, indică ruta-sursă și separă incertitudinile; nu calculează,
+nu convertește și nu combină valute.
+
+Sursele missing/loading/error/offline/incomplete eșuează închis, fără facts
+inventate. Motorul declară explicit provider, network, writes, financial
+calculations și suggestions ca `none`, iar actions rămâne mereu gol. Testele
+structurale confirmă lipsa SDK-urilor/dependențelor AI, a env/secrets, a apelurilor
+network/Supabase, a primitivelor mutation și a unui motor financiar alternativ.
+Nu există provider selectat, prompt liber, advice claim, telemetrie sau fallback
+remote.
+
+Validarea locală este green: 16 teste țintite; lint; typecheck; 296 fișiere
+Vitest trecute plus unul skipped, 4.179 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.588 module; 3.980 teste
+Playwright trecute cu 778 skip-uri contractuale; 28 teste CAPTCHA. Toate pragurile
+bundle de eșec trec; warning-ul absolut existent rămâne 654,01 KiB.
+
+Nu s-au modificat UI, i18n, rute, navigație, flag-uri, baze de date sau sisteme
+remote și nu s-au adăugat provider, secret, utilizator ori date Production.
+`/app/ai` rămâne placeholder până la Gate `30`; `master` și calea protejată
+`.claude` rămân neatinse. Gate `29` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `30` — suprafața Moneiro AI read-only cu
+întrebări presetate și stări explicite — este următorul gate local autorizat.
