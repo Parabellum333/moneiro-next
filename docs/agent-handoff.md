@@ -29,10 +29,10 @@ checkpoint. The active ordering and authorization are maintained in the queue.
 
 Master Batch 2 now authorizes a separate **Track A — local Product
 Completion**. Its canonical plan contains 25 gates (`20-a`, `20-b`, then
-`21`–`43`). Gates `20-a` and `20-b` are complete locally; Gate `20-a` is also
-green in exact-SHA CI/E2E at `59f10d3`. Gate `20-b` may receive its final
-external verdict only after CI/E2E succeeds on its own exact commit. Gate `21`
-is the next implementation gate after that proof. Track A may use only
+`21`–`43`). Gates `20-a` and `20-b` are complete and green in exact-SHA CI/E2E
+at `59f10d3` and `cf5b52a`, respectively. Gate `21` is implemented and fully
+green locally; its final external verdict still requires CI/E2E success on its
+own exact commit. Gate `22` is next only after that proof. Track A may use only
 local/throwaway Supabase and synthetic data. It does not relax any Production
 prohibition below.
 
@@ -80,6 +80,34 @@ formula, entitlement, RLS policy, migration, route, or locale dictionary:
   was removed. The Docker daemon was unavailable, so no Supabase stack started;
   no remote service was contacted.
 
+Gate `21` closes `F-11-10` without changing formulas, currencies, write
+behavior, RLS, routes, entitlements, or any remote project:
+
+- debt-rate, goal-reserve, savings-interest and savings-rate histories now use
+  exact keyset RPC pages of 20 rows, backed by four purpose-built indexes;
+  first-page and next-page failures remain distinct and no partial history is
+  presented as complete;
+- savings interest and goal/account reserve totals are computed across the
+  complete active ledger by authenticated, membership-checked, `SECURITY
+  INVOKER` summary RPCs. Exact decimal strings cross PostgREST unchanged and no
+  total is derived from a loaded page;
+- schedule and rate-change calculations wait for complete rate history, while
+  explicit Load more/Retry controls keep every history reachable without
+  infinite scroll;
+- migration `20260824104812_planning_history_pagination_and_interest_totals`
+  is the 46th repository migration. A fresh local stack passed 28 pgTAP files /
+  1,037 assertions and 580 PostgREST assertions; the focused new migration
+  passed 52 pgTAP assertions. Four independent 5,000-row histories traversed
+  completely with no duplicate, summaries matched all 5,000 events, and
+  `EXPLAIN` used each exact index with a 101-row sentinel stop. The rollback
+  rehearsal removed every Gate 21 function/index at migration 45 and the full
+  reset restored all 46 migrations;
+- local application proof passes 279 Vitest files / 4,050 tests, 320 script
+  tests, 33 a11y tests with exactly the three existing Onboarding `region`
+  findings, build and every bundle budget, 456 focused Playwright tests, 3,879
+  full Playwright tests, and 28 CAPTCHA tests. Supabase local was stopped before
+  Playwright and no remote service was contacted.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -89,8 +117,8 @@ formula, entitlement, RLS policy, migration, route, or locale dictionary:
 - Plan/compute: Free/Nano; status last audited `ACTIVE_HEALTHY`
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
-- Migration state at the 2026-08-23 read-only audit: 38 remote migrations, an exact
-  ordered prefix of 45 repository migrations
+- Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
+  remain an exact ordered prefix; Track A now contains 46 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -99,6 +127,7 @@ formula, entitlement, RLS policy, migration, route, or locale dictionary:
   5. `20260820183500_rpc_money_text_contract`
   6. `20260821154425_debt_payments_keyset_pagination`
   7. `20260821215621_debt_payment_restore_and_line_lifecycle`
+  8. `20260824104812_planning_history_pagination_and_interest_totals`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

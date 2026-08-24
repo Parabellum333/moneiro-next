@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { AccountView } from '@/features/finance/model'
 import type { DebtDetailView } from '../model'
@@ -212,6 +213,25 @@ describe('DebtContractView — actually paid', () => {
 })
 
 describe('DebtContractView — the schedule depends on the totals', () => {
+  it('does not calculate from a partial rate page and lets Simple mode load the rest', async () => {
+    const onLoadRates = vi.fn()
+    renderView({ ratesPending: true, onLoadRates, contractual: null, current: null, rateHistory: null })
+
+    expect(plannedSchedule()).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.loadMore' }))
+    expect(onLoadRates).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a failed rate read and retries it without inventing a schedule', async () => {
+    const onRetryRates = vi.fn()
+    renderView({ ratesError: true, onRetryRates, contractual: null, current: null })
+
+    expect(plannedSchedule()).toBeNull()
+    expect(screen.getAllByText('common:loadError')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(onRetryRates).toHaveBeenCalledTimes(1)
+  })
+
   it('does not render the CONTRACTUAL schedule while the paid count is unknown', () => {
     renderView({ totalsLoading: true, totals: null })
     expect(plannedSchedule()).toBeNull()

@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   accounts: [] as unknown[],
   debts: [] as unknown[],
   savings: [] as unknown[],
+  interestTotals: [] as unknown[],
   archiveDebtMutate: vi.fn(),
   archiveSavingsMutate: vi.fn(),
   debtPending: false,
@@ -27,9 +28,15 @@ vi.mock('../usePlanning', () => ({
   useArchiveDebt: () => ({ mutate: h.archiveDebtMutate, isPending: h.debtPending }),
   useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
-  useSavingsInterestEvents: () => ({ data: [], isLoading: false }),
-  useSavingsRatePeriods: () => ({ data: [], isLoading: false }),
   useArchiveSavingsInterest: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('../usePlanningHistory', () => ({
+  useSavingsInterestTotals: () => ({ data: h.interestTotals, isLoading: false, isError: false }),
+  useSavingsInterestEventsPage: () => ({
+    rows: [], isLoading: false, isError: false, isNextPageError: false,
+    hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), retry: vi.fn(),
+  }),
+  useSavingsRatePeriodsPage: () => ({ rows: [] }),
 }))
 
 // Gate 10-b — the payment history is its own bounded query now, in its own
@@ -186,6 +193,7 @@ beforeEach(() => {
   h.accounts = []
   h.debts = []
   h.savings = []
+  h.interestTotals = []
   h.debtPending = false
   h.savingsPending = false
   h.archiveDebtMutate.mockReset()
@@ -257,6 +265,20 @@ describe('DebtsTab — archiving a debt setup (F-05)', () => {
 })
 
 describe('SavingsTab — archiving a savings product (F-05)', () => {
+  it('renders real interest from the whole-history server summary', () => {
+    h.accounts = [savingsAccount]
+    h.savings = [savingsDetail]
+    h.interestTotals = [{
+      savings_account_id: 'acc-savings', currency: 'RON', gross_amount: '90.0000',
+      withholding_amount: '10.0000', fee_amount: '2.2222', net_amount: '77.7778', event_count: 250,
+    }]
+
+    renderWithProviders(<SavingsTab />)
+
+    expect(screen.getByText(/77[.,]78/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'savings:savings.interestHistory' })).toBeInTheDocument()
+  })
+
   it('offers the archive control only for an account that has a savings product', () => {
     h.accounts = [savingsAccount, bareSavingsAccount]
     h.savings = [savingsDetail]

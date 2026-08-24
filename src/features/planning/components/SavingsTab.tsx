@@ -4,15 +4,17 @@ import { useTranslation } from 'react-i18next'
 import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp, Archive } from 'lucide-react'
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
-import { formatMoney, sumAmounts } from '@/features/finance/money'
+import { formatMoney } from '@/features/finance/money'
 import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
   useArchiveSavingsInterest,
-  useSavingsInterestEvents,
-  useSavingsRatePeriods,
 } from '../usePlanning'
-import type { SavingsInterestEventView } from '../model'
+import {
+  useSavingsInterestEventsPage,
+  useSavingsInterestTotals,
+  useSavingsRatePeriodsPage,
+} from '../usePlanningHistory'
 import { depositMaturity } from '../domain/savingsProjectionEngine'
 import type { Compounding } from '../domain/savingsProjectionEngine'
 import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
@@ -26,8 +28,7 @@ export function SavingsTab() {
   const navigate = useNavigate()
   const accounts = useAccounts()
   const savings = useSavings()
-  const interestEvents = useSavingsInterestEvents()
-  const ratePeriods = useSavingsRatePeriods()
+  const interestTotals = useSavingsInterestTotals()
   const role = useHouseholdRole()
   const archive = useArchiveSavingsInterest()
 
@@ -43,6 +44,8 @@ export function SavingsTab() {
   const archiveSavings = useArchiveSavings()
   const { toast } = useToast()
   const [transferFor, setTransferFor] = useState<TransferInitialValues | null>(null)
+  const interestHistory = useSavingsInterestEventsPage(historyFor?.id)
+  const ratePeriods = useSavingsRatePeriodsPage(rateFor?.detail.id)
 
   const canWrite = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
@@ -52,19 +55,15 @@ export function SavingsTab() {
     () => new Map((savings.data ?? []).filter((s) => !s.is_archived).map((s) => [s.account_id, s])),
     [savings.data],
   )
-  const eventsByAccount = useMemo(() => {
-    const map = new Map<string, SavingsInterestEventView[]>()
-    for (const e of interestEvents.data ?? []) {
-      const list = map.get(e.savings_account_id) ?? []
-      list.push(e)
-      map.set(e.savings_account_id, list)
-    }
-    return map
-  }, [interestEvents.data])
+  const interestByAccount = useMemo(
+    () => new Map((interestTotals.data ?? []).map((total) => [total.savings_account_id, total])),
+    [interestTotals.data],
+  )
 
-  if (accounts.isLoading || savings.isLoading) {
+  if (accounts.isLoading || savings.isLoading || interestTotals.isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
   }
+  if (interestTotals.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,8 +82,8 @@ export function SavingsTab() {
         <ul className="flex flex-col gap-3">
           {savingsAccounts.map((account) => {
             const detail = detailByAccount.get(account.id) ?? null
-            const events = (eventsByAccount.get(account.id) ?? []).filter((e) => !e.is_archived)
-            const realInterest = sumAmounts(events.map((e) => e.net_amount))
+            const interestTotal = interestByAccount.get(account.id)
+            const realInterest = interestTotal?.net_amount ?? '0'
             const isVariable = detail?.rate_type === 'variable'
             const maturity =
               detail && detail.term_months && detail.rate_type !== 'zero_interest'
@@ -133,7 +132,7 @@ export function SavingsTab() {
                         {t('savings:savings.recordInterest')}
                       </Button>
                     )}
-                    {events.length > 0 && (
+                    {(interestTotal?.event_count ?? 0) > 0 && (
                       <Button variant="secondary" onClick={() => setHistoryFor(account)}>{t('savings:savings.interestHistory')}</Button>
                     )}
                     <Button variant="secondary" leadingIcon={<Calculator className="h-5 w-5" aria-hidden="true" />} onClick={() => setToolsFor({ account, detail })}>
@@ -200,32 +199,59 @@ export function SavingsTab() {
           householdId={rateFor.detail.household_id}
           savingsDetailId={rateFor.detail.id}
           startDate={rateFor.detail.start_date}
-          existingEffectiveFroms={(ratePeriods.data ?? []).filter((p) => p.savings_detail_id === rateFor.detail.id).map((p) => p.effective_from)}
+          existingEffectiveFroms={ratePeriods.rows.map((p) => p.effective_from)}
+          historyLoading={ratePeriods.isLoading || ratePeriods.isFetchingNextPage}
+          historyComplete={ratePeriods.endReached}
+          historyError={ratePeriods.isError}
+          historyNextError={ratePeriods.isNextPageError}
+          onLoadMoreHistory={ratePeriods.fetchNextPage}
+          onRetryHistory={ratePeriods.retry}
         />
       )}
 
       {historyFor && (
         <Modal open onClose={() => setHistoryFor(null)} title={t('savings:savings.interestHistory')} closeLabel={t('common:close')}>
-          <ul className="flex flex-col gap-2">
-            {(eventsByAccount.get(historyFor.id) ?? []).filter((e) => !e.is_archived).map((e) => (
-              <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-medium text-ink">{e.event_date}</span>
-                  <span className="font-semibold text-positive">{money(e.net_amount, e.currency)}</span>
-                </div>
-                <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
-                  <span>{t('savings:interest.gross')}: {money(e.gross_amount, e.currency)}</span>
-                  <span>{t('savings:interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
-                  <span>{t('savings:interest.fee')}: {money(e.fee_amount, e.currency)}</span>
-                </div>
-                {canWrite && (
-                  <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
-                    {t('savings:savings.archiveInterest')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {interestHistory.isError ? (
+            <div className="flex flex-col gap-2">
+              <Alert tone="danger">{t('common:loadError')}</Alert>
+              <Button variant="secondary" onClick={interestHistory.retry}>{t('common:retry')}</Button>
+            </div>
+          ) : interestHistory.isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
+                {interestHistory.rows.map((e) => (
+                  <li key={e.id} className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-medium text-ink">{e.event_date}</span>
+                      <span className="font-semibold text-positive">{money(e.net_amount, e.currency)}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
+                      <span>{t('savings:interest.gross')}: {money(e.gross_amount, e.currency)}</span>
+                      <span>{t('savings:interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
+                      <span>{t('savings:interest.fee')}: {money(e.fee_amount, e.currency)}</span>
+                    </div>
+                    {canWrite && (
+                      <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
+                        {t('savings:savings.archiveInterest')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {interestHistory.isNextPageError && <Alert tone="danger">{t('common:loadError')}</Alert>}
+              {(interestHistory.hasNextPage || interestHistory.isNextPageError) && (
+                <Button
+                  variant="secondary"
+                  loading={interestHistory.isFetchingNextPage}
+                  onClick={interestHistory.fetchNextPage}
+                >
+                  {interestHistory.isNextPageError ? t('common:retry') : t('debts:debtPay.loadMore')}
+                </Button>
+              )}
+            </div>
+          )}
         </Modal>
       )}
 

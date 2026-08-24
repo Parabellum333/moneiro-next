@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
-import { Badge, Button } from '@/components/ui'
+import { Alert, Badge, Button, Skeleton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatIsoDate } from '@/i18n/format'
 import type { DebtDetailView, DebtRatePeriodView } from '../model'
@@ -14,6 +14,13 @@ interface Props {
   periods: DebtRatePeriodView[]
   /** False for viewers — hides the add affordance (RLS also blocks the write). */
   canWrite: boolean
+  isLoading?: boolean
+  isError?: boolean
+  isNextPageError?: boolean
+  hasNextPage?: boolean
+  isFetchingNextPage?: boolean
+  onLoadMore?: () => void
+  onRetry?: () => void
 }
 
 /**
@@ -22,7 +29,11 @@ interface Props {
  * future estimates, never to recorded payments. History is shown oldest-first.
  * The household is resolved by the mutation hook, so it is not passed here.
  */
-export function RateHistorySection({ debt, periods, canWrite }: Props) {
+export function RateHistorySection({
+  debt, periods, canWrite, isLoading = false, isError = false,
+  isNextPageError = false, hasNextPage = false, isFetchingNextPage = false,
+  onLoadMore = () => undefined, onRetry = () => undefined,
+}: Props) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts'])
   const [open, setOpen] = useState(false)
   const addRate = useAddRatePeriod()
@@ -44,7 +55,7 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
     })
 
   // Nothing to show and nothing to add → render nothing.
-  if (sorted.length === 0 && !showAdd) return null
+  if (sorted.length === 0 && !showAdd && !isLoading && !isError) return null
 
   return (
     <section className="flex flex-col gap-3">
@@ -55,13 +66,21 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
             variant="secondary"
             leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setOpen(true)}
+            disabled={isLoading || isError || hasNextPage || isNextPageError}
           >
             {t('debts:contract.addRateChange')}
           </Button>
         )}
       </div>
 
-      {sorted.length > 0 ? (
+      {isError ? (
+        <div className="flex flex-col gap-2">
+          <Alert tone="danger">{t('common:loadError')}</Alert>
+          <Button variant="secondary" onClick={onRetry}>{t('common:retry')}</Button>
+        </div>
+      ) : isLoading ? (
+        <Skeleton className="h-24 w-full" />
+      ) : sorted.length > 0 ? (
         <ul className="flex flex-col gap-1 text-sm">
           {sorted.map((p) => (
             <li
@@ -79,6 +98,17 @@ export function RateHistorySection({ debt, periods, canWrite }: Props) {
         </ul>
       ) : (
         <p className="text-sm text-ink-subtle">{t('debts:contract.noRateHistory')}</p>
+      )}
+
+      {isNextPageError && <Alert tone="danger">{t('common:loadError')}</Alert>}
+      {(hasNextPage || isNextPageError) && (
+        <Button
+          variant="secondary"
+          loading={isFetchingNextPage}
+          onClick={onLoadMore}
+        >
+          {isNextPageError ? t('common:retry') : t('debts:debtPay.loadMore')}
+        </Button>
       )}
 
       {isVariable && sorted.length > 0 && (

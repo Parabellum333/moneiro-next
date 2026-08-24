@@ -1,11 +1,8 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import type { SavingsRatePeriodInsert } from '@/lib/supabase/database.types'
 import type {
-  GoalReserveEventView,
   ReservedTotalView,
   SavingsGoalView,
-  SavingsInterestEventView,
-  SavingsRatePeriodView,
 } from './model'
 
 /**
@@ -68,21 +65,6 @@ export async function listGoals(householdId: string): Promise<SavingsGoalView[]>
     .eq('household_id', householdId)
     .order('created_at', { ascending: true })
     .returns<SavingsGoalView[]>()
-  if (error) throw error
-  return data ?? []
-}
-
-const RESERVE_EVENT_SELECT =
-  'id, goal_id, account_id, event_type, amount::text, currency, occurred_at, note, is_archived'
-
-export async function listReserveEvents(householdId: string): Promise<GoalReserveEventView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('goal_reserve_events')
-    .select(RESERVE_EVENT_SELECT)
-    .eq('household_id', householdId)
-    .eq('is_archived', false)
-    .order('occurred_at', { ascending: false })
-    .returns<GoalReserveEventView[]>()
   if (error) throw error
   return data ?? []
 }
@@ -151,21 +133,6 @@ export async function archiveReserveEvent(eventId: string): Promise<void> {
 
 // --- Real savings interest ---------------------------------------------------
 
-const INTEREST_SELECT =
-  'id, savings_account_id, event_date, currency, gross_amount::text, ' +
-  'withholding_amount::text, fee_amount::text, net_amount::text, note, is_archived, created_at'
-
-export async function listInterestEvents(householdId: string): Promise<SavingsInterestEventView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('savings_interest_events')
-    .select(INTEREST_SELECT)
-    .eq('household_id', householdId)
-    .order('event_date', { ascending: false })
-    .returns<SavingsInterestEventView[]>()
-  if (error) throw error
-  return data ?? []
-}
-
 export interface InterestInput {
   savingsAccountId: string
   grossAmount: string
@@ -198,20 +165,6 @@ export async function archiveInterest(eventId: string): Promise<void> {
 }
 
 // --- Savings rate history ----------------------------------------------------
-
-const SAVINGS_RATE_SELECT =
-  'id, savings_detail_id, effective_from, annual_rate::text, source, note'
-
-export async function listSavingsRatePeriods(householdId: string): Promise<SavingsRatePeriodView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('savings_rate_periods')
-    .select(SAVINGS_RATE_SELECT)
-    .eq('household_id', householdId)
-    .order('effective_from', { ascending: true })
-    .returns<SavingsRatePeriodView[]>()
-  if (error) throw error
-  return data ?? []
-}
 
 export interface SavingsRatePeriodInput {
   householdId: string

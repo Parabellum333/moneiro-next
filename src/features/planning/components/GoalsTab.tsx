@@ -10,9 +10,9 @@ import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import {
   useGoalReserved,
   useGoals,
-  useReserveEvents,
   useSaveGoal,
 } from '../usePlanning'
+import { useGoalAccountReserveTotals } from '../usePlanningHistory'
 import type { GoalStatus, SavingsGoalView } from '../model'
 import { computeGoalProgress } from '../domain/goalProgress'
 import { GoalWizard } from './GoalWizard'
@@ -35,7 +35,7 @@ export function GoalsTab() {
   const navigate = useNavigate()
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
-  const reserveEvents = useReserveEvents()
+  const reserveTotalsByAccount = useGoalAccountReserveTotals()
   const accounts = useAccounts()
   const role = useHouseholdRole()
   const save = useSaveGoal()
@@ -58,19 +58,14 @@ export function GoalsTab() {
     [accounts.data],
   )
 
-  /** Reserved per (goal, account) from the ledger — for the release options. */
+  /** Whole-ledger reserved amount per (goal, account), computed by PostgreSQL. */
   const reservedByGoalAccount = useMemo(() => {
     const map = new Map<string, bigint>()
-    for (const e of reserveEvents.data ?? []) {
-      const key = `${e.goal_id}|${e.account_id}`
-      const signed =
-        e.event_type === 'reserve' ? toMinorUnits(e.amount)
-          : e.event_type === 'release' ? -toMinorUnits(e.amount)
-            : toMinorUnits(e.amount)
-      map.set(key, (map.get(key) ?? 0n) + signed)
+    for (const total of reserveTotalsByAccount.data ?? []) {
+      map.set(`${total.goal_id}|${total.account_id}`, toMinorUnits(total.reserved))
     }
     return map
-  }, [reserveEvents.data])
+  }, [reserveTotalsByAccount.data])
 
   const updateStatus = (goal: SavingsGoalView, status: GoalStatus, onError?: (e: unknown) => void) => {
     save.mutate(
@@ -103,9 +98,10 @@ export function GoalsTab() {
     updateStatus(goal, 'active', (e) => planLimitGate.handleError(e))
   }
 
-  if (goals.isLoading || accounts.isLoading) {
+  if (goals.isLoading || accounts.isLoading || reserveTotalsByAccount.isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
   }
+  if (reserveTotalsByAccount.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
 
   const visible = (goals.data ?? []).filter((g) => g.status !== 'archived')
 

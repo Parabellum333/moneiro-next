@@ -5425,3 +5425,45 @@ instalat nimic și nu s-a contactat remote.
 Gate `20-b` poate primi verdictul extern final numai după commitul distinct,
 push normal și CI/E2E `success` pe SHA-ul exact. Următorul gate permis după acea
 probă este `21`; toate interdicțiile Track B rămân neschimbate.
+
+## Gate 21 — bounded planning histories and server-side totals (2026-08-24)
+
+Gate `20-b` este green în CI și E2E pe SHA-ul exact `cf5b52a`. Gate `21`
+închide sensul reconciliat al `F-11-10`: cele patru istorii planning care erau
+citite integral — debt rates, goal reserve events, savings interest events și
+savings rates — folosesc acum pagini keyset exacte de câte 20 de rânduri, cu
+Load more/Retry explicit și fără infinite scroll. Cele patru RPC-uri
+`SECURITY INVOKER` verifică autentificarea, apartenența și household-ul țintei,
+plafonează pagina la 100 și citesc un singur rând sentinel pentru a demonstra
+dacă există pagina următoare. Patru indexuri dedicate susțin exact ordinea și
+cursorul fiecărui istoric.
+
+Dobânda savings și rezervele goal/account nu mai sunt însumate din rândurile
+încărcate în browser. Două RPC-uri aggregatează întregul ledger activ în baza
+de date, separat pe account/currency și goal/account/currency; valorile money și
+rate traversează PostgREST ca string-uri zecimale exacte. Calculele de schedule
+și validarea unei noi rate așteaptă istoricul complet, astfel încât nicio pagină
+parțială nu poate modifica sau pretinde un rezultat financiar. Formulele,
+semantica monedelor, write behavior, RLS, entitlements și rutele sunt
+neschimbate.
+
+Migrarea locală
+`20260824104812_planning_history_pagination_and_interest_totals` este a 46-a
+migrare din repository. Stack-ul fresh a trecut 28 fișiere pgTAP / 1.037 teste,
+iar testul nou focalizat a trecut 52/52. Contractul PostgREST real a trecut
+580/580 aserțiuni. Patru istorii sintetice independente de câte 5.000 de rânduri
+au fost parcurse integral fără duplicate; totalurile au inclus toate cele 5.000
+de evenimente, iar `EXPLAIN` a folosit fiecare index exact și s-a oprit la
+sentinelul de 101 rânduri. Repetiția de rollback la migrarea 45 a demonstrat
+absența tuturor funcțiilor și indexurilor Gate 21, după care resetul complet a
+restaurat exact 46 de migrări. Supabase local a fost oprit înainte de Playwright;
+nu a fost link-uit și nu a fost contactat ori modificat niciun proiect remote.
+
+Validarea aplicației este green: lint și typecheck; 279 fișiere Vitest / 4.050
+teste; 320 teste de scripturi; audit-baseline; 33 teste a11y cu exact cele trei
+constatări Onboarding `region` păstrate; build și toate bugetele bundle; 456
+teste Playwright focalizate; 3.879 Playwright complete cu 705 skip-uri
+contractuale; 28 teste CAPTCHA. Verdictul extern Gate `21` este permis numai
+după commitul distinct `perf(planning): bound history and aggregate totals`,
+push normal și CI/E2E `success` pe SHA-ul exact. Gate `22` este următorul numai
+după acea dovadă; toate interdicțiile Track B rămân neschimbate.

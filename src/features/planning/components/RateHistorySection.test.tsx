@@ -95,4 +95,28 @@ describe('RateHistorySection', () => {
       note: null,
     })
   })
+
+  it('exposes the next bounded page without hiding rows already loaded', async () => {
+    const onLoadMore = vi.fn()
+    renderSection({ hasNextPage: true, onLoadMore })
+
+    expect(screen.getByText(/9\.500000%/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'debts:debtPay.loadMore' }))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a failed first page and a failed next page through different controls', async () => {
+    const onRetry = vi.fn()
+    const onLoadMore = vi.fn()
+    const { unmount } = render(
+      <RateHistorySection debt={debt()} periods={[]} canWrite={false} isError onRetry={onRetry} />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    unmount()
+
+    renderSection({ isNextPageError: true, onLoadMore })
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
 })

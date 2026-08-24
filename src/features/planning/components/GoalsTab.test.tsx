@@ -31,8 +31,10 @@ const planning = vi.hoisted(() => ({
 vi.mock('../usePlanning', () => ({
   useGoals: () => ({ data: planning.goalsData }),
   useGoalReserved: () => ({ data: [] }),
-  useReserveEvents: () => ({ data: [] }),
   useSaveGoal: planning.useSaveGoal,
+}))
+vi.mock('../usePlanningHistory', () => ({
+  useGoalAccountReserveTotals: () => ({ data: [] }),
 }))
 
 import { GoalsTab } from './GoalsTab'

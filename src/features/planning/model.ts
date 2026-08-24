@@ -305,6 +305,7 @@ export interface GoalReserveEventView {
   occurred_at: string
   note: string | null
   is_archived: boolean
+  created_at: string
 }
 
 /** Reserved-total rows from the derived views (money as decimal strings). */
@@ -337,4 +338,23 @@ export interface SavingsRatePeriodView {
   annual_rate: string
   source: SavingsRateSource
   note: string | null
+}
+
+/** Whole-ledger reserve total for one goal/account pair. */
+export interface GoalAccountReserveTotalView {
+  goal_id: string
+  account_id: string
+  currency: string
+  reserved: string
+}
+
+/** Whole-history real-interest totals for one savings account/currency. */
+export interface SavingsInterestTotalView {
+  savings_account_id: string
+  currency: string
+  gross_amount: string
+  withholding_amount: string
+  fee_amount: string
+  net_amount: string
+  event_count: number
 }

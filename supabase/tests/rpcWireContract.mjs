@@ -146,6 +146,18 @@ async function teardown() {
     -- Payments first: each one points at the transactions it created.
     delete from public.debt_payments
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.savings_interest_events
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.goal_reserve_events
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.savings_rate_periods
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.debt_rate_periods
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.savings_goals
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.savings_details
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.debt_details
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.transactions
@@ -302,6 +314,53 @@ async function seed() {
     select public.record_debt_payment('43000000-0000-0000-0000-0000000000b1','${accDebtB}','${accB}',
       'extra', date '2026-08-01','40','40','0','0','40',null,false,'B debt only');`)
 
+  // -- Gate 21 Planning histories and whole-history interest totals ----------
+  const debtDetail = await sql(`select id from public.debt_details where account_id='${accDebt}'`)
+  const savingsDetail = await sql(`
+    set role postgres;
+    insert into public.savings_details
+      (household_id, account_id, apy, rate_type, rate_kind, interest_method)
+    values ('${hhA}','${accSave}',4.25,'variable','APY','compound') returning id;`)
+  const goal = await sql(`
+    set role postgres;
+    insert into public.savings_goals
+      (household_id,title,goal_type,currency,target_amount,funding_mode)
+    values ('${hhA}','Wire reserve','other','RON',1000,'virtual_reserve') returning id;`)
+
+  await sql(`
+    set role postgres;
+    insert into public.debt_rate_periods
+      (id,household_id,debt_detail_id,effective_from,annual_rate,source)
+    values
+      ('43000000-0000-0000-0000-000000001101','${hhA}','${debtDetail}','2026-01-01',4.125000,'manual'),
+      ('43000000-0000-0000-0000-000000001102','${hhA}','${debtDetail}','2026-02-01',5.250000,'manual'),
+      ('43000000-0000-0000-0000-000000001103','${hhA}','${debtDetail}','2026-03-01',6.375000,'manual');
+    insert into public.savings_rate_periods
+      (id,household_id,savings_detail_id,effective_from,annual_rate,source)
+    values
+      ('43000000-0000-0000-0000-000000001201','${hhA}','${savingsDetail}','2026-01-01',3.125000,'manual'),
+      ('43000000-0000-0000-0000-000000001202','${hhA}','${savingsDetail}','2026-02-01',4.250000,'manual'),
+      ('43000000-0000-0000-0000-000000001203','${hhA}','${savingsDetail}','2026-03-01',5.375000,'manual');
+    select set_config('app.savings_ctx','on',false);
+    insert into public.goal_reserve_events
+      (id,household_id,goal_id,account_id,event_type,amount,currency,occurred_at,client_request_id,created_at)
+    values
+      ('43000000-0000-0000-0000-000000001301','${hhA}','${goal}','${accSave}','reserve',100.1250,'RON','2026-03-01','43000000-0000-0000-0000-000000001401','2026-03-01T10:00:00Z'),
+      ('43000000-0000-0000-0000-000000001302','${hhA}','${goal}','${accSave}','release',20.2500,'RON','2026-03-02','43000000-0000-0000-0000-000000001402','2026-03-02T10:00:00Z'),
+      ('43000000-0000-0000-0000-000000001303','${hhA}','${goal}','${accSave}','adjustment',0.0001,'RON','2026-03-03','43000000-0000-0000-0000-000000001403','2026-03-03T10:00:00Z');
+    insert into public.transactions
+      (id,household_id,type,status,source,account_id,amount,currency,base_amount,base_currency,occurred_at)
+    values
+      ('43000000-0000-0000-0000-000000001501','${hhA}','income','cleared','manual','${accSave}',12.3400,'RON',12.3400,'RON','2026-04-01'),
+      ('43000000-0000-0000-0000-000000001502','${hhA}','income','cleared','manual','${accSave}',0.0001,'RON',0.0001,'RON','2026-04-02'),
+      ('43000000-0000-0000-0000-000000001503','${hhA}','income','cleared','manual','${accSave}',99.9999,'RON',99.9999,'RON','2026-04-03');
+    insert into public.savings_interest_events
+      (id,household_id,savings_account_id,event_date,currency,gross_amount,withholding_amount,fee_amount,net_amount,income_transaction_id,client_request_id,created_at)
+    values
+      ('43000000-0000-0000-0000-000000001601','${hhA}','${accSave}','2026-04-01','RON',12.3400,1.2300,0.1100,11.0000,'43000000-0000-0000-0000-000000001501','43000000-0000-0000-0000-000000001701','2026-04-01T10:00:00Z'),
+      ('43000000-0000-0000-0000-000000001602','${hhA}','${accSave}','2026-04-02','RON',0.0001,0,0,0.0001,'43000000-0000-0000-0000-000000001502','43000000-0000-0000-0000-000000001702','2026-04-02T10:00:00Z'),
+      ('43000000-0000-0000-0000-000000001603','${hhA}','${accSave}','2026-04-03','RON',99.9999,9.9999,0,90.0000,'43000000-0000-0000-0000-000000001503','43000000-0000-0000-0000-000000001703','2026-04-03T10:00:00Z');`)
+
   // -- One statement line, so Gate 11-b's closed write hole is testable at the
   //    real boundary rather than only in SQL.
   const importId = await sql(`
@@ -319,12 +378,12 @@ async function seed() {
             42.5000, 42.5000,'RON','fp-wire-0001','unmatched')
     returning id;`)
 
-  return { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, lineId }
+  return { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, debtDetail, savingsDetail, goal, accSave, lineId }
 }
 
 // ---------------------------------------------------------------------------
 async function main() {
-  const { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, lineId } = await seed()
+  const { hhA, hhB, accA, accB, accDebt, accDebtEur, accDebtB, debtDetail, savingsDetail, goal, accSave, lineId } = await seed()
   const a = clientFor(tokenFor(USER_A))
   const anon = clientFor(null)
 
@@ -751,6 +810,66 @@ async function main() {
     checkMoneyField('summarize_essential_spend.pending_total', data?.[0]?.pending_total)
   }
 
+  // ---- Gate 21: bounded Planning histories + complete interest totals ------
+  {
+    const debtRates = await a.rpc('list_debt_rate_periods_page', {
+      p_household_id: hhA, p_debt_detail_id: debtDetail, p_limit: 2,
+    })
+    check('list_debt_rate_periods_page: succeeds', !debtRates.error, debtRates.error?.message)
+    check('list_debt_rate_periods_page: returns limit + 1 sentinel', (debtRates.data ?? []).length === 3)
+    for (const row of debtRates.data ?? []) checkMoneyField('debt rate annual_rate', row.annual_rate)
+    check('debt rate scale is preserved', debtRates.data?.[0]?.annual_rate === '6.375000')
+
+    const savingsRates = await a.rpc('list_savings_rate_periods_page', {
+      p_household_id: hhA, p_savings_detail_id: savingsDetail, p_limit: 2,
+    })
+    check('list_savings_rate_periods_page: succeeds', !savingsRates.error, savingsRates.error?.message)
+    check('list_savings_rate_periods_page: returns limit + 1 sentinel', (savingsRates.data ?? []).length === 3)
+    for (const row of savingsRates.data ?? []) checkMoneyField('savings rate annual_rate', row.annual_rate)
+
+    const reserves = await a.rpc('list_goal_reserve_events_page', {
+      p_household_id: hhA, p_goal_id: goal, p_limit: 2,
+    })
+    check('list_goal_reserve_events_page: succeeds', !reserves.error, reserves.error?.message)
+    check('list_goal_reserve_events_page: returns limit + 1 sentinel', (reserves.data ?? []).length === 3)
+    for (const row of reserves.data ?? []) checkMoneyField('reserve page amount', row.amount)
+    check('reserve adjustment precision is preserved', reserves.data?.[0]?.amount === '0.0001')
+
+    const interest = await a.rpc('list_savings_interest_events_page', {
+      p_household_id: hhA, p_savings_account_id: accSave, p_limit: 2,
+    })
+    check('list_savings_interest_events_page: succeeds', !interest.error, interest.error?.message)
+    check('list_savings_interest_events_page: returns limit + 1 sentinel', (interest.data ?? []).length === 3)
+    for (const row of interest.data ?? []) {
+      checkMoneyField('interest page gross_amount', row.gross_amount)
+      checkMoneyField('interest page withholding_amount', row.withholding_amount)
+      checkMoneyField('interest page fee_amount', row.fee_amount)
+      checkMoneyField('interest page net_amount', row.net_amount)
+    }
+    check('interest tiny precision is preserved', interest.data?.[1]?.net_amount === '0.0001')
+
+    const totals = await a.rpc('summarize_savings_interest', { p_household_id: hhA })
+    check('summarize_savings_interest: succeeds', !totals.error, totals.error?.message)
+    const total = totals.data?.[0]
+    checkMoneyField('interest summary gross_amount', total?.gross_amount)
+    checkMoneyField('interest summary withholding_amount', total?.withholding_amount)
+    checkMoneyField('interest summary fee_amount', total?.fee_amount)
+    checkMoneyField('interest summary net_amount', total?.net_amount)
+    check('interest summary covers all pages', total?.event_count === 3)
+    check('interest summary exact net', total?.net_amount === '101.0001', `got ${total?.net_amount}`)
+
+    const reserveTotals = await a.rpc('summarize_goal_account_reserves', { p_household_id: hhA })
+    check('summarize_goal_account_reserves: succeeds', !reserveTotals.error, reserveTotals.error?.message)
+    checkMoneyField('goal/account reserve summary', reserveTotals.data?.[0]?.reserved)
+    check('goal/account reserve signed total is exact', reserveTotals.data?.[0]?.reserved === '79.8751')
+
+    const partial = await a.rpc('list_savings_interest_events_page', {
+      p_household_id: hhA, p_savings_account_id: accSave, p_limit: 2,
+      p_cursor_event_date: '2026-04-02',
+    })
+    check('a partial Planning cursor is refused', Boolean(partial.error), 'expected an error')
+  }
+
   // ---- authorization -------------------------------------------------------
   {
     const crossHousehold = await a.rpc('list_transactions_page', { p_household_id: hhB, p_limit: 10 })
@@ -784,6 +903,14 @@ async function main() {
       p_household_id: hhA, p_debt_account_id: accDebt, p_limit: 10,
     })
     check('anon is refused on the debt history', Boolean(anonDebt.error), 'expected a refusal')
+
+    const crossPlanning = await a.rpc('list_savings_interest_events_page', {
+      p_household_id: hhB, p_savings_account_id: accSave, p_limit: 10,
+    })
+    check('a member cannot read another household through a Planning page',
+      Boolean(crossPlanning.error), 'expected a refusal')
+    const anonPlanning = await anon.rpc('summarize_savings_interest', { p_household_id: hhA })
+    check('anon is refused on Planning aggregates', Boolean(anonPlanning.error), 'expected a refusal')
   }
 
   // ---- report --------------------------------------------------------------

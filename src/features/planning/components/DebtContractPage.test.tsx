@@ -26,13 +26,19 @@ vi.mock('@/features/finance/useFinance', () => ({
 }))
 vi.mock('../usePlanning', () => ({
   useDebts: () => ({ data: [] }),
-  useRatePeriods: () => ({ data: [] }),
   // DebtPaymentHistory (rendered inside a Section below the header) and
   // ContractModal (rendered inert/closed) both call these unconditionally
   // — each has its own dedicated behavioral suite.
   useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useSaveDebtContract: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('../usePlanningHistory', () => ({
+  useDebtRatePeriodsPage: () => ({
+    rows: [], endReached: true, isLoading: false, isError: false,
+    isNextPageError: false, hasNextPage: false, isFetchingNextPage: false,
+    fetchNextPage: vi.fn(), retry: vi.fn(),
+  }),
 }))
 
 // Gate 10-b — the payment history is its own bounded query now, in its own

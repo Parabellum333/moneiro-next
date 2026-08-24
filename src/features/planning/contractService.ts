@@ -1,9 +1,6 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import type { DebtRatePeriodInsert } from '@/lib/supabase/database.types'
-import type { DebtRatePeriodView, RatePeriodSource } from './model'
-
-const RATE_SELECT =
-  'id, debt_detail_id, effective_from, annual_rate::text, source, note'
+import type { RatePeriodSource } from './model'
 
 /** All contract fields the debt wizard collects. Money/rates are decimal strings. */
 export interface ContractInput {
@@ -63,17 +60,6 @@ export async function saveDebtContract(input: ContractInput): Promise<string> {
   })
   if (error) throw error
   return data as string
-}
-
-export async function listRatePeriods(householdId: string): Promise<DebtRatePeriodView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('debt_rate_periods')
-    .select(RATE_SELECT)
-    .eq('household_id', householdId)
-    .order('effective_from', { ascending: true })
-    .returns<DebtRatePeriodView[]>()
-  if (error) throw error
-  return data ?? []
 }
 
 export interface RatePeriodInput {

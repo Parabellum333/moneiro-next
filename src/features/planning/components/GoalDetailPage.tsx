@@ -14,9 +14,9 @@ import {
   useGoalReserved,
   useGoals,
   useRecurringRules,
-  useReserveEvents,
   useSaveGoal,
 } from '../usePlanning'
+import { useGoalAccountReserveTotals, useGoalReserveEventsPage } from '../usePlanningHistory'
 import type { GoalStatus } from '../model'
 import { computeGoalProgress } from '../domain/goalProgress'
 import { goalProjection } from '../domain/savingsProjectionEngine'
@@ -41,7 +41,8 @@ export function GoalDetailPage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'savings'])
   const goals = useGoals()
   const reservedTotals = useGoalReserved()
-  const reserveEvents = useReserveEvents()
+  const reserveEvents = useGoalReserveEventsPage(goalId)
+  const reserveTotalsByAccount = useGoalAccountReserveTotals()
   const accounts = useAccounts()
   const savings = useSavings()
   const rules = useRecurringRules()
@@ -67,12 +68,12 @@ export function GoalDetailPage() {
   const linked = goal?.linked_account_id ? (accounts.data ?? []).find((a) => a.id === goal.linked_account_id) ?? null : null
   const reservedTotal = reservedTotals.data?.find((r) => r.goal_id === goalId)?.reserved ?? '0'
   const events = useMemo(
-    () => (reserveEvents.data ?? []).filter((e) => e.goal_id === goalId),
-    [reserveEvents.data, goalId],
+    () => reserveEvents.rows,
+    [reserveEvents.rows],
   )
   const plan = (rules.data ?? []).find((r) => r.goal_id === goalId && r.status === 'active') ?? null
 
-  if (goals.isLoading || accounts.isLoading) {
+  if (goals.isLoading || accounts.isLoading || reserveTotalsByAccount.isLoading) {
     return <div className="flex flex-col gap-4"><Skeleton className="h-8 w-40" /><Skeleton className="h-40 w-full" /></div>
   }
   if (goals.isError) {
@@ -84,6 +85,9 @@ export function GoalDetailPage() {
         </Alert>
       </div>
     )
+  }
+  if (reserveTotalsByAccount.isError) {
+    return <Alert tone="danger">{t('common:loadError')}</Alert>
   }
   if (!goal) {
     return <div className="flex flex-col gap-4"><BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink><Alert tone="warning">{t('savings:goal.notFound')}</Alert></div>
@@ -127,9 +131,8 @@ export function GoalDetailPage() {
     .map((a) => ({ value: a.id, label: `${a.name} · ${money(a.balance, a.currency)}` }))
   const releaseOptions = (() => {
     const byAccount = new Map<string, bigint>()
-    for (const e of events.filter((x) => !x.is_archived)) {
-      const signed = e.event_type === 'reserve' ? toMinorUnits(e.amount) : e.event_type === 'release' ? -toMinorUnits(e.amount) : toMinorUnits(e.amount)
-      byAccount.set(e.account_id, (byAccount.get(e.account_id) ?? 0n) + signed)
+    for (const total of reserveTotalsByAccount.data ?? []) {
+      if (total.goal_id === goal.id) byAccount.set(total.account_id, toMinorUnits(total.reserved))
     }
     return (accounts.data ?? [])
       .filter((a) => (byAccount.get(a.id) ?? 0n) > 0n)
@@ -226,27 +229,46 @@ export function GoalDetailPage() {
       {/* Reservation history (virtual goals). */}
       {isVirtual && (
         <Section title={t('savings:goal.reserveHistory')}>
-          {events.length === 0 ? (
+          {reserveEvents.isError ? (
+            <div className="flex flex-col gap-2">
+              <Alert tone="danger">{t('common:loadError')}</Alert>
+              <Button variant="secondary" onClick={reserveEvents.retry}>{t('common:retry')}</Button>
+            </div>
+          ) : reserveEvents.isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : events.length === 0 ? (
             <p className="text-sm text-ink-subtle">{t('savings:goal.noReserveEvents')}</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {events.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
-                  <div className="flex min-w-0 flex-col">
-                    <span className="text-ink">{e.occurred_at} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
-                    {e.note && <span className="truncate text-xs text-ink-muted">{e.note}</span>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={e.is_archived ? 'text-ink-subtle line-through' : 'font-medium text-ink'}>{money(e.amount, e.currency)}</span>
-                    {e.is_archived ? (
-                      <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
-                    ) : canWrite ? (
-                      <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('savings:goal.archive')}</button>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
+                {events.map((e) => (
+                  <li key={e.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-ink">{e.occurred_at} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
+                      {e.note && <span className="truncate text-xs text-ink-muted">{e.note}</span>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={e.is_archived ? 'text-ink-subtle line-through' : 'font-medium text-ink'}>{money(e.amount, e.currency)}</span>
+                      {e.is_archived ? (
+                        <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
+                      ) : canWrite ? (
+                        <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('savings:goal.archive')}</button>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {reserveEvents.isNextPageError && <Alert tone="danger">{t('common:loadError')}</Alert>}
+              {(reserveEvents.hasNextPage || reserveEvents.isNextPageError) && (
+                <Button
+                  variant="secondary"
+                  loading={reserveEvents.isFetchingNextPage}
+                  onClick={reserveEvents.fetchNextPage}
+                >
+                  {reserveEvents.isNextPageError ? t('common:retry') : t('debts:debtPay.loadMore')}
+                </Button>
+              )}
+            </div>
           )}
         </Section>
       )}

@@ -29,6 +29,14 @@ export interface DebtContractViewProps {
   /** Built by the container ONLY once `totals` is known. */
   contractual: ContractSchedule | null
   current: ContractSchedule | null
+  /** Schedules wait for the complete paginated rate history. */
+  ratesPending?: boolean
+  ratesError?: boolean
+  ratesNextError?: boolean
+  ratesInitialLoading?: boolean
+  ratesFetching?: boolean
+  onLoadRates?: () => void
+  onRetryRates?: () => void
   onEditContract: () => void
   /** Gate 11-b (F-11-7) — write affordances are hidden from a viewer. */
   canWrite: boolean
@@ -75,6 +83,13 @@ export function DebtContractView({
   totalsLoading,
   contractual,
   current,
+  ratesPending = false,
+  ratesError = false,
+  ratesNextError = false,
+  ratesInitialLoading = false,
+  ratesFetching = false,
+  onLoadRates = () => undefined,
+  onRetryRates = () => undefined,
   onEditContract,
   canWrite,
   modeNotice = null,
@@ -258,7 +273,21 @@ export function DebtContractView({
               they are pending — a reader who cannot see what they have paid
               can still see what is coming. */}
           <Section title={t('debts:contract.planned')} name="planned">
-            {totalsLoading ? (
+            {ratesError ? (
+              <div className="flex flex-col gap-2">
+                <Alert tone="danger">{t('common:loadError')}</Alert>
+                <Button variant="secondary" onClick={onRetryRates}>{t('common:retry')}</Button>
+              </div>
+            ) : ratesPending && ratesInitialLoading ? (
+              <Skeleton className="h-40 w-full" />
+            ) : ratesPending ? (
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-40 w-full" />
+                <Button variant="secondary" loading={ratesFetching} onClick={onLoadRates}>
+                  {ratesNextError ? t('common:retry') : t('debts:debtPay.loadMore')}
+                </Button>
+              </div>
+            ) : totalsLoading ? (
               <Skeleton className="h-40 w-full" />
             ) : !totals ? (
               // The schedule marks instalments already paid, and that count
@@ -273,7 +302,11 @@ export function DebtContractView({
           </Section>
 
           <Section title={t('debts:contract.estimated')} name="estimated">
-            {current?.ok && current.result.rows.length > 0 ? (
+            {ratesError ? (
+              <Alert tone="danger">{t('common:loadError')}</Alert>
+            ) : ratesPending ? (
+              <Skeleton className="h-40 w-full" />
+            ) : current?.ok && current.result.rows.length > 0 ? (
               <AmortizationSchedule rows={current.result.rows} currency={account.currency} />
             ) : current?.ok ? (
               <p className="text-sm text-ink-subtle">{t('debts:debt.alreadyPaid')}</p>

@@ -32,7 +32,6 @@ import {
 import type { CardChargeInput, DebtPaymentInput } from './debtPaymentService'
 import {
   addRatePeriod,
-  listRatePeriods,
   saveDebtContract,
 } from './contractService'
 import type { ContractInput, RatePeriodInput } from './contractService'
@@ -43,9 +42,6 @@ import {
   listAccountReserved,
   listGoalReserved,
   listGoals,
-  listInterestEvents,
-  listReserveEvents,
-  listSavingsRatePeriods,
   recordInterest,
   releaseFunds,
   reserveFunds,
@@ -336,16 +332,6 @@ export function useArchiveDebtPayment() {
 }
 
 // --- Debt contracts & rate history (Etapa 3C.3) -----------------------------
-export function useRatePeriods() {
-  const household = useHousehold()
-  const id = household.data
-  return useQuery({
-    queryKey: ['rate-periods', id],
-    queryFn: () => listRatePeriods(id!),
-    enabled: Boolean(id),
-  })
-}
-
 export function useSaveDebtContract() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
@@ -374,16 +360,6 @@ export function useGoals() {
   })
 }
 
-export function useReserveEvents() {
-  const household = useHousehold()
-  const id = household.data
-  return useQuery({
-    queryKey: ['reserve-events', id],
-    queryFn: () => listReserveEvents(id!),
-    enabled: Boolean(id),
-  })
-}
-
 export function useAccountReserved() {
   const household = useHousehold()
   const id = household.data
@@ -400,26 +376,6 @@ export function useGoalReserved() {
   return useQuery({
     queryKey: ['goal-reserved', id],
     queryFn: () => listGoalReserved(id!),
-    enabled: Boolean(id),
-  })
-}
-
-export function useSavingsInterestEvents() {
-  const household = useHousehold()
-  const id = household.data
-  return useQuery({
-    queryKey: ['interest-events', id],
-    queryFn: () => listInterestEvents(id!),
-    enabled: Boolean(id),
-  })
-}
-
-export function useSavingsRatePeriods() {
-  const household = useHousehold()
-  const id = household.data
-  return useQuery({
-    queryKey: ['savings-rate-periods', id],
-    queryFn: () => listSavingsRatePeriods(id!),
     enabled: Boolean(id),
   })
 }

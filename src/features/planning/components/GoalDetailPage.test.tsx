@@ -41,11 +41,17 @@ const planning = vi.hoisted(() => ({
 vi.mock('../usePlanning', () => ({
   useGoals: () => ({ data: planning.goalsData, isLoading: false, isError: false }),
   useGoalReserved: () => ({ data: [] }),
-  useReserveEvents: () => ({ data: [] }),
   useRecurringRules: () => ({ data: [] }),
   useSaveGoal: planning.useSaveGoal,
   useReserveFunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useArchiveReserveEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('../usePlanningHistory', () => ({
+  useGoalAccountReserveTotals: () => ({ data: [] }),
+  useGoalReserveEventsPage: () => ({
+    rows: [], isLoading: false, isError: false, isNextPageError: false,
+    hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), retry: vi.fn(),
+  }),
 }))
 vi.mock('@/features/profile/useProfileToday', () => ({
   useProfileToday: () => planning.useProfileToday(),

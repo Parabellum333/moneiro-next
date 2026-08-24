@@ -3466,6 +3466,85 @@ export type Database = {
           transfer_exchange_rate: string | null
         }[]
       }
+      list_debt_rate_periods_page: {
+        Args: {
+          p_cursor_effective_from?: string | null
+          p_cursor_id?: string | null
+          p_debt_detail_id: string
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          annual_rate: string
+          debt_detail_id: string
+          effective_from: string
+          id: string
+          note: string
+          source: string
+        }[]
+      }
+      list_goal_reserve_events_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_occurred_at?: string | null
+          p_goal_id: string
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          account_id: string
+          amount: string
+          created_at: string
+          currency: string
+          event_type: string
+          goal_id: string
+          id: string
+          is_archived: boolean
+          note: string
+          occurred_at: string
+        }[]
+      }
+      list_savings_interest_events_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_event_date?: string | null
+          p_cursor_id?: string | null
+          p_household_id: string
+          p_limit?: number | null
+          p_savings_account_id: string
+        }
+        Returns: {
+          created_at: string
+          currency: string
+          event_date: string
+          fee_amount: string
+          gross_amount: string
+          id: string
+          is_archived: boolean
+          net_amount: string
+          note: string
+          savings_account_id: string
+          withholding_amount: string
+        }[]
+      }
+      list_savings_rate_periods_page: {
+        Args: {
+          p_cursor_effective_from?: string | null
+          p_cursor_id?: string | null
+          p_household_id: string
+          p_limit?: number | null
+          p_savings_detail_id: string
+        }
+        Returns: {
+          annual_rate: string
+          effective_from: string
+          id: string
+          note: string
+          savings_detail_id: string
+          source: string
+        }[]
+      }
       list_transaction_currencies: {
         Args: { p_household_id: string }
         Returns: {
@@ -3759,6 +3838,27 @@ export type Database = {
           unconverted_count: number
           window_since: string
           window_until: string
+        }[]
+      }
+      summarize_goal_account_reserves: {
+        Args: { p_household_id: string }
+        Returns: {
+          account_id: string
+          currency: string
+          goal_id: string
+          reserved: string
+        }[]
+      }
+      summarize_savings_interest: {
+        Args: { p_household_id: string }
+        Returns: {
+          currency: string
+          event_count: number
+          fee_amount: string
+          gross_amount: string
+          net_amount: string
+          savings_account_id: string
+          withholding_amount: string
         }[]
       }
       transaction_search_key: { Args: { p_value: string }; Returns: string }

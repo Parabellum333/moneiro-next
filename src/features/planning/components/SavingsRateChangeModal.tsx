@@ -12,6 +12,12 @@ interface Props {
   savingsDetailId: string
   startDate: string | null
   existingEffectiveFroms: string[]
+  historyLoading?: boolean
+  historyComplete?: boolean
+  historyError?: boolean
+  historyNextError?: boolean
+  onLoadMoreHistory?: () => void
+  onRetryHistory?: () => void
 }
 
 const RATE_RE = /^\d{1,3}(\.\d{1,6})?$/
@@ -24,7 +30,12 @@ function isDuplicate(e: unknown): boolean {
 
 /** Records a savings variable-rate change. Only future estimates are recomputed;
  *  recorded interest is never changed. Shown only for a variable-rate product. */
-export function SavingsRateChangeModal({ open, onClose, householdId, savingsDetailId, startDate, existingEffectiveFroms }: Props) {
+export function SavingsRateChangeModal({
+  open, onClose, householdId, savingsDetailId, startDate, existingEffectiveFroms,
+  historyLoading = false, historyComplete = true, historyError = false,
+  historyNextError = false,
+  onLoadMoreHistory = () => undefined, onRetryHistory = () => undefined,
+}: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'debts', 'savings'])
   const add = useAddSavingsRatePeriod()
   const [effectiveFrom, setEffectiveFrom] = useState('')
@@ -36,6 +47,7 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
 
   const submit = async () => {
     if (submitting.current) return
+    if (!historyComplete || historyError) return
     setError(null)
     const r = normalizeAmountInput(rate)
     if (!RATE_RE.test(r)) return setError('debts:contract.rateChange.errAprInvalid')
@@ -68,12 +80,24 @@ export function SavingsRateChangeModal({ open, onClose, householdId, savingsDeta
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={add.isPending}>{t('common:cancel')}</Button>
-          <Button onClick={() => void submit()} loading={add.isPending}>{t('debts:contract.rateChange.add')}</Button>
+          <Button onClick={() => void submit()} loading={add.isPending} disabled={!historyComplete || historyError}>{t('debts:contract.rateChange.add')}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{tk(t, error)}</Alert>}
+        {historyError ? (
+          <div className="flex flex-col gap-2">
+            <Alert tone="danger">{t('common:loadError')}</Alert>
+            <Button variant="secondary" onClick={onRetryHistory}>{t('common:retry')}</Button>
+          </div>
+        ) : !historyComplete ? (
+          <Button variant="secondary" loading={historyLoading} onClick={onLoadMoreHistory}>
+            {historyLoading
+              ? t('common:loading')
+              : historyNextError ? t('common:retry') : t('debts:debtPay.loadMore')}
+          </Button>
+        ) : null}
         <Alert tone="info">{t('debts:contract.rateChange.explanation')}</Alert>
         <Input label={t('debts:contract.rateChange.effectiveFrom')} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
         <Input label={t('debts:contract.rateChange.newApr')} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />

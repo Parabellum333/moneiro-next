@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toMinorUnits } from '@/features/finance/money'
 import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
-import { useDebts, useRatePeriods } from '../usePlanning'
+import { useDebts } from '../usePlanning'
+import { useDebtRatePeriodsPage } from '../usePlanningHistory'
 import { useDebtPaymentTotals } from '../useDebtPayments'
 import {
   contractualSchedule,
@@ -37,7 +38,6 @@ export function DebtContractPage() {
   const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts'])
   const accounts = useAccounts()
   const debts = useDebts()
-  const ratePeriods = useRatePeriods()
   const paid = useDebtPaymentTotals(accountId)
   const role = useHouseholdRole()
   const [editOpen, setEditOpen] = useState(false)
@@ -45,7 +45,8 @@ export function DebtContractPage() {
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId) ?? null
   const debt = (debts.data ?? []).find((x) => x.account_id === accountId && !x.is_archived) ?? null
-  const periods = (ratePeriods.data ?? []).filter((p) => debt && p.debt_detail_id === debt.id)
+  const ratePeriods = useDebtRatePeriodsPage(debt?.id)
+  const periods = ratePeriods.rows
 
   const totals = paid.data ?? null
   const owed = account ? owedFromBalance(account.balance) : '0.0000'
@@ -63,10 +64,10 @@ export function DebtContractPage() {
   // built until the real count is known. Building it with a placeholder would
   // print a schedule that says the wrong instalments are settled.
   const contractual =
-    debt && account && totals
+    debt && account && totals && ratePeriods.endReached
       ? contractualSchedule(debt, account, periods, totals.scheduledFulfilledCount)
       : null
-  const current = debt && account ? currentSchedule(debt, account, periods) : null
+  const current = debt && account && ratePeriods.endReached ? currentSchedule(debt, account, periods) : null
 
   // Gate write affordances in the UI; RLS remains the real authority. Hidden
   // until the role is known so viewers never see the action.
@@ -102,6 +103,13 @@ export function DebtContractPage() {
         totalsLoading={paid.isLoading}
         contractual={contractual}
         current={current}
+        ratesPending={Boolean(debt) && !ratePeriods.endReached && !ratePeriods.isError}
+        ratesError={ratePeriods.isError}
+        ratesNextError={ratePeriods.isNextPageError}
+        ratesInitialLoading={ratePeriods.isLoading}
+        ratesFetching={ratePeriods.isFetchingNextPage}
+        onLoadRates={ratePeriods.fetchNextPage}
+        onRetryRates={ratePeriods.retry}
         onEditContract={() => setEditOpen(true)}
         canWrite={canWrite && contractEditing}
         // Read-only BECAUSE of the mode, which is a different fact from
@@ -131,7 +139,18 @@ export function DebtContractPage() {
         }
         rateHistory={
           debt && rateHistoryVisible ? (
-            <RateHistorySection debt={debt} periods={periods} canWrite={canWrite} />
+            <RateHistorySection
+              debt={debt}
+              periods={periods}
+              canWrite={canWrite}
+              isLoading={ratePeriods.isLoading}
+              isError={ratePeriods.isError}
+              isNextPageError={ratePeriods.isNextPageError}
+              hasNextPage={ratePeriods.hasNextPage}
+              isFetchingNextPage={ratePeriods.isFetchingNextPage}
+              onLoadMore={ratePeriods.fetchNextPage}
+              onRetry={ratePeriods.retry}
+            />
           ) : null
         }
       />
