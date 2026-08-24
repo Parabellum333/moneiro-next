@@ -1,8 +1,9 @@
 # Moneiro gate queue
 
 This is the only source for the next permitted action. State changes require the
-active gate's authorized handoff update. There is no automatic or in-progress
-gate at this checkpoint.
+active gate's authorized handoff update. Master Batch 2 opens a local-only
+Product Completion track; Production launch work remains a separate blocked
+track.
 
 ## Gate 14-a.3
 
@@ -135,3 +136,64 @@ gate at this checkpoint.
 - Commit: not authorized
 - Verdict: blocked/awaiting owner
 - Next: owner decision
+
+## Track A — local Product Completion (Master Batch 2)
+
+Owner decision `OD-019` authorizes every `AUTHORIZED_AUTO` gate below. The
+track contains **25 real gates**: the audit/roadmap gate `20-a`, followed by 24
+implementation and proof gates through `43`. Gates are executed in dependency
+order; a later independent GREEN gate may proceed when an earlier gate is
+`AWAITING_OWNER`, but no dependency may be skipped.
+
+### Validation profiles
+
+- `V-DOC`: targeted document/contract tests, `lint`, `typecheck`, `npm test`,
+  `test:scripts`, `audit-baseline`, build, bundle check, relevant Playwright,
+  CAPTCHA contract, `git diff --check`.
+- `V-FE`: targeted unit/component/a11y tests plus every `V-DOC` application
+  check; full Playwright when route, navigation, shared state, or responsive
+  behavior changes; visual capture for visual changes.
+- `V-DB`: `V-FE` plus isolated Supabase local reset, migration-order check,
+  pgTAP, PostgREST wire tests, deterministic generated types, DB lint/security
+  checks, relevant `EXPLAIN`, and local rollback rehearsal when lifecycle or
+  high-volume data changes.
+- Every gate also requires literal staging, one distinct commit, normal push,
+  exact-SHA CI and E2E success, stopped local services, and zero repository
+  artifacts. A gate cannot be `COMPLETE` while CI/E2E is failed, cancelled, or
+  timed out.
+
+### Gate contracts and order
+
+| Gate | State | Scope | Allowed paths; everything else protected | Validation | Stop condition | Commit subject | Permitted verdict |
+|---|---|---|---|---|---|---|---|
+| `20-a` | `AUTHORIZED_AUTO` | Canonical remaining-work audit and collision-free Track A/Track B roadmap | `docs/gate-queue.md`, `docs/agent-handoff.md`, `docs/owner-decisions.md`, `docs/launch-roadmap.md` | `V-DOC`; exact baseline and four-path diff | Scope outside four docs; unresolved contradiction affecting authorization | `docs(product): map local completion track` | Roadmap complete; `20-b` next |
+| `20-b` | `AUTHORIZED_AUTO` | Reconcile `F-11-8/9`: Recurring/Budget viewer write controls and dependent-query errors | Planning Recurring/Budget components/hooks/tests and required RO/EN keys; canonical docs | `V-FE`; owner/editor/viewer and failed-query matrices | Any role/entitlement formula change or financial result change | `fix(planning): enforce read-only and truthful states` | Guards/errors green |
+| `21` | `AUTHORIZED_AUTO` | Reconcile `F-11-10`: bounded planning histories and server-side interest totals | Planning services/hooks/components/tests; one new local migration and generated types if required; canonical docs | `V-DB`; high-volume completeness and `EXPLAIN` | Formula/currency semantics cannot remain identical | `perf(planning): bound history and aggregate totals` | Planning reads complete and bounded |
+| `22` | `AUTHORIZED_AUTO` | Account/category archive and restore lifecycle consistency | Finance/Money lifecycle UI/services/tests; new local migration/types; canonical docs | `V-DB`; direct-write guards, RLS, invariants, rollback | Destructive restore ambiguity or balance change | `feat(money): complete account and category lifecycle` | Core reference lifecycle complete |
+| `23` | `AUTHORIZED_AUTO` | Transaction archive/restore lifecycle, including receipt/transfer ownership constraints | Finance/Money/receipt transaction lifecycle; migration/types/tests; canonical docs | `V-DB`; every ledger/balance invariant and rollback | Any possibility of double effect, orphan, or silent data loss | `feat(money): complete transaction lifecycle` | Transaction lifecycle complete |
+| `24` | `AUTHORIZED_AUTO` | Goal, reserve/interest event, recurring-rule, budget-period and import-profile restore consistency | Planning/reconciliation lifecycle paths; migrations/types/tests; canonical docs | `V-DB`; paired verbs, direct-write denial, status semantics | Domain status cannot be preserved without owner choice | `feat(planning): complete lifecycle consistency` | Deferred lifecycle backlog closed |
+| `25` | `AUTHORIZED_AUTO` | Documents data layer: bounded receipts, permission composition, truthful detail/history states | Receipts/Documents data/hooks/components/tests; migration/types if needed; canonical docs | `V-DB` if SQL changes, otherwise `V-FE`; large-list and role matrix | Photo/raw OCR persistence or permission widening | `fix(documents): harden receipt data access` | Documents data contract green |
+| `26` | `AUTHORIZED_AUTO` | Documents production-grade IA and discoverable scan/review flow; remove obsolete placeholder behavior while paid OCR stays off | Documents/receipts/Add/navigation/env/i18n/tests/dev preview; canonical docs | `V-FE`; 320–1440, RO/EN/pseudo-RTL, a11y capture | Navigation change beyond approved seven destinations or paid OCR | `feat(documents): complete receipt experience` | Documents locally complete |
+| `27` | `AUTHORIZED_AUTO` | Reports architecture and database summary contracts using existing financial truth | Reports service/model/tests; new local migrations/types/pgTAP/wire; canonical docs | `V-DB`; exact decimals, currencies, date filters, explainability | Any new formula or cross-currency total without approved semantics | `feat(reports): add auditable report summaries` | Report data layer green |
+| `28` | `AUTHORIZED_AUTO` | Reports Overview in both modes; Advanced filters/comparisons and explicit spreadsheet export | Reports UI/i18n/tests/dev preview, route/nav flags; approved export helper/dependency; canonical docs | `V-FE`; Simple/Advanced parity, export fixture verification | New entitlement/pricing or materially different report catalog choice | `feat(reports): deliver reports experience` | Reports locally complete |
+| `29` | `AUTHORIZED_AUTO` | Provider-free Moneiro AI architecture: read-only deterministic explanation layer over existing outputs | AI model/service/tests and canonical docs; no provider SDK, secret, or network call | `V-FE`; source attribution, no mutation imports/calls, offline behavior | Provider, paid service, advice claim, or new financial calculation required | `feat(ai): add deterministic insight engine` | Provider-free engine green |
+| `30` | `AUTHORIZED_AUTO` | Moneiro AI surface with approved name, preset questions and explicit unavailable/offline states | AI UI/i18n/tests/dev preview, route/navigation placeholder removal; canonical docs | `V-FE`; RO/EN/pseudo-RTL, read-only and no-network structural proof | Conversational free-form/provider choice or navigation change required | `feat(ai): deliver read-only insight experience` | AI surface locally complete |
+| `31` | `AUTHORIZED_AUTO` | Settings regrouped into the seven approved groups, Help reachability, truthful profile error/retry and support/about facts | Settings/Help/i18n/tests/dev preview; canonical docs | `V-FE`; seven-group structural contract and failed-profile state | New setting, legal assertion, or account permission change | `feat(settings): complete account settings experience` | Settings locally complete |
+| `32` | `AUTHORIZED_AUTO` | App-wide loading/error/retry/empty/not-found truthfulness | Today/Money/Plans/Documents/Reports/AI containers/views/tests and shared state primitives; canonical docs | `V-FE`; fault matrix for every top-level route | Error semantics require backend/product policy change | `fix(ui): make application states truthful` | State matrix green |
+| `33` | `AUTHORIZED_AUTO` | Route/deep-link/refresh/back behavior and flag removal after real surfaces ship | Routes/guards/navigation/page tests and canonical docs | `V-FE`; every public/app/detail deep link and 404 | Approved navigation topology would change | `fix(routing): complete deep-link contracts` | Route matrix green |
+| `34` | `AUTHORIZED_AUTO` | Remove raw ISO output and centralize locale/timezone display across all surfaces | Date formatting helpers, affected components/i18n/tests; canonical docs | `V-FE`; RO/EN/pseudo-RTL and timezone boundary fixtures | Stored date or financial period semantics would change | `fix(i18n): localize all displayed dates` | Zero raw ISO display |
+| `35` | `AUTHORIZED_AUTO` | Simple/Advanced parity for newly completed Documents/Reports/AI and remaining approved advanced controls | Display-mode containers/contracts/tests and affected UI; canonical docs | `V-FE`; structural no-math/no-query/no-RLS mode proof | Any change to locked mode matrix | `feat(ui): complete display-mode parity` | Mode contract green |
+| `36` | `AUTHORIZED_AUTO` | Responsive 320–1440, 200% reflow, clipping/overflow and touch-target remediation | Affected UI/styles/tests/dev previews; canonical docs | `V-FE`; capture matrix, zero assertion failures | Two materially different UX variants | `fix(ui): harden responsive product surfaces` | Preview `TECHNICALLY_ACCEPTED` |
+| `37` | `AUTHORIZED_AUTO` | Keyboard, focus, screen-reader semantics and elimination of the three remaining reproducible a11y findings | Affected UI/a11y tests and exact baseline entries; canonical docs | `V-FE`; axe/manual keyboard/focus; baseline only shrinks with reproduced proof | Finding needs semantic product redesign | `fix(a11y): close remaining accessibility findings` | Zero known reproducible findings |
+| `38` | `AUTHORIZED_AUTO` | RO/EN dictionary parity, pseudo-RTL, plural/long-copy and dev-copy audit | i18n dictionaries/helpers/tests and affected UI; canonical docs | `V-FE`; dictionary/pseudo/RTL visual matrix | Translation entails legal wording | `fix(i18n): complete bilingual and rtl coverage` | Locale matrix green |
+| `39` | `AUTHORIZED_AUTO` | PWA install/offline/update flow and deterministic cache boundaries | PWA/components/env/tests/manifest/service-worker config; canonical docs | `V-FE`; installability, offline fallback, update prompt, cache audit | Store submission, public deploy, or destructive cache behavior | `feat(pwa): complete offline and update experience` | PWA local contract green |
+| `40` | `AUTHORIZED_AUTO` | Dead exports/components/services, temporary casts, query ceilings and bundle/performance cleanup | Proven offenders and tests; bundle baseline only with separately justified improvement; canonical docs | `V-FE`; unused graph, query inventory, bundle budgets | Public API consumer unknown or baseline inflation | `refactor(app): remove completion-track debt` | Hygiene/performance green |
+| `41` | `AUTHORIZED_AUTO` | Full local Supabase/RLS/RPC/security audit and repair of repository-authoritative findings only | New migrations/pgTAP/wire/types/security docs; no remote/dev-project mutation | `V-DB`; anon/auth/household/role matrices and advisors | Remote-only evidence, permission change, or financial invariant change | `fix(security): close local database findings` | Local security green; `F-14-a-1` remains Track B |
+| `42` | `AUTHORIZED_AUTO` | Export, deletion, retention and billing Test Mode regression proof | Existing feature/tests/docs; code only for demonstrated local defect | `V-DB`; export allowlist/formula defense, deletion/tombstone, no-Live structural proof | Legal retention choice, Live billing, real deletion, or provider call | `test(release): verify lifecycle and test billing` | Local lifecycle/billing proof green |
+| `43` | `AUTHORIZED_AUTO` | Final fresh-local rehearsal, complete product walkthrough, visual matrix and canonical Track A closeout | Tests/previews plus four canonical autopilot docs; fixes only through a newly recorded scoped gate | `V-DB`; full Playwright/capture/CAPTCHA/build/bundle and clean-tree proof | Any open Track A finding or non-green workflow | `chore(release): close local product completion track` | Track A complete; Track B deferred |
+
+### Track B remains unchanged
+
+Gate `15-b` stays `AWAITING_OWNER / DEFERRED_UNTIL_PRO`. Gates `16–19` stay
+`BLOCKED`. `F-14-a-1` is remote development-project drift and is not authority
+for local Track A; no Track A gate may mutate `moneiro-dev` or `moneiro-prod`.

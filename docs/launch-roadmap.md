@@ -5337,3 +5337,56 @@ Sentry, `moneiro-dev` sau deploy-ul. Gate 15-b este
 **AWAITING_OWNER / DEFERRED_UNTIL_PRO**; Gates 16–19 rămân blocate. Auditul,
 rotația și checkpointul canonic de documentație sunt complete prin commitul
 autorizat `docs(release): close authenticated production config audit`.
+
+## Master Batch 2 / Gate 20-a — local Product Completion audit and roadmap (2026-08-24)
+
+Această intrare este append-only și nu renumerotează ori redeschide gate-urile
+Production. `15-b` rămâne **AWAITING_OWNER / DEFERRED_UNTIL_PRO**, iar vechile
+`16–19` rămân **BLOCKED**. Master Batch 2 creează Track A distinct, cu 25 de
+gate-uri reale (`20-a`, `20-b`, apoi `21`–`43`); contractele executable sunt în
+`docs/gate-queue.md`. Track A este local/repository-only și nu poate contacta
+sau modifica `moneiro-prod` ori `moneiro-dev`.
+
+### Auditul celor 25 de categorii
+
+| Categorie | Dovadă curentă | Dispoziție Track A |
+|---|---|---|
+| OPEN/DEFERRED | `F-11-8/9/10`, lifecycle consistency și `F-14-a-1`; restul constatărilor nominale din Gates 9–12 sunt închise | `20-b`–`24`; `F-14-a-1` rămâne Track B/non-authority |
+| `F-11-8/9/10` | Istoricul Git conține numai ID-urile, nu descrierile originale. Codul demonstrează trei clase rămase: Recurring/Budget expun write controls viewerului; erorile query-urilor dependente devin date goale/parțiale; istorii planning sunt nelimitate și dobânda reală se însumează integral în browser | sens canonic reconciliat explicit; `20-b`, `21` |
+| Lifecycle | lipsesc perechi Archive/Restore coerente pentru accounts, categories, transactions, goals, reserve/interest events, recurring rules, budget periods și import profiles | `22`–`24`, local migrations + rollback |
+| Funcții/servicii fără consumatori | `useGenerateOccurrences`, `findImageDuplicate` și mai multe constante/helper-e au zero consumatori runtime; `useTransactions` este export legacy fără apel runtime | audit de reachability înainte de eliminare, `40` |
+| Query-uri nelimitate | accounts/categories/savings și listele planning/receipts citesc seturi household-wide; unele sunt configurări mici, altele sunt istorii neplafonate | istoriile în `21`/`25`; inventar și ceiling final în `40` |
+| Agregări browser | `SavingsTab` însumează toate `savings_interest_events`; agregările Today, ledger, debt și essential spend sunt deja server-side/bounded | migrare/RPC local în `21`; formule identice |
+| Cast-uri temporare | `as unknown as` în recurring/budget/goals și câteva casts de contract persistă; generated types nu trebuie editate manual | eliminare prin contracte/types în gate-ul proprietar și audit final `40` |
+| TODO/FIXME/HACK | zero markeri de producție reali găsiți; aparițiile sunt istorice/test/docs | guard în `40`, nu se inventează muncă |
+| Empty/not-found fals | `SettingsPage` transformă profile error în loader; Recurring/Budget/Savings ignoră unele erori dependente | `20-b`, `31`, `32` |
+| Loading/error/retry | suprafețele modernizate Money/Today/Debts au contracte explicite; planning secundar, receipts și Settings au goluri | `20-b`, `25`, `31`, `32` |
+| Rute/deep links | rutele core și 404 există; Reports/AI sunt redirectate în production, Documents poate fi placeholder, iar Help este indirect pe desktop | suprafețe reale `26`–`31`, reconciliere `33` |
+| Roluri/entitlements | compunerea `modeVisible && roleAllowed && entitled` este structural protejată; Recurring/Budget sunt excepțiile UI demonstrate | `20-b`; nicio lărgire de permisiuni |
+| Simple/Advanced | core Money/Today/Debts este implementat și locked; Reports advanced și noile suprafețe nu există încă | `28`, `35`; formule/query/RLS identice |
+| Suprafața produsului | Money/Today și Debts sunt mature; Plans are lacunele de mai sus; Documents e real dar default-off; Reports/AI sunt placeholder; Settings necesită cele 7 grupuri | `20-b`–`35` |
+| Responsive | shell și suprafețele Gate 8–12 au probe 320–1440; suprafețele ce urmează și tabs planning vechi nu au o matrice comună finală | `36` și captura finală `43` |
+| RO/EN/pseudo-RTL | infrastructură și teste există; copy nou și câteva valori brute trebuie auditate end-to-end | `34`, `38` |
+| Keyboard/focus/screen reader | primitivele și suprafețele recente au guardrails; noile suprafețe și planning vechi necesită matrice finală | `37` |
+| Raw ISO/overflow/touch | ISO brut demonstrat în Recurring, Goals/Savings, Receipts și componente de reconciliation; overflow/touch trebuie reprobat pentru toate suprafețele noi | `34`, `36` |
+| PWA/offline/update | build/install/update guards există; lipsește acceptarea locală finală pe matricea produsului complet | `39` |
+| Bundle/performance | bugete automate sunt green la SHA-ul de bază; histories nelimitate și code reachability rămân | `21`, `25`, `40` |
+| Supabase/RLS/RPC/security local | 45 migrations au trecut rehearsal 985 pgTAP/459 wire; noile lifecycle/report migrations cer aceeași probă și audit final | `21`–`27`, `41`, `43` |
+| Export/deletion/retention | implementate și probate anterior; nicio retenție legală nouă nu este autorizată | regresie locală `42`; deciziile juridice rămân Track B |
+| Billing Test Mode | contractul și limitele sunt implementate; Live functions/config lipsesc intenționat | no-Live proof `42`; Live rămâne Track B |
+| A11y baseline | exact trei constatări Onboarding region sunt păstrate; `ui-quality-guardrails.md` afirmă stale patru | reproducere și eliminare numai cu dovadă în `37`; doc drift în același gate |
+| Launch blockers | Pro/backups/LPP, șapte migrations remote, Auth/secrets, deploy/DNS, external beta, Sentry, paid OCR, legal effective docs și Live billing | exclusiv Track B; nu blochează Track A |
+
+### Ordinea și criteriul de completare
+
+`20-a → 20-b → 21 → … → 43`. Primele dependențe repară securitatea/truthfulness
+din Plans și lifecycle-ul înainte ca Reports/Moneiro AI să consume aceleași
+date. Apoi se finalizează Documents, Reports, Moneiro AI și Settings, urmate de
+contractele transversale (state, routing, date, moduri, responsive, a11y, i18n,
+PWA, performanță, securitate și lifecycle). `43` poate închide Track A numai cu
+stack local fresh, validare integrală, capturi fără aserțiuni eșuate, tree curat
+și CI/E2E green pe SHA-ul exact.
+
+Gate `20-a` nu modifică produsul, migrațiile sau infrastructura. Primul gate de
+implementare este `20-b`, automat autorizat după închiderea verde a acestui
+checkpoint. Niciun verdict Track A nu afirmă Production launch-readiness.

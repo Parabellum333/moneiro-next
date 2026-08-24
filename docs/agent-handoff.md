@@ -27,6 +27,36 @@ The authenticated Gate 14-b-b audit and its Gate 14-b-b.1 CAPTCHA-secret
 rotation are complete, including the authorized canonical documentation
 checkpoint. The active ordering and authorization are maintained in the queue.
 
+Master Batch 2 now authorizes a separate **Track A — local Product
+Completion**. Its canonical plan contains 25 gates (`20-a`, `20-b`, then
+`21`–`43`). Gate `20-a` is the current audit/roadmap gate; after its exact-SHA
+CI/E2E succeeds, `20-b` is the first implementation gate. Track A may use only
+local/throwaway Supabase and synthetic data. It does not relax any Production
+prohibition below.
+
+The 2026-08-24 read-only remaining-work audit found these concrete Track A
+classes:
+
+- the historical labels `F-11-8`, `F-11-9`, `F-11-10` survived without their
+  original descriptions in any committed canonical document; current code
+  evidence reconciles them as (8) missing viewer guards in Recurring/Budget,
+  (9) dependent query failures collapsing into empty/partial planning views,
+  and (10) unbounded planning histories/client-side interest aggregation;
+- lifecycle restore symmetry remains missing for accounts, categories,
+  transactions, goals, reserve/interest events, recurring rules, budget
+  periods, and import profiles;
+- Documents is real but default-off and has an unbounded receipt list; Reports
+  and Moneiro AI remain real placeholders hidden/redirected in production;
+- raw ISO display remains in recurring, goals/savings, receipts and some
+  reconciliation UI; Settings does not yet implement the seven approved groups
+  as an explicit structure and turns a profile load error into a loader;
+- dead exports/temporary double casts and other unbounded reference/history
+  reads remain cleanup work; the current three-entry Onboarding a11y baseline
+  remains reproducible until Gate `37` proves otherwise;
+- current Money/Today core, paginated ledgers/transactions/debt history,
+  formulas, RLS, export/deletion, PWA guardrails, billing Test Mode, and locked
+  Simple/Advanced invariants are preserved, not rebuilt.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -87,6 +117,12 @@ authorized. Public launch, any external beta, real users, and Live billing
 remain blocked. Sentry remains disabled and invite-only remains unresolved.
 Pro, automatic backups, and Leaked Password Protection are mandatory before
 launch.
+
+This is **Track B — Production Launch**. Gate `15-b` remains
+`AWAITING_OWNER / DEFERRED_UNTIL_PRO`; Gates `16–19`, external beta, public
+deploy/DNS, Sentry Production, OCR paid services, legal effectiveness, Live
+billing, real users/data and every remote mutation remain blocked even while
+Track A proceeds.
 
 ## Development project and open finding
 
