@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { expectNoA11yViolations } from '@/test/a11y'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
@@ -18,9 +19,34 @@ vi.mock('@/features/billing/components/PlanLimitDialog', () => ({
   PlanLimitDialog: (props: { feature: string }) => <div data-testid="plan-limit-dialog">{props.feature}</div>,
 }))
 
+const finance = vi.hoisted(() => ({
+  role: 'owner' as 'owner' | 'admin' | 'member' | 'viewer' | null,
+  roleError: false,
+  roleLoading: false,
+  categoriesError: false,
+  categoriesLoading: false,
+  accountsError: false,
+  accountsLoading: false,
+}))
 vi.mock('@/features/finance/useFinance', () => ({
-  useCategories: () => ({ data: [] }),
-  useAccounts: () => ({ data: [] }),
+  useCategories: () => ({
+    data: [],
+    isError: finance.categoriesError,
+    isLoading: finance.categoriesLoading,
+    isPending: finance.categoriesLoading,
+  }),
+  useAccounts: () => ({
+    data: [],
+    isError: finance.accountsError,
+    isLoading: finance.accountsLoading,
+    isPending: finance.accountsLoading,
+  }),
+  useHouseholdRole: () => ({
+    data: finance.role,
+    isError: finance.roleError,
+    isLoading: finance.roleLoading,
+    isPending: finance.roleLoading,
+  }),
 }))
 
 const mockUseProfileToday = vi.fn(() => '2026-06-16')
@@ -31,15 +57,21 @@ vi.mock('@/features/profile/useProfileToday', () => ({
 const planning = vi.hoisted(() => ({
   rulesData: [] as { id: string; status: string; kind: string; merchant: string | null; category_id: string | null; frequency: string; next_due_date: string | null; amount: string; currency: string }[],
   occurrencesData: [] as { id: string; rule_id: string; due_date: string; status: string }[],
+  rulesError: false,
+  rulesLoading: false,
+  occurrencesError: false,
+  occurrencesLoading: false,
+  horizonError: false,
+  horizonLoading: false,
   useSetRuleStatus: vi.fn(),
-  ensureHorizonCalls: [] as Array<[number, string]>,
+  ensureHorizonCalls: [] as Array<[number, string, boolean]>,
 }))
 vi.mock('../usePlanning', () => ({
-  useRecurringRules: () => ({ data: planning.rulesData, isLoading: false, isPending: false, isError: false }),
-  useOccurrences: () => ({ data: planning.occurrencesData }),
-  useEnsureHorizon: (days: number, today: string) => {
-    planning.ensureHorizonCalls.push([days, today])
-    return {}
+  useRecurringRules: () => ({ data: planning.rulesData, isLoading: planning.rulesLoading, isPending: planning.rulesLoading, isError: planning.rulesError }),
+  useOccurrences: () => ({ data: planning.occurrencesData, isLoading: planning.occurrencesLoading, isPending: planning.occurrencesLoading, isError: planning.occurrencesError }),
+  useEnsureHorizon: (days: number, today: string, enabled: boolean) => {
+    planning.ensureHorizonCalls.push([days, today, enabled])
+    return { isLoading: planning.horizonLoading, isError: planning.horizonError }
   },
   useSetRuleStatus: planning.useSetRuleStatus,
   useMarkOccurrencePaid: () => ({ mutate: vi.fn(), isPending: false }),
@@ -67,9 +99,93 @@ beforeEach(() => {
   gate.dialogProps = null
   planning.rulesData = []
   planning.occurrencesData = []
+  planning.rulesError = false
+  planning.rulesLoading = false
+  planning.occurrencesError = false
+  planning.occurrencesLoading = false
+  planning.horizonError = false
+  planning.horizonLoading = false
   planning.ensureHorizonCalls = []
   planning.useSetRuleStatus.mockReset().mockReturnValue({ mutate: vi.fn(), isPending: false })
   mockUseProfileToday.mockReset().mockReturnValue('2026-06-16')
+  finance.role = 'owner'
+  finance.roleError = false
+  finance.roleLoading = false
+  finance.categoriesError = false
+  finance.categoriesLoading = false
+  finance.accountsError = false
+  finance.accountsLoading = false
+})
+
+describe('RecurringTab — Gate 20-b viewer controls and truthful query states', () => {
+  it.each(['owner', 'viewer'] as const)('has no blocking a11y findings in the empty %s state', async (role) => {
+    finance.role = role
+    const { container } = render(<RecurringTab />)
+
+    await expectNoA11yViolations(container, `planning:recurring-empty-${role}`)
+  })
+
+  it.each([
+    ['owner', 'owner'],
+    ['administrator', 'admin'],
+    ['editing member', 'member'],
+  ] as const)('keeps write controls for an %s', (_label, role) => {
+    finance.role = role
+    planning.rulesData = [activeRule('r1')]
+    planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
+
+    render(<RecurringTab />)
+
+    expect(screen.getByRole('button', { name: 'planning:recurring.addRule' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'common:edit' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'planning:recurring.suspend' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'planning:recurring.markPaid' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'planning:recurring.skip' })).toBeInTheDocument()
+    expect(planning.ensureHorizonCalls.at(-1)).toEqual([62, '2026-06-16', true])
+  })
+
+  it('renders the same financial data read-only for a viewer and never enables occurrence generation', () => {
+    finance.role = 'viewer'
+    // Writer-only dependencies cannot turn an otherwise complete read-only
+    // surface into an error state (and the real horizon query stays disabled).
+    finance.accountsError = true
+    planning.horizonError = true
+    planning.rulesData = [activeRule('r1')]
+    planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
+
+    render(<RecurringTab />)
+
+    expect(screen.getAllByText('Gym')).toHaveLength(2)
+    expect(screen.getByText('planning:recurring.statusPlanned')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'planning:recurring.addRule' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'common:edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'planning:recurring.suspend' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'money:account.archive' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'planning:recurring.markPaid' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'planning:recurring.skip' })).not.toBeInTheDocument()
+    expect(planning.ensureHorizonCalls.at(-1)).toEqual([62, '2026-06-16', false])
+  })
+
+  it.each([
+    'rules',
+    'occurrences',
+    'accounts',
+    'categories',
+    'role',
+    'horizon',
+  ] as const)('shows a load error instead of partial or empty data when %s fails', (dependency) => {
+    if (dependency === 'rules') planning.rulesError = true
+    if (dependency === 'occurrences') planning.occurrencesError = true
+    if (dependency === 'accounts') finance.accountsError = true
+    if (dependency === 'categories') finance.categoriesError = true
+    if (dependency === 'role') finance.roleError = true
+    if (dependency === 'horizon') planning.horizonError = true
+
+    render(<RecurringTab />)
+
+    expect(screen.getByText('common:loadError')).toBeInTheDocument()
+    expect(screen.queryByText('planning:recurring.empty')).not.toBeInTheDocument()
+  })
 })
 
 describe('RecurringTab — entitlement limit gate (6A.3b, recurring rules reactivate)', () => {
@@ -142,7 +258,7 @@ describe('RecurringTab — Premium 1.0 Gate 1d (occurrence classification uses t
     render(<RecurringTab />)
 
     expect(planning.ensureHorizonCalls).toHaveLength(1)
-    expect(planning.ensureHorizonCalls[0]).toEqual([62, '2026-06-16'])
+    expect(planning.ensureHorizonCalls[0]).toEqual([62, '2026-06-16', true])
   })
 
   it('a planned occurrence due exactly on "today" (from useProfileToday()) is classified as planned, not overdue', () => {

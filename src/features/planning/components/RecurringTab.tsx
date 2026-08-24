@@ -22,6 +22,7 @@ import type { CategoryView } from '@/features/finance/model'
 import {
   useCategories,
   useAccounts,
+  useHouseholdRole,
 } from '@/features/finance/useFinance'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
@@ -59,10 +60,15 @@ export function RecurringTab() {
   const occurrences = useOccurrences()
   const accounts = useAccounts()
   const categories = useCategories()
+  const role = useHouseholdRole()
+  // The database remains authoritative. Hiding every write affordance until
+  // the role is known prevents a viewer from seeing or triggering a mutation,
+  // including the automatic occurrence-generation query below.
+  const canWrite = role.data != null && role.data !== 'viewer'
   // Premium 1.0 Gate 1d — the same household day useSafeToSpend uses, so
   // occurrence classification (planned/overdue) is consistent across the app.
   const today = useProfileToday()
-  useEnsureHorizon(62, today)
+  const horizon = useEnsureHorizon(62, today, canWrite)
   const setStatus = useSetRuleStatus()
   const markPaid = useMarkOccurrencePaid()
   const markSkipped = useMarkOccurrenceSkipped()
@@ -75,11 +81,27 @@ export function RecurringTab() {
   const [payDate, setPayDate] = useState('')
   const [skipOccurrence, setSkipOccurrence] = useState<string | null>(null)
 
-  if (rules.isLoading || rules.isPending) {
-    return <div className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
-  }
-  if (rules.isError) {
+  const hasLoadError = rules.isError
+    || occurrences.isError
+    || categories.isError
+    || role.isError
+    || (canWrite && accounts.isError)
+    || (canWrite && horizon.isError)
+  const isLoading = rules.isLoading
+    || rules.isPending
+    || occurrences.isLoading
+    || occurrences.isPending
+    || categories.isLoading
+    || categories.isPending
+    || role.isLoading
+    || role.isPending
+    || (canWrite && (accounts.isLoading || accounts.isPending || horizon.isLoading))
+
+  if (hasLoadError) {
     return <Alert tone="danger">{t('common:loadError')}</Alert>
+  }
+  if (isLoading) {
+    return <div className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
   }
 
   const allRules = rules.data ?? []
@@ -109,14 +131,16 @@ export function RecurringTab() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold text-ink">{t('planning:recurring.title')}</h2>
-        <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={openNew}>
-          {t('planning:recurring.addRule')}
-        </Button>
+        {canWrite && (
+          <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={openNew}>
+            {t('planning:recurring.addRule')}
+          </Button>
+        )}
       </div>
 
       {allRules.length === 0 ? (
         <EmptyState icon={CalendarClock} title={t('planning:recurring.empty')} description={t('planning:recurring.emptyBody')}
-          actions={<Button onClick={openNew} leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}>{t('planning:recurring.addRule')}</Button>} />
+          actions={canWrite ? <Button onClick={openNew} leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}>{t('planning:recurring.addRule')}</Button> : undefined} />
       ) : (
         <>
           {/* Due items */}
@@ -139,14 +163,14 @@ export function RecurringTab() {
                         <div className="flex items-center gap-2">
                           <Badge tone={STATUS_TONE[o.eff]}>{tk(t, `planning:recurring.status${o.eff[0]!.toUpperCase()}${o.eff.slice(1)}`)}</Badge>
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
-                          {o.eff === 'skipped' ? (
+                          {canWrite && (o.eff === 'skipped' ? (
                             <IconButton label={t('planning:recurring.restore')} icon={<RotateCcw className="h-5 w-5" />} onClick={() => restore.mutate(o.id)} />
                           ) : (
                             <>
                               <IconButton label={t('planning:recurring.markPaid')} variant="primary" icon={<Check className="h-5 w-5" />} onClick={() => { setPayOccurrence(o.id); setPayDate(o.due_date) }} />
                               <IconButton label={t('planning:recurring.skip')} icon={<SkipForward className="h-5 w-5" />} onClick={() => setSkipOccurrence(o.id)} />
                             </>
-                          )}
+                          ))}
                         </div>
                       </Card>
                     </li>
@@ -175,10 +199,14 @@ export function RecurringTab() {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
-                          <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
-                          {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
-                          {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
-                          {r.status !== 'archived' && <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
+                          {canWrite && (
+                            <>
+                              <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
+                              {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
+                              {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
+                              {r.status !== 'archived' && <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
+                            </>
+                          )}
                         </div>
                       </Card>
                     </li>
@@ -190,23 +218,23 @@ export function RecurringTab() {
         </>
       )}
 
-      <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />
+      {canWrite && <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />}
 
       {/* Mark paid with a real payment date */}
-      <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning:recurring.markPaid')} closeLabel={t('common:close')}
+      {canWrite && <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning:recurring.markPaid')} closeLabel={t('common:close')}
         footer={<><Button variant="secondary" onClick={() => setPayOccurrence(null)}>{t('common:cancel')}</Button>
           <Button loading={markPaid.isPending} onClick={() => { if (payOccurrence) markPaid.mutate({ occurrenceId: payOccurrence, paidDate: payDate || null }, { onSuccess: () => setPayOccurrence(null) }) }}>{t('planning:recurring.confirmPay')}</Button></>}>
         <Input label={t('planning:recurring.paidDate')} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
-      </Modal>
+      </Modal>}
 
       {/* Skip confirmation */}
-      <Modal open={skipOccurrence !== null} onClose={() => setSkipOccurrence(null)} title={t('planning:recurring.skipConfirmTitle')} closeLabel={t('common:close')}
+      {canWrite && <Modal open={skipOccurrence !== null} onClose={() => setSkipOccurrence(null)} title={t('planning:recurring.skipConfirmTitle')} closeLabel={t('common:close')}
         footer={<><Button variant="secondary" onClick={() => setSkipOccurrence(null)}>{t('common:cancel')}</Button>
           <Button variant="danger" loading={markSkipped.isPending} onClick={() => { if (skipOccurrence) markSkipped.mutate(skipOccurrence, { onSuccess: () => setSkipOccurrence(null) }) }}>{t('planning:recurring.skip')}</Button></>}>
         <p className="text-base text-ink-muted">{t('planning:recurring.skipConfirmBody')}</p>
-      </Modal>
+      </Modal>}
 
-      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+      {canWrite && planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

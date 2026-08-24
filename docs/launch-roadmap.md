@@ -5390,3 +5390,38 @@ stack local fresh, validare integrală, capturi fără aserțiuni eșuate, tree 
 Gate `20-a` nu modifică produsul, migrațiile sau infrastructura. Primul gate de
 implementare este `20-b`, automat autorizat după închiderea verde a acestui
 checkpoint. Niciun verdict Track A nu afirmă Production launch-readiness.
+
+## Gate 20-b — Recurring/Budget read-only and truthful states (2026-08-24)
+
+`F-11-8` și `F-11-9`, ale căror descrieri originale nu mai există în istoricul
+Git, sunt închise conform sensului reconciliat de Gate 20-a. Recurring și Budget
+folosesc acum contractul de rol existent: owner/admin/member păstrează
+controalele, iar viewer vede aceleași date fără create, edit, status,
+allocation, archive sau acțiuni asupra occurrence-urilor. Query-ul care
+generează automat horizon-ul rămâne idle pentru viewer; un test al hook-ului
+dovedește că RPC-ul de generare nu este apelat când scrierea este dezactivată.
+
+Suprafețele nu mai transformă eșecul unei dependențe într-o listă goală ori
+parțială. Matricea acoperă rules, occurrences, categories, accounts necesare
+writerului, role, horizon, periods, profile și progress-ul perioadei active.
+Dependențele exclusiv de scriere nu blochează însă un viewer care are toate
+datele necesare citirii. Nu s-a schimbat nicio formulă financiară, valoare,
+entitlement, regulă RLS, migrație, rută sau cheie RO/EN.
+
+Validarea locală a trecut 42/42 teste focalizate, 276 fișiere Vitest / 4.030
+teste (3 Live skip intenționat), 320 teste de script, audit baseline, 33 teste
+a11y cu exact cele trei constatări Onboarding existente, lint, typecheck, build
+și toate bugetele bundle. Playwright complet a trecut 3.879 teste cu 705 skip
+și zero failure; contractul CAPTCHA a trecut 28/28.
+
+Pentru dovada vizuală, componentele reale au fost montate într-un harness Vite
+efemer cu hook-uri in-memory, fără Auth/Supabase/rețea externă. Cele patru
+capturi 1440px Recurring/Budget × owner/viewer au zero overflow; owner are exact
+2/1 acțiuni în starea goală, viewer exact 0/0. Capturile sunt în `%TEMP%`, nu în
+repository, iar harness-ul a fost șters. Tentativa inițială de stack local s-a
+oprit înainte de pornire deoarece daemonul Docker nu era disponibil; nu s-a
+instalat nimic și nu s-a contactat remote.
+
+Gate `20-b` poate primi verdictul extern final numai după commitul distinct,
+push normal și CI/E2E `success` pe SHA-ul exact. Următorul gate permis după acea
+probă este `21`; toate interdicțiile Track B rămân neschimbate.

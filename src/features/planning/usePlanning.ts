@@ -114,8 +114,10 @@ export function useOccurrences() {
  * occurrence list. `today` defaults to `todayISO()` but callers that already
  * computed a timezone-aware "today" for the same flow (e.g. Safe-to-Spend)
  * should pass it explicitly, so both stay derived from the exact same value.
+ * `enabled` lets a read-only surface keep this write-producing query idle;
+ * authorization in the database remains the final authority.
  */
-export function useEnsureHorizon(days = 62, today: string = todayISO()) {
+export function useEnsureHorizon(days = 62, today: string = todayISO(), enabled = true) {
   const household = useHousehold()
   const rules = useRecurringRules()
   const queryClient = useQueryClient()
@@ -127,7 +129,7 @@ export function useEnsureHorizon(days = 62, today: string = todayISO()) {
   const until = addDays(today, days)
   return useQuery({
     queryKey: ['ensure-horizon', household.data, ids, until],
-    enabled: Boolean(household.data) && active.length > 0,
+    enabled: enabled && Boolean(household.data) && active.length > 0,
     staleTime: Infinity,
     queryFn: async () => {
       for (const rule of active) await generateOccurrences(rule.id, until)

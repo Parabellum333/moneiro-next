@@ -15,7 +15,7 @@ import {
 import { tk } from '@/i18n/tk'
 import { formatMoney, isPositiveAmount, normalizeAmountInput, sumAmounts } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
-import { useCategories } from '@/features/finance/useFinance'
+import { useCategories, useHouseholdRole } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
@@ -33,6 +33,10 @@ export function BudgetTab() {
   const periods = useBudgetPeriods()
   const categories = useCategories()
   const profile = useProfile()
+  const role = useHouseholdRole()
+  // Keep write affordances absent until the role resolves. RLS remains the
+  // authority, while this prevents a viewer from entering a mutation flow.
+  const canWrite = role.data != null && role.data !== 'viewer'
   const base = profile.data?.base_currency ?? null
   const createPeriod = useCreatePeriod()
   const upsertAllocation = useUpsertAllocation()
@@ -79,7 +83,7 @@ export function BudgetTab() {
   const unconverted = rows.reduce((n, r) => n + r.unconverted_count, 0)
 
   const createNewPeriod = () => {
-    if (!base) return
+    if (!canWrite || !base) return
     // Client-side optimization only (6A.3b); the database trigger (6A.3a)
     // stays authoritative — see the mutate() onError below for the real
     // rejection path.
@@ -92,6 +96,7 @@ export function BudgetTab() {
   }
 
   const saveAllocation = () => {
+    if (!canWrite) return
     const amt = normalizeAmountInput(allocAmount)
     if (!allocCategory) { setAllocError('money:validation.categoryRequired'); return }
     if (!(amt === '0' || isPositiveAmount(amt))) { setAllocError('money:validation.amountInvalid'); return }
@@ -103,13 +108,32 @@ export function BudgetTab() {
     )
   }
 
+  const hasLoadError = periods.isError
+    || categories.isError
+    || profile.isError
+    || role.isError
+    || (Boolean(activePeriod) && progress.isError)
+  const isLoading = periods.isLoading
+    || periods.isPending
+    || categories.isLoading
+    || categories.isPending
+    || profile.isLoading
+    || profile.isPending
+    || role.isLoading
+    || role.isPending
+    || (Boolean(activePeriod) && (progress.isLoading || progress.isPending))
+
+  if (hasLoadError) {
+    return <Alert tone="danger">{t('common:loadError')}</Alert>
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full max-w-[12rem]">
           <Input label={t('planning:budget.month')} type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
-        {activePeriod && (
+        {canWrite && activePeriod && (
           <div className="flex gap-2">
             <Button leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />} onClick={() => { setAllocCategory(''); setAllocAmount(''); setAllocError(null); setAllocOpen(true) }}>
               {t('planning:budget.addCategory')}
@@ -119,11 +143,11 @@ export function BudgetTab() {
         )}
       </div>
 
-      {periods.isLoading || (activePeriod && progress.isLoading) ? (
+      {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : !activePeriod ? (
         <EmptyState icon={PiggyBank} title={t('planning:budget.noPeriod')} description={t('planning:budget.noPeriodBody')}
-          actions={<Button loading={createPeriod.isPending} onClick={createNewPeriod}>{t('planning:budget.createPeriod')}</Button>} />
+          actions={canWrite ? <Button loading={createPeriod.isPending} onClick={createNewPeriod}>{t('planning:budget.createPeriod')}</Button> : undefined} />
       ) : (
         <>
           {unconverted > 0 && <Alert tone="warning">{t('planning:budget.unconvertedWarning', { count: unconverted })}</Alert>}
@@ -141,10 +165,14 @@ export function BudgetTab() {
                   <li key={r.allocation_id}>
                     <Card elevation="plain" className="flex flex-col gap-3 p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <button type="button" className="truncate text-base font-medium text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                          onClick={() => { setAllocCategory(r.category_id); setAllocAmount(r.planned); setAllocError(null); setAllocOpen(true) }}>
-                          {catName(r.category_id)}
-                        </button>
+                        {canWrite ? (
+                          <button type="button" className="truncate text-base font-medium text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            onClick={() => { setAllocCategory(r.category_id); setAllocAmount(r.planned); setAllocError(null); setAllocOpen(true) }}>
+                            {catName(r.category_id)}
+                          </button>
+                        ) : (
+                          <span className="truncate text-base font-medium text-ink">{catName(r.category_id)}</span>
+                        )}
                         <span className="text-sm text-ink-muted">{money(r.spent_cleared)} / {money(r.planned)}</span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -170,7 +198,7 @@ export function BudgetTab() {
         </>
       )}
 
-      <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning:budget.allocations')} closeLabel={t('common:close')}
+      {canWrite && <Modal open={allocOpen} onClose={() => setAllocOpen(false)} title={t('planning:budget.allocations')} closeLabel={t('common:close')}
         footer={<><Button variant="secondary" onClick={() => setAllocOpen(false)}>{t('common:cancel')}</Button><Button onClick={saveAllocation} loading={upsertAllocation.isPending}>{t('common:save')}</Button></>}>
         <div className="flex flex-col gap-4">
           {allocError && <Alert tone="danger">{tk(t, allocError)}</Alert>}
@@ -179,8 +207,8 @@ export function BudgetTab() {
             value={allocCategory} onChange={(e) => setAllocCategory(e.target.value)} />
           <Input label={t('planning:budget.allocationAmount')} inputMode="decimal" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} />
         </div>
-      </Modal>
-      {planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
+      </Modal>}
+      {canWrite && planLimitGate.dialogProps && <PlanLimitDialog {...planLimitGate.dialogProps} />}
     </div>
   )
 }

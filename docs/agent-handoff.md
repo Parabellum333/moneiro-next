@@ -29,8 +29,10 @@ checkpoint. The active ordering and authorization are maintained in the queue.
 
 Master Batch 2 now authorizes a separate **Track A — local Product
 Completion**. Its canonical plan contains 25 gates (`20-a`, `20-b`, then
-`21`–`43`). Gate `20-a` is the current audit/roadmap gate; after its exact-SHA
-CI/E2E succeeds, `20-b` is the first implementation gate. Track A may use only
+`21`–`43`). Gates `20-a` and `20-b` are complete locally; Gate `20-a` is also
+green in exact-SHA CI/E2E at `59f10d3`. Gate `20-b` may receive its final
+external verdict only after CI/E2E succeeds on its own exact commit. Gate `21`
+is the next implementation gate after that proof. Track A may use only
 local/throwaway Supabase and synthetic data. It does not relax any Production
 prohibition below.
 
@@ -56,6 +58,27 @@ classes:
 - current Money/Today core, paginated ledgers/transactions/debt history,
   formulas, RLS, export/deletion, PWA guardrails, billing Test Mode, and locked
   Simple/Advanced invariants are preserved, not rebuilt.
+
+Gate `20-b` closes the first two reconciled classes without changing a money
+formula, entitlement, RLS policy, migration, route, or locale dictionary:
+
+- Recurring and Budget now derive write visibility from the existing household
+  role contract. Owner/admin/member retain their actions; a viewer retains the
+  same data but receives no create/edit/status/allocation/archive/occurrence
+  control. Recurring occurrence generation stays idle for a viewer.
+- Rules, occurrences, categories, accounts needed by a writer, role, horizon,
+  periods, profile and active-period progress failures now render a load error
+  instead of an empty or partial result. Writer-only account/horizon failures
+  do not incorrectly take down a viewer's complete read-only surface.
+- The focused matrix passes 42 tests, including direct proof that the disabled
+  horizon hook never calls occurrence generation. Full local proof passes 276
+  Vitest files / 4,030 tests, 320 script tests, 33 a11y tests, build and bundle
+  budgets, 3,879 Playwright tests and 28 CAPTCHA tests.
+- Four 1440px in-memory captures (Recurring/Budget × owner/viewer) were
+  reviewed outside the repository: owner action counts are 2/1, viewer counts
+  are 0/0, and all four have zero horizontal overflow. The temporary harness
+  was removed. The Docker daemon was unavailable, so no Supabase stack started;
+  no remote service was contacted.
 
 ## Production candidate
 
