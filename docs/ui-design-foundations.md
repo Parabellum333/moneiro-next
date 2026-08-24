@@ -945,3 +945,33 @@ consolidated contract (desktop/mobile shell, focus/scroll, feature flags,
 NavItemLink isolation, a11y before/after) and this repository's own commit
 history / CI run results for the authoritative record of what shipped —
 not duplicated here to avoid this file drifting out of sync with `git log`.
+
+## Gate 31 — exact Settings and Help experience (2026-08-25)
+
+Settings now uses one shared `SettingsExperience` structure with exactly seven
+ordered, labelled sections: Profile; Region & language; Simple/Advanced Mode;
+Plan & billing; Privacy & security; Help & support; Legal & about. Each group
+has one `h2`, an icon marked decorative, a concise description and its existing
+cards. Nested cards use `h3`, so the page has one `h1`, exactly seven `h2`
+headings and no skipped level. Existing controls were moved, not duplicated;
+no setting or account permission was added.
+
+Profile and region share one explicit Save profile and region action. Mode
+retains the peer radio-group control and permanent no-data-loss reassurance.
+Session, export and deletion sit under Privacy & security. Help & support links
+the real in-app Help route and canonical verified email; Legal & about links
+the existing Terms, Privacy and Refund pages and retains the existing Install
+App option. There is no app/version placeholder or invented preference.
+
+A failed profile read now keeps the Settings page header, renders a generic
+danger alert and supplies a real Retry action. Raw failure text is absent.
+Loading remains reserved for genuinely pending/no-data states. Help adds two
+plain cards for support safety and factual accessibility guidance.
+
+Deterministic captures reviewed outside the repository cover RO 320,
+pseudo-RTL 390, EN 768, the 1024 profile-error state and Help at 1440. They show
+no clipping or horizontal overflow, RTL alignment is preserved and controls
+remain touch-safe. The initial targeted browser run identified the missing
+`h1` in the error fixture; the shared header was restored and the affected
+tests passed without retry/flaky classification. The temporary capture spec
+was deleted before staging.

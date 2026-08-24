@@ -2,13 +2,69 @@
 // monolith (values unchanged). EN is the canonical key contract.
 export default {
   title: 'Setări',
+  description:
+    'Gestionează contul, preferințele produsului și resursele de încredere.',
   account: 'Cont',
   email: 'Email',
   profile: 'Profil',
   region: 'Regiune',
+  profileDetails: 'Detaliile contului',
+  regionDetails: 'Preferințe regionale',
+  saveProfileRegion: 'Salvează profilul și regiunea',
   saved: 'Modificările au fost salvate.',
   language: 'Limba aplicației',
   languageHint: 'Alege limba interfeței.',
+  groups: {
+    profile: {
+      title: 'Profil',
+      description: 'Emailul contului și numele afișat în Moneiro.',
+    },
+    regionLanguage: {
+      title: 'Regiune și limbă',
+      description:
+        'Țara, rezidența fiscală, limba interfeței, moneda de bază și fusul orar.',
+    },
+    displayMode: {
+      title: 'Mod Simplu/Avansat',
+      description:
+        'Alege cât de multe detalii afișează Moneiro. Schimbarea modului nu șterge date.',
+    },
+    planBilling: {
+      title: 'Plan și facturare',
+      description:
+        'Planul curent, limitele reale și acțiunile de facturare disponibile.',
+    },
+    privacySecurity: {
+      title: 'Confidențialitate și securitate',
+      description: 'Controale de sesiune, exportul datelor și ștergerea contului.',
+    },
+    helpSupport: {
+      title: 'Ajutor și suport',
+      description: 'Ghidarea produsului și canalul de suport Moneiro verificat.',
+    },
+    legalAbout: {
+      title: 'Legal și despre aplicație',
+      description:
+        'Paginile juridice curente și opțiunile disponibile ale aplicației.',
+    },
+  },
+  session: {
+    title: 'Sesiune',
+    description: 'Deconectează-te din Moneiro pe acest dispozitiv.',
+  },
+  resources: {
+    helpTitle: 'Primește ajutor pentru Moneiro',
+    helpDescription:
+      'Deschide ghidul din aplicație sau scrie la adresa de suport verificată.',
+    openHelp: 'Deschide Ajutor',
+    legalTitle: 'Paginile juridice Moneiro',
+    legalDescription:
+      'Deschide paginile curente Termeni, Confidențialitate și Rambursare. Starea publicării rămâne vizibilă pe fiecare pagină.',
+    legalNavLabel: 'Paginile juridice Moneiro',
+    terms: 'Termeni',
+    privacy: 'Confidențialitate',
+    refund: 'Rambursare',
+  },
   // Premium 1.0 Gate 12-b — modul de afișare. Simplu și Avansat sunt egale,
   // deci amândouă sunt numite: grupul este „Mod de afișare”.
   displayMode: {

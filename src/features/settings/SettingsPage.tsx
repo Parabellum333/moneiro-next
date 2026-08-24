@@ -1,14 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LogOut } from 'lucide-react'
-import {
-  Button,
-  Card,
-  CardHeader,
-  Input,
-  Select,
-  useToast,
-} from '@/components/ui'
+import { Button, Card, CardHeader, Input, Select, useToast } from '@/components/ui'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useProfile, useUpdateProfile } from '@/features/profile/useProfile'
@@ -27,17 +20,36 @@ import {
 import { useUiLanguage } from '@/i18n/useUiLanguage'
 import { displayNameSchema } from '@/features/onboarding/validation'
 import { tk } from '@/i18n/tk'
+import { SettingsExperience, SettingsProfileError } from './SettingsExperience'
 
 export function SettingsPage() {
   const profile = useProfile()
-  if (profile.isLoading || profile.isPending || profile.isError) {
+  const [retrying, setRetrying] = useState(false)
+
+  if (profile.isError) {
+    const retry = async () => {
+      setRetrying(true)
+      await profile.refetch()
+      setRetrying(false)
+    }
+    return <SettingsProfileError retrying={retrying} onRetry={() => void retry()} />
+  }
+  if (profile.isLoading || profile.isPending || !profile.data) {
     return <FullScreenLoader />
   }
   return <SettingsForm profile={profile.data} />
 }
 
 function SettingsForm({ profile }: { profile: ProfileRow }) {
-  const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
+  const { t, i18n } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'auth',
+    'onboarding',
+    'settings',
+  ])
   const { user, signOut } = useAuth()
   const updateProfile = useUpdateProfile()
   const { toast } = useToast()
@@ -97,106 +109,100 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">
-        {t('settings:title')}
-      </h1>
-
-      {/* Account — email is shown as account info, never as a display name. */}
-      <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings:account')} />
-        <div className="flex flex-col gap-1">
-          <span className="text-sm text-ink-muted">{t('settings:email')}</span>
-          <span className="text-base font-medium text-ink">{user?.email}</span>
-        </div>
-        <div>
-          <Button
-            variant="secondary"
-            leadingIcon={<LogOut className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => void signOut()}
-          >
-            {t('navigation:signOut')}
-          </Button>
-        </div>
-      </Card>
-
-      <PlanSection />
-
-      <ExportSection />
-
-      {/* Profile */}
-      <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings:profile')} />
-        <Input
-          label={t('onboarding:profile.displayName')}
-          hint={t('onboarding:profile.displayNameHint')}
-          value={displayName}
-          maxLength={80}
-          onChange={(e) => setDisplayName(e.target.value)}
-          error={nameError ? tk(t, nameError) : undefined}
-        />
-      </Card>
-
-      {/* Region */}
-      <Card className="flex flex-col gap-4">
-        <CardHeader title={t('settings:region')} />
-        <Select
-          label={t('onboarding:region.country')}
-          placeholder={t('common:selectPlaceholder')}
-          options={countries}
-          value={countryCode}
-          onChange={(e) => onCountryChange(e.target.value)}
-        />
-        <Select
-          label={t('onboarding:region.fiscalResidence')}
-          placeholder={t('common:selectPlaceholder')}
-          options={countries}
-          value={fiscal}
-          onChange={(e) => {
-            touched.current.fiscal = true
-            setFiscal(e.target.value)
-          }}
-        />
-        <Select
-          label={t('onboarding:region.language')}
-          options={uiLanguage.options}
-          value={uiLanguage.current}
-          onChange={(e) => onLanguageChange(e.target.value)}
-          data-testid="settings-language"
-        />
-        <Select
-          label={t('onboarding:region.currency')}
-          placeholder={t('common:selectPlaceholder')}
-          options={currencies}
-          value={currency}
-          onChange={(e) => {
-            touched.current.currency = true
-            setCurrency(e.target.value)
-          }}
-        />
-        <Select
-          label={t('onboarding:region.timezone')}
-          options={zones}
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-        />
-      </Card>
-
-      {/* The Save button belongs to the profile/region form ABOVE it, and to
-          nothing below — Settings group #3 saves itself the moment it is
-          changed, exactly like the language switch. */}
-      <div className="flex justify-end">
-        <Button size="lg" onClick={save} loading={updateProfile.isPending}>
-          {t('common:save')}
-        </Button>
-      </div>
-
-      {/* Settings group #3 — Simple/Advanced (Gate 3a §17.6). */}
-      <ModeSection />
-
-      <InstallAppSection />
-
-      <DeleteAccountSection />
-    </div>
+    <SettingsExperience
+      profile={
+        <Card className="flex flex-col gap-4" elevation="plain">
+          <CardHeader title={t('settings:profileDetails')} />
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-ink-muted">{t('settings:email')}</span>
+            <span className="break-all text-base font-medium text-ink">
+              {user?.email}
+            </span>
+          </div>
+          <Input
+            label={t('onboarding:profile.displayName')}
+            hint={t('onboarding:profile.displayNameHint')}
+            value={displayName}
+            maxLength={80}
+            onChange={(event) => setDisplayName(event.target.value)}
+            error={nameError ? tk(t, nameError) : undefined}
+          />
+        </Card>
+      }
+      regionLanguage={
+        <Card className="flex flex-col gap-4" elevation="plain">
+          <CardHeader title={t('settings:regionDetails')} />
+          <Select
+            label={t('onboarding:region.country')}
+            placeholder={t('common:selectPlaceholder')}
+            options={countries}
+            value={countryCode}
+            onChange={(event) => onCountryChange(event.target.value)}
+          />
+          <Select
+            label={t('onboarding:region.fiscalResidence')}
+            placeholder={t('common:selectPlaceholder')}
+            options={countries}
+            value={fiscal}
+            onChange={(event) => {
+              touched.current.fiscal = true
+              setFiscal(event.target.value)
+            }}
+          />
+          <Select
+            label={t('onboarding:region.language')}
+            options={uiLanguage.options}
+            value={uiLanguage.current}
+            onChange={(event) => onLanguageChange(event.target.value)}
+            data-testid="settings-language"
+          />
+          <Select
+            label={t('onboarding:region.currency')}
+            placeholder={t('common:selectPlaceholder')}
+            options={currencies}
+            value={currency}
+            onChange={(event) => {
+              touched.current.currency = true
+              setCurrency(event.target.value)
+            }}
+          />
+          <Select
+            label={t('onboarding:region.timezone')}
+            options={zones}
+            value={timezone}
+            onChange={(event) => setTimezone(event.target.value)}
+          />
+          <div className="flex justify-end">
+            <Button size="lg" onClick={save} loading={updateProfile.isPending}>
+              {t('settings:saveProfileRegion')}
+            </Button>
+          </div>
+        </Card>
+      }
+      displayMode={<ModeSection nested />}
+      planBilling={<PlanSection />}
+      privacySecurity={
+        <>
+          <Card className="flex flex-col gap-4" elevation="plain">
+            <CardHeader title={t('settings:session.title')} />
+            <p className="text-sm text-ink-muted">
+              {t('settings:session.description')}
+            </p>
+            <div>
+              <Button
+                variant="secondary"
+                leadingIcon={<LogOut className="h-5 w-5" aria-hidden="true" />}
+                onClick={() => void signOut()}
+              >
+                {t('navigation:signOut')}
+              </Button>
+            </div>
+          </Card>
+          <ExportSection />
+          <DeleteAccountSection />
+        </>
+      }
+      legalAboutExtra={<InstallAppSection />}
+    />
   )
 }

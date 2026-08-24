@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { HelpPage } from '@/features/help/HelpPage'
 
 /**
@@ -7,6 +9,20 @@ import { HelpPage } from '@/features/help/HelpPage'
  * RO/EN copy with no raw `ns:key` leak and no horizontal overflow at every breakpoint.
  */
 export function HelpPageHarness() {
+  const { i18n } = useTranslation('help')
+  const params = useMemo(() => new URLSearchParams(window.location.search), [])
+  useEffect(() => {
+    const language = params.get('lang')
+    if (
+      language === 'ro' ||
+      language === 'en' ||
+      language === 'qps' ||
+      language === 'qpr'
+    ) {
+      void i18n.changeLanguage(language)
+    }
+  }, [i18n, params])
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
       <HelpPage />

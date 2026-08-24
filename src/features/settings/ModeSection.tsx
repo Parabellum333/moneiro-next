@@ -20,8 +20,14 @@ import type { DisplayMode } from '@/features/displayMode/displayMode'
  *    reversible; the reassurance is permanent copy instead, so it is read by
  *    everyone rather than only by whoever hits a modal.
  */
-export function ModeSection() {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'settings'])
+export function ModeSection({ nested = false }: { nested?: boolean } = {}) {
+  const { t } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'settings',
+  ])
   const { mode, setMode, error } = useDisplayMode()
 
   const options: { value: DisplayMode; label: string; description: string }[] = [
@@ -39,12 +45,11 @@ export function ModeSection() {
 
   return (
     <Card className="flex flex-col gap-4" data-settings-section="display-mode">
-      {/* An <h2>, not `CardHeader`'s <h3>: this card sits directly under the
-          page <h1>, and skipping a level is a real navigation defect for
-          anyone moving through the page by headings. */}
-      <h2 className="text-base font-semibold text-ink">
-        {t('settings:displayMode.title')}
-      </h2>
+      {!nested && (
+        <h2 className="text-base font-semibold text-ink">
+          {t('settings:displayMode.title')}
+        </h2>
+      )}
 
       <SegmentedControl
         options={options}

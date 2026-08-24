@@ -108,8 +108,8 @@ exist in this codebase today).
 | `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
 | `/app/reports` | `ReportsPage.tsx`; `ReportsView.tsx`; `reportModel.ts`; `reportService.ts`; `reportWorkbook.ts` | Bounded per-currency overview in both modes; Advanced filters, equal-period comparison and owner-only explicit workbook export | COMPLETE (Gate 28); built-in and unflagged | — | Free & Pro; display mode changes presentation, not entitlement (§ 14) |
 | `/app/ai` | `AiPage.tsx`; `AiView.tsx`; `insightModel.ts`; `insightEngine.ts` | Provider-free read-only experience with five preset questions over existing Safe-to-Spend, overdue, per-currency cash-flow, budget-progress and debt-schedule outputs; explicit source and unavailable states | COMPLETE (Gate 30); built-in and unflagged | — | Free & Pro; no provider quota or entitlement distinction |
-| `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
-| `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note | COMPLETE, but **PARTIAL reachability** — reachable only via the mobile header menu sheet (`MOBILE_MENU`, `navigation.ts:98-103`); **no desktop entry point exists at all** (absent from `Sidebar.tsx`'s `NAV_ITEMS` loop and from `SettingsPage.tsx`) | — | Free & Pro |
+| `/app/settings` | `SettingsPage.tsx`; `SettingsExperience.tsx` | Exact seven-group account experience: Profile; Region & language; Simple/Advanced Mode; Plan & billing; Privacy & security; Help & support; Legal & about | COMPLETE (Gate 31); existing controls/permissions unchanged, generic profile error/retry added | — | Free & Pro; Settings is never mode-gated |
+| `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note, verified support channel and factual accessibility guidance | COMPLETE (Gate 31); reachable from desktop Sidebar, mobile More and Settings | — | Free & Pro |
 | `/dev/*`, `/dev/ui` (13+ harness routes) | Various `*Harness.tsx` | Isolated component/flow harnesses for local dev and Playwright | INTERNAL | `import.meta.env.DEV` / `VITE_E2E` | n/a |
 | `*` | `NotFoundPage.tsx` | 404 fallback | COMPLETE | — | public |
 
@@ -379,39 +379,28 @@ new formula, FX aggregate, entitlement or pricing distinction was introduced.
 
 ### Settings
 
-Confirmed current sections (`SettingsPage.tsx`): Account (email, sign-out),
-Plan, Export, Profile (display name), Region (country/fiscal/language/
-currency/timezone), Preferences (Simple Mode), Install App, Delete account.
+Gate 31 implements the owner-approved structure exactly, organizing existing
+controls rather than inventing settings:
 
-Recommended grouping for Gates 5+ (organizing what already exists, not
-inventing new settings):
+1. **Profile** — account email plus display name.
+2. **Region & language** — country, fiscal residence, UI language, currency
+   and timezone, with the existing profile update behavior.
+3. **Simple/Advanced Mode** — the existing peer selector and permanent
+   reassurance that changing mode never deletes or stops data (§ 6).
+4. **Plan & billing** — the existing `PlanSection`, with no entitlement,
+   pricing or payment-behavior change.
+5. **Privacy & security** — existing session sign-out, `ExportSection` and
+   `DeleteAccountSection`; no new privacy/security control.
+6. **Help & support** — link to `/app/help` and the verified canonical support
+   email from `legalConfig`; no second channel or secret-handling flow.
+7. **Legal & about** — links to the existing public Terms, Privacy and Refund
+   routes plus the existing Install App option; no duplicated legal copy,
+   version claim or publication/effectiveness assertion.
 
-1. **Profile** — display name.
-2. **Region & language** — country, fiscal residence, UI language, currency,
-   timezone (already grouped together today).
-3. **Simple/Advanced** — the mode switch, with an explicit explanation of
-   what changes (§ 6) — currently a bare `Switch` with a one-line hint and
-   no functional effect anywhere else in the app (confirmed: `simple_mode`
-   is read/written only by `SettingsPage.tsx` and `OnboardingPage.tsx`, and
-   has zero conditional rendering anywhere else in `src/`).
-4. **Plan/billing** — current Plan section, unchanged scope.
-5. **Privacy/security** — does not exist as a named section today; Export
-   and Delete account already exist but are not grouped under this heading
-   visually. Recommend grouping them here explicitly rather than inventing
-   new privacy controls.
-6. **Export/delete** — existing `ExportSection`/`DeleteAccountSection`,
-   regrouped under Privacy/security per the above, not duplicated.
-7. **Accessibility/preferences** — no dedicated accessibility settings exist
-   today (no font-size, motion, or contrast toggle in the app itself — only
-   the OS-level `prefers-reduced-motion` media query, `global.css:68-77`).
-   Do not invent a new preferences UI here without a Gates 5+ decision and
-   real infrastructure — flagged, not assumed.
-8. **Help/support** — `/app/help` exists but has no link from Settings today
-   (§ 3's confirmed desktop-reachability gap) — Settings should link to it.
-9. **Legal/about** — no in-app "About"/legal-links section exists in
-   Settings today (Privacy/Terms/Refund only exist as public routes,
-   `/privacy` etc.) — a future Settings "About" section linking to those
-   public pages is a reasonable, low-risk addition, not yet built.
+A failed profile query now renders a generic retryable error instead of a
+permanent loader, while genuine pending/no-data states retain the loader. The
+underlying failure is never printed. Settings remains identical in Simple and
+Advanced access, and no account permission or write contract changed.
 
 ## 6. Simple versus Advanced
 
@@ -1106,6 +1095,14 @@ cele 7 grupuri de mai jos pentru Gates 5+:
 de mai sus care nu există încă în cod (contact/support, app/version/about)
 rămâne exact ce este: un loc rezervat în organizare, nu o funcție nouă
 aprobată implicit.
+
+**GATE 31 IMPLEMENTED — 2026-08-25**: gruparea exactă a fost livrată. Între
+timp, registrul juridic canonic a stabilit adresa verificată
+`moneiro@moneiro.app`, astfel că Help & support o linkuiește din
+`legalConfig`; aceasta nu inventează un al doilea canal. Terms, Privacy și
+Refund sunt numai linkuri către paginile publice existente. App/version/about
+rămâne neimplementat, iar nicio setare, permisiune sau afirmație juridică nouă
+nu a fost adăugată.
 
 ### 7. Numele final afișat: `Ask Moneiro` versus `Moneiro AI`
 **Întrebarea**: which name ships in Premium 1.0?

@@ -59,7 +59,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 28 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Reports UI, exact per-currency filters/comparisons, and owner-only explicit XLSX export are locally complete; remote validation is accumulated for the final checkpoint. |
 | 29 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Deterministic provider-free insight engine copies authoritative outputs with source attribution, explicit uncertainty and fail-closed source states; no provider/network/write/calculation path exists. |
 | 30 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Five preset questions render the exact provider-free engine outputs with source attribution and fail-closed states; route/navigation, RO/EN/pseudo-RTL, a11y, responsive, no-network and no-write proof are locally green. |
-| 31 | AUTHORIZED_AUTO | Complete the locked seven-group Settings and Help contract. |
+| 31 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Exact seven-group Settings, canonical Help/support/legal reachability and truthful profile error/retry are locally green; remote validation is accumulated for the final checkpoint. |
 | 32 | AUTHORIZED_AUTO | Depends on shipped top-level surfaces; close truthful state matrices. |
 | 33 | AUTHORIZED_AUTO | Depends on real routes/surfaces; close deep-link and navigation contracts. |
 | 34 | AUTHORIZED_AUTO | Centralize all displayed date/time formatting without storage-semantic changes. |
@@ -286,6 +286,42 @@ authority.
 - Boundary: no migration, database schema, provider, secret, remote service,
   Production data, deploy, `master` or protected `.claude` path changed.
 - Next: Gate 31, the locked seven-group Settings and Help experience.
+
+## Gate 31 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 30 local-green commit `a252fef`.
+- Product surface: `/app/settings` now has exactly the seven owner-approved
+  ordered groups. Existing profile, region, mode, plan, session, export,
+  deletion and install behavior is only reorganized; no setting, entitlement,
+  permission or payment action was added.
+- Reachability and facts: Settings links the real `/app/help` route, the
+  existing Terms/Privacy/Refund public routes and the verified support address
+  from canonical `legalConfig`. Help adds factual support-safety and
+  accessibility guidance without duplicating legal content or claiming legal
+  effectiveness.
+- Truthfulness: a failed profile query renders a generic retryable error, never
+  a permanent loader or raw failure. Genuine pending/no-data states continue to
+  render the loader. The fixture-only dev harness makes no Auth, Supabase,
+  billing or external request.
+- Application proof: 31 focused tests; lint; typecheck; 301 passing Vitest
+  files plus one skipped, 4,185 passing tests plus three contractual skips;
+  320 script tests; 33 a11y tests with exactly the three existing Onboarding
+  findings; audit-baseline; production build with 2,592 modules. Every
+  fail-level bundle budget passes; total app JavaScript is 667.88 KiB and the
+  +15.6% relative result records warning-tier outcomes. Full browser proof
+  passes 4,005 Playwright tests with 843 contractual skips and five real local
+  CAPTCHA tests. Reviewed RO/EN/pseudo-RTL captures at 320, 390, 768, 1024 and
+  1440 show no clipping or overflow.
+- Test correction: the initial targeted browser run found a deterministic
+  missing Settings h1 in the profile-error preview. The shared header was
+  restored and the affected six focused tests plus targeted browser matrix
+  passed; no retry/flaky classification was used.
+- Boundary: no migration, database schema, provider, secret, remote service,
+  Production data, payment, deploy, `master` or protected `.claude` path
+  changed. Local Supabase was restored and stopped after CAPTCHA proof.
+- Next: Gate 32, the app-wide truthful loading/error/retry/empty/not-found
+  matrix.
 
 ## Production and remote deferrals
 

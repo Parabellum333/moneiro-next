@@ -6153,3 +6153,31 @@ Supabase-client, environment/secret and mutation primitives and for stale
 placeholder flags. The dev/e2e harness uses deterministic fixtures only. No
 migration, database schema, remote service, Production project/data, secret,
 provider or deploy changed in this gate.
+
+## 5S.36 — Gate 31: Settings and Help boundary (2026-08-25)
+
+Gate 31 reorganizes existing account controls into the exact seven approved
+Settings groups. It adds no new setting, entitlement, account permission,
+financial write, payment behavior or remote call. `PlanSection`, export,
+deletion, sign-out, profile/region updates, display mode and install behavior
+retain their existing authorization and service contracts.
+
+The Help/support card reads the verified public support address from the
+existing `legalConfig`; no address or secret is duplicated in component
+configuration. Terms, Privacy and Refund are links to the existing public
+routes, and copy states only that each page displays its own publication
+status. No legal-effectiveness assertion or duplicated legal content was
+introduced. Help explicitly warns users not to email passwords, card details
+or other secrets.
+
+A failed profile query now renders only a generic localized error and retry
+action. The raw query error is not exposed; pending/no-data states remain a
+loader. The deterministic Settings/Help harnesses issue no Auth, Supabase,
+billing or external request, and browser network guards prove the local-only
+boundary.
+
+No migration, database schema, provider, secret, remote service, Production
+project/data, payment, deploy or protected path changed. The real local
+CAPTCHA regression suite passed five tests; its temporary config was restored
+and the local Supabase stack was stopped. Production Auth/CAPTCHA, Gate 15-b
+and all remote deferrals remain unchanged.

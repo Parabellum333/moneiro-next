@@ -5851,3 +5851,42 @@ rămân neatinse. Gate `30` primește verdictul
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
 `FINAL-REMOTE-VALIDATION`, iar Gate `31` — gruparea Settings în cele șapte
 grupuri aprobate și reachability Help — este următorul gate local autorizat.
+
+## Gate 31 — complete account settings experience (2026-08-25)
+
+Gate `31` livrează structura Settings aprobată de owner în exact șapte grupuri,
+în ordinea canonică: Profile; Region & language; Simple/Advanced Mode; Plan &
+billing; Privacy & security; Help & support; Legal & about. Controalele
+existente de profil, regiune, mod, plan, sesiune, export, ștergere și instalare
+sunt numai reorganizate; permisiunile, serviciile, entitlement-urile și
+comportamentul de plată nu se schimbă și nu s-a inventat nicio setare.
+
+Settings leagă ruta reală `/app/help`, adresa verificată din `legalConfig` și
+paginile publice Terms, Privacy și Refund. Nu duplică text juridic, nu afirmă
+efect juridic sau publicare și nu adaugă app/version/about. Help include acum
+instrucțiuni factuale de suport sigur și accesibilitate. Eroarea de încărcare a
+profilului nu mai rămâne într-un loader permanent: afișează o eroare generică,
+fără detalii brute, și o acțiune Retry; loader-ul rămâne numai pentru pending
+sau lipsa temporară a datelor.
+
+Capturile temporare RO/EN/pseudo-RTL la 320, 390, 768, 1024 și 1440 au fost
+revizuite fără clipping sau overflow. Prima rulare browser focalizată a găsit
+determinist lipsa `h1` din fixture-ul profile-error; header-ul comun a fost
+adăugat, apoi cele șase teste afectate și matricea browser au trecut. Nu a fost
+flaky și nu s-a folosit retry ascuns; spec-ul temporar de captură a fost șters.
+
+Validarea locală finală este green: 31 teste focalizate; lint; typecheck; 301
+fișiere Vitest trecute plus unul skipped, 4.185 teste trecute plus trei
+skip-uri contractuale; 320 teste de script; 33 teste a11y cu exact cele trei
+finding-uri Onboarding cunoscute; audit-baseline; build cu 2.592 module; 4.005
+teste Playwright trecute cu 843 skip-uri contractuale; cinci teste CAPTCHA
+reale. Configurația CAPTCHA locală a fost restaurată și Supabase local a fost
+oprit. Toate pragurile bundle de eșec trec; totalul JavaScript este 667,88 KiB,
+iar rezultatul relativ +15,6% rămâne warning-tier, sub pragurile de eșec.
+
+Nu s-au modificat migrații, schema bazei de date, provider, secret, Production,
+plăți sau sisteme remote și nu s-a făcut deploy. `master` și calea protejată
+`.claude` rămân neatinse. Gate `31` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `32` — matricea app-wide pentru loading,
+error/retry, empty și not-found — este următorul gate local autorizat.

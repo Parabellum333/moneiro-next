@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `30` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `31` is next on
+Track A gates without remote-green verdicts. Gates `23` through `31` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `32` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -62,8 +62,9 @@ classes:
   contract. Moneiro AI is now an unconditional, provider-free read-only
   experience over its deterministic engine and five approved presets;
 - raw ISO display remains in recurring, goals/savings, receipts and some
-  reconciliation UI; Settings does not yet implement the seven approved groups
-  as an explicit structure and turns a profile load error into a loader;
+  reconciliation UI; Settings now implements the exact seven approved groups,
+  links Help/support/legal resources and renders a truthful profile load
+  error with retry;
 - dead exports/temporary double casts and other unbounded reference/history
   reads remain cleanup work; the current three-entry Onboarding a11y baseline
   remains reproducible until Gate `37` proves otherwise;
@@ -337,8 +338,43 @@ Gate 29 capability contract:
   are free of clipping and overflow after correcting the preset-question grid.
 
 No migration, database schema, remote service, provider, secret, Production
-data, deploy, `master`, or protected `.claude` path changed. Gate `31` is the
-next authorized local gate.
+data, deploy, `master`, or protected `.claude` path changed.
+
+Gate `31` completes the owner-locked Settings and Help experience without
+adding a setting, account permission, legal assertion or payment behavior:
+
+- Settings renders exactly seven ordered groups: Profile; Region & language;
+  Simple/Advanced Mode; Plan & billing; Privacy & security; Help & support;
+  Legal & about. Existing profile, region, mode, plan, session, export,
+  deletion and install controls are reorganized without changing their
+  authorization or behavior;
+- Help is directly reachable from Settings. The verified support address is
+  read from the existing canonical legal config, and Terms, Privacy and Refund
+  remain links to their existing public pages. No duplicate legal copy,
+  publication/effectiveness claim, new preference or support channel was
+  created;
+- a failed profile query now renders a generic error and retry action instead
+  of a permanent loader. Underlying error details are not exposed; genuine
+  pending/no-data states retain the loader;
+- the Help page adds only factual support-safety and accessibility guidance.
+  Deterministic dev previews make no Auth, Supabase, billing or external
+  request. Reviewed RO/EN/pseudo-RTL captures at 320, 390, 768, 1024 and 1440
+  show no clipping or horizontal overflow;
+- the first targeted browser run exposed a deterministic missing-h1 defect in
+  the error preview. The shared Settings header was added and the affected six
+  focused tests plus the browser matrix were rerun successfully; this was not
+  flaky and no retry was hidden. Final local proof passes 31 focused tests,
+  lint, typecheck, 301 Vitest files plus one skipped / 4,185 tests plus three
+  skips, 320 script tests, 33 a11y tests with exactly the three existing
+  Onboarding findings, audit-baseline and the production build. Every
+  fail-level bundle budget passes; total app JavaScript is 667.88 KiB and the
+  +15.6% relative result is warning-tier. Full browser proof passes 4,005
+  Playwright tests plus 843 contractual skips and five real local CAPTCHA
+  tests. The local CAPTCHA config was restored and Supabase was stopped.
+
+No migration, database schema, remote service, provider, secret, Production
+data, payment, deploy, `master`, or protected `.claude` path changed. Gate `32`
+is the next authorized local gate.
 
 ## Production candidate
 

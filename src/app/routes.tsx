@@ -367,7 +367,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   })
 
   // Etapa 5A.1d — the last feature-namespace surfaces (receipts, reconciliation,
-  // documents, reports, ai, help), each rendered without auth to exercise its lazy
+  // documents, reports, ai, settings, help), each rendered without auth to exercise its lazy
   // namespace chunk in a real browser.
   const gate = (el: ReactElement) => (
     <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
@@ -392,6 +392,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     () => import('@/features/dev/AiPageHarness'),
     'AiPageHarness',
   )
+  const SettingsPageHarness = named(
+    () => import('@/features/dev/SettingsPageHarness'),
+    'SettingsPageHarness',
+  )
   const HelpPageHarness = named(
     () => import('@/features/dev/HelpPageHarness'),
     'HelpPageHarness',
@@ -404,6 +408,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   })
   routes.push({ path: '/dev/reports', element: gate(<ReportsPageHarness />) })
   routes.push({ path: '/dev/ai', element: gate(<AiPageHarness />) })
+  routes.push({ path: '/dev/settings', element: gate(<SettingsPageHarness />) })
   routes.push({ path: '/dev/help', element: gate(<HelpPageHarness />) })
 
   // Micro-etapa 5B.1 — the transaction edit/archive controls, driven without auth.
