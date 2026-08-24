@@ -25,6 +25,7 @@ const PAGES = [
   { name: 'sign-in', path: '/auth/sign-in' },
   { name: 'Money', path: '/dev/money' },
   { name: 'Plans', path: '/dev/plans' },
+  { name: 'Documents', path: '/dev/documents' },
   { name: 'Help', path: '/dev/help' },
 ] as const
 

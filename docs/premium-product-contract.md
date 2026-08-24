@@ -105,7 +105,7 @@ exist in this codebase today).
 | `/app/plans` (`?tab=overview\|recurring\|budget\|debts\|goals\|savings`) | `PlansPage.tsx` + 6 tab components | Overview, recurring rules, budgets, **debts** (payoff strategy/payments/contracts over liability accounts), **goals**, **savings** (deposit products over savings accounts) | COMPLETE | — | Free & Pro (budgets/recurring/goals count gated) |
 | `/app/plans/debt/:accountId` | `DebtContractPage.tsx` | Full debt-contract wizard/edit | COMPLETE | — | Free & Pro |
 | `/app/plans/goals/:goalId` | `GoalDetailPage.tsx` | Goal detail, contributions, projections | COMPLETE | — | Free & Pro (goal count gated) |
-| `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` when enabled | Saved-receipts list, opens `ReceiptDetailModal`; receipt scan/OCR reached via the global Add flow | FLAG-GATED (`receiptScanEnabled`, `VITE_RECEIPT_SCAN_ENABLED`, **default off**) — real feature, not a fake placeholder, when the flag is on; renders `PagePlaceholder` when off | `receiptScanEnabled` | Free & Pro (OCR/month gated) |
+| `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
 | `/app/reports` | `ReportsPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero report logic anywhere in `src/features/reports/` | `showPlaceholderPages` (nav+route hidden/redirected in production; visible in dev/test) | undecided (§ 14) |
 | `/app/ai` | `AiPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero AI logic anywhere in `src/features/ai/` | `showPlaceholderPages` (same as Reports) | undecided (§ 14) |
 | `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
@@ -284,13 +284,13 @@ existing Plans tabs and stay exactly where they are (§ 3, § 5 Money).
 
 ### Documents
 
-- **Receipts**: real today, behind `receiptScanEnabled` (default off) — the
-  saved-receipts list (`ReceiptsListPage.tsx`), each opening a detail modal
-  linked to its transaction.
-- **OCR**: entry point is the global Add flow (`AddFlow.tsx`), not a button
-  on the Documents page itself today — worth revisiting for discoverability
-  in Gates 5+, since "Documents" is where a user would intuitively look for
-  "scan a receipt."
+- **Receipts**: always-real core destination — the bounded saved-receipts list
+  (`ReceiptsListPage.tsx`), each opening a detail modal linked to its
+  transaction.
+- **OCR**: the role-aware entry point is explicit on Documents and remains in
+  the global Add flow. Both lazily mount the same `ReceiptFlow.tsx`
+  Capture → on-device OCR → Review → Save sequence; no duplicate workflow or
+  provider path exists.
 - **Review**: `ReceiptReviewModal.tsx` — merchant/date/total/account/category
   confirmation before saving, with duplicate detection.
 - **Privacy**: the receipt photo is **never persisted** — confirmed
@@ -814,7 +814,6 @@ Confirmed inventory, `src/lib/env.ts`:
 | Feature flag | Valoare implicită | Suprafața | Motivul | Criteriul de eliminare |
 |---|---|---|---|---|
 | `showPlaceholderPages` | `!isProduction` (true in dev/test, false in any real build) | Reports and AI nav entries + routes | Both are still `PagePlaceholder` stubs; must never appear as a clickable promise in production | Remove once Reports and AI both have real implementations — then always show them, unconditionally |
-| `receiptScanEnabled` (`VITE_RECEIPT_SCAN_ENABLED`) | `false` | Documents nav entry + route content | Receipt OCR is real but deliberately opt-in until Documents' Premium IA (this gate's § 5) ships | Default to `true` (or remove the flag) once Documents' redesign lands and OCR is judged production-ready for every user |
 | `captchaEnabled` (`VITE_CAPTCHA_ENABLED`) | `false` | Sign-in/sign-up CAPTCHA challenge | Opt-in until Turnstile is provisioned for the target environment | Remove once Turnstile (or a replacement) is permanently active everywhere it's needed |
 | `sentryEnabled` (`VITE_SENTRY_ENABLED`) | `false` | Global error monitoring | Opt-in until a DSN is wired for the target environment (`docs/launch-roadmap.md` § 9 decision log #7) | Becomes an environment-only toggle once Sentry is permanently live in production — not a product decision at that point |
 | `isSupabaseConfigured` (derived, not a manual flag) | computed from env vars | `ConfigGate` — blocks the entire app | Hard requirement, not a product toggle | n/a — always required |
@@ -831,9 +830,8 @@ inventory as one. Not touched, not implemented, by this gate.
 
 **Placeholder-uri reale care trebuie înlocuite în Premium**: exactly two —
 **Reports** (`ReportsPage.tsx`, zero logic) and **Ask Moneiro**
-(`AiPage.tsx`, zero logic). Documents is *not* a placeholder in this sense —
-it is a real, working feature that is off by default; do not conflate the
-two categories in Gates 5+ planning.
+(`AiPage.tsx`, zero logic). Gate 26 removed Documents' obsolete flag and
+placeholder branch after completing its IA; it is a real, built-in feature.
 
 ## 16. Non-goals pentru Premium 1.0
 

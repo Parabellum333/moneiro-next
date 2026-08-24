@@ -5,6 +5,7 @@ import { Receipt as ReceiptIcon } from 'lucide-react'
 import { Alert, Button, Skeleton } from '@/components/ui'
 import { formatMoney } from '@/features/finance/money'
 import { formatIsoDate } from '@/i18n/format'
+import { cn } from '@/lib/cn'
 import { useReceipts } from './useReceiptTransactions'
 import { ReceiptDetailModal } from './ReceiptDetailModal'
 
@@ -14,25 +15,32 @@ import { ReceiptDetailModal } from './ReceiptDetailModal'
  * detail view linked to its transaction. The photo is never shown — it was
  * never kept.
  */
-export function ReceiptsListPage() {
+export function ReceiptsListPage({
+  headingLevel = 1,
+  embedded = false,
+}: {
+  headingLevel?: 1 | 2
+  embedded?: boolean
+} = {}) {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'receipts'])
   const [includeArchived, setIncludeArchived] = useState(false)
   const receipts = useReceipts(includeArchived)
   const [selected, setSelected] = useState<string | null>(null)
 
   const rows = receipts.rows
+  const Heading = headingLevel === 1 ? 'h1' : 'h2'
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+    <div className={cn('mx-auto flex w-full max-w-3xl flex-col gap-4', !embedded && 'p-4')}>
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-ink">{t('receipts:list.title')}</h1>
+        <Heading className="text-xl font-semibold text-ink">{t('receipts:list.title')}</Heading>
         <Button variant="secondary" onClick={() => setIncludeArchived((v) => !v)}>
           {includeArchived ? t('receipts:list.hideArchived') : t('receipts:list.showArchived')}
         </Button>
       </div>
 
       {receipts.isLoading ? (
-        <div className="flex flex-col gap-2" aria-label={t('common:loading')}>
+        <div className="flex flex-col gap-2" role="status" aria-label={t('common:loading')}>
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />

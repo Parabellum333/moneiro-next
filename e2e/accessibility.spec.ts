@@ -120,6 +120,19 @@ async function checkA11y(page: Page, surface: string, projectName: string, selec
 const DESKTOP_PROJECT = 'desktop-1440'
 const MOBILE_PROJECT = 'phone-390'
 
+test.describe('accessibility — Documents', () => {
+  test('real Documents IA has no blocking findings on representative desktop/mobile viewports', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== DESKTOP_PROJECT && testInfo.project.name !== MOBILE_PROJECT,
+      'Documents a11y scan runs on representative desktop/mobile projects',
+    )
+    await page.goto('/dev/documents')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('ol').first()).toBeVisible()
+    await checkA11y(page, 'pw:DocumentsPage', testInfo.project.name)
+  })
+})
+
 /**
  * Only 2 of the 6 configured Playwright projects run these scans — a
  * representative desktop and mobile viewport, not all six. `test.beforeEach`

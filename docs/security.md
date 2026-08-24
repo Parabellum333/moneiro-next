@@ -2028,11 +2028,11 @@ not assumed:
 - **Tesseract.js CDN assets** (`https://cdn.jsdelivr.net`,
   `https://tessdata.projectnaptha.com`) — the receipt-OCR worker script,
   WASM core, and per-language `traineddata` (`src/features/receipts/ocr/ocrConfig.ts`).
-  The feature is off by default (`VITE_RECEIPT_SCAN_ENABLED`, a build-time
-  `VITE_`-prefixed flag), but the code ships in the bundle regardless of the
-  flag's value for any given build, so the CSP allows it unconditionally
-  rather than silently breaking the feature the moment a build sets the flag
-  true. `worker-src` carries the jsdelivr origin (the worker script load);
+  Gate 26 made the on-device flow a built-in Documents capability and removed
+  `VITE_RECEIPT_SCAN_ENABLED`. The OCR chunk is still loaded only when a writer
+  opens Capture; the CSP allows its static assets unconditionally so that
+  starting the flow cannot fail because a build-time product flag drifted.
+  `worker-src` carries the jsdelivr origin (the worker script load);
   `connect-src` carries both (the WASM/traineddata fetches performed by that
   worker).
 - **Lemon Squeezy — deliberately absent from every directive.** Checkout and
@@ -2146,8 +2146,8 @@ Reports and AI (`ReportsPage`/`AiPage`, both still literal `PagePlaceholder`
 stubs — see `docs/billing-architecture.md`'s Free/Pro matrix) were, before
 this entry, reachable from every navigation surface and by direct URL in
 every build, including a real production build, with no indication the
-feature wasn't real. Documents had the same exposure whenever
-`VITE_RECEIPT_SCAN_ENABLED` was off (its default).
+feature wasn't real. Before Gate 26, Documents had the same exposure whenever
+`VITE_RECEIPT_SCAN_ENABLED` was off (its then-default).
 
 **Fix**: a single build-time flag, `showPlaceholderPages` (`src/lib/env.ts`,
 `= !isProduction`, so `true` for the Vite dev server and for Vitest —
@@ -2156,10 +2156,9 @@ gates:
 
 - **Navigation** (`src/app/navigation.ts`): `filterNavItemsForBuild`, a
   pure, directly-unit-tested function, removes the `reports`/`ai` nav
-  entries whenever `showPlaceholderPages` is false, and the `documents`
-  entry whenever `receiptScanEnabled` is false — consumed identically by
-  the desktop sidebar, the mobile bottom bar, and the mobile header menu
-  sheet, none of which needed any change themselves.
+  entries whenever `showPlaceholderPages` is false. Gate 26 later removed the
+  Documents filter entirely, so the completed core destination is consumed
+  identically by the desktop sidebar and mobile header menu.
 - **Routing** (`src/app/routes.tsx`): `placeholderRouteElement`, also pure
   and directly tested, replaces the `/app/reports`/`/app/ai` route element
   with a synchronous `<Navigate to="/app/today" replace />` whenever
@@ -2167,12 +2166,14 @@ gates:
   placeholder before redirecting) and no loop (`/app/today` never redirects
   further).
 
-**Verified in the actual production artifact, not just in theory**: a real
+**Historical Gate 7 artifact proof**: a real
 `npm run build` was run and the resulting `dist/assets/index-*.js` was
 inspected directly. The navigation filter's real logic is present verbatim
 in the minified bundle
-(`t.filter(n=>n.id==="documents"?e.receiptScanEnabled:n.id==="reports"||n.id==="ai"?e.showPlaceholderPages:!0)`),
-and the route-element helper minifies to
+(`t.filter(n=>n.id==="documents"?e.receiptScanEnabled:n.id==="reports"||n.id==="ai"?e.showPlaceholderPages:!0)`).
+Gate 26 supersedes only the Documents branch; Reports/AI retain
+`showPlaceholderPages`. At Gate 7, the route-element helper
+minified to
 `function J0(t,e){return m.jsx(ri,{to:"/app/today",replace:!0})}` — the
 minifier fully eliminated the placeholder-rendering branch at both of its
 call sites, because `showPlaceholderPages` is a statically-`false` constant

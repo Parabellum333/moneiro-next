@@ -5656,3 +5656,35 @@ Gate `25` primește verdictul
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Proba remote se acumulează pentru
 `FINAL-REMOTE-VALIDATION`, iar Gate `26` — experiența Documents
 production-grade, fără OCR plătit — este următorul gate local autorizat.
+
+## Gate 26 — production-grade Documents experience (2026-08-24)
+
+Gate `26` elimină placeholder-ul și flag-ul temporar Documents. Documents este
+acum permanent una dintre cele șapte destinații aprobate, cu o arhitectură
+Capture -> Review -> Save, explicație explicită de confidențialitate și lista
+bounded de bonuri salvate sub flux. Intrarea din Documents și acțiunea globală
+Add folosesc aceeași componentă lazy-loaded; nu există două implementări
+divergente.
+
+Procesarea imaginii și OCR-ul rămân integral on-device. Fotografia și OCR-ul
+brut trăiesc numai în memoria componentei și sunt eliminate la închidere sau
+salvare. Nu s-a adăugat provider, SDK, secret, upload, persistență raw ori
+serviciu plătit. Writerii owner/admin/member pot porni scanarea numai cu un cont
+activ; viewer-ul este read-only, iar lipsa contului și eroarea de context au
+stări explicite cu acțiune sau Retry. Navigația, formulele financiare, rolurile,
+entitlements, RLS și baza de date nu au fost schimbate.
+
+Validarea focalizată a trecut 55 teste și 258 verificări RO/EN/pseudo-LTR/
+pseudo-RTL la 320–1440, plus scanarea Chromium a paginii Documents. Capturile
+temporare revizuite la 320 și 1440 nu au clipping sau overflow. Validarea
+completă este green: lint, typecheck, 287 fișiere Vitest trecute plus unul
+skipped (4.129 teste trecute și trei skip-uri contractuale), 320 teste de
+script, audit-baseline, build și toate bugetele bundle, 3.962 teste Playwright
+trecute cu 724 skip-uri contractuale și 28 teste CAPTCHA.
+
+Niciun Supabase local/remote, provider, secret, deploy, date Production,
+`master` sau calea protejată `.claude` nu a fost atinsă. Gate `26` primește
+verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada remote se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `27` — contractele de date Reports
+auditabile, construite exclusiv peste adevărul financiar existent — este
+următorul gate local autorizat.

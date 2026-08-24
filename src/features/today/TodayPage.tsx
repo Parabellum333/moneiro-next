@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button, Card, Skeleton } from '@/components/ui'
-import { receiptScanEnabled } from '@/lib/env'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useAccounts, useCategories } from '@/features/finance/useFinance'
@@ -100,7 +99,7 @@ export function TodayPage() {
       }}
       transactions={recentTransactions}
       categories={categoriesQuery.data ?? []}
-      showDocuments={receiptScanEnabled}
+      showDocuments
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
     />

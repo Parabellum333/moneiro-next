@@ -172,7 +172,7 @@ Secondary actions are navigation only, all to routes that already exist:
 | Goals and savings | `/app/plans?tab=goals` |
 | Import a statement | `/app/money/statements` |
 | Currency converter | `/app/money/converter` |
-| Receipts | `/app/documents` — only when `receiptScanEnabled` |
+| Receipts | `/app/documents` — always available as a core destination |
 
 Plus the per-section links: balances → `/app/money`, obligations →
 `/app/plans?tab=recurring`, goals → `/app/plans?tab=goals` and the goal

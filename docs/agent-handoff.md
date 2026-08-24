@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23`, `24`, and `25` are
-now `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `26` is next on
+Track A gates without remote-green verdicts. Gates `23` through `26` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `27` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -56,8 +56,9 @@ classes:
   cover accounts/custom categories and generic transactions, while Gate `24`
   covers goals, reserve/interest events, recurring rules, budget periods and
   import profiles;
-- Documents is real but default-off and has an unbounded receipt list; Reports
-  and Moneiro AI remain real placeholders hidden/redirected in production;
+- Documents is always discoverable, uses bounded receipt reads, and exposes one
+  shared on-device Capture -> Review -> Save flow; Reports and Moneiro AI
+  remain real placeholders hidden/redirected in production;
 - raw ISO display remains in recurring, goals/savings, receipts and some
   reconciliation UI; Settings does not yet implement the seven approved groups
   as an explicit structure and turns a profile load error into a loader;

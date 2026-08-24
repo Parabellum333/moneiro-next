@@ -10,11 +10,10 @@ import {
 import type { NavItem } from './navigation'
 
 /**
- * Etapa 7B.1 — Reports/AI (still `PagePlaceholder` stubs) and Documents
- * (real only behind `receiptScanEnabled`) must never appear as a clickable
- * promise in a real production build. `filterNavItemsForBuild` takes its
- * flags as plain booleans specifically so both build shapes are directly
- * testable in one process, with no env mocking.
+ * Reports/AI (still `PagePlaceholder` stubs) must never appear as a clickable
+ * promise in a real production build. Gate 26 makes Documents unconditional.
+ * `filterNavItemsForBuild` takes its flag as a plain boolean so both build
+ * shapes are directly testable in one process, with no env mocking.
  */
 
 const item = (id: string): NavItem => ({
@@ -27,50 +26,39 @@ const item = (id: string): NavItem => ({
 const SAMPLE: NavItem[] = ['today', 'documents', 'reports', 'ai', 'settings'].map(item)
 
 describe('filterNavItemsForBuild (7B.1)', () => {
-  it('hides reports, ai, and documents in a production-shaped build (both flags off)', () => {
+  it('hides reports and ai but keeps documents in a production-shaped build', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: false,
-      receiptScanEnabled: false,
-    })
-    expect(result.map((i) => i.id)).toEqual(['today', 'settings'])
-  })
-
-  it('shows reports and ai in a dev/test-shaped build, independent of the receipt flag', () => {
-    const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: true,
-      receiptScanEnabled: false,
-    })
-    expect(result.map((i) => i.id)).toEqual(['today', 'reports', 'ai', 'settings'])
-  })
-
-  it('shows documents only when the receipt-scan flag is on, independent of placeholder visibility', () => {
-    const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: false,
-      receiptScanEnabled: true,
     })
     expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'settings'])
   })
 
-  it('shows everything when both flags are on', () => {
+  it('shows reports and ai in a dev/test-shaped build', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: true,
-      receiptScanEnabled: true,
     })
     expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'reports', 'ai', 'settings'])
   })
 
-  it('never filters out an item other than documents/reports/ai, regardless of flags', () => {
+  it('shows everything when placeholder pages are enabled', () => {
+    const result = filterNavItemsForBuild(SAMPLE, {
+      showPlaceholderPages: true,
+    })
+    expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'reports', 'ai', 'settings'])
+  })
+
+  it('never filters out an item other than reports/ai', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: false,
-      receiptScanEnabled: false,
     })
-    expect(result.map((i) => i.id)).toEqual(expect.arrayContaining(['today', 'settings']))
+    expect(result.map((i) => i.id)).toEqual(
+      expect.arrayContaining(['today', 'documents', 'settings']),
+    )
   })
 
   it('preserves the original order — no reordering beyond removal', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: true,
-      receiptScanEnabled: true,
     })
     expect(result.map((i) => i.id)).toEqual(SAMPLE.map((i) => i.id))
   })
@@ -123,7 +111,6 @@ describe('mobile bottom bar / More sheet — Gate 7a shape (Gate 3a §17 decisio
   it('settings is always present in the bottom bar, in every build (never flag-gated)', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: false,
-      receiptScanEnabled: false,
     })
     expect(result.map((i) => i.id)).toContain('settings')
   })
@@ -148,7 +135,6 @@ describe('mobile bottom bar / More sheet — Gate 7a shape (Gate 3a §17 decisio
     // directly, mirroring the existing NAV_ITEMS-flag tests above.
     const prodShaped = filterNavItemsForBuild(SAMPLE, {
       showPlaceholderPages: false,
-      receiptScanEnabled: false,
     })
     expect(prodShaped.map((i) => i.id)).not.toContain('ai')
   })

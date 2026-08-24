@@ -28,18 +28,9 @@ export const isProduction = import.meta.env.PROD
  * feature behind them). This is the single gate deciding whether their nav
  * entries/routes render the placeholder (dev server and Vitest — `PROD` is
  * `false` in both) or are hidden/redirected (any real `vite build`). Not a
- * security boundary, purely a visibility gate — same spirit as
- * `receiptScanEnabled` below, which already controls Documents the same way.
+ * security boundary, purely a visibility gate.
  */
 export const showPlaceholderPages = !isProduction
-
-/**
- * Receipt scanning (Etapa 4A) is opt-in and OFF by default. The in-app entry
- * point appears only when this flag is explicitly 'true'; the /dev harness is
- * gated separately on DEV/VITE_E2E. Never enabled in a normal production build
- * unless deliberately set.
- */
-export const receiptScanEnabled = read('VITE_RECEIPT_SCAN_ENABLED') === 'true'
 
 /**
  * Cloudflare Turnstile CAPTCHA (Security Gate 5S.3a — frontend preparation

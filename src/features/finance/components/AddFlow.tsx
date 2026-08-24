@@ -2,18 +2,12 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine } from 'lucide-react'
 import { BottomSheet, Button } from '@/components/ui'
-import { receiptScanEnabled } from '@/lib/env'
-import type { ReceiptOcrResult } from '@/features/receipts/types'
 import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
 
-// Loaded on demand and only when the opt-in flag is on, so the receipt + OCR
-// pipeline stays out of the main bundle when the feature is disabled.
-const ReceiptScanModal = lazy(() =>
-  import('@/features/receipts/ocr/components/ReceiptScanModal').then((m) => ({ default: m.ReceiptScanModal })),
-)
-// Stage 4C review + confirm — lazy so it stays out of the main bundle too.
-const ReceiptReviewModal = lazy(() =>
-  import('@/features/receipts/txn/ReceiptReviewModal').then((m) => ({ default: m.ReceiptReviewModal })),
+// Gate 26: the complete local capture/review flow remains outside the shell
+// bundle and is shared with the Documents page.
+const ReceiptFlow = lazy(() =>
+  import('@/features/receipts/txn/ReceiptFlow').then((m) => ({ default: m.ReceiptFlow })),
 )
 import { useProfile } from '@/features/profile/useProfile'
 import { useAccounts, useCategories, useHousehold, useHouseholdRole } from '../useFinance'
@@ -49,13 +43,11 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
   const [step, setStep] = useState<Step>('menu')
   const [reserveGoal, setReserveGoal] = useState<SavingsGoalView | null>(null)
   const [interestAccount, setInterestAccount] = useState<AccountView | null>(null)
-  // The verified OCR draft handed from 4B to the 4C review — in memory only.
-  const [receiptDraft, setReceiptDraft] = useState<{ result: ReceiptOcrResult; sha256: string } | null>(null)
-
   const accounts = (accountsQuery.data ?? []).filter((a) => !a.is_archived)
   const categories = categoriesQuery.data ?? []
   const defaultCurrency = profile.data?.base_currency ?? 'RON'
   const canWrite = role.data == null || role.data !== 'viewer'
+  const canScanReceipt = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
 
   const virtualGoals = (goalsQuery.data ?? []).filter((g) => g.funding_mode === 'virtual_reserve' && g.status === 'active')
@@ -78,7 +70,7 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
               <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('money:add.transaction')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('money:add.transfer')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.account')}</Button>
-              {receiptScanEnabled && (
+              {canScanReceipt && accounts.length > 0 && household.data && (
                 <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('money:add.scanReceipt')}</Button>
               )}
             </div>
@@ -139,43 +131,21 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
       {interestAccount && (
         <RecordInterestModal open={modal === 'interest'} onClose={() => setModal('none')} account={interestAccount} />
       )}
-      {receiptScanEnabled && modal === 'receipt' && (
+      {modal === 'receipt' && household.data && (
         <Suspense fallback={null}>
-          <ReceiptScanModal
+          <ReceiptFlow
             open
             onClose={() => setModal('none')}
-            onDraft={handleReceipt}
+            householdId={household.data}
+            accounts={accounts}
+            categories={categories}
             defaultLanguage={suggestOcrLanguage(profile.data?.locale, i18n.language)}
             profileCurrency={defaultCurrency}
           />
         </Suspense>
       )}
-      {receiptScanEnabled && receiptDraft && household.data && (
-        <Suspense fallback={null}>
-          <ReceiptReviewModal
-            open
-            onClose={() => setReceiptDraft(null)}
-            draft={receiptDraft.result}
-            imageSha256={receiptDraft.sha256}
-            householdId={household.data}
-            accounts={accounts}
-            categories={categories}
-            baseCurrency={defaultCurrency}
-            profileCurrency={defaultCurrency}
-            onSaved={() => setReceiptDraft(null)}
-          />
-        </Suspense>
-      )}
     </>
   )
-
-  // Etapa 4C: the verified OCR draft opens the real review. Nothing is saved yet;
-  // the raw text/photo never leave the device. Closing the scan modal drops its
-  // blob/worker; the draft here holds only the structured, in-memory result.
-  function handleReceipt(result: ReceiptOcrResult, sha256: string) {
-    setModal('none')
-    setReceiptDraft({ result, sha256 })
-  }
 }
 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {

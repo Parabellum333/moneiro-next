@@ -54,7 +54,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 23 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Transaction lifecycle is locally proven; remote proof deferred. |
 | 24 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Planning/import lifecycle is locally proven; remote proof deferred. |
 | 25 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded receipt/audit access, role composition, truthful states, rollback, full app, Playwright, and CAPTCHA proof are green. |
-| 26 | AUTHORIZED_AUTO | Depends on 25; complete Documents IA and scan/review UX without paid OCR. |
+| 26 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Documents IA, discoverability, shared on-device scan/review/save flow, role/prerequisite states, responsive/i18n/a11y proof, full app, Playwright, and CAPTCHA are locally green. |
 | 27 | AUTHORIZED_AUTO | Depends on stable financial truth; add auditable report summary contracts. |
 | 28 | AUTHORIZED_AUTO | Depends on 27; complete Reports UI, filters, comparisons, and explicit export. |
 | 29 | AUTHORIZED_AUTO | Add deterministic provider-free insight engine with source attribution. |
@@ -143,6 +143,33 @@ authority.
   was touched.
 - Next: Gate 26, Documents production-grade IA and scan/review experience,
   while paid OCR remains disabled.
+
+## Gate 26 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 25 local-green commit 707dce0.
+- Implementation: Documents is always one of the approved destinations and no
+  longer renders the placeholder or depends on an environment flag. Its
+  production IA explains Capture -> Review -> Save and keeps saved receipts
+  below the workflow. Documents and global Add share one lazy receipt flow.
+- Privacy and permissions: image processing and OCR remain on-device; photo and
+  raw OCR stay in component memory and are discarded on close/save. No paid
+  provider, credential, upload, persistence, remote project, or financial
+  formula was added. Owner/admin/member writers can scan when an active account
+  exists; viewers remain read-only; missing account and failed-context states
+  are explicit and actionable.
+- Focused proof: 55 component/navigation/flow tests; 258 RO/EN/pseudo-LTR/
+  pseudo-RTL receipt and layout checks across 320, 390, 430, 768, 1366, and
+  1440; representative Chromium Documents a11y checks; reviewed temporary 320
+  and 1440 captures with no clipping or overflow.
+- Full proof: lint; typecheck; 287 passing Vitest files plus one skipped, 4,129
+  passing tests plus three contractual skips; 320 script tests; audit baseline;
+  production build and every bundle budget; 3,962 full Playwright passes with
+  724 contractual skips; 28 CAPTCHA passes.
+- Environment: no Supabase instance, remote service, provider, secret,
+  Production data, deploy, master, or protected .claude path was touched.
+- Next: Gate 27, auditable Reports data architecture and database summary
+  contracts using only existing financial truth.
 
 ## Production and remote deferrals
 

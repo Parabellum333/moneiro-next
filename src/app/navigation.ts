@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type navigationEn from '@/i18n/locales/en/navigation'
-import { receiptScanEnabled, showPlaceholderPages } from '@/lib/env'
+import { showPlaceholderPages } from '@/lib/env'
 
 /** A key under the `navigation` i18n namespace. */
 type NavLabelKey = keyof typeof navigationEn
@@ -44,17 +44,16 @@ const ALL_NAV_ITEMS: NavItem[] = [
 /**
  * Etapa 7B.1 — no nav entry should ever promise a page that isn't real in
  * this build: Reports/AI are still `PagePlaceholder` stubs (hidden unless
- * `showPlaceholderPages`, i.e. dev server or Vitest); Documents is real only
- * behind its existing `receiptScanEnabled` flag. Pure and exported so the
- * filtering logic is directly unit-testable without env mocking — `NAV_ITEMS`
- * below is just this applied once with the real build flags.
+ * `showPlaceholderPages`, i.e. dev server or Vitest). Gate 26 made Documents
+ * a completed core destination, so it is never feature-flag filtered. Pure and
+ * exported so the filtering logic is directly unit-testable without env
+ * mocking — `NAV_ITEMS` below is this applied once with the real build flag.
  */
 export function filterNavItemsForBuild(
   items: NavItem[],
-  flags: { showPlaceholderPages: boolean; receiptScanEnabled: boolean },
+  flags: { showPlaceholderPages: boolean },
 ): NavItem[] {
   return items.filter((item) => {
-    if (item.id === 'documents') return flags.receiptScanEnabled
     if (item.id === 'reports' || item.id === 'ai') return flags.showPlaceholderPages
     return true
   })
@@ -63,7 +62,6 @@ export function filterNavItemsForBuild(
 /** Full desktop navigation, in order — filtered for the current build. */
 export const NAV_ITEMS: NavItem[] = filterNavItemsForBuild(ALL_NAV_ITEMS, {
   showPlaceholderPages,
-  receiptScanEnabled,
 })
 
 /**
