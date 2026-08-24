@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `29` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `30` is next on
+Track A gates without remote-green verdicts. Gates `23` through `30` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `31` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -59,8 +59,8 @@ classes:
 - Documents is always discoverable, uses bounded receipt reads, and exposes one
   shared on-device Capture -> Review -> Save flow; Reports is now an
   unconditional production destination backed by its bounded, auditable data
-  contract. Moneiro AI now has a provider-free deterministic engine, while its
-  page remains a flag-gated placeholder until Gate `30`;
+  contract. Moneiro AI is now an unconditional, provider-free read-only
+  experience over its deterministic engine and five approved presets;
 - raw ISO display remains in recurring, goals/savings, receipts and some
   reconciliation UI; Settings does not yet implement the seven approved groups
   as an explicit structure and turns a profile load error into a loader;
@@ -308,10 +308,37 @@ remote action:
   with the existing 654.01 KiB absolute-total warning. Browser proof passes
   3,980 Playwright tests plus 778 contractual skips and 28 CAPTCHA tests.
 
-The `/app/ai` page, navigation flag, localized experience and preset-question UI
-remain unchanged and belong exclusively to Gate `30`. No Supabase instance,
-remote service, provider, secret, Production data, deploy, `master`, or protected
-`.claude` path was touched.
+No Supabase instance, remote service, provider, secret, Production data,
+deploy, `master`, or protected `.claude` path was touched.
+
+Gate `30` delivers the bounded Moneiro AI product surface without widening the
+Gate 29 capability contract:
+
+- `/app/ai` and its approved desktop/mobile navigation entries are now
+  unconditional; the stale placeholder helper and build flag are removed;
+- exactly five preset questions render the existing Safe-to-Spend, overdue,
+  per-currency cash-flow, budget-progress and debt-schedule outputs. Every
+  answer identifies and links its authoritative product source, preserves exact
+  values and explicit uncertainty, and provides no free-form prompt, provider,
+  advice, action or write control;
+- missing, loading, failed, offline and incomplete sources remain explicit and
+  fact-free. Safe-to-Spend and overdue adapters pass
+  `generateOccurrences: false`, so this read-only page cannot create recurring
+  occurrences and fails closed when the prepared horizon is incomplete;
+- structural tests prove the absence of provider/network/client/secret and
+  mutation primitives. The deterministic dev harness makes no Auth, Supabase
+  or external request;
+- local proof passes 39 focused tests, lint, typecheck, 298 Vitest files plus
+  one skipped / 4,177 tests plus three skips, 320 script tests, 33 a11y tests,
+  audit-baseline and the production build. All fail-level bundle budgets pass;
+  total app JavaScript is 664.33 KiB and remains warning-tier. Full browser
+  proof passes 3,994 Playwright tests plus 818 contractual skips and five real
+  local CAPTCHA tests. Reviewed RO/EN/pseudo-RTL captures from 320 through 1440
+  are free of clipping and overflow after correcting the preset-question grid.
+
+No migration, database schema, remote service, provider, secret, Production
+data, deploy, `master`, or protected `.claude` path changed. Gate `31` is the
+next authorized local gate.
 
 ## Production candidate
 

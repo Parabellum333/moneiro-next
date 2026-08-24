@@ -58,7 +58,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 27 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded report summaries preserve exact decimals, currency/status provenance, canonical net-worth effects, RLS, rollback, and full local proof. |
 | 28 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Reports UI, exact per-currency filters/comparisons, and owner-only explicit XLSX export are locally complete; remote validation is accumulated for the final checkpoint. |
 | 29 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Deterministic provider-free insight engine copies authoritative outputs with source attribution, explicit uncertainty and fail-closed source states; no provider/network/write/calculation path exists. |
-| 30 | AUTHORIZED_AUTO | Depends on 29; complete the read-only Moneiro AI surface. |
+| 30 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Five preset questions render the exact provider-free engine outputs with source attribution and fail-closed states; route/navigation, RO/EN/pseudo-RTL, a11y, responsive, no-network and no-write proof are locally green. |
 | 31 | AUTHORIZED_AUTO | Complete the locked seven-group Settings and Help contract. |
 | 32 | AUTHORIZED_AUTO | Depends on shipped top-level surfaces; close truthful state matrices. |
 | 33 | AUTHORIZED_AUTO | Depends on real routes/surfaces; close deep-link and navigation contracts. |
@@ -255,6 +255,37 @@ authority.
   change was made. `/app/ai` remains the Gate 30 placeholder.
 - Next: Gate 30, the read-only Moneiro AI surface with preset questions and
   explicit unavailable/offline states.
+
+## Gate 30 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 29 local-green commit `b15b932`.
+- Product surface: `/app/ai` is now the unflagged `Moneiro AI` destination.
+  Five preset questions expose only the existing Safe-to-Spend, overdue,
+  per-currency cash-flow, budget-progress and debt-schedule outputs. There is
+  no free-form prompt, provider choice, advice, executable action or financial
+  write control.
+- Truthfulness: every answer names and links its authoritative source, keeps
+  exact decimal values and currencies separate, and renders explicit missing,
+  loading, error, offline and incomplete states without fallback facts. The
+  read-only Safe-to-Spend consumers disable occurrence generation and fail
+  closed unless the shared horizon is already complete.
+- Safety: structural proof forbids provider/network/client/secret primitives,
+  mutation hooks and stale placeholder flags. The fixture-only dev harness
+  makes no Auth, Supabase or external request. Desktop and mobile navigation
+  retain their approved orders.
+- Application proof: 39 focused tests; lint; typecheck; 298 passing Vitest
+  files plus one skipped, 4,177 passing tests plus three contractual skips;
+  320 script tests; 33 a11y tests with exactly the three existing Onboarding
+  findings; audit-baseline; production build. Every fail-level bundle budget
+  passes; total app JavaScript is 664.33 KiB and records warning-tier results.
+  Full browser proof passes 3,994 Playwright tests with 818 contractual skips
+  and five real local CAPTCHA tests. Reviewed RO/EN/pseudo-RTL captures from
+  320 through 1440 show no clipping or overflow after correcting the question
+  grid.
+- Boundary: no migration, database schema, provider, secret, remote service,
+  Production data, deploy, `master` or protected `.claude` path changed.
+- Next: Gate 31, the locked seven-group Settings and Help experience.
 
 ## Production and remote deferrals
 

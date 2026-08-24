@@ -6132,3 +6132,24 @@ No user prompt, provider context, telemetry, remote inference, financial advice
 claim, UI, database access, Production system or secret is part of Gate 29.
 Gate 30 may render only the bounded preset experience over this contract; any
 provider adapter remains deferred to its separately authorized later gates.
+
+## 5S.35 — Gate 30: read-only Moneiro AI surface (2026-08-25)
+
+Gate 30 exposes the Gate 29 engine through exactly five preset questions at the
+unflagged `/app/ai` route. The surface contains no free-form prompt, provider
+choice, provider SDK, secret/config read, advice claim, executable action or
+financial write control. Its live adapters reuse existing read hooks and
+audited deterministic domain outputs; no second financial engine was added.
+
+Safe-to-Spend and overdue adapters explicitly pass
+`generateOccurrences: false`. They may consume an already prepared occurrence
+horizon, but cannot create rows; an incomplete horizon fails closed without
+facts. Missing, loading, failed, offline and incomplete sources are rendered
+explicitly. Cash-flow currencies remain separate, exact values are formatted
+only for display, and every answer names and links its authoritative source.
+
+Structural tests scan the Gate 30 page, view and harness for provider, network,
+Supabase-client, environment/secret and mutation primitives and for stale
+placeholder flags. The dev/e2e harness uses deterministic fixtures only. No
+migration, database schema, remote service, Production project/data, secret,
+provider or deploy changed in this gate.

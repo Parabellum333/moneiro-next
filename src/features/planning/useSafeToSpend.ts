@@ -52,6 +52,22 @@ export interface SafeToSpend {
   overdueCount: number
   /** A variable-rate debt instalment falls within the horizon (amount may change). */
   hasVariableRateDue: boolean
+  /**
+   * True only when every active recurring rule has already materialized the
+   * shared 62-day occurrence horizon. Read-only consumers use this to fail
+   * closed instead of silently presenting a partial result.
+   */
+  occurrenceHorizonReady?: boolean
+  occurrenceHorizonError?: boolean
+}
+
+export interface SafeToSpendOptions {
+  /**
+   * Defaults to the established Today/Plans behavior. Read-only surfaces must
+   * pass `false`; they can still consume a horizon prepared by an authoritative
+   * financial screen, but never generate rows themselves.
+   */
+  generateOccurrences?: boolean
 }
 
 /**
@@ -59,7 +75,9 @@ export interface SafeToSpend {
  * accounts, rules, occurrences and budget reserves, then runs the pure
  * `computeSafeToSpend`. Money stays as decimal strings throughout.
  */
-export function useSafeToSpend(): SafeToSpend {
+export function useSafeToSpend({
+  generateOccurrences = true,
+}: SafeToSpendOptions = {}): SafeToSpend {
   const household = useHousehold()
   const profile = useProfile()
   // Premium 1.0 Gate 1b — `useProfileToday()` is the shared abstraction every
@@ -73,7 +91,7 @@ export function useSafeToSpend(): SafeToSpend {
   const occurrences = useOccurrences()
   const debts = useDebts()
   const reserved = useAccountReserved()
-  useEnsureHorizon(62, today)
+  const occurrenceHorizon = useEnsureHorizon(62, today, generateOccurrences)
 
   const base = profile.data?.base_currency ?? null
 
@@ -133,10 +151,22 @@ export function useSafeToSpend(): SafeToSpend {
 
   const scheduledDebtPayments = (debts.data ?? []).flatMap((d) => {
     const acc = accountById.get(d.account_id)
-    if (d.is_archived || !d.next_payment_date || !d.scheduled_payment || !acc || acc.is_archived) {
+    if (
+      d.is_archived ||
+      !d.next_payment_date ||
+      !d.scheduled_payment ||
+      !acc ||
+      acc.is_archived
+    ) {
       return []
     }
-    return [{ due_date: d.next_payment_date, amount: d.scheduled_payment, currency: acc.currency }]
+    return [
+      {
+        due_date: d.next_payment_date,
+        amount: d.scheduled_payment,
+        currency: acc.currency,
+      },
+    ]
   })
   const hasVariableRateDue = (debts.data ?? []).some((d) => {
     const acc = accountById.get(d.account_id)
@@ -200,11 +230,18 @@ export function useSafeToSpend(): SafeToSpend {
               currency: r.currency,
               include_in_safe_to_spend: r.include_in_safe_to_spend,
             })),
-            openOccurrences.map((o) => ({ rule_id: o.rule_id, due_date: o.due_date })),
+            openOccurrences.map((o) => ({
+              rule_id: o.rule_id,
+              due_date: o.due_date,
+            })),
             horizonEnd,
           ),
         })
       : undefined
+
+  const hasActiveRules = (rules.data ?? []).some((rule) => rule.status === 'active')
+  const occurrenceHorizonReady =
+    !hasActiveRules || occurrenceHorizon.data === addDays(today, 62)
 
   return {
     isLoading,
@@ -218,5 +255,7 @@ export function useSafeToSpend(): SafeToSpend {
     upcomingBills,
     overdueCount: upcomingBills.filter((b) => b.status === 'overdue').length,
     hasVariableRateDue,
+    occurrenceHorizonReady,
+    occurrenceHorizonError: hasActiveRules && occurrenceHorizon.isError,
   }
 }

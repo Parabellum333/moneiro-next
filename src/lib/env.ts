@@ -24,13 +24,6 @@ export const isSupabaseConfigured = supabaseConfig !== null
 export const isProduction = import.meta.env.PROD
 
 /**
- * AI is still a `PagePlaceholder` stub. Reports became a real destination in
- * Gate 28 and is deliberately not controlled by this flag. This is not a
- * security boundary; it only prevents a placeholder promise in production.
- */
-export const showAiPlaceholderPage = !isProduction
-
-/**
  * Cloudflare Turnstile CAPTCHA (Security Gate 5S.3a — frontend preparation
  * only). OFF unless explicitly 'true', so an unset/misconfigured value never
  * changes existing Auth behavior. `turnstileSiteKey` is the PUBLIC site key

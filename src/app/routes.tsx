@@ -4,19 +4,6 @@ import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { RouteErrorBoundary } from '@/components/routing/RouteErrorBoundary'
-import { showAiPlaceholderPage } from '@/lib/env'
-
-/**
- * Direct navigation to a placeholder route must not render the placeholder in
- * a real production build. Reports is no longer a caller after Gate 28; AI
- * remains gated until it has a real product surface.
- */
-export function placeholderRouteElement(
-  real: ReactElement,
-  isPlaceholderVisible: boolean,
-): ReactElement {
-  return isPlaceholderVisible ? real : <Navigate to="/app/today" replace />
-}
 
 // Etapa 5A.1b — auth + onboarding routes lack AppShell's Suspense boundary, so
 // wrap them: a lazy i18n namespace (auth/onboarding) suspends until it loads,
@@ -100,10 +87,22 @@ const AiPage = named(() => import('@/features/ai/AiPage'), 'AiPage')
 // Etapa 8B — public (unauthenticated) marketing/legal pages. Lazy, same as
 // every other feature route above — never bundled into the app's initial
 // chunk just because they happen to be reachable pre-auth.
-const PricingPage = named(() => import('@/features/public/PricingPage'), 'PricingPage')
-const SecurityPage = named(() => import('@/features/public/SecurityPage'), 'SecurityPage')
-const ContactPage = named(() => import('@/features/public/ContactPage'), 'ContactPage')
-const PrivacyPage = named(() => import('@/features/public/PrivacyPage'), 'PrivacyPage')
+const PricingPage = named(
+  () => import('@/features/public/PricingPage'),
+  'PricingPage',
+)
+const SecurityPage = named(
+  () => import('@/features/public/SecurityPage'),
+  'SecurityPage',
+)
+const ContactPage = named(
+  () => import('@/features/public/ContactPage'),
+  'ContactPage',
+)
+const PrivacyPage = named(
+  () => import('@/features/public/PrivacyPage'),
+  'PrivacyPage',
+)
 const TermsPage = named(() => import('@/features/public/TermsPage'), 'TermsPage')
 const RefundPage = named(() => import('@/features/public/RefundPage'), 'RefundPage')
 import { SignInPage } from '@/features/auth/pages/SignInPage'
@@ -129,7 +128,7 @@ const appChildren: RouteObject[] = [
   { path: 'plans/goals/:goalId', element: <GoalDetailPage /> },
   { path: 'documents', element: <DocumentsPage /> },
   { path: 'reports', element: <ReportsPage /> },
-  { path: 'ai', element: placeholderRouteElement(<AiPage />, showAiPlaceholderPage) },
+  { path: 'ai', element: <AiPage /> },
   { path: 'settings', element: <SettingsPage /> },
   { path: 'help', element: <HelpPage /> },
 ]

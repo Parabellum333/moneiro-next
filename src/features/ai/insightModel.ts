@@ -78,10 +78,7 @@ export type InsightSourceState<T> =
   | { status: 'ready'; data: T }
   | {
       status: 'unavailable'
-      reason: Exclude<
-        InsightUnavailableReason,
-        'source_missing' | 'source_incomplete'
-      >
+      reason: Exclude<InsightUnavailableReason, 'source_missing'>
     }
 
 export type SafeToSpendInsightResult = Pick<

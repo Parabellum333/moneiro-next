@@ -107,7 +107,7 @@ exist in this codebase today).
 | `/app/plans/goals/:goalId` | `GoalDetailPage.tsx` | Goal detail, contributions, projections | COMPLETE | — | Free & Pro (goal count gated) |
 | `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
 | `/app/reports` | `ReportsPage.tsx`; `ReportsView.tsx`; `reportModel.ts`; `reportService.ts`; `reportWorkbook.ts` | Bounded per-currency overview in both modes; Advanced filters, equal-period comparison and owner-only explicit workbook export | COMPLETE (Gate 28); built-in and unflagged | — | Free & Pro; display mode changes presentation, not entitlement (§ 14) |
-| `/app/ai` | `AiPage.tsx`; `insightModel.ts`; `insightEngine.ts` | Provider-free deterministic explanation engine over five existing product outputs; no rendered AI experience yet | **PARTIAL (Gate 29)** — engine complete; page remains literal `<PagePlaceholder>` until Gate 30 | `showAiPlaceholderPage` | undecided (§ 14) |
+| `/app/ai` | `AiPage.tsx`; `AiView.tsx`; `insightModel.ts`; `insightEngine.ts` | Provider-free read-only experience with five preset questions over existing Safe-to-Spend, overdue, per-currency cash-flow, budget-progress and debt-schedule outputs; explicit source and unavailable states | COMPLETE (Gate 30); built-in and unflagged | — | Free & Pro; no provider quota or entitlement distinction |
 | `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
 | `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note | COMPLETE, but **PARTIAL reachability** — reachable only via the mobile header menu sheet (`MOBILE_MENU`, `navigation.ts:98-103`); **no desktop entry point exists at all** (absent from `Sidebar.tsx`'s `NAV_ITEMS` loop and from `SettingsPage.tsx`) | — | Free & Pro |
 | `/dev/*`, `/dev/ui` (13+ harness routes) | Various `*Harness.tsx` | Isolated component/flow harnesses for local dev and Playwright | INTERNAL | `import.meta.env.DEV` / `VITE_E2E` | n/a |
@@ -362,10 +362,14 @@ new formula, FX aggregate, entitlement or pricing distinction was introduced.
   (Safe-to-Spend's own breakdown, budget progress, overdue bills) — it is a
   conversational lens onto existing, auditable math, never a second,
   independent source of truth.
-- **Stări offline/unavailable**: the Gate 29 engine fails closed for missing,
-  loading, error, offline or incomplete sources and emits no fallback facts.
-  Gate 30 owns their rendered states. There is no quota state because the local
-  engine has no provider and makes no network request.
+- **Suprafața Gate 30**: exact five preset questions, no text box/free-form
+  prompt, no provider selection and no write control. Each answer renders the
+  copied facts, explicit uncertainties and a link to its authoritative source.
+- **Stări offline/unavailable**: missing, loading, error, offline or incomplete
+  sources render explicitly and emit no fallback facts. Safe-to-Spend and
+  overdue disable occurrence generation and fail closed unless their shared
+  horizon is already complete. There is no quota state because the local engine
+  has no provider and makes no network request.
 - **Read-only în Premium 1.0**: explicit, mandatory — see § 16.
 - **Provider**: not chosen here (explicitly out of scope) — cost/architecture
   evaluation is its own future gate per `docs/launch-roadmap.md` § 9 item 3.
@@ -711,7 +715,7 @@ the real key contract where a real key already exists:
 | Document | `documents:*` | — |
 | Receipt | `receipts:*` | — |
 | Report | `reports:title` only today (placeholder) | full vocabulary doesn't exist yet |
-| Ask Moneiro | currently `navigation:ai` = **"Moneiro AI"** | **naming not yet aligned — see § 17 decision #7** |
+| Moneiro AI | `navigation:ai` and `ai:title` = **"Moneiro AI"** | aligned by the owner decision and shipped consistently in Gate 30 |
 | Simple Mode | `onboarding:preferences.simpleMode` | — |
 | Advanced Mode | no existing key (Advanced doesn't exist as a concept in code yet) | new term for Gates 5+ |
 | Archive | `money:account.archive`, `planning:recurring.*` reuse the same verb | consistent already |
@@ -1140,9 +1144,9 @@ destinației este **`Moneiro AI`**. Reguli obligatorii pentru Gates 5+:
   acțiune financiară executabilă prin AI;
 - la Gate 3a, **implementarea rămânea blocată** până la gate-urile proprii.
   Deciziile ulterioare `OD-019`/`OD-021` au autorizat explicit varianta locală,
-  fără provider: Gate 29 livrează motorul determinist, iar Gate 30 rămâne
-  responsabil pentru suprafața UI. Selectarea sau folosirea unui provider rămâne
-  blocată.
+  fără provider: Gate 29 livrează motorul determinist, iar Gate 30 livrează
+  suprafața UI read-only cu întrebări presetate. Selectarea sau folosirea unui
+  provider rămâne blocată.
 
 ---
 
@@ -1155,7 +1159,8 @@ niciunul nu este rezolvat de acest gate:
 - `/app/help` nu are un punct de acces desktop clar (§ 3) — decizia 6
   adaugă un link din Settings ca remediu propus, neconstruit încă.
 - `/app/reports` este placeholder (§ 3, § 15).
-- `/app/ai` (Moneiro AI) este placeholder (§ 3, § 15, decizia 7).
+- `/app/ai` (Moneiro AI) era placeholder la Gate 3a; Gate 30 îl înlocuiește cu
+  suprafața read-only, provider-free, bazată pe cinci întrebări presetate.
 - `/app/documents` este feature-flagged, real doar când flag-ul e activ
   (§ 3, § 15).
 - Today și Money nu au astăzi toate stările obligatorii distincte (lipsește

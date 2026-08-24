@@ -5807,3 +5807,47 @@ remote și nu s-au adăugat provider, secret, utilizator ori date Production.
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
 `FINAL-REMOTE-VALIDATION`, iar Gate `30` — suprafața Moneiro AI read-only cu
 întrebări presetate și stări explicite — este următorul gate local autorizat.
+
+## Gate 30 — read-only Moneiro AI experience (2026-08-25)
+
+Gate `30` înlocuiește placeholder-ul `/app/ai` cu suprafața neflagată
+`Moneiro AI`, păstrând integral limita deterministă din Gate `29`. Catalogul
+este închis la cinci întrebări presetate: Safe-to-Spend, obligații restante,
+cash flow, progresul bugetelor și dobânda datoriei. Nu există prompt liber,
+provider sau selecție de provider, advice claim, acțiune executabilă ori control
+de scriere financiară.
+
+Fiecare răspuns copiază output-ul existent, numește și leagă sursa autoritativă,
+păstrează valorile exacte și valutele separat și prezintă explicit
+incertitudinile. Stările missing/loading/error/offline/incomplete rămân fără
+facts de rezervă. Adaptoarele Safe-to-Spend și overdue folosesc explicit
+`generateOccurrences: false`: pot citi numai un orizont deja pregătit și
+eșuează închis dacă acesta este incomplet. Cash flow nu produce total
+multi-valută, iar dobânda folosește exclusiv istoricul bounded și graficul
+contractual existent.
+
+Ruta și intrările desktop/mobile aprobate sunt acum necondiționate; vechiul
+helper de placeholder și flag-ul său au fost eliminate fără schimbarea ordinii
+celor șapte destinații desktop sau a structurii mobile. UI-ul RO/EN și
+pseudo-RTL are stări explicite și surse navigabile. Capturile temporare revizuite
+la 320, 390, 768, 1024 și 1440 au identificat o coliziune reală în grila cu
+cinci coloane; grila a fost limitată la maximum trei coloane și apoi recapturată
+fără clipping, overlap sau overflow. Artefactele temporare au rămas în afara
+repository-ului.
+
+Validarea locală finală este green: 39 teste țintite; lint; typecheck; 298
+fișiere Vitest trecute plus unul skipped, 4.177 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.590 module; 3.994 teste
+Playwright trecute cu 818 skip-uri contractuale; cinci teste CAPTCHA reale pe
+stack-ul local temporar. Configurația CAPTCHA locală a fost restaurată, iar
+stack-ul local a fost oprit după probă. Toate pragurile bundle de eșec trec;
+totalul JavaScript al aplicației este 664,33 KiB și rămâne warning-tier, sub
+pragul de eșec de 750 KiB.
+
+Nu s-au modificat migrații, schemă, provider, secret, date Production sau
+sisteme remote și nu s-a făcut deploy. `master` și calea protejată `.claude`
+rămân neatinse. Gate `30` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `31` — gruparea Settings în cele șapte
+grupuri aprobate și reachability Help — este următorul gate local autorizat.

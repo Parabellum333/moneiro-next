@@ -131,6 +131,15 @@ uncertainties. An absent, loading, failed, offline or structurally incomplete
 source yields an unavailable result with no fallback facts. Provider, network,
 writes, suggestions and executable actions are absent.
 
+Gate 30 renders that same contract at the unflagged `/app/ai` route. Exactly
+five preset questions select the existing source adapters; there is no
+free-form input or second calculation path. Safe-to-Spend and overdue adapters
+disable recurring-occurrence generation and require an already complete shared
+horizon. Cash flow stays grouped by original currency, budget rows preserve
+source amounts, and debt interest uses the existing bounded rate history and
+contract schedule. Every unavailable source remains fact-free and links back to
+the authoritative product view.
+
 ## Billing & entitlements (Free/Pro)
 
 Household-scoped billing (Lemon Squeezy) builds on the same tenancy
