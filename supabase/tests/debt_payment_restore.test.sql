@@ -215,8 +215,8 @@ select throws_ok(
   format($$ update public.transactions set is_archived = false
             where id = (select principal_transaction_id from public.debt_payments where id = %L::uuid) $$,
     (select p3 from ids)),
-  null, 'this transaction belongs to a debt payment',
-  'a REVERSED payment''s leg cannot be un-archived by hand');
+  null, 'transaction archive state must change through its lifecycle function',
+  'a REVERSED payment''s leg cannot be un-archived by a direct flag write');
 select throws_ok(
   format($$ update public.transactions set amount = 1
             where id = (select principal_transaction_id from public.debt_payments where id = %L::uuid) $$,

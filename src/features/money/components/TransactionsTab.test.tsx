@@ -26,6 +26,7 @@ vi.mock('@/features/finance/useFinance', async (importOriginal) => {
   return {
     ...actual,
     useArchiveTransaction: inert,
+    useRestoreTransaction: inert,
     useCreateIncomeExpense: inert,
     useUpdateIncomeExpense: inert,
     useUpdateAdjustment: inert,
@@ -96,12 +97,19 @@ function pagination(over: Partial<TransactionsPagination> = {}): TransactionsPag
 }
 
 function render(
-  over: { pagination?: TransactionsPagination; filters?: TransactionFilterState } = {},
+  over: {
+    pagination?: TransactionsPagination
+    filters?: TransactionFilterState
+    showArchived?: boolean
+  } = {},
 ) {
   const onFiltersChange = vi.fn()
+  const onShowArchivedChange = vi.fn()
   const utils = renderWithProviders(
     <TransactionsTab
       pagination={over.pagination ?? pagination()}
+      showArchived={over.showArchived ?? false}
+      onShowArchivedChange={onShowArchivedChange}
       filters={over.filters ?? EMPTY_FILTERS}
       onFiltersChange={onFiltersChange}
       accounts={accounts}
@@ -110,7 +118,7 @@ function render(
       language="ro"
     />,
   )
-  return { ...utils, onFiltersChange }
+  return { ...utils, onFiltersChange, onShowArchivedChange }
 }
 
 const summary = () => screen.getByTestId('txn-results-summary')
@@ -145,6 +153,36 @@ describe('TransactionsTab — the distinct load states', () => {
     })
     expect(state('structural-filter-empty')).not.toBeNull()
     expect(state('empty')).toBeNull()
+  })
+})
+
+describe('TransactionsTab — archived recovery surface', () => {
+  it('requests the archived view from an always-reachable control', async () => {
+    const user = userEvent.setup()
+    const { onShowArchivedChange } = render()
+    await user.click(screen.getByTestId('money-toggle-archived-transactions'))
+    expect(onShowArchivedChange).toHaveBeenCalledWith(true)
+  })
+
+  it('renders a truthful archived-empty state and a way back to active rows', async () => {
+    const user = userEvent.setup()
+    const { onShowArchivedChange } = render({
+      showArchived: true,
+      pagination: pagination({ rows: [], pageCount: 0 }),
+    })
+    expect(state('archived-empty')).not.toBeNull()
+    expect(state('empty')).toBeNull()
+    await user.click(screen.getByTestId('money-toggle-archived-transactions'))
+    expect(onShowArchivedChange).toHaveBeenCalledWith(false)
+  })
+
+  it('shows archived rows without active filters or an add action', () => {
+    const archived = ROWS.map((row) => ({ ...row, is_archived: true }))
+    const { container } = render({ showArchived: true, pagination: pagination({ rows: archived }) })
+    expect(container.querySelector('[data-txn-lifecycle-view="archived"]')).not.toBeNull()
+    expect(screen.queryByTestId('money-add-transaction')).toBeNull()
+    expect(screen.queryByLabelText(i18n.t('money:money.transactionsSearchLabel'))).toBeNull()
+    expect(screen.getAllByRole('button', { name: i18n.t('money:txn.restore') })).toHaveLength(4)
   })
 })
 

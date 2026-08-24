@@ -547,6 +547,8 @@ test.describe('accessibility — transactions pagination', () => {
     ['transactions-next-loading', 'pw:Txn-desktop-next-loading'],
     ['transactions-next-error', 'pw:Txn-desktop-next-error'],
     ['transactions-empty', 'pw:Txn-desktop-empty'],
+    ['transactions-archived', 'pw:Txn-desktop-archived'],
+    ['transactions-archived-empty', 'pw:Txn-desktop-archived-empty'],
     ['transactions-filter-empty', 'pw:Txn-desktop-filter-empty'],
     ['transactions-search-empty', 'pw:Txn-desktop-search-empty'],
     ['transactions-multicurrency', 'pw:Txn-desktop-multicurrency'],
@@ -579,6 +581,7 @@ test.describe('accessibility — transactions pagination', () => {
     ['transactions-next-error', 'pw:Txn-mobile-next-error'],
     ['transactions-long-content', 'pw:Txn-mobile-long'],
     ['transactions-search-empty', 'pw:Txn-mobile-search-empty'],
+    ['transactions-archived', 'pw:Txn-mobile-archived'],
   ] as const
 
   for (const [scenario, surface] of MOBILE_SCENARIOS) {

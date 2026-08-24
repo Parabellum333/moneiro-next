@@ -309,13 +309,23 @@ export default {
     archiveConfirm:
       'Nu mai intră în solduri și bugete, dar rămâne în istoric și în jurnalul de audit. Nu se șterge nimic.',
     archived: 'Tranzacție arhivată.',
+    restore: 'Restaurează',
+    restoreTitle: 'Restaurezi această tranzacție?',
+    restoreConfirm:
+      'Va intra din nou în solduri și bugete, folosind exact sumele și conturile originale.',
+    restored: 'Tranzacție restaurată.',
+    showArchived: 'Arată arhivate',
+    hideArchived: 'Arată active',
+    archivedEmptyTitle: 'Nu există tranzacții arhivate',
+    archivedEmptyBody: 'Tranzacțiile arhivate rămân aici și pot fi restaurate.',
+    restoreAccountsFirst: 'Restaurează mai întâi toate conturile folosite de tranzacție.',
     sameCurrencyOnly:
       'O poți muta în alt cont în {{currency}}. Pentru altă monedă, arhiveaz-o și adaugă una nouă.',
     lockedTitle: 'Această tranzacție nu poate fi modificată aici',
     lockedReconciled:
       'Aparține unei reconcilieri finalizate. Redeschide întâi acea reconciliere.',
     lockedReceipt:
-      'Aparține unui bon. Modific-o sau arhiveaz-o din Documente → Bonuri.',
+      'Aparține unui bon. Administrează-i ciclul de viață din Documente → Bonuri.',
     lockedDebtPayment:
       'Face parte dintr-o plată de datorie. Administreaz-o din istoricul plăților.',
     lockedInterest:

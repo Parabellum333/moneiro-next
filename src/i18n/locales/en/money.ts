@@ -310,13 +310,23 @@ export default {
     archiveConfirm:
       'It stops counting towards balances and budgets, but it is kept in your history and in the audit trail. Nothing is deleted.',
     archived: 'Transaction archived.',
+    restore: 'Restore',
+    restoreTitle: 'Restore this transaction?',
+    restoreConfirm:
+      'It will count towards balances and budgets again, using the exact original amounts and accounts.',
+    restored: 'Transaction restored.',
+    showArchived: 'Show archived',
+    hideArchived: 'Show active',
+    archivedEmptyTitle: 'No archived transactions',
+    archivedEmptyBody: 'Transactions you archive will remain available here for restoration.',
+    restoreAccountsFirst: 'Restore every account used by this transaction first.',
     sameCurrencyOnly:
       'You can move it to another account in {{currency}}. To change the currency, archive it and add a new one.',
     lockedTitle: 'This transaction cannot be edited here',
     lockedReconciled:
       'It belongs to a completed reconciliation. Reopen that reconciliation first.',
     lockedReceipt:
-      'It belongs to a receipt. Edit or archive it from Documents → Receipts.',
+      'It belongs to a receipt. Manage its lifecycle from Documents → Receipts.',
     lockedDebtPayment:
       'It is part of a debt payment. Manage it from the payment history.',
     lockedInterest:

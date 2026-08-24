@@ -719,10 +719,12 @@ the real key contract where a real key already exists:
    on "Pause" going forward (friendlier, more common consumer-app term) —
    a copy-only change for a future gate, not made here.
 3. **"Restore"** was originally limited to a skipped recurring occurrence.
-   Gate 22 closes the account/custom-category portion of that historical
-   asymmetry with paired, checked lifecycle verbs. Debt, savings and the other
-   deferred lifecycle domains remain assigned to their later Track A gates;
-   this Gate 3 note is retained as provenance, not current-state evidence.
+   Gate 22 closes the account/custom-category portion and Gate 23 closes the
+   generic-transaction portion of that historical asymmetry with paired,
+   checked lifecycle verbs. Parent-owned transactions remain controlled by
+   their parent lifecycle; goals, reserve/interest events, recurring rules,
+   budget periods and import profiles remain assigned to Gate 24. This Gate 3
+   note is retained as provenance, not current-state evidence.
 
 **Nu se rescriu traducerile existente** — this section documents, it does
 not change, any `.ts` locale file.

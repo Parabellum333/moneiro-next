@@ -3205,6 +3205,10 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: undefined
       }
+      archive_transaction: {
+        Args: { p_transaction_id: string }
+        Returns: undefined
+      }
       complete_account_reconciliation: {
         Args: { p_reconciliation_id: string }
         Returns: undefined
@@ -3435,6 +3439,34 @@ export type Database = {
           to_account_id: string | null
           to_amount: string | null
           to_currency: string | null
+          type: string
+        }[]
+      }
+      list_archived_transactions_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_occurred_at?: string | null
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          account_id: string
+          amount: string
+          base_amount: string
+          category_id: string
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          is_archived: boolean
+          merchant: string
+          occurred_at: string
+          source: string
+          status: string
+          to_account_id: string
+          to_amount: string
+          to_currency: string
           type: string
         }[]
       }
@@ -3762,6 +3794,10 @@ export type Database = {
       restore_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
       restore_statement_line: {
         Args: { p_line_id: string }
+        Returns: undefined
+      }
+      restore_transaction: {
+        Args: { p_transaction_id: string }
         Returns: undefined
       }
       save_debt_contract: {

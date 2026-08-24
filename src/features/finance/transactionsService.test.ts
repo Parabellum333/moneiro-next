@@ -3,10 +3,15 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 const captured = vi.hoisted(() => ({
   inserts: [] as { table: string; payload: Record<string, unknown> }[],
   updates: [] as { table: string; payload: Record<string, unknown> }[],
+  rpcs: [] as { fn: string; args: Record<string, unknown> }[],
 }))
 
 vi.mock('@/lib/supabase/client', () => ({
   getSupabaseClient: () => ({
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      captured.rpcs.push({ fn, args })
+      return Promise.resolve({ error: null })
+    },
     from: (table: string) => ({
       insert: (payload: Record<string, unknown>) => {
         captured.inserts.push({ table, payload })
@@ -26,6 +31,7 @@ import {
   archiveTransaction,
   createIncomeOrExpense,
   createTransfer,
+  restoreTransaction,
   updateAdjustment,
   updateIncomeOrExpense,
   updateTransfer,
@@ -61,6 +67,7 @@ function expectNoFxOrProvenanceColumns(payload: Record<string, unknown>) {
 beforeEach(() => {
   captured.inserts = []
   captured.updates = []
+  captured.rpcs = []
 })
 
 describe('transactionsService', () => {
@@ -108,10 +115,20 @@ describe('transactionsService', () => {
     expect(p.to_currency).toBe('EUR')
   })
 
-  it('archives instead of deleting', async () => {
+  it('archives through the checked lifecycle RPC instead of a direct update', async () => {
     await archiveTransaction('t1')
-    expect(captured.updates).toHaveLength(1)
-    expect(captured.updates[0]!.payload).toEqual({ is_archived: true })
+    expect(captured.rpcs).toEqual([
+      { fn: 'archive_transaction', args: { p_transaction_id: 't1' } },
+    ])
+    expect(captured.updates).toHaveLength(0)
+  })
+
+  it('restores through the paired lifecycle RPC', async () => {
+    await restoreTransaction('t1')
+    expect(captured.rpcs).toEqual([
+      { fn: 'restore_transaction', args: { p_transaction_id: 't1' } },
+    ])
+    expect(captured.updates).toHaveLength(0)
   })
 
   it('updateIncomeOrExpense sends only editable fields — never an FX/provenance column', async () => {

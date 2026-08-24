@@ -221,6 +221,14 @@ Both directions use checked `SECURITY INVOKER` RPCs, while direct archive-flag
 writes are refused. Restoring a reference does not rewrite transactions or
 balances, and restoring an account still obeys the active-account plan limit.
 
+Gate 23 extends the same checked boundary to generic transactions. Money has a
+separate, bounded archived-history mode: active rows expose Edit and Archive;
+archived rows expose Restore only. Transfers remain one row, exact money values
+and effects are unchanged, and restore is refused while either transaction
+account is archived. Transactions owned by a receipt, savings-interest event,
+recurring occurrence or another parent lifecycle remain controlled by that
+parent and cannot be archived or restored through the generic RPCs.
+
 ## State matrix
 
 | State | Where handled | Behaviour |

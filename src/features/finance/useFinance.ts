@@ -35,6 +35,7 @@ import {
   createIncomeOrExpense,
   createTransfer,
   listTransactions,
+  restoreTransaction,
   updateAdjustment,
   updateIncomeOrExpense,
   updateTransfer,
@@ -299,6 +300,14 @@ export function useArchiveTransaction() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: (id: string) => archiveTransaction(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRestoreTransaction() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: (id: string) => restoreTransaction(id),
     onSuccess: invalidate,
   })
 }

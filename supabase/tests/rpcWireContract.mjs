@@ -561,6 +561,160 @@ async function main() {
     )
   }
 
+  // ---- Gate 23 transaction lifecycle -------------------------------------
+  // Crosses the real Data API for direct-write denial, both paired verbs,
+  // archived-history discovery and a transfer's two atomic balance effects.
+  {
+    const expense = await a
+      .from('transactions')
+      .select('id, amount::text, is_archived')
+      .eq('merchant', 'Wire plain')
+      .single()
+    check('transaction lifecycle: expense fixture is readable', !expense.error, expense.error?.message)
+    checkMoneyField('transaction lifecycle: original expense amount', expense.data?.amount)
+
+    const sourceBefore = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check('transaction lifecycle: source balance before is readable', !sourceBefore.error, sourceBefore.error?.message)
+
+    const directArchive = await a
+      .from('transactions')
+      .update({ is_archived: true })
+      .eq('id', expense.data.id)
+    check('transaction lifecycle: direct archive is refused', Boolean(directArchive.error), 'expected a refusal')
+
+    const archived = await a.rpc('archive_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('archive_transaction: succeeds', !archived.error, archived.error?.message)
+    const expenseArchived = await a
+      .from('transactions')
+      .select('is_archived')
+      .eq('id', expense.data.id)
+      .single()
+    check('archive_transaction: flag is true', expenseArchived.data?.is_archived === true)
+
+    const archivedPage = await a.rpc('list_archived_transactions_page', {
+      p_household_id: hhA,
+      p_limit: 100,
+    })
+    check('list_archived_transactions_page: succeeds', !archivedPage.error, archivedPage.error?.message)
+    const archivedExpense = archivedPage.data?.find((row) => row.id === expense.data.id)
+    check('archived history: contains the archived expense', Boolean(archivedExpense))
+    checkMoneyField('archived history: amount stays exact', archivedExpense?.amount)
+
+    const sourceWithoutExpense = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check(
+      'archive_transaction: expense effect leaves the balance',
+      sourceWithoutExpense.data?.balance !== sourceBefore.data?.balance,
+      'balance did not change',
+    )
+
+    const restored = await a.rpc('restore_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('restore_transaction: succeeds', !restored.error, restored.error?.message)
+    const sourceAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check(
+      'transaction lifecycle: expense balance is byte-identical after round trip',
+      sourceAfter.data?.balance === sourceBefore.data?.balance,
+      `${JSON.stringify(sourceBefore.data?.balance)} -> ${JSON.stringify(sourceAfter.data?.balance)}`,
+    )
+
+    const transfer = await a
+      .from('transactions')
+      .select('id, account_id, amount::text, currency, to_account_id, to_amount::text, to_currency')
+      .eq('merchant', 'Wire transfer')
+      .single()
+    check('transaction lifecycle: transfer fixture is readable', !transfer.error, transfer.error?.message)
+    checkMoneyField('transaction lifecycle: transfer source amount', transfer.data?.amount)
+    checkMoneyField('transaction lifecycle: transfer destination amount', transfer.data?.to_amount)
+    const destinationBefore = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+
+    const transferArchived = await a.rpc('archive_transaction', {
+      p_transaction_id: transfer.data.id,
+    })
+    check('archive_transaction: transfer succeeds', !transferArchived.error, transferArchived.error?.message)
+    const sourceWithoutTransfer = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    const destinationWithoutTransfer = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+    check('transfer archive: source leg leaves', sourceWithoutTransfer.data?.balance !== sourceBefore.data?.balance)
+    check('transfer archive: destination leg leaves', destinationWithoutTransfer.data?.balance !== destinationBefore.data?.balance)
+
+    const transferRestored = await a.rpc('restore_transaction', {
+      p_transaction_id: transfer.data.id,
+    })
+    check('restore_transaction: transfer succeeds', !transferRestored.error, transferRestored.error?.message)
+    const sourceTransferAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    const destinationAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+    check('transfer restore: source balance is byte-identical', sourceTransferAfter.data?.balance === sourceBefore.data?.balance)
+    check('transfer restore: destination balance is byte-identical', destinationAfter.data?.balance === destinationBefore.data?.balance)
+    const transferAfter = await a
+      .from('transactions')
+      .select('account_id, amount::text, currency, to_account_id, to_amount::text, to_currency')
+      .eq('id', transfer.data.id)
+      .single()
+    check(
+      'transfer lifecycle: both stored legs are byte-identical',
+      JSON.stringify(transferAfter.data) === JSON.stringify({
+        account_id: transfer.data.account_id,
+        amount: transfer.data.amount,
+        currency: transfer.data.currency,
+        to_account_id: transfer.data.to_account_id,
+        to_amount: transfer.data.to_amount,
+        to_currency: transfer.data.to_currency,
+      }),
+      `${JSON.stringify(transfer.data)} -> ${JSON.stringify(transferAfter.data)}`,
+    )
+
+    const foreignTransactionId = await sql(
+      `select id from public.transactions where household_id='${hhB}' and merchant='B only'`,
+    )
+    const foreign = await a.rpc('archive_transaction', {
+      p_transaction_id: foreignTransactionId,
+    })
+    check('archive_transaction: another household is refused', Boolean(foreign.error), 'expected a refusal')
+    const anonArchive = await anon.rpc('archive_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('archive_transaction: anon is refused', Boolean(anonArchive.error), 'expected a refusal')
+    const anonHistory = await anon.rpc('list_archived_transactions_page', {
+      p_household_id: hhA,
+      p_limit: 10,
+    })
+    check('archived history: anon is refused', Boolean(anonHistory.error), 'expected a refusal')
+  }
+
   // ---- list_transactions_page ---------------------------------------------
   {
     const { data, error } = await a.rpc('list_transactions_page', {

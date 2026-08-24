@@ -21,8 +21,11 @@ type MutateOptions = { onSuccess?: () => void; onError?: (e: unknown) => void }
 type ArchiveBehavior = 'inflight' | 'success' | 'error'
 
 const archiveSpy = vi.fn<(id: string, options?: MutateOptions) => void>()
+const restoreSpy = vi.fn<(id: string, options?: MutateOptions) => void>()
 let archiveBehavior: ArchiveBehavior = 'inflight'
+let restoreBehavior: ArchiveBehavior = 'inflight'
 let archiveFailure: unknown = null
+let restoreFailure: unknown = null
 
 vi.mock('../useFinance', async () => {
   const { useState } = await import('react')
@@ -40,6 +43,25 @@ vi.mock('../useFinance', async () => {
             return
           }
           if (archiveBehavior === 'success') {
+            options?.onSuccess?.()
+            return
+          }
+          setPending(true)
+        },
+      }
+    },
+    useRestoreTransaction: () => {
+      const [pending, setPending] = useState(false)
+      return {
+        isPending: pending,
+        isError: false,
+        mutate: (id: string, options?: MutateOptions) => {
+          restoreSpy(id, options)
+          if (restoreBehavior === 'error') {
+            options?.onError?.(restoreFailure)
+            return
+          }
+          if (restoreBehavior === 'success') {
             options?.onSuccess?.()
             return
           }
@@ -150,6 +172,8 @@ const transferTxn: TransactionView = {
   is_archived: false,
 }
 
+const archivedTxn: TransactionView = { ...expenseTxn, id: 'txn-archived', is_archived: true }
+
 function renderList(transactions: TransactionView[] = [expenseTxn]) {
   return render(
     <TransactionList
@@ -176,8 +200,11 @@ async function openArchiveDialog(id = 'txn-1') {
 describe('TransactionList — rândul și acțiunile lui', () => {
   beforeEach(() => {
     archiveSpy.mockClear()
+    restoreSpy.mockClear()
     archiveBehavior = 'inflight'
+    restoreBehavior = 'inflight'
     archiveFailure = null
+    restoreFailure = null
   })
 
   it('afișează eticheta, categoria, data și suma formatată a tranzacției', () => {
@@ -202,6 +229,26 @@ describe('TransactionList — rândul și acțiunile lui', () => {
     expect(
       within(actions).getByRole('button', { name: 'money:txn.archive' }),
     ).toBeInTheDocument()
+  })
+
+  it('pentru un rând arhivat oferă exclusiv restaurarea, fără editare sau arhivare', () => {
+    renderList([archivedTxn])
+    const actions = screen.getByRole('group', { name: 'money:txn.actions' })
+    expect(within(actions).getByRole('button', { name: 'money:txn.restore' })).toBeInTheDocument()
+    expect(within(actions).queryByRole('button', { name: 'money:txn.edit' })).toBeNull()
+    expect(within(actions).queryByRole('button', { name: 'money:txn.archive' })).toBeNull()
+  })
+
+  it('restaurează exact tranzacția arhivată după confirmare', async () => {
+    renderList([archivedTxn])
+    await userEvent.click(screen.getByTestId('txn-restore-txn-archived'))
+    const d = screen.getByRole('dialog')
+    expect(within(d).getByText('money:txn.restoreTitle')).toBeInTheDocument()
+    expect(within(d).getByText('money:txn.restoreConfirm')).toBeInTheDocument()
+    await userEvent.click(within(d).getByRole('button', { name: 'money:txn.restore' }))
+    expect(restoreSpy).toHaveBeenCalledTimes(1)
+    expect(restoreSpy.mock.calls[0]?.[0]).toBe('txn-archived')
+    expect(archiveSpy).not.toHaveBeenCalled()
   })
 
   it('deschide dialogul de confirmare fără a arhiva nimic încă', async () => {

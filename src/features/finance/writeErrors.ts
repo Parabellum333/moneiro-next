@@ -18,6 +18,7 @@ const MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['this transaction belongs to a debt payment', 'money:txn.lockedDebtPayment'],
   ['this transaction belongs to an interest event', 'money:txn.lockedInterest'],
   ['this transaction paid a scheduled bill', 'money:txn.lockedRecurring'],
+  ['restore the transaction accounts first', 'money:txn.restoreAccountsFirst'],
   ['the category does not match the transaction type', 'money:txn.categoryKindMismatch'],
   // Reconciliation lock (20260723180535_reconciliation_engine.sql)
   ['a reconciled transaction cannot change type, date or archived state', 'money:txn.lockedReconciled'],

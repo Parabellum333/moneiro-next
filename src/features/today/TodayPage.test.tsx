@@ -48,6 +48,7 @@ vi.mock('@/features/finance/useFinance', () => ({
   useCategories: () => ({ data: [] }),
   useHousehold: () => ({ data: 'household-1' }),
   useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreTransaction: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('./useTodayTransactions', () => ({
   useTodayTransactions: () => holder.recent,

@@ -28,6 +28,8 @@ export interface MoneyViewProps {
    * decides whether a total may be stated at all).
    */
   transactions: TransactionsPagination
+  showArchivedTransactions: boolean
+  onShowArchivedTransactionsChange: (show: boolean) => void
   /** The filter state lives in the container: six of the seven are in the
    *  query key, so the query and the filters cannot be owned separately. */
   filters: TransactionFilterState
@@ -61,6 +63,8 @@ export function MoneyView({
   onSelectAccount,
   accounts,
   transactions,
+  showArchivedTransactions,
+  onShowArchivedTransactionsChange,
   filters,
   onFiltersChange,
   currencyOptions,
@@ -102,6 +106,8 @@ export function MoneyView({
               content: (
                 <TransactionsTab
                   pagination={transactions}
+                  showArchived={showArchivedTransactions}
+                  onShowArchivedChange={onShowArchivedTransactionsChange}
                   filters={filters}
                   onFiltersChange={onFiltersChange}
                   accounts={accounts.data}

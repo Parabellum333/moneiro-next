@@ -35,7 +35,8 @@ and `04b626a`. Gate `22` is
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Work continues on
+Track A gates without remote-green verdicts. Gate `23` is now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; work continues on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -48,9 +49,9 @@ classes:
   evidence reconciles them as (8) missing viewer guards in Recurring/Budget,
   (9) dependent query failures collapsing into empty/partial planning views,
   and (10) unbounded planning histories/client-side interest aggregation;
-- lifecycle restore symmetry remains missing for transactions, goals,
-  reserve/interest events, recurring rules, budget periods, and import
-  profiles; Gate `22` closes accounts and custom categories locally;
+- lifecycle restore symmetry remains missing for goals, reserve/interest
+  events, recurring rules, budget periods, and import profiles; Gates `22` and
+  `23` close accounts/custom categories and generic transactions locally;
 - Documents is real but default-off and has an unbounded receipt list; Reports
   and Moneiro AI remain real placeholders hidden/redirected in production;
 - raw ISO display remains in recurring, goals/savings, receipts and some
@@ -138,6 +139,32 @@ entitlements, routes, or any remote project:
   bundle budgets, 3,903 Playwright tests with 705 contractual skips, and 28
   CAPTCHA tests. Supabase is stopped and no remote service was contacted.
 
+Gate `23` completes the generic transaction archive/restore pair without
+changing the transaction effect, balance arithmetic, currencies, formulas,
+roles, entitlements, routes, parent-owned lifecycle, or any remote project:
+
+- authenticated `SECURITY INVOKER` RPCs own both transitions, while a
+  target-scoped trigger rejects direct archive-flag writes. Savings-interest,
+  recurring-occurrence and other parent-owned transaction rows remain owned by
+  their parent lifecycle and cannot be archived or restored generically;
+- Money exposes a dedicated, bounded archived-history mode. Active rows retain
+  Edit/Archive; archived rows expose Restore only. A transfer stays one
+  transaction row, exact money strings cross PostgREST unchanged, and restore
+  refuses archived source or destination accounts instead of creating an
+  orphan or silently changing an effect;
+- migration `20260824131506_transaction_lifecycle` is the 48th repository
+  migration. A fresh local stack passed 30 pgTAP files / 1,143 assertions and
+  628 PostgREST assertions; the focused lifecycle suite passed 60 assertions.
+  `EXPLAIN` used the dedicated archived keyset index. Rollback to migration 47
+  removed the Gate 23 functions/index, and a full reset restored all 48
+  migrations with byte-deterministic generated types;
+- reviewed temporary captures at 320 and 1440 showed the archived list and
+  Restore-only rows without overflow. Full application proof passes 282
+  Vitest files / 4,075 tests with 3 contractual skips, 320 script tests, 33
+  a11y tests, build and all bundle budgets, 3,936 Playwright tests with 720
+  contractual skips, and 28 CAPTCHA tests. Supabase is stopped and no remote
+  service was contacted.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -148,7 +175,7 @@ entitlements, routes, or any remote project:
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
 - Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
-  remain an exact ordered prefix; Track A now contains 47 repository migrations.
+  remain an exact ordered prefix; Track A now contains 48 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -159,6 +186,7 @@ entitlements, routes, or any remote project:
   7. `20260821215621_debt_payment_restore_and_line_lifecycle`
   8. `20260824104812_planning_history_pagination_and_interest_totals`
   9. `20260824120156_account_category_lifecycle`
+  10. `20260824131506_transaction_lifecycle`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

@@ -32,6 +32,8 @@ export const TRANSACTIONS_PAGE_SCENARIOS = [
   'transactions-next-error',
   'transactions-next-retry',
   'transactions-empty',
+  'transactions-archived',
+  'transactions-archived-empty',
   'transactions-filter-empty',
   // Gate 9b-e-g — the search runs in the database, so a miss is a miss.
   // The two scenarios that used to distinguish "no match here" from "no match
@@ -71,6 +73,8 @@ export const TRANSACTIONS_PAGE_SCENARIO_LABEL: Record<TransactionsPageScenario, 
   'transactions-next-error': 'Txn: next page failed',
   'transactions-next-retry': 'Txn: retry succeeded',
   'transactions-empty': 'Txn: household empty',
+  'transactions-archived': 'Txn: archived recovery',
+  'transactions-archived-empty': 'Txn: archived recovery empty',
   'transactions-filter-empty': 'Txn: structural filter empty',
   'transactions-search-empty': 'Txn: search matched nothing (absolute)',
   'transactions-search-found-deep': 'Txn: search found old history',
@@ -240,6 +244,17 @@ const LONG_ROWS: PagedTransaction[] = [
   ...run(6, 100),
 ]
 
+const ARCHIVED_ROWS: PagedTransaction[] = [
+  txn({
+    id: 'txn-archived-expense',
+    occurred_at: '2026-08-18',
+    merchant: 'Cheltuială arhivată',
+    amount: '125.5000',
+    is_archived: true,
+  }),
+  { ...TRANSFER_SOURCE, id: 'txn-archived-transfer', is_archived: true },
+]
+
 /* ------------------------------------------------------------------ fixtures */
 
 export interface TransactionsPageFixture {
@@ -249,6 +264,7 @@ export interface TransactionsPageFixture {
   categories: CategoryView[]
   currencyOptions: string[]
   routeUnderTest: string
+  showArchived: boolean
   /** What this capture is meant to show, in one line. Dev mode only. */
   note: string
 }
@@ -288,6 +304,7 @@ const FIXTURES: Record<TransactionsPageScenario, TransactionsPageFixture> = (() 
     currencyOptions: PAGE_CURRENCY_OPTIONS,
     routeUnderTest: '/app/money?tab=transactions',
     filters: EMPTY_FILTERS,
+    showArchived: false,
   }
 
   const page1 = run(100)
@@ -334,6 +351,18 @@ const FIXTURES: Record<TransactionsPageScenario, TransactionsPageFixture> = (() 
       pagination: pagination([]),
       currencyOptions: [],
       note: 'The household has no transactions at all — not a filtered result.',
+    },
+    'transactions-archived': {
+      ...shell,
+      showArchived: true,
+      pagination: pagination(ARCHIVED_ROWS),
+      note: 'Archived ledger facts remain discoverable and offer Restore only; the transfer is still one row.',
+    },
+    'transactions-archived-empty': {
+      ...shell,
+      showArchived: true,
+      pagination: pagination([]),
+      note: 'The recovery surface is empty and offers a direct return to active transactions.',
     },
     'transactions-filter-empty': {
       ...shell,

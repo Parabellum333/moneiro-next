@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, Pencil } from 'lucide-react'
+import { Archive, Pencil, RotateCcw } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { Card, ConfirmDialog, IconButton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
@@ -8,7 +8,7 @@ import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
-import { useArchiveTransaction } from '../useFinance'
+import { useArchiveTransaction, useRestoreTransaction } from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
 import { TransactionFormModal } from './TransactionFormModal'
 import { TransferFormModal } from './TransferFormModal'
@@ -33,24 +33,29 @@ export function TransactionList({ transactions, accounts, categories, language }
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const { toast } = useToast()
   const archive = useArchiveTransaction()
+  const restore = useRestoreTransaction()
   const [editing, setEditing] = useState<TransactionView | null>(null)
-  const [archiving, setArchiving] = useState<TransactionView | null>(null)
-  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [changing, setChanging] = useState<TransactionView | null>(null)
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null)
 
-  const closeArchive = () => {
-    setArchiving(null)
-    setArchiveError(null)
+  const closeLifecycle = () => {
+    setChanging(null)
+    setLifecycleError(null)
   }
 
-  const confirmArchive = () => {
-    if (!archiving) return
-    setArchiveError(null)
-    archive.mutate(archiving.id, {
+  const confirmLifecycle = () => {
+    if (!changing) return
+    setLifecycleError(null)
+    const mutation = changing.is_archived ? restore : archive
+    mutation.mutate(changing.id, {
       onSuccess: () => {
-        toast({ message: t('money:txn.archived'), tone: 'positive' })
-        closeArchive()
+        toast({
+          message: t(changing.is_archived ? 'money:txn.restored' : 'money:txn.archived'),
+          tone: 'positive',
+        })
+        closeLifecycle()
       },
-      onError: (e) => setArchiveError(errorKeyFor(e)),
+      onError: (e) => setLifecycleError(errorKeyFor(e)),
     })
   }
 
@@ -94,17 +99,21 @@ export function TransactionList({ transactions, accounts, categories, language }
                     {formatMoney(txn.amount, txn.currency, language)}
                   </span>
                   <div className="flex items-center" role="group" aria-label={t('money:txn.actions')}>
+                    {!txn.is_archived && (
+                      <IconButton
+                        label={t('money:txn.edit')}
+                        icon={<Pencil className="h-5 w-5" />}
+                        onClick={() => setEditing(txn)}
+                        data-testid={`txn-edit-${txn.id}`}
+                      />
+                    )}
                     <IconButton
-                      label={t('money:txn.edit')}
-                      icon={<Pencil className="h-5 w-5" />}
-                      onClick={() => setEditing(txn)}
-                      data-testid={`txn-edit-${txn.id}`}
-                    />
-                    <IconButton
-                      label={t('money:txn.archive')}
-                      icon={<Archive className="h-5 w-5" />}
-                      onClick={() => setArchiving(txn)}
-                      data-testid={`txn-archive-${txn.id}`}
+                      label={t(txn.is_archived ? 'money:txn.restore' : 'money:txn.archive')}
+                      icon={txn.is_archived
+                        ? <RotateCcw className="h-5 w-5" />
+                        : <Archive className="h-5 w-5" />}
+                      onClick={() => setChanging(txn)}
+                      data-testid={`txn-${txn.is_archived ? 'restore' : 'archive'}-${txn.id}`}
                     />
                   </div>
                 </div>
@@ -130,16 +139,16 @@ export function TransactionList({ transactions, accounts, categories, language }
       )}
 
       <ConfirmDialog
-        open={archiving !== null}
-        onClose={closeArchive}
-        onConfirm={confirmArchive}
-        title={t('money:txn.archiveTitle')}
-        body={t('money:txn.archiveConfirm')}
-        confirmLabel={t('money:txn.archive')}
+        open={changing !== null}
+        onClose={closeLifecycle}
+        onConfirm={confirmLifecycle}
+        title={t(changing?.is_archived ? 'money:txn.restoreTitle' : 'money:txn.archiveTitle')}
+        body={t(changing?.is_archived ? 'money:txn.restoreConfirm' : 'money:txn.archiveConfirm')}
+        confirmLabel={t(changing?.is_archived ? 'money:txn.restore' : 'money:txn.archive')}
         cancelLabel={t('common:cancel')}
         closeLabel={t('common:close')}
-        pending={archive.isPending}
-        error={archiveError ? tk(t, archiveError) : null}
+        pending={archive.isPending || restore.isPending}
+        error={lifecycleError ? tk(t, lifecycleError) : null}
       />
     </>
   )

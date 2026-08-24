@@ -11,7 +11,7 @@
 --   * nothing is ever hard-deleted (no DELETE grant exists).
 
 begin;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a@example.test'),
@@ -63,9 +63,14 @@ select lives_ok(
   'A can move the transaction to another account in the same currency');
 
 -- --- F-01: soft archive, never a delete -------------------------------------
-select lives_ok(
+select throws_ok(
   $$ update public.transactions set is_archived = true where merchant = 'Shop' $$,
-  'A can archive their own transaction');
+  'P0001', 'transaction archive state must change through its lifecycle function',
+  'a direct archive is refused');
+
+select lives_ok(
+  $$ select public.archive_transaction((select id from public.transactions where merchant = 'Shop')) $$,
+  'A can archive their own transaction through the lifecycle RPC');
 
 select is(
   (select count(*)::int from public.transactions where is_archived),
@@ -77,7 +82,7 @@ select throws_ok(
   'no DELETE is granted on transactions');
 
 -- restore it for the ownership checks below
-update public.transactions set is_archived = false where merchant = 'Shop';
+select public.restore_transaction((select id from public.transactions where merchant = 'Shop'));
 
 -- --- F-01: a receipt-owned transaction is locked to its RPC ------------------
 -- The receipt tables are RPC-only, so announce the context for this one insert
@@ -99,9 +104,9 @@ select throws_ok(
   'a receipt-owned transaction cannot be edited directly');
 
 select throws_ok(
-  $$ update public.transactions set is_archived = true where merchant = 'Shop' $$,
+  $$ select public.archive_transaction((select id from public.transactions where merchant = 'Shop')) $$,
   'P0001', 'this transaction belongs to a receipt',
-  'a receipt-owned transaction cannot be archived directly');
+  'a receipt-owned transaction cannot be archived through the generic lifecycle');
 
 -- Bookkeeping fields stay editable — the receipt totals do not depend on them.
 select lives_ok(

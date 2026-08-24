@@ -57,6 +57,7 @@ export function MoneyPage() {
   const categoriesQuery = useCategories()
 
   const [filters, setFilters] = useState<TransactionFilterState>(EMPTY_FILTERS)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(false)
 
   /**
    * The term the QUERY uses, which trails the input.
@@ -83,7 +84,7 @@ export function MoneyPage() {
     [filters, debouncedText],
   )
 
-  const transactions = useTransactionsPage(structural)
+  const transactions = useTransactionsPage(structural, showArchivedTransactions)
   const currenciesQuery = useTransactionCurrencies()
 
   /**
@@ -136,6 +137,8 @@ export function MoneyPage() {
         data: accountsQuery.data ?? [],
       }}
       transactions={transactions}
+      showArchivedTransactions={showArchivedTransactions}
+      onShowArchivedTransactionsChange={setShowArchivedTransactions}
       filters={filters}
       onFiltersChange={setFilters}
       currencyOptions={currencyOptions}

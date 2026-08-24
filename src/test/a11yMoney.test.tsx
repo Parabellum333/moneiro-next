@@ -27,6 +27,7 @@ vi.mock('@/features/finance/useFinance', async (importOriginal) => {
   return {
     ...actual,
     useArchiveTransaction: inert,
+    useRestoreTransaction: inert,
     useCreateIncomeExpense: inert,
     useUpdateIncomeExpense: inert,
     useUpdateAdjustment: inert,
@@ -108,6 +109,8 @@ function renderMoney(over: Partial<Parameters<typeof MoneyView>[0]> = {}) {
       onSelectAccount={vi.fn()}
       accounts={{ ...READY, data: ACCOUNTS }}
       transactions={page()}
+      showArchivedTransactions={false}
+      onShowArchivedTransactionsChange={vi.fn()}
       filters={EMPTY_FILTERS}
       onFiltersChange={vi.fn()}
       currencyOptions={['EUR', 'RON']}

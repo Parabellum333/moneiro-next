@@ -5530,3 +5530,35 @@ secrete/Auth/Edge, Cloudflare/DNS, Sentry, Lemon Squeezy Live, utilizatori/date
 Production ori deploy. La checkpoint-ul final finanțat se vor rezolva GitHub
 Actions billing, integrarea controlată în `master`, CI/E2E exact-SHA și apoi,
 numai prin gate-urile owner existente, condițiile Production și lansarea.
+
+## Gate 23 — transaction lifecycle consistency (2026-08-24)
+
+Gate `23` completează local perechea Archive/Restore pentru tranzacțiile
+generice. Tranzițiile trec exclusiv prin RPC-uri autentificate `SECURITY
+INVOKER`, iar triggerul target-scoped refuză modificarea directă a stării de
+arhivare. Tranzacțiile deținute de receipt, savings-interest, recurring sau alt
+lifecycle părinte rămân controlate de acel părinte. Restaurarea refuză un cont
+sursă ori destinație arhivat, un transfer rămâne un singur rând, iar efectele,
+soldurile, valorile money/currency, formulele, rolurile, entitlements și rutele
+nu se schimbă.
+
+Money oferă acum un mod separat și bounded pentru istoricul arhivat. Rândurile
+active păstrează Edit/Archive, cele arhivate oferă exclusiv Restore, iar starea
+goală arhivată este distinctă. Migrarea
+`20260824131506_transaction_lifecycle` este a 48-a din repository și adaugă
+indexul keyset dedicat. Stack-ul fresh a trecut 30 fișiere pgTAP / 1.143
+aserțiuni, dintre care 60 focalizate, și 628 aserțiuni PostgREST. `EXPLAIN` a
+folosit indexul arhivat exact; rollback-ul la migrarea 47 a eliminat obiectele
+Gate 23, iar resetul complet a restaurat toate cele 48 de migrări și tipurile
+generate byte-deterministic.
+
+Validarea aplicației este green: lint și typecheck; 282 fișiere Vitest, 4.075
+teste trecute și 3 skip-uri contractuale; 320 teste de script; audit-baseline;
+33 teste a11y cu exact cele trei constatări Onboarding `region` păstrate; build
+și toate bugetele bundle; 3.936 teste Playwright complete cu 720 skip-uri
+contractuale; 28 teste CAPTCHA. Capturile temporare revizuite la 320 și 1440
+arată istoricul arhivat și rândurile Restore-only fără overflow. Supabase local
+a fost oprit înainte de Playwright; niciun serviciu remote nu a fost contactat,
+nu s-a făcut deploy și `master` rămâne neatins. Gate `23` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `24` este următorul gate local.

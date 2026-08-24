@@ -259,13 +259,20 @@ export async function updateAdjustment(id: string, input: AdjustmentEdit): Promi
   if (error) throw error
 }
 
-/** Soft archive — the row is kept for audit and history; nothing is deleted.
- *  The database refuses it for a reconciled transaction or one owned by a
- *  receipt / debt payment / interest event / paid bill. */
+/** Soft archive through the checked lifecycle RPC. The row is kept for audit
+ *  and history; a transfer's two legs remain one atomic row. */
 export async function archiveTransaction(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('transactions')
-    .update({ is_archived: true })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_transaction', {
+    p_transaction_id: id,
+  })
+  if (error) throw error
+}
+
+/** Restores the exact archived row. Parent-owned transactions are deliberately
+ *  refused by the database and must be restored through their owning feature. */
+export async function restoreTransaction(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_transaction', {
+    p_transaction_id: id,
+  })
   if (error) throw error
 }

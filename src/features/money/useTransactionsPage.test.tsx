@@ -18,6 +18,7 @@ import type { TransactionCursor } from './transactionsPageService'
 const state = vi.hoisted(() => ({
   householdId: 'hh-1' as string | undefined,
   calls: [] as { filters: StructuralFilters; cursor: TransactionCursor | null }[],
+  archivedCalls: [] as { cursor: TransactionCursor | null }[],
   /** Pages keyed by call index, so a test can make exactly one of them fail. */
   pages: [] as ({ rows: unknown[]; isTruncated: boolean } | 'error')[],
 }))
@@ -31,6 +32,21 @@ vi.mock('./transactionsPageService', async (importOriginal) => {
   return {
     ...actual,
     listTransactionCurrencies: () => Promise.resolve(['EUR', 'RON']),
+    listArchivedTransactionsPage: (
+      _householdId: string,
+      cursor: TransactionCursor | null,
+    ) => {
+      const index = state.archivedCalls.length
+      state.archivedCalls.push({ cursor })
+      const page = state.pages[index]
+      if (page === 'error' || page === undefined) return Promise.reject(new Error('page failed'))
+      return Promise.resolve({
+        rows: page.rows,
+        limit: 100,
+        loadedCount: page.rows.length,
+        isTruncated: page.isTruncated,
+      })
+    },
     listTransactionsPage: (
       _householdId: string,
       filters: StructuralFilters,
@@ -98,6 +114,7 @@ describe('useTransactionsPage', () => {
   beforeEach(() => {
     state.householdId = 'hh-1'
     state.calls = []
+    state.archivedCalls = []
     state.pages = [{ rows: [row('a'), row('b')], isTruncated: true }]
   })
 
@@ -238,6 +255,23 @@ describe('useTransactionsPage', () => {
       const b = JSON.stringify(transactionsPageQueryKey('hh-1', { ...NO_FILTERS, type: 'income' }))
       expect(a).not.toBe(b)
     })
+
+    it('separates active and archived history', () => {
+      const active = JSON.stringify(transactionsPageQueryKey('hh-1', NO_FILTERS, false))
+      const archived = JSON.stringify(transactionsPageQueryKey('hh-1', NO_FILTERS, true))
+      expect(active).not.toBe(archived)
+      expect(archived).toContain('archived')
+    })
+  })
+
+  it('uses the dedicated archived history read when requested', async () => {
+    state.pages = [{ rows: [{ ...row('archived'), is_archived: true }], isTruncated: false }]
+    const { result } = renderHook(() => useTransactionsPage(NO_FILTERS, true), {
+      wrapper: wrapper(newClient()),
+    })
+    await waitFor(() => expect(result.current.loadedCount).toBe(1))
+    expect(state.archivedCalls).toEqual([{ cursor: null }])
+    expect(state.calls).toHaveLength(0)
   })
 
   it('starts at page 1 when a structural filter changes', async () => {

@@ -35,6 +35,7 @@ vi.mock('@/lib/supabase/client', () => ({
 const {
   cursorAfter,
   isTransactionRow,
+  listArchivedTransactionsPage,
   listTransactionCurrencies,
   listTransactionsPage,
 } = await import('./transactionsPageService')
@@ -231,6 +232,42 @@ describe('isTransactionRow — money must never arrive as a number', () => {
   it('refuses a non-object', () => {
     expect(isTransactionRow(null)).toBe(false)
     expect(isTransactionRow('row')).toBe(false)
+  })
+})
+
+describe('listArchivedTransactionsPage', () => {
+  beforeEach(() => {
+    captured.calls = []
+    captured.data = [row({ is_archived: true })]
+    captured.error = null
+  })
+
+  it('uses the dedicated bounded archived-history RPC', async () => {
+    const page = await listArchivedTransactionsPage('hh-1')
+    expect(captured.calls[0]).toEqual({
+      fn: 'list_archived_transactions_page',
+      args: {
+        p_household_id: 'hh-1',
+        p_limit: 100,
+        p_cursor_occurred_at: null,
+        p_cursor_created_at: null,
+        p_cursor_id: null,
+      },
+    })
+    expect(page.rows).toHaveLength(1)
+    expect(page.rows[0]!.is_archived).toBe(true)
+  })
+
+  it('refuses an active row on the archived boundary', async () => {
+    captured.data = [row({ is_archived: false })]
+    await expect(listArchivedTransactionsPage('hh-1')).rejects.toThrow(/unexpected shape/)
+  })
+
+  it('keeps keyset sentinel semantics for archived history', async () => {
+    captured.data = rows(101).map((value) => ({ ...value, is_archived: true }))
+    const page = await listArchivedTransactionsPage('hh-1')
+    expect(page.rows).toHaveLength(100)
+    expect(page.isTruncated).toBe(true)
   })
 })
 

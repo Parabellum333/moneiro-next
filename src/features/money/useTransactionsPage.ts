@@ -5,6 +5,7 @@ import type { BoundedList } from '@/features/reconciliation/queryScope'
 import type { PagedTransaction } from './transactionsPageService'
 import {
   cursorAfter,
+  listArchivedTransactionsPage,
   listTransactionCurrencies,
   listTransactionsPage,
 } from './transactionsPageService'
@@ -51,6 +52,7 @@ export interface TransactionsPagination {
 export function transactionsPageQueryKey(
   householdId: string | undefined,
   filters: StructuralFilters,
+  archived = false,
 ): unknown[] {
   return [
     'transactions',
@@ -58,6 +60,7 @@ export function transactionsPageQueryKey(
     'page',
     TRANSACTIONS_PAGE_LIMIT,
     TRANSACTIONS_PAGE_CONTRACT,
+    archived ? 'archived' : 'active',
     filters.accountId,
     filters.categoryId,
     filters.withoutCategory,
@@ -69,7 +72,10 @@ export function transactionsPageQueryKey(
   ]
 }
 
-export function useTransactionsPage(filters: StructuralFilters): TransactionsPagination {
+export function useTransactionsPage(
+  filters: StructuralFilters,
+  archived = false,
+): TransactionsPagination {
   const household = useHousehold()
   const householdId = household.data
   const queryClient = useQueryClient()
@@ -91,8 +97,8 @@ export function useTransactionsPage(filters: StructuralFilters): TransactionsPag
         from,
         to,
         search,
-      }),
-    [householdId, accountId, categoryId, withoutCategory, type, currency, from, to, search],
+      }, archived),
+    [householdId, accountId, categoryId, withoutCategory, type, currency, from, to, search, archived],
   )
 
   /**
@@ -127,12 +133,13 @@ export function useTransactionsPage(filters: StructuralFilters): TransactionsPag
     TransactionCursor | null
   >({
     queryKey,
-    queryFn: ({ pageParam }) =>
-      listTransactionsPage(
-        householdId!,
-        { accountId, categoryId, withoutCategory, type, currency, from, to, search },
-        pageParam ?? null,
-      ),
+    queryFn: ({ pageParam }) => archived
+      ? listArchivedTransactionsPage(householdId!, pageParam ?? null)
+      : listTransactionsPage(
+          householdId!,
+          { accountId, categoryId, withoutCategory, type, currency, from, to, search },
+          pageParam ?? null,
+        ),
     initialPageParam: null,
     // Derived from the LAST REAL ROW of the last page, never from a count and
     // never from the sentinel — `bounded()` has already dropped it. A page

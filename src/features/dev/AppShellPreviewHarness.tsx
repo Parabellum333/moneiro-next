@@ -287,6 +287,7 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
   const fixture = moneyFixtureFor(scenario)
   const [tab, setTab] = useState<MoneyTab>(fixture.tab)
   const [selected, setSelected] = useState<string | null>(fixture.selectedAccountId)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(false)
   // Gate 9b-e-e-b — the filter state is real component state, seeded from the
   // fixture. A capture of a filtered surface is therefore the product's own
   // filtered render, reached through the same prop the container drives.
@@ -342,6 +343,8 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
         onSelectAccount={setSelected}
         accounts={fixture.accounts}
         transactions={fixture.transactions}
+        showArchivedTransactions={showArchivedTransactions}
+        onShowArchivedTransactionsChange={setShowArchivedTransactions}
         filters={filters}
         onFiltersChange={setFilters}
         currencyOptions={fixture.currencyOptions}
@@ -876,6 +879,7 @@ function TransactionsPagePreview({
 }) {
   const { i18n } = useTranslation()
   const fixture = transactionsPageFixtureFor(scenario)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(fixture.showArchived)
   const [filters, setFilters] = useState<TransactionFilterState>(fixture.filters)
 
   return (
@@ -903,6 +907,8 @@ function TransactionsPagePreview({
       </header>
       <TransactionsTab
         pagination={fixture.pagination}
+        showArchived={showArchivedTransactions}
+        onShowArchivedChange={setShowArchivedTransactions}
         filters={filters}
         onFiltersChange={setFilters}
         accounts={fixture.accounts}

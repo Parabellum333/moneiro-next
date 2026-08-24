@@ -43,6 +43,8 @@ import { TransactionFilterBar } from './TransactionFilterBar'
  */
 export function TransactionsTab({
   pagination,
+  showArchived,
+  onShowArchivedChange,
   filters,
   onFiltersChange,
   accounts,
@@ -51,6 +53,8 @@ export function TransactionsTab({
   language,
 }: {
   pagination: TransactionsPagination
+  showArchived: boolean
+  onShowArchivedChange: (show: boolean) => void
   filters: TransactionFilterState
   onFiltersChange: (filters: TransactionFilterState) => void
   accounts: AccountView[]
@@ -107,7 +111,8 @@ export function TransactionsTab({
   )
 
   /** Nothing at all, and no filter to blame — the household really is empty. */
-  const databaseEmpty = rows.length === 0 && !structural && !textActive
+  const databaseEmpty = !showArchived && rows.length === 0 && !structural && !textActive
+  const archivedEmpty = showArchived && rows.length === 0
   /** Structural filters only, run over the WHOLE household, matched nothing. */
   const structuralEmpty = rows.length === 0 && structural && !textActive
   /**
@@ -161,6 +166,7 @@ export function TransactionsTab({
       data-txn-text-active={String(textActive)}
       data-txn-search-server-side="true"
       data-txn-structural-active={String(structural)}
+      data-txn-lifecycle-view={showArchived ? 'archived' : 'active'}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight text-ink">
@@ -170,10 +176,29 @@ export function TransactionsTab({
             bottom bar's centre button is THE Add action, so a page-level Add
             button here would be a second, competing mechanism for the same
             thing. */}
-        {!databaseEmpty && <div className={DESKTOP_ADD_BUTTON_CLASS}>{addButton}</div>}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => onShowArchivedChange(!showArchived)}
+            data-testid="money-toggle-archived-transactions"
+          >
+            {t(showArchived ? 'money:txn.hideArchived' : 'money:txn.showArchived')}
+          </Button>
+          {!showArchived && !databaseEmpty && (
+            <div className={DESKTOP_ADD_BUTTON_CLASS}>{addButton}</div>
+          )}
+        </div>
       </div>
 
-      {databaseEmpty ? (
+      {archivedEmpty ? (
+        <div data-money-state="archived-empty" data-money-section="transactions">
+          <EmptyState
+            icon={ReceiptText}
+            title={t('money:txn.archivedEmptyTitle')}
+            description={t('money:txn.archivedEmptyBody')}
+          />
+        </div>
+      ) : databaseEmpty ? (
         <div data-money-state="empty" data-money-section="transactions">
           <EmptyState
             icon={ReceiptText}
@@ -184,17 +209,19 @@ export function TransactionsTab({
         </div>
       ) : (
         <>
-          <TransactionFilterBar
-            filters={filters}
-            onChange={onFiltersChange}
-            onReset={() => onFiltersChange(EMPTY_FILTERS)}
-            accounts={activeAccounts}
-            categories={categories}
-            currencies={currencyOptions}
-            types={TRANSACTION_TYPE_OPTIONS}
-            expanded={expanded}
-            onToggleExpanded={() => setExpanded((v) => !v)}
-          />
+          {!showArchived && (
+            <TransactionFilterBar
+              filters={filters}
+              onChange={onFiltersChange}
+              onReset={() => onFiltersChange(EMPTY_FILTERS)}
+              accounts={activeAccounts}
+              categories={categories}
+              currencies={currencyOptions}
+              types={TRANSACTION_TYPE_OPTIONS}
+              expanded={expanded}
+              onToggleExpanded={() => setExpanded((v) => !v)}
+            />
+          )}
 
           {/* The loaded count and whether the end was reached, announced
               together. There is no total: the database is never asked for one,
@@ -215,7 +242,7 @@ export function TransactionsTab({
               : t('money:money.loadedSoFar', { count: pagination.loadedCount })}
           </p>
 
-          {structuralEmpty && (
+          {!showArchived && structuralEmpty && (
             <div data-money-state="structural-filter-empty" data-money-section="transactions">
               <EmptyState
                 icon={SearchX}
@@ -231,7 +258,7 @@ export function TransactionsTab({
           )}
 
           {/* The search ran over the whole household, so this IS the answer. */}
-          {searchEmpty && (
+          {!showArchived && searchEmpty && (
             <div data-money-state="search-empty" data-money-section="transactions">
               <EmptyState
                 icon={SearchX}
