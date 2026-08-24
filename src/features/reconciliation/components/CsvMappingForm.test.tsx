@@ -17,6 +17,7 @@ vi.mock('../useProfiles', () => ({
   useCreateProfile: () => ({ mutateAsync: createSpy, isPending: false }),
   useUpdateProfile: () => ({ mutate: vi.fn() }),
   useArchiveProfile: () => ({ mutate: vi.fn() }),
+  useRestoreProfile: () => ({ mutate: vi.fn() }),
 }))
 vi.mock('./SyncProfilesCard', () => ({ SyncProfilesCard: () => null }))
 

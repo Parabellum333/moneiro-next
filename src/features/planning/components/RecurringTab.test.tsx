@@ -74,6 +74,8 @@ vi.mock('../usePlanning', () => ({
     return { isLoading: planning.horizonLoading, isError: planning.horizonError }
   },
   useSetRuleStatus: planning.useSetRuleStatus,
+  useArchiveRule: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreRule: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkOccurrencePaid: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkOccurrenceSkipped: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreOccurrence: () => ({ mutate: vi.fn() }),

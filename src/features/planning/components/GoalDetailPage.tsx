@@ -10,11 +10,14 @@ import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/us
 import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
+  useArchiveGoal,
   useArchiveReserveEvent,
   useGoalReserved,
   useGoals,
   useRecurringRules,
   useSaveGoal,
+  useRestoreGoal,
+  useRestoreReserveEvent,
 } from '../usePlanning'
 import { useGoalAccountReserveTotals, useGoalReserveEventsPage } from '../usePlanningHistory'
 import type { GoalStatus } from '../model'
@@ -48,7 +51,10 @@ export function GoalDetailPage() {
   const rules = useRecurringRules()
   const role = useHouseholdRole()
   const save = useSaveGoal()
+  const archiveGoal = useArchiveGoal()
+  const restoreGoal = useRestoreGoal()
   const archiveEvent = useArchiveReserveEvent()
+  const restoreEvent = useRestoreReserveEvent()
   const planLimitGate = usePlanLimitGate()
   // Premium 1.0 Gate 1b — the household's own reporting day for the
   // target-periods projection below.
@@ -160,6 +166,9 @@ export function GoalDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {(archiveGoal.isError || restoreGoal.isError || archiveEvent.isError || restoreEvent.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -250,7 +259,10 @@ export function GoalDetailPage() {
                     <div className="flex items-center gap-2">
                       <span className={e.is_archived ? 'text-ink-subtle line-through' : 'font-medium text-ink'}>{money(e.amount, e.currency)}</span>
                       {e.is_archived ? (
-                        <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
+                        <>
+                          <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
+                          {canWrite && <button type="button" onClick={() => restoreEvent.mutate(e.id)} className="min-h-touch text-xs font-medium text-primary hover:underline">{t('savings:goal.restore')}</button>}
+                        </>
                       ) : canWrite ? (
                         <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('savings:goal.archive')}</button>
                       ) : null}
@@ -296,8 +308,13 @@ export function GoalDetailPage() {
           {goal.status !== 'completed' && (
             <Button variant="ghost" onClick={() => (progress.reached ? updateStatus('completed') : setConfirmComplete(true))}>{t('savings:goal.markComplete')}</Button>
           )}
-          <Button variant="ghost" onClick={() => updateStatus('archived')}>{t('savings:goal.archive')}</Button>
+          <Button variant="ghost" onClick={() => archiveGoal.mutate(goal.id)}>{t('savings:goal.archive')}</Button>
         </div>
+      )}
+      {canWrite && goal.status === 'archived' && (
+        <Button variant="secondary" onClick={() => restoreGoal.mutate(goal.id, { onError: (e) => planLimitGate.handleError(e) })}>
+          {t('savings:goal.restore')}
+        </Button>
       )}
 
       <GoalWizard open={editOpen} onClose={() => setEditOpen(false)} goal={goal} reservedTotal={reservedTotal} />

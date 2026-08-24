@@ -5562,3 +5562,39 @@ a fost oprit înainte de Playwright; niciun serviciu remote nu a fost contactat,
 nu s-a făcut deploy și `master` rămâne neatins. Gate `23` primește verdictul
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
 pentru `FINAL-REMOTE-VALIDATION`, iar Gate `24` este următorul gate local.
+
+## Gate 24 — planning lifecycle consistency (2026-08-24)
+
+Gate `24` completează local lifecycle-ul pentru obiectele Planning și
+profilurile de import. Goals și recurring rules păstrează exact statusul activ
+anterior arhivării; budget periods, goal reserve events, savings-interest
+events și statement import profiles primesc perechi Archive/Restore
+autentificate `SECURITY INVOKER`. Guard-urile refuză scrierea directă a stării
+și mutațiile copiilor unui părinte arhivat. Restaurarea rezervelor revalidează
+soldul și rezerva fără valori negative, restaurarea dobânzii păstrează toate
+leg-urile tranzacției într-o singură stare, iar profilurile refuză conturi
+arhivate și nume active duplicate. Rolurile, entitlements, formulele, valorile
+money/currency și rutele rămân neschimbate.
+
+UI-ul păstrează obiectele arhivate read-only și oferă exclusiv Restore acolo
+unde contractul permite. Migrarea
+`20260824140550_planning_lifecycle_consistency` este a 49-a din repository.
+Stack-ul fresh a trecut 31 fișiere pgTAP / 1.238 aserțiuni, dintre care 95
+focalizate, și 628 aserțiuni PostgREST. Planurile `EXPLAIN` au folosit
+indexurile țintă, rollback-ul la migrarea 48 a eliminat coloanele și funcțiile
+Gate 24, iar resetul complet a restaurat toate cele 49 de migrări. Tipurile au
+fost generate de două ori byte-identic. Supabase local a fost oprit înainte de
+Playwright și niciun proiect remote nu a fost contactat.
+
+Validarea aplicației este green: lint și typecheck; 283 fișiere Vitest trecute
+și unul skipped, cu 4.106 teste trecute și 3 skip-uri contractuale; 320 teste de
+script; audit-baseline; 33 teste a11y cu exact cele trei constatări Onboarding
+`region` păstrate; build și toate bugetele bundle; 3.936 teste Playwright
+complete cu 720 skip-uri contractuale; 28 teste CAPTCHA. Scenariul real pentru
+recurring rules arhivate a fost verificat la 320 și 1440: un singur Restore,
+fără Edit/Archive, overflow sau erori de browser. Capturile și harness-ul de
+verificare sunt artefacte temporare în afara repository-ului.
+
+Nu s-a făcut deploy și `master` rămâne neatins. Gate `24` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `25` este următorul gate local.

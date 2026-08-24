@@ -67,6 +67,7 @@ vi.mock('../usePlanning', () => ({
   useBudgetProgress: () => ({ data: planning.progressData, isLoading: planning.progressLoading, isPending: planning.progressLoading, isError: planning.progressError }),
   useCreatePeriod: planning.useCreatePeriod,
   useArchivePeriod: planning.useArchivePeriod,
+  useRestorePeriod: () => ({ mutate: vi.fn(), isPending: false }),
   useUpsertAllocation: planning.useUpsertAllocation,
 }))
 

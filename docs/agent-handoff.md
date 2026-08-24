@@ -35,8 +35,8 @@ and `04b626a`. Gate `22` is
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gate `23` is now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; work continues on
+Track A gates without remote-green verdicts. Gates `23` and `24` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `25` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -49,9 +49,10 @@ classes:
   evidence reconciles them as (8) missing viewer guards in Recurring/Budget,
   (9) dependent query failures collapsing into empty/partial planning views,
   and (10) unbounded planning histories/client-side interest aggregation;
-- lifecycle restore symmetry remains missing for goals, reserve/interest
-  events, recurring rules, budget periods, and import profiles; Gates `22` and
-  `23` close accounts/custom categories and generic transactions locally;
+- lifecycle restore symmetry is now complete locally: Gates `22` and `23`
+  cover accounts/custom categories and generic transactions, while Gate `24`
+  covers goals, reserve/interest events, recurring rules, budget periods and
+  import profiles;
 - Documents is real but default-off and has an unbounded receipt list; Reports
   and Moneiro AI remain real placeholders hidden/redirected in production;
 - raw ISO display remains in recurring, goals/savings, receipts and some
@@ -165,6 +166,33 @@ roles, entitlements, routes, parent-owned lifecycle, or any remote project:
   contractual skips, and 28 CAPTCHA tests. Supabase is stopped and no remote
   service was contacted.
 
+Gate `24` completes the remaining Planning and import-profile lifecycle pairs
+without changing money, currencies, dates, formulas, entitlements, routes,
+parent ownership or any remote project:
+
+- twelve authenticated `SECURITY INVOKER` RPCs own Archive/Restore for goals,
+  recurring rules, budget periods, reserve events, savings-interest events and
+  statement-import profiles. Direct archive-state writes and edits to archived
+  rows are refused. Goals and rules retain the exact prior status; legacy
+  archived rows without provenance are deliberately non-restorable;
+- restore refuses archived dependent accounts, duplicate active budget months,
+  duplicate active profile names, invalid virtual-reserve totals and split
+  interest-transaction legs. Interest legs transition atomically with their
+  parent. Archived reserve/interest rows remain reachable through the existing
+  bounded histories while summaries continue to count active rows only;
+- migration `20260824140550_planning_lifecycle_consistency` is the 49th
+  repository migration. A fresh stack passed 31 pgTAP files / 1,238 assertions,
+  including 95 focused lifecycle assertions, plus 628 PostgREST assertions.
+  All six target locks used their exact indexes. Rollback to migration 48
+  removed both provenance columns, the ten newly introduced archive/restore
+  surfaces and the history predicate change; reset restored all 49 migrations
+  and generated types were byte-deterministic;
+- reviewed temporary captures at 320 and 1440 showed one Restore action and no
+  Edit/Archive action on an archived rule, with zero overflow and browser
+  errors. Full application totals are recorded in the Gate 24 roadmap entry.
+  Supabase was stopped before browser validation and no remote service was
+  contacted.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -175,7 +203,7 @@ roles, entitlements, routes, parent-owned lifecycle, or any remote project:
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
 - Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
-  remain an exact ordered prefix; Track A now contains 48 repository migrations.
+  remain an exact ordered prefix; Track A now contains 49 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -187,6 +215,7 @@ roles, entitlements, routes, parent-owned lifecycle, or any remote project:
   8. `20260824104812_planning_history_pagination_and_interest_totals`
   9. `20260824120156_account_category_lifecycle`
   10. `20260824131506_transaction_lifecycle`
+  11. `20260824140550_planning_lifecycle_consistency`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

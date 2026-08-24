@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Target, Plus } from 'lucide-react'
+import { RotateCcw, Target, Plus } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, toMinorUnits } from '@/features/finance/money'
 import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import {
+  useArchiveGoal,
   useGoalReserved,
   useGoals,
   useSaveGoal,
+  useRestoreGoal,
 } from '../usePlanning'
 import { useGoalAccountReserveTotals } from '../usePlanningHistory'
 import type { GoalStatus, SavingsGoalView } from '../model'
@@ -39,6 +41,8 @@ export function GoalsTab() {
   const accounts = useAccounts()
   const role = useHouseholdRole()
   const save = useSaveGoal()
+  const archiveGoal = useArchiveGoal()
+  const restoreGoal = useRestoreGoal()
   const planLimitGate = usePlanLimitGate()
 
   const [wizardFor, setWizardFor] = useState<SavingsGoalView | null | 'new'>(null)
@@ -103,10 +107,13 @@ export function GoalsTab() {
   }
   if (reserveTotalsByAccount.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
 
-  const visible = (goals.data ?? []).filter((g) => g.status !== 'archived')
+  const visible = goals.data ?? []
 
   return (
     <div className="flex flex-col gap-6">
+      {(archiveGoal.isError || restoreGoal.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-ink">{t('savings:goal.title')}</h2>
         {canWrite && (
@@ -187,7 +194,16 @@ export function GoalsTab() {
                     <EmergencyFundPanel goal={goal} current={progress.current} canWrite={canWrite} />
                   )}
 
-                  {canWrite && goal.status !== 'completed' && (
+                  {canWrite && goal.status === 'archived' && (
+                    <Button
+                      variant="secondary"
+                      leadingIcon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => restoreGoal.mutate(goal.id, { onError: (e) => planLimitGate.handleError(e) })}
+                    >
+                      {t('savings:goal.restore')}
+                    </Button>
+                  )}
+                  {canWrite && goal.status !== 'completed' && goal.status !== 'archived' && (
                     <div className="flex flex-wrap items-center gap-2">
                       {isVirtual && (
                         <>
@@ -210,7 +226,7 @@ export function GoalsTab() {
                       >
                         {t('savings:goal.markComplete')}
                       </Button>
-                      <Button variant="ghost" onClick={() => updateStatus(goal, 'archived')}>{t('savings:goal.archive')}</Button>
+                      <Button variant="ghost" onClick={() => archiveGoal.mutate(goal.id)}>{t('savings:goal.archive')}</Button>
                     </div>
                   )}
                   {reserveModal?.goal.id === goal.id && (

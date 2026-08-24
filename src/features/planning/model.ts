@@ -34,6 +34,7 @@ export interface RecurringRuleView {
   /** Earliest still-open occurrence, or null when none is generated/open. */
   next_due_date: string | null
   status: RuleStatus
+  archived_from_status?: Exclude<RuleStatus, 'archived'> | null
   /** A contribution plan links the rule (a transfer) to a goal. */
   goal_id: string | null
   /** Whether this rule is subtracted from safe-to-spend as a future obligation. */
@@ -289,6 +290,7 @@ export interface SavingsGoalView {
   funding_mode: FundingMode
   linked_account_id: string | null
   status: GoalStatus
+  archived_from_status?: Exclude<GoalStatus, 'archived'> | null
   include_in_safe_to_spend: boolean
   emergency_months: number | null
   note: string | null

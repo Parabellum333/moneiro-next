@@ -229,6 +229,15 @@ account is archived. Transactions owned by a receipt, savings-interest event,
 recurring occurrence or another parent lifecycle remain controlled by that
 parent and cannot be archived or restored through the generic RPCs.
 
+Gate 24 completes the parent side for savings-interest and virtual-reserve
+events, and the remaining Planning references. Archived history rows stay in
+the existing bounded event pages and expose Restore only. Restoring an interest
+event restores all of its owned transaction legs atomically; restoring a
+reserve event re-validates the goal/account reserve and current balance. Goals
+and recurring rules retain their exact pre-archive status, while budget periods
+and synced statement-import profiles refuse identity conflicts instead of
+overwriting or renaming data.
+
 ## State matrix
 
 | State | Where handled | Behaviour |

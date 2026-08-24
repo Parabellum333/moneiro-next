@@ -45,6 +45,9 @@ vi.mock('../usePlanning', () => ({
   useSaveGoal: planning.useSaveGoal,
   useReserveFunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useArchiveReserveEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreReserveEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useArchiveGoal: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreGoal: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../usePlanningHistory', () => ({
   useGoalAccountReserveTotals: () => ({ data: [] }),

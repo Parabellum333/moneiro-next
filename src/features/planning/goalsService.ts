@@ -15,7 +15,7 @@ import type {
 const GOAL_SELECT =
   'id, household_id, title, goal_type, currency, target_amount::text, target_date, ' +
   'priority, funding_mode, linked_account_id, status, include_in_safe_to_spend, ' +
-  'emergency_months, note'
+  'emergency_months, note, archived_from_status'
 
 export interface GoalInput {
   goalId: string | null
@@ -131,6 +131,27 @@ export async function archiveReserveEvent(eventId: string): Promise<void> {
   if (error) throw error
 }
 
+export async function restoreReserveEvent(eventId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_goal_reserve_event', {
+    p_event_id: eventId,
+  })
+  if (error) throw error
+}
+
+export async function archiveGoal(goalId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('archive_savings_goal', {
+    p_goal_id: goalId,
+  })
+  if (error) throw error
+}
+
+export async function restoreGoal(goalId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_savings_goal', {
+    p_goal_id: goalId,
+  })
+  if (error) throw error
+}
+
 // --- Real savings interest ---------------------------------------------------
 
 export interface InterestInput {
@@ -159,6 +180,13 @@ export async function recordInterest(input: InterestInput): Promise<string> {
 
 export async function archiveInterest(eventId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('archive_savings_interest', {
+    p_event_id: eventId,
+  })
+  if (error) throw error
+}
+
+export async function restoreInterest(eventId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_savings_interest', {
     p_event_id: eventId,
   })
   if (error) throw error

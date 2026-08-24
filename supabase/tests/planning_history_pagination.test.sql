@@ -132,11 +132,12 @@ select is((select array_agg(effective_from order by effective_from desc) from pu
 select is((select count(*)::int from public.list_debt_rate_periods_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000ad01',2,date '2026-01-05','21000000-0000-0000-0000-000000001004')), 3);
 select throws_ok($$select * from public.list_debt_rate_periods_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000ad01',2,date '2026-01-05',null)$$,'22023');
 
--- 33..38 remaining pages and exact text wire shape at SQL boundary.
+-- 33..38 remaining pages include lifecycle-visible archived rows and preserve
+-- exact text wire shape at the SQL boundary.
 select is((select count(*)::int from public.list_goal_reserve_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000ae01',2)), 3);
-select is((select amount from public.list_goal_reserve_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000ae01',2) order by occurred_at desc limit 1), '5.0000');
+select is((select amount from public.list_goal_reserve_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000ae01',2) order by occurred_at desc limit 1), '999.0000');
 select is((select count(*)::int from public.list_savings_interest_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000a102',2)), 3);
-select is((select net_amount from public.list_savings_interest_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000a102',2) order by event_date desc limit 1), '23.0000');
+select is((select net_amount from public.list_savings_interest_events_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000a102',2) order by event_date desc limit 1), '31.0000');
 select is((select count(*)::int from public.list_savings_rate_periods_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000aa01',2)), 3);
 select is((select annual_rate from public.list_savings_rate_periods_page('21000000-0000-0000-0000-000000000a00','21000000-0000-0000-0000-00000000aa01',2) order by effective_from desc limit 1), '8.000000');
 

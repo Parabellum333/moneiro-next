@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, PiggyBank, Archive } from 'lucide-react'
+import { Plus, PiggyBank, Archive, RotateCcw } from 'lucide-react'
 import {
   Alert,
   Button,
@@ -25,6 +25,7 @@ import {
   useBudgetPeriods,
   useBudgetProgress,
   useCreatePeriod,
+  useRestorePeriod,
   useUpsertAllocation,
 } from '../usePlanning'
 
@@ -41,6 +42,7 @@ export function BudgetTab() {
   const createPeriod = useCreatePeriod()
   const upsertAllocation = useUpsertAllocation()
   const archivePeriod = useArchivePeriod()
+  const restorePeriod = useRestorePeriod()
   const planLimitGate = usePlanLimitGate()
 
   // Premium 1.0 Gate 1d — defaults to the household's current month, same
@@ -65,6 +67,7 @@ export function BudgetTab() {
 
   const monthFirst = `${month}-01`
   const activePeriod = (periods.data ?? []).find((p) => p.month === monthFirst && p.status === 'active')
+  const archivedPeriod = (periods.data ?? []).find((p) => p.month === monthFirst && p.status === 'archived')
   const progress = useBudgetProgress(activePeriod?.id)
 
   const expenseCategories = (categories.data ?? []).filter((c) => c.kind === 'expense' && !c.is_archived)
@@ -129,6 +132,9 @@ export function BudgetTab() {
 
   return (
     <div className="flex flex-col gap-6">
+      {(archivePeriod.isError || restorePeriod.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full max-w-[12rem]">
           <Input label={t('planning:budget.month')} type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
@@ -147,7 +153,15 @@ export function BudgetTab() {
         <Skeleton className="h-40 w-full" />
       ) : !activePeriod ? (
         <EmptyState icon={PiggyBank} title={t('planning:budget.noPeriod')} description={t('planning:budget.noPeriodBody')}
-          actions={canWrite ? <Button loading={createPeriod.isPending} onClick={createNewPeriod}>{t('planning:budget.createPeriod')}</Button> : undefined} />
+          actions={canWrite ? (archivedPeriod ? (
+            <Button
+              leadingIcon={<RotateCcw className="h-5 w-5" aria-hidden="true" />}
+              loading={restorePeriod.isPending}
+              onClick={() => restorePeriod.mutate(archivedPeriod.id, { onError: (e) => planLimitGate.handleError(e) })}
+            >
+              {t('money:account.restore')}
+            </Button>
+          ) : <Button loading={createPeriod.isPending} onClick={createNewPeriod}>{t('planning:budget.createPeriod')}</Button>) : undefined} />
       ) : (
         <>
           {unconverted > 0 && <Alert tone="warning">{t('planning:budget.unconvertedWarning', { count: unconverted })}</Alert>}

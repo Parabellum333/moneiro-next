@@ -1844,6 +1844,7 @@ export type Database = {
         Row: {
           account_id: string
           amount: number
+          archived_from_status: string | null
           category_id: string | null
           category_kind: string | null
           created_at: string
@@ -1868,6 +1869,7 @@ export type Database = {
         Insert: {
           account_id: string
           amount: number
+          archived_from_status?: string | null
           category_id?: string | null
           category_kind?: string | null
           created_at?: string
@@ -1892,6 +1894,7 @@ export type Database = {
         Update: {
           account_id?: string
           amount?: number
+          archived_from_status?: string | null
           category_id?: string | null
           category_kind?: string | null
           created_at?: string
@@ -2163,6 +2166,7 @@ export type Database = {
       }
       savings_goals: {
         Row: {
+          archived_from_status: string | null
           created_at: string
           currency: string
           emergency_months: number | null
@@ -2181,6 +2185,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          archived_from_status?: string | null
           created_at?: string
           currency: string
           emergency_months?: number | null
@@ -2199,6 +2204,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_from_status?: string | null
           created_at?: string
           currency?: string
           emergency_months?: number | null
@@ -3191,6 +3197,10 @@ export type Database = {
         Returns: string
       }
       archive_account: { Args: { p_account_id: string }; Returns: undefined }
+      archive_budget_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       archive_category: { Args: { p_category_id: string }; Returns: undefined }
       archive_debt_payment: {
         Args: { p_payment_id: string }
@@ -3201,8 +3211,17 @@ export type Database = {
         Returns: undefined
       }
       archive_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
+      archive_recurring_rule: {
+        Args: { p_rule_id: string }
+        Returns: undefined
+      }
+      archive_savings_goal: { Args: { p_goal_id: string }; Returns: undefined }
       archive_savings_interest: {
         Args: { p_event_id: string }
+        Returns: undefined
+      }
+      archive_statement_import_profile: {
+        Args: { p_profile_id: string }
         Returns: undefined
       }
       archive_transaction: {
@@ -3785,13 +3804,34 @@ export type Database = {
         Returns: string
       }
       restore_account: { Args: { p_account_id: string }; Returns: undefined }
+      restore_budget_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       restore_category: { Args: { p_category_id: string }; Returns: undefined }
       restore_debt_payment: {
         Args: { p_payment_id: string }
         Returns: undefined
       }
+      restore_goal_reserve_event: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
       restore_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
+      restore_recurring_rule: {
+        Args: { p_rule_id: string }
+        Returns: undefined
+      }
+      restore_savings_goal: { Args: { p_goal_id: string }; Returns: undefined }
+      restore_savings_interest: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      restore_statement_import_profile: {
+        Args: { p_profile_id: string }
+        Returns: undefined
+      }
       restore_statement_line: {
         Args: { p_line_id: string }
         Returns: undefined

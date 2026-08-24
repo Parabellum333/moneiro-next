@@ -9,6 +9,7 @@ import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
   useArchiveSavingsInterest,
+  useRestoreSavingsInterest,
 } from '../usePlanning'
 import {
   useSavingsInterestEventsPage,
@@ -31,6 +32,7 @@ export function SavingsTab() {
   const interestTotals = useSavingsInterestTotals()
   const role = useHouseholdRole()
   const archive = useArchiveSavingsInterest()
+  const restoreInterest = useRestoreSavingsInterest()
 
   const [interestFor, setInterestFor] = useState<AccountView | null>(null)
   const [toolsFor, setToolsFor] = useState<{ account: AccountView; detail: SavingsDetailView | null } | null>(null)
@@ -67,6 +69,9 @@ export function SavingsTab() {
 
   return (
     <div className="flex flex-col gap-6">
+      {(archive.isError || restoreInterest.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-ink">{t('savings:savings.title')}</h2>
         {canWrite && (
@@ -232,11 +237,15 @@ export function SavingsTab() {
                       <span>{t('savings:interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
                       <span>{t('savings:interest.fee')}: {money(e.fee_amount, e.currency)}</span>
                     </div>
-                    {canWrite && (
+                    {canWrite && (e.is_archived ? (
+                      <button type="button" onClick={() => restoreInterest.mutate(e.id)} className="min-h-touch self-start text-xs font-medium text-primary hover:underline">
+                        {t('savings:goal.restore')}
+                      </button>
+                    ) : (
                       <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
                         {t('savings:savings.archiveInterest')}
                       </button>
-                    )}
+                    ))}
                   </li>
                 ))}
               </ul>

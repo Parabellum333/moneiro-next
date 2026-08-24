@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, Check, Pencil, Save } from 'lucide-react'
+import { Archive, Check, Pencil, RotateCcw, Save } from 'lucide-react'
 import { Alert, Button, Card, Checkbox, Input, Select } from '@/components/ui'
 import { useHousehold } from '@/features/finance/useFinance'
 import { parseCsvRows } from '../parsers/csv'
 import type { CsvMapping, Delimiter, SignMode } from '../parsers/csv'
 import { COMMON_DATE_FORMATS } from '../parsers/dates'
 import { mappingToProfileConfig, profileToMapping } from '../profileMapping'
-import { useArchiveProfile, useCreateProfile, useImportProfiles, useUpdateProfile } from '../useProfiles'
+import { useArchiveProfile, useCreateProfile, useImportProfiles, useRestoreProfile, useUpdateProfile } from '../useProfiles'
 import { SyncProfilesCard } from './SyncProfilesCard'
 
 /**
@@ -48,14 +48,17 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'reconciliation'])
   const household = useHousehold()
   const profiles = useImportProfiles()
+  const archivedProfiles = useImportProfiles(true)
   const createProfile = useCreateProfile()
   const updateProfile = useUpdateProfile()
   const archiveProfile = useArchiveProfile()
+  const restoreProfile = useRestoreProfile()
   const [profileName, setProfileName] = useState('')
   const [institution, setInstitution] = useState('')
   const [forThisAccount, setForThisAccount] = useState(false)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [showArchivedProfiles, setShowArchivedProfiles] = useState(false)
 
   const activeDelim = mapping.delimiter ?? delimiter
   const rows = useMemo(() => parseCsvRows(text, activeDelim), [text, activeDelim])
@@ -284,7 +287,33 @@ export function CsvMappingForm({ text, delimiter, mapping, onChange, accountId, 
           </ul>
         )}
 
-        {profileError && <Alert tone="danger">{profileError}</Alert>}
+        {(archivedProfiles.data ?? []).length > 0 && (
+          <>
+            <Button variant="ghost" onClick={() => setShowArchivedProfiles((value) => !value)}>
+              {t(showArchivedProfiles ? 'reconciliation:csv.profileHideArchived' : 'reconciliation:csv.profileShowArchived')}
+            </Button>
+            {showArchivedProfiles && (
+              <ul className="flex flex-col gap-2">
+                {(archivedProfiles.data ?? []).map((profile) => (
+                  <li key={profile.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface px-2 py-1.5">
+                    <span className="text-sm font-medium text-ink-muted">{profile.name}</span>
+                    <Button
+                      variant="ghost"
+                      leadingIcon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => restoreProfile.mutate(profile.id)}
+                    >
+                      {t('reconciliation:csv.profileRestore')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {(profileError || archiveProfile.isError || restoreProfile.isError) && (
+          <Alert tone="danger">{profileError ?? t('reconciliation:errors.generic')}</Alert>
+        )}
         <div className="flex flex-col gap-2">
           <div className="grid gap-2 sm:grid-cols-2">
             <Input label={t('reconciliation:csv.profileName')} value={profileName} onChange={(e) => setProfileName(e.target.value)} />

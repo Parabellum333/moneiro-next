@@ -701,7 +701,7 @@ the real key contract where a real key already exists:
 | Simple Mode | `onboarding:preferences.simpleMode` | — |
 | Advanced Mode | no existing key (Advanced doesn't exist as a concept in code yet) | new term for Gates 5+ |
 | Archive | `money:account.archive`, `planning:recurring.*` reuse the same verb | consistent already |
-| Restore | `planning:recurring.restore` exists for occurrences only | **not universal — see § 16/§ 11 gap below** |
+| Restore | Accounts, custom categories, generic transactions, goals, reserve/interest events, recurring rules, budget periods and import profiles have checked paired verbs | Parent-owned rows restore only through their parent lifecycle; destructive delete remains out of scope |
 | Pause | `planning:recurring.suspend` uses "suspend," not "pause" | **terminology mismatch — flagged below** |
 | Complete | goal completion exists conceptually, no single canonical "Complete" label confirmed across domains | needs a consistent term in Gates 5+ |
 
@@ -719,12 +719,11 @@ the real key contract where a real key already exists:
    on "Pause" going forward (friendlier, more common consumer-app term) —
    a copy-only change for a future gate, not made here.
 3. **"Restore"** was originally limited to a skipped recurring occurrence.
-   Gate 22 closes the account/custom-category portion and Gate 23 closes the
-   generic-transaction portion of that historical asymmetry with paired,
-   checked lifecycle verbs. Parent-owned transactions remain controlled by
-   their parent lifecycle; goals, reserve/interest events, recurring rules,
-   budget periods and import profiles remain assigned to Gate 24. This Gate 3
-   note is retained as provenance, not current-state evidence.
+   Gates 22 and 23 added paired checked verbs for accounts/custom categories and
+   generic transactions. Gate 24 completes goals, reserve/interest events,
+   recurring rules, budget periods and import profiles while preserving exact
+   prior statuses and parent ownership. This Gate 3 note is retained as
+   provenance; the current product no longer has that restore asymmetry.
 
 **Nu se rescriu traducerile existente** — this section documents, it does
 not change, any `.ts` locale file.

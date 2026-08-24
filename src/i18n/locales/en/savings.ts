@@ -64,6 +64,7 @@ export default {
     reactivate: 'Reactivate',
     markComplete: 'Mark complete',
     archive: 'Archive',
+    restore: 'Restore',
     confirmCompleteTitle: 'Complete before reaching the target?',
     confirmCompleteBody: 'The target has not been reached yet. Mark this goal complete anyway?',
     funding: {

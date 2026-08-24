@@ -49,12 +49,15 @@ function toProfile(row: StatementImportProfileRow): ImportProfile {
   }
 }
 
-export async function listProfiles(householdId: string): Promise<ImportProfile[]> {
+export async function listProfiles(
+  householdId: string,
+  archived = false,
+): Promise<ImportProfile[]> {
   const { data, error } = await getSupabaseClient()
     .from('statement_import_profiles')
     .select(SELECT)
     .eq('household_id', householdId)
-    .eq('is_archived', false)
+    .eq('is_archived', archived)
     .order('name', { ascending: true })
     .returns<StatementImportProfileRow[]>()
   if (error) throw error
@@ -126,9 +129,15 @@ export async function updateProfile(input: UpdateProfileInput): Promise<void> {
 
 /** Archives a profile (no physical delete). */
 export async function archiveProfile(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('statement_import_profiles')
-    .update({ is_archived: true })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_statement_import_profile', {
+    p_profile_id: id,
+  })
+  if (error) throw error
+}
+
+export async function restoreProfile(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_statement_import_profile', {
+    p_profile_id: id,
+  })
   if (error) throw error
 }

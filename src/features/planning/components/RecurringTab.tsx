@@ -26,12 +26,14 @@ import {
 } from '@/features/finance/useFinance'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
+  useArchiveRule,
   useEnsureHorizon,
   useMarkOccurrencePaid,
   useMarkOccurrenceSkipped,
   useRecurringRules,
   useOccurrences,
   useRestoreOccurrence,
+  useRestoreRule,
   useSetRuleStatus,
 } from '../usePlanning'
 import { effectiveOccurrenceStatus } from '../model'
@@ -70,6 +72,8 @@ export function RecurringTab() {
   const today = useProfileToday()
   const horizon = useEnsureHorizon(62, today, canWrite)
   const setStatus = useSetRuleStatus()
+  const archiveRule = useArchiveRule()
+  const restoreRule = useRestoreRule()
   const markPaid = useMarkOccurrencePaid()
   const markSkipped = useMarkOccurrenceSkipped()
   const restore = useRestoreOccurrence()
@@ -129,6 +133,9 @@ export function RecurringTab() {
 
   return (
     <div className="flex flex-col gap-6">
+      {(archiveRule.isError || restoreRule.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold text-ink">{t('planning:recurring.title')}</h2>
         {canWrite && (
@@ -201,10 +208,16 @@ export function RecurringTab() {
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
                           {canWrite && (
                             <>
-                              <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
-                              {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
-                              {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
-                              {r.status !== 'archived' && <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
+                              {r.status === 'archived' ? (
+                                <IconButton label={t('planning:recurring.restore')} icon={<RotateCcw className="h-5 w-5" />} onClick={() => restoreRule.mutate(r.id, { onError: (e) => planLimitGate.handleError(e) })} />
+                              ) : (
+                                <>
+                                  <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
+                                  {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
+                                  {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
+                                  <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => archiveRule.mutate(r.id)} />
+                                </>
+                              )}
                             </>
                           )}
                         </div>

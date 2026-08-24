@@ -32,6 +32,8 @@ vi.mock('../usePlanning', () => ({
   useGoals: () => ({ data: planning.goalsData }),
   useGoalReserved: () => ({ data: [] }),
   useSaveGoal: planning.useSaveGoal,
+  useArchiveGoal: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreGoal: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../usePlanningHistory', () => ({
   useGoalAccountReserveTotals: () => ({ data: [] }),
