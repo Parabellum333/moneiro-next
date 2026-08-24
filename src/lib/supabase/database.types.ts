@@ -3558,6 +3558,60 @@ export type Database = {
           occurred_at: string
         }[]
       }
+      list_receipt_audit_events_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_household_id: string
+          p_limit?: number | null
+          p_receipt_id: string
+        }
+        Returns: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          id: string
+        }[]
+      }
+      list_receipts_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_receipt_date?: string | null
+          p_household_id: string
+          p_include_archived?: boolean | null
+          p_limit?: number | null
+        }
+        Returns: {
+          account_charge_amount: string
+          account_currency: string
+          content_fingerprint: string
+          created_at: string
+          created_by: string
+          description: string
+          discount: string
+          household_id: string
+          id: string
+          image_sha256: string
+          is_archived: boolean
+          merchant: string
+          ocr_locale: string
+          possible_duplicate_confirmed: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate: string
+          receipt_exchange_rate_date: string
+          receipt_exchange_rate_origin: string
+          receipt_exchange_rate_provider: string
+          receipt_fx_rate_id: string
+          receipt_total: string
+          subtotal: string
+          tax: string
+          tip: string
+          transaction_id: string
+        }[]
+      }
       list_savings_interest_events_page: {
         Args: {
           p_cursor_created_at?: string | null

@@ -180,6 +180,8 @@ async function teardown() {
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.debt_details
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.receipts
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.transactions
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.subscriptions
@@ -407,6 +409,28 @@ async function seed() {
     values ('${hhA}','${importId}','${accA}', date '2026-08-10','Wire line',
             42.5000, 42.5000,'RON','fp-wire-0001','unmatched')
     returning id;`)
+
+  // -- Gate 25 bounded receipt list and audit history -------------------------
+  await sql(`
+    set role postgres;
+    select set_config('app.receipt_ctx','on',false);
+    insert into public.transactions
+      (id,household_id,type,status,source,account_id,amount,currency,base_amount,base_currency,occurred_at)
+    values ('43000000-0000-0000-0000-000000002501','${hhA}','expense','cleared','receipt',
+      '${accA}',123.4567,'RON',123.4567,'RON','2026-08-11');
+    insert into public.receipts
+      (id,household_id,transaction_id,image_sha256,content_fingerprint,merchant,
+       receipt_date,receipt_currency,receipt_total,subtotal,tax,discount,tip,
+       account_currency,account_charge_amount,client_request_id,created_by)
+    values ('43000000-0000-0000-0000-000000002502','${hhA}',
+      '43000000-0000-0000-0000-000000002501',repeat('a',64),'wire-receipt-fingerprint',
+      'Wire receipt','2026-08-11','RON',123.4567,100.0001,23.4566,0.0001,0.0001,
+      'RON',123.4567,'43000000-0000-0000-0000-000000002503','${USER_A}');
+    insert into public.receipt_audit_events
+      (id,household_id,receipt_id,event_type,actor)
+    values ('43000000-0000-0000-0000-000000002504','${hhA}',
+      '43000000-0000-0000-0000-000000002502','created','${USER_A}');
+    select set_config('app.receipt_ctx','',false);`)
 
   return {
     hhA,
@@ -1644,6 +1668,42 @@ async function main() {
     )
   }
 
+  // ---- Gate 25 receipts -----------------------------------------------------
+  {
+    const receipts = await a.rpc('list_receipts_page', {
+      p_household_id: hhA,
+      p_include_archived: true,
+      p_limit: 1,
+    })
+    check('list_receipts_page: succeeds', !receipts.error, receipts.error?.message)
+    check('list_receipts_page: returns the fixture', receipts.data?.length === 1)
+    const receipt = receipts.data?.[0]
+    for (const [field, nullable] of [
+      ['receipt_total', false],
+      ['subtotal', true],
+      ['tax', true],
+      ['discount', true],
+      ['tip', true],
+      ['account_charge_amount', false],
+      ['receipt_exchange_rate', true],
+    ]) {
+      checkMoneyField(`receipt page ${field}`, receipt?.[field], { nullable })
+    }
+    check(
+      'receipt page exact total is preserved',
+      receipt?.receipt_total === '123.4567',
+      `got ${receipt?.receipt_total}`,
+    )
+
+    const audit = await a.rpc('list_receipt_audit_events_page', {
+      p_household_id: hhA,
+      p_receipt_id: '43000000-0000-0000-0000-000000002502',
+      p_limit: 50,
+    })
+    check('list_receipt_audit_events_page: succeeds', !audit.error, audit.error?.message)
+    check('list_receipt_audit_events_page: returns the fixture', audit.data?.length === 1)
+  }
+
   // ---- authorization -------------------------------------------------------
   {
     const crossHousehold = await a.rpc('list_transactions_page', {
@@ -1743,6 +1803,23 @@ async function main() {
       Boolean(anonPlanning.error),
       'expected a refusal',
     )
+
+    const crossReceipts = await a.rpc('list_receipts_page', {
+      p_household_id: hhB,
+      p_include_archived: true,
+      p_limit: 10,
+    })
+    check(
+      'a member receives no receipt row from another household',
+      !crossReceipts.error && crossReceipts.data?.length === 0,
+      crossReceipts.error?.message,
+    )
+    const anonReceipts = await anon.rpc('list_receipts_page', {
+      p_household_id: hhA,
+      p_include_archived: true,
+      p_limit: 10,
+    })
+    check('anon is refused on receipt pages', Boolean(anonReceipts.error), 'expected a refusal')
   }
 
   // ---- report --------------------------------------------------------------

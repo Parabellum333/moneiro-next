@@ -5598,3 +5598,61 @@ verificare sunt artefacte temporare în afara repository-ului.
 Nu s-a făcut deploy și `master` rămâne neatins. Gate `24` primește verdictul
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
 pentru `FINAL-REMOTE-VALIDATION`, iar Gate `25` este următorul gate local.
+
+## Owner authorization — local completion extended through Gate 79 (2026-08-24)
+
+Proprietarul a extins obiectivul autonom de Product Completion până la Gate
+`79`, fără a înlocui contractele istorice. Gates `23`–`43` își păstrează
+numerele, sensul, dependențele și commiturile; capacitățile suplimentare sunt
+redistribuite collision-free în Gates `44`–`79` și urmărite durabil în
+`docs/product-completion-execplan.md`. Gate `43` rămâne checkpoint-ul istoric,
+nu verdictul final al mandatului extins.
+
+Autorizarea este exclusiv repository-locală pe
+`product/local-completion`, cu un commit local-green per gate și fără
+reclasificare drept remote-green. GitHub Actions billing, integrarea în
+`master`, CI/E2E exact-SHA, Supabase Pro, migrările Production, providerii
+plătiți, deploy-ul, Live billing, utilizatorii/datele reale și toate mutațiile
+remote rămân la `FINAL-REMOTE-VALIDATION` ori la gate-urile owner dedicate.
+Framework-ul Tax Organizer poate avansa numai draft-safe; formulele, afirmațiile
+și conținutul juridic jurisdicțional rămân `AWAITING_OWNER_LEGAL`.
+
+## Gate 25 — bounded Documents data access (2026-08-24)
+
+Gate `25` elimină citirile neplafonate din lista de bonuri și istoricul unui
+bon. Două RPC-uri autentificate `SECURITY INVOKER` aplică membership-ul și RLS,
+validează cursoare keyset complete, plafonează limita la 100 și folosesc un
+singur rând sentinel. Trei indexuri dedicate susțin lista activă, lista completă
+și auditul. Execuția anonymous/public este refuzată. Nu se persistă imaginea
+bonului sau OCR brut, nu se lărgesc rolurile și nu se activează niciun provider
+OCR.
+
+Lista folosește pagini de 100 și un plafon client de 200, iar auditul din
+detaliu pagini de 50. Erorile primei pagini și paginii următoare sunt distincte;
+rândurile deja încărcate sunt păstrate la un eșec ulterior; duplicatele sunt
+eliminate. Lista și detaliul disting explicit loading, error, retry, empty și
+not-found, iar items/audit au propriile stări. Owner/admin/member păstrează
+controalele existente, viewer rămâne read-only, iar datele bonului și auditului
+sunt afișate localizat.
+
+Migrarea `20260824150716_receipt_bounded_data_access` este a 50-a din
+repository. Stack-ul fresh a trecut 32 fișiere pgTAP / 1.259 aserțiuni, dintre
+care 21 focalizate, și 667 aserțiuni PostgREST. `EXPLAIN` a folosit exact
+indexurile active/all/audit. Rollback-ul la migrarea 49 a eliminat toate
+funcțiile și indexurile Gate `25`, resetul a restaurat toate cele 50 de migrări,
+iar tipurile generate de două ori au fost byte-identice. DB lint a rămas la
+avertismentele preexistente.
+
+Validarea aplicației este green: 23 teste focalizate; lint și typecheck; 286
+fișiere Vitest trecute plus unul skipped, cu 4.123 teste trecute și trei
+skip-uri contractuale; 320 teste de script; audit-baseline; 33 teste a11y cu
+exact cele trei constatări Onboarding `region` păstrate; build și toate bugetele
+bundle; 3.936 teste Playwright complete cu 720 skip-uri contractuale; 28 teste
+CAPTCHA. Supabase local a fost oprit înainte de Playwright. Niciun proiect
+remote, provider, secret, deploy, date Production, `master` sau calea protejată
+`.claude` nu a fost atinsă.
+
+Gate `25` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `26` — experiența Documents
+production-grade, fără OCR plătit — este următorul gate local autorizat.

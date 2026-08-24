@@ -1,0 +1,159 @@
+# Moneiro Premium 1.0 — Local Product Completion ExecPlan
+
+## Purpose and authority
+
+This is the durable execution plan for the owner-authorized repository-local
+completion track through Gate 79. It supplements, and does not renumber or
+rewrite, the historical contracts in gate-queue.md. Historical Gates 23–43
+remain authoritative. The later owner mandate extends the sequence with
+collision-free Gates 44–79.
+
+The working branch is product/local-completion. Each gate receives one
+scope-specific commit after its local validation profile is green. Master,
+GitHub Actions billing, every remote Supabase project, Cloudflare, DNS, Sentry,
+Live billing, paid providers, real users/data, deploys, and legally effective
+content remain outside this track. Remote CI/E2E evidence is accumulated for
+FINAL-REMOTE-VALIDATION after owner funding.
+
+## Operating contract
+
+For every gate:
+
+1. Re-read the current queue, handoff, owner decisions, this plan, and the
+   domain documents relevant to the gate.
+2. Derive Git and local-service state from the real systems. Protect the
+   pre-existing .claude stale-lock backup and preserve unrelated work.
+3. Audit before editing; keep the scope minimal; never widen financial,
+   authorization, retention, billing, or legal semantics silently.
+4. Run the profile named by gate-queue.md. Run one full Playwright suite at a
+   time and never concurrently with Supabase reset or database tests.
+5. Record findings, proof, risks, deferrals, and the next dependency in the
+   canonical documents. Stage literal paths only and create one gate commit.
+6. Use LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED for locally proven gates until
+   the funded exact-SHA remote checkpoint. Local green is never remote green.
+
+## Current findings register
+
+| Finding | State | Evidence and disposition |
+|---|---|---|
+| PC-01 historical/new gate-number collision | CLOSED | Gates 23–43 retain their existing meanings; uncovered owner-mandated work begins at Gate 44. |
+| PC-02 unbounded receipt and audit reads | CLOSED BY GATE 25 | Server-bounded keyset RPCs, exact indexes, preserved RLS, explicit page states, and finite client caps are validated locally. |
+| PC-03 Tax Organizer legal authority | AWAITING_OWNER_LEGAL | Architecture, versioning, source metadata, fixtures, and draft-safe UX may proceed; jurisdictional formulas, claims, filing advice, and effective legal copy require qualified review and owner approval. |
+| PC-04 paid/provider AI, OCR, and voice | DEFERRED_UNTIL_FINAL_FUNDING | Only provider-neutral, deterministic, offline-safe contracts and manual fallbacks are authorized locally. |
+| PC-05 locale registry versus requested locale matrix | OPEN FOR GATE 63 | Canonical BCP-47 mapping, including Norwegian, Latin-American Spanish, Arabic variants, and Chinese variants, must be reconciled before dictionary expansion. |
+| PC-06 post-extension regression risk | OPEN | Gates 70–78 repeat cross-feature, accessibility, responsive, PWA, lifecycle, and release audits after the new tax/AI/voice/locale surfaces exist. |
+| PC-07 Production and remote evidence | DEFERRED_UNTIL_FINAL_FUNDING | Gate 15-b remains DEFERRED_UNTIL_PRO; Gates 16–19 and all Production mutations remain blocked. |
+
+## Historical gate checkpoints — 23–43
+
+These rows summarize execution status only. Detailed scope, stop conditions,
+validation, and commit subjects remain canonical in gate-queue.md.
+
+| Gate | State | Dependency / acceptance checkpoint |
+|---|---|---|
+| 23 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Transaction lifecycle is locally proven; remote proof deferred. |
+| 24 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Planning/import lifecycle is locally proven; remote proof deferred. |
+| 25 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded receipt/audit access, role composition, truthful states, rollback, full app, Playwright, and CAPTCHA proof are green. |
+| 26 | AUTHORIZED_AUTO | Depends on 25; complete Documents IA and scan/review UX without paid OCR. |
+| 27 | AUTHORIZED_AUTO | Depends on stable financial truth; add auditable report summary contracts. |
+| 28 | AUTHORIZED_AUTO | Depends on 27; complete Reports UI, filters, comparisons, and explicit export. |
+| 29 | AUTHORIZED_AUTO | Add deterministic provider-free insight engine with source attribution. |
+| 30 | AUTHORIZED_AUTO | Depends on 29; complete the read-only Moneiro AI surface. |
+| 31 | AUTHORIZED_AUTO | Complete the locked seven-group Settings and Help contract. |
+| 32 | AUTHORIZED_AUTO | Depends on shipped top-level surfaces; close truthful state matrices. |
+| 33 | AUTHORIZED_AUTO | Depends on real routes/surfaces; close deep-link and navigation contracts. |
+| 34 | AUTHORIZED_AUTO | Centralize all displayed date/time formatting without storage-semantic changes. |
+| 35 | AUTHORIZED_AUTO | Prove Simple/Advanced parity across all completed surfaces. |
+| 36 | AUTHORIZED_AUTO | Prove 320–1440, 200% reflow, overflow, and touch targets. |
+| 37 | AUTHORIZED_AUTO | Close reproducible accessibility findings with exact baseline discipline. |
+| 38 | AUTHORIZED_AUTO | Close RO/EN, pseudo-RTL, plural, and long-copy coverage. |
+| 39 | AUTHORIZED_AUTO | Prove install, offline, update, and cache boundaries locally. |
+| 40 | AUTHORIZED_AUTO | Remove demonstrated dead code, unsafe casts, unbounded reads, and bundle debt. |
+| 41 | AUTHORIZED_AUTO | Run full repository-authoritative local RLS/RPC/security closure. |
+| 42 | AUTHORIZED_AUTO | Re-prove export, deletion, retention, and billing Test Mode invariants. |
+| 43 | AUTHORIZED_AUTO | Historical Track A checkpoint; full fresh-local rehearsal before the extended sequence continues at 44. |
+
+## Extended gate map — 44–79
+
+Each gate below is authorized for local work only. A gate must stop at the
+named boundary rather than invent owner, legal, provider, paid, or Production
+authority.
+
+| Gate | Scope | Dependency and local acceptance | Required stop / deferred boundary |
+|---|---|---|---|
+| 44 | Multi-currency source-of-truth audit | After 43; inventory currency ownership, conversions, rounding, dates, and every aggregate; produce executable fixtures and findings. | Stop on any required new business formula or rate-source choice. |
+| 45 | Multi-currency data/math remediation | Depends on 44; repair only demonstrated local contract defects with exact decimals, currency separation, pgTAP/wire tests, and rollback proof. | No cross-currency total or conversion rule without approved semantics. |
+| 46 | Multi-currency product truthfulness | Depends on 45; labels, filters, reports, exports, empty/error states, and mode parity never imply invalid totals. | No provider FX call, financial advice, or new pricing. |
+| 47 | Tax Organizer framework and source registry | Versioned jurisdiction/year/status architecture, immutable source metadata, draft flags, and no-advice boundaries. | Legal formulas/content remain AWAITING_OWNER_LEGAL. |
+| 48 | Moldova/Romania draft packs and fixtures | Depends on 47; schema, fixtures, provenance, missing-source states, and non-effective drafts only. | No filing claim, current-law assertion, or launch-effective copy without review. |
+| 49 | Tax classification workflow | Depends on 47–48; deterministic classify/review/override/unknown flow with audit provenance. | No autonomous filing classification or legal conclusion. |
+| 50 | Accountant export and audit trail | Depends on 49; versioned, formula-safe export manifest and reproducible audit history. | No provider submission, email, or external transmission. |
+| 51 | Tax safety and local closure | Depends on 47–50; complete draft labels, consent, explainability, accessibility, i18n-safe copy, and tests. | Jurisdictional content remains AWAITING_OWNER_LEGAL. |
+| 52 | Provider-neutral AI adapter/context contracts | Extend Gates 29–30 with replaceable interfaces, bounded context, source IDs, timeouts, and zero default network. | No provider selection, SDK, secret, purchase, or remote call. |
+| 53 | AI consent, privacy, and redaction | Depends on 52; explicit opt-in boundaries, field allowlists, redaction tests, local deletion, and no hidden telemetry. | Privacy/legal claims requiring counsel remain draft-only. |
+| 54 | Transaction/budget explanations | Deterministic grounded explanations with source links, uncertainty, and no mutation capability. | No advice claim or new calculation semantics. |
+| 55 | Unusual-spend detection | Deterministic explainable local signals, bounded history, false-positive controls, and dismiss state. | No credit/risk scoring or opaque provider inference. |
+| 56 | Goal, savings, and debt planning | Explain existing schedules and scenarios without changing canonical formulas or writing financial data. | Stop if a new recommendation formula or advice position is required. |
+| 57 | AI/Documents/OCR/Tax integration | Provider-neutral orchestration, manual ingestion fallback, provenance, review states, and failure isolation. | Paid OCR/provider calls and legal interpretation remain deferred. |
+| 58 | AI evaluation and safety closure | Golden fixtures, injection/data-leak tests, grounding, no-mutation proof, accessibility, and offline behavior. | Live/provider evaluation deferred until funded owner gate. |
+| 59 | Voice provider-neutral capture | Local interface and typed/manual fallback with explicit recording states and no default upload. | No microphone provider, paid STT, secret, or remote audio. |
+| 60 | Voice confirmation and safety | Depends on 59; review-before-apply, cancel, ambiguity, correction, and zero silent financial mutation. | Any write action lacking explicit confirmation blocks closure. |
+| 61 | Local reminders and notifications | Deterministic local schedules, permissions, timezone handling, dismiss/snooze, and no remote delivery dependency. | Push/email/SMS provider selection remains deferred. |
+| 62 | Local automations | Reviewable rules, dry-run, audit log, conflict/idempotency guards, and explicit enable/disable. | No unattended financial mutation or remote automation. |
+| 63 | Locale contract and bundle architecture | Reconcile requested locales to canonical BCP-47 tags; define fallback, lazy loading, completeness, and pseudo-locale contracts. | Stop only if materially distinct regional product/legal copy needs owner choice. |
+| 64 | Western and Nordic locale set | Depends on 63; DE, FR, IT, NL, DA, FI, SV, NO mapping with dictionary and QA contracts. | Legal/effective translations remain draft-safe. |
+| 65 | Portuguese and Spanish variants | Depends on 63; PT-PT, PT-BR, ES-ES, ES-LatAm mapping and regional formatting tests. | No invented regional legal content. |
+| 66 | RTL Arabic variants and Hebrew | Depends on 63; AR-SA, agreed AR-ME mapping, HE, bidi isolation, mirrored layout, and numeric correctness. | Ambiguous locale mapping requires documented technical/owner resolution. |
+| 67 | CJK, Indic, and Indonesian locales | Depends on 63; JA, KO, agreed ZH variants, HI, BN, ID with font/fallback/layout QA. | No locale is enabled until completeness and visual gates pass. |
+| 68 | Locale-sensitive numbers, currency, dates, and timezones | Depends on 64–67; exact money remains unchanged while display/parse/plural/time boundaries are fixture-proven. | Stored financial/date semantics may not change implicitly. |
+| 69 | Linguistic, pseudo, RTL, and 200% QA | Depends on 64–68; dictionary completeness, pseudo expansion, keyboard/a11y, overflow, and route matrix. | Unreviewed legal translations remain explicitly non-effective. |
+| 70 | Auth, onboarding, household, and roles final audit | Post-extension regression pass across access, states, deep links, and role matrices. | Invite-only remains unresolved; do not invent a mechanism. |
+| 71 | Settings, modes, and billing Test Mode final matrix | Re-prove seven groups, Simple/Advanced parity, entitlements, and absence of Live configuration. | Live billing/provider changes remain blocked. |
+| 72 | PWA/offline final audit | Re-prove install/update/cache/offline behavior after all new local surfaces. | No public deploy or destructive cache migration. |
+| 73 | Accessibility final closure | Full semantic, keyboard, focus, screen-reader, RTL, 200%, and exact-baseline audit after extension. | Baseline may shrink only with reproduced proof; never regenerate wholesale. |
+| 74 | Responsive, pagination, performance, and bundle final audit | 320–1440 matrix, bounded reads, query/index review, code splitting, and budget proof. | No budget inflation without demonstrated owner-approved reason. |
+| 75 | Security, export, deletion, and retention consolidation | Full local RLS/RPC/wire/advisor plus lifecycle and secret-absence structural proof. | Retention/legal choice, Production mutation, and real deletion remain blocked. |
+| 76 | Cross-feature integration E2E | Complete synthetic user journeys across Today, Money, Plans, Documents, Reports, AI, Tax, Settings, PWA, and locales. | No real user/data, provider, payment, or remote project. |
+| 77 | Local release-candidate audit | Fresh clone-equivalent install/reset/build/test/Playwright/CAPTCHA and complete canonical finding inventory. | Any failed check or unresolved local finding prevents RC verdict. |
+| 78 | Local release-candidate remediation | Fix only Gate 77 findings, repeat affected and full profiles, and leave zero unexplained baseline delta. | New product/legal/provider decision becomes AWAITING_OWNER. |
+| 79 | Final Local Acceptance | Clean branch, stopped services, complete traceability, fresh full validation, and documented deferred remote/Production work. | Cannot claim launch-ready, remote-green, legally approved, or Production-complete. |
+
+## Gate 25 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 24 local-green commit b7d866b.
+- Implementation: migration 50 adds bounded keyset receipt and audit RPCs plus
+  exact indexes; client lists use finite pages/caps and preserve rows on
+  next-page failure; detail/history surfaces distinguish loading, error,
+  not-found, empty, retry, and role-based write states.
+- Security: both RPCs are SECURITY INVOKER, authenticate and check household
+  membership, validate complete cursors, cap limit at 100, and keep RLS
+  authoritative. Anonymous/public execution is denied.
+- Proof: 21 focused pgTAP assertions; 32 files / 1,259 full pgTAP assertions;
+  667 PostgREST wire assertions; exact-index EXPLAIN; rollback to migration 49;
+  reset to all 50 migrations; byte-identical generated types; DB lint with only
+  pre-existing warnings.
+- Application proof: 23 focused tests; lint; typecheck; 286 passing Vitest
+  files plus one skipped, 4,123 passing tests plus three contractual skips; 320
+  script tests; audit baseline; 33 a11y tests with the exact three existing
+  Onboarding region findings; build and bundle budgets; 3,936 full Playwright
+  passes with 720 contractual skips; 28 CAPTCHA passes.
+- Environment: local Supabase was stopped before Playwright. No remote project,
+  provider, secret, Production data, deploy, master, or protected .claude path
+  was touched.
+- Next: Gate 26, Documents production-grade IA and scan/review experience,
+  while paid OCR remains disabled.
+
+## Production and remote deferrals
+
+Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
+blocked. Moneiro Production remains Free/Nano without launch-required automatic
+backups or Leaked Password Protection. Live billing, external beta, public
+launch, real users/data, legal effectiveness, paid providers, Sentry, DNS,
+deploys, remote migrations, and remote Auth/secret/Edge changes require their
+existing dedicated owner gates.
+
+FINAL-REMOTE-VALIDATION remains DEFERRED_UNTIL_OWNER_FUNDING. It must resolve
+GitHub Actions billing, integrate the complete local branch into master through
+an explicitly authorized checkpoint, and obtain exact-SHA CI/E2E success before
+any remote-green statement.

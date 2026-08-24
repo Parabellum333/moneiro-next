@@ -28,15 +28,18 @@ rotation are complete, including the authorized canonical documentation
 checkpoint. The active ordering and authorization are maintained in the queue.
 
 Master Batch 2 authorizes a separate **Track A — local Product Completion**.
-Its local plan contains 25 gates (`20-a`, `20-b`, then `21`–`43`) plus the
-distinct deferred `FINAL-REMOTE-VALIDATION` checkpoint. Gates `20-a`, `20-b`,
-and `21` are complete and green in exact-SHA CI/E2E at `59f10d3`, `cf5b52a`,
-and `04b626a`. Gate `22` is
+The historical plan contains 25 gates (`20-a`, `20-b`, then `21`–`43`). Owner
+decision `OD-021` preserves every historical contract and extends the local
+sequence collision-free through Gate `79`; the durable status/dependency map is
+`product-completion-execplan.md`. `FINAL-REMOTE-VALIDATION` remains a distinct
+funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
+`21` are complete and green in exact-SHA CI/E2E at `59f10d3`, `cf5b52a`, and
+`04b626a`. Gate `22` is
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` and `24` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `25` is next on
+Track A gates without remote-green verdicts. Gates `23`, `24`, and `25` are
+now `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `26` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -193,6 +196,36 @@ parent ownership or any remote project:
   Supabase was stopped before browser validation and no remote service was
   contacted.
 
+Gate `25` hardens the existing Documents data layer without enabling paid OCR,
+persisting a receipt image/raw OCR payload, widening a role, or contacting any
+remote project:
+
+- two authenticated `SECURITY INVOKER` RPCs page receipts and receipt audit
+  events by complete keyset cursors. Both validate household/receipt
+  composition, retain RLS as the authority, cap the requested page at 100, read
+  one sentinel row, and deny anonymous/public execution;
+- the receipt list uses pages of 100 with a 200-item client ceiling; detail
+  history uses pages of 50. Duplicate rows are suppressed, initial and
+  next-page failures are distinct, loaded rows survive a next-page failure,
+  and explicit loading/error/retry/empty/not-found states replace partial or
+  ambiguous presentation;
+- existing owner/admin/member permissions remain writable and viewer remains
+  read-only. The detail surface shows item and audit loading/error/empty states,
+  bounded Load more history, and locale-formatted receipt/audit dates;
+- migration `20260824150716_receipt_bounded_data_access` is the 50th repository
+  migration. A fresh stack passed 32 pgTAP files / 1,259 assertions, including
+  21 focused assertions, plus 667 PostgREST wire assertions. Exact active/all
+  receipt and audit plans used their purpose-built indexes. Rollback to
+  migration 49 removed every Gate 25 function/index, reset restored all 50
+  migrations, and generated types were byte-identical;
+- full application proof passes 286 Vitest files plus one skipped file, 4,123
+  tests plus three contractual skips, 320 script tests, 33 a11y tests with the
+  exact three existing Onboarding `region` findings, audit-baseline, build and
+  all bundle budgets, 3,936 Playwright passes with 720 contractual skips, and
+  28 CAPTCHA passes. Supabase was stopped before Playwright; no remote service,
+  Production data, provider, secret, deploy, `master`, or protected `.claude`
+  path was touched.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -203,7 +236,7 @@ parent ownership or any remote project:
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
 - Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
-  remain an exact ordered prefix; Track A now contains 49 repository migrations.
+  remain an exact ordered prefix; Track A now contains 50 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -216,6 +249,7 @@ parent ownership or any remote project:
   9. `20260824120156_account_category_lifecycle`
   10. `20260824131506_transaction_lifecycle`
   11. `20260824140550_planning_lifecycle_consistency`
+  12. `20260824150716_receipt_bounded_data_access`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

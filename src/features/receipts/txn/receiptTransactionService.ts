@@ -1,4 +1,6 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { bounded } from '@/features/reconciliation/queryScope'
+import type { BoundedList } from '@/features/reconciliation/queryScope'
 import type { ReceiptChargeChoice, ReceiptItemDraft } from './receiptModel'
 
 /**
@@ -60,6 +62,21 @@ export interface ReceiptAuditView {
   actor: string
   detail: unknown
   created_at: string
+}
+
+export const RECEIPTS_PAGE_LIMIT = 100
+export const RECEIPT_AUDIT_PAGE_LIMIT = 50
+export const RECEIPT_ITEM_LIMIT = 200
+
+export interface ReceiptCursor {
+  receiptDate: string
+  createdAt: string
+  id: string
+}
+
+export interface ReceiptAuditCursor {
+  createdAt: string
+  id: string
 }
 
 /** Everything needed to record a verified receipt as an expense. */
@@ -193,12 +210,28 @@ export async function restoreReceipt(receiptId: string): Promise<void> {
   if (error) throw error
 }
 
-export async function listReceipts(householdId: string, includeArchived = false): Promise<ReceiptView[]> {
-  let q = getSupabaseClient().from('receipts').select(RECEIPT_SELECT).eq('household_id', householdId)
-  if (!includeArchived) q = q.eq('is_archived', false)
-  const { data, error } = await q.order('receipt_date', { ascending: false }).order('created_at', { ascending: false }).returns<ReceiptView[]>()
+export async function listReceiptsPage(
+  householdId: string,
+  includeArchived = false,
+  cursor: ReceiptCursor | null = null,
+  limit = RECEIPTS_PAGE_LIMIT,
+): Promise<BoundedList<ReceiptView>> {
+  const { data, error } = await getSupabaseClient().rpc('list_receipts_page', {
+    p_household_id: householdId,
+    p_include_archived: includeArchived,
+    p_limit: limit,
+    p_cursor_receipt_date: cursor?.receiptDate ?? null,
+    p_cursor_created_at: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+  })
   if (error) throw error
-  return data ?? []
+  if (!Array.isArray(data)) throw new Error('receipt page contained an unexpected shape')
+  return bounded(data as ReceiptView[], limit)
+}
+
+export function receiptCursorAfter(rows: ReceiptView[]): ReceiptCursor | null {
+  const last = rows.at(-1)
+  return last ? { receiptDate: last.receipt_date, createdAt: last.created_at, id: last.id } : null
 }
 
 export interface ReceiptDetail extends ReceiptView {
@@ -223,20 +256,36 @@ export async function listReceiptItems(receiptId: string): Promise<ReceiptItemVi
     .select('id, position, description, quantity::text, unit_price::text, line_total::text')
     .eq('receipt_id', receiptId)
     .order('position', { ascending: true })
+    .limit(RECEIPT_ITEM_LIMIT + 1)
     .returns<ReceiptItemView[]>()
   if (error) throw error
+  if ((data?.length ?? 0) > RECEIPT_ITEM_LIMIT) {
+    throw new Error('receipt items exceeded the persisted 200-item contract')
+  }
   return data ?? []
 }
 
-export async function listReceiptAudit(receiptId: string): Promise<ReceiptAuditView[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('receipt_audit_events')
-    .select('id, event_type, actor, detail, created_at')
-    .eq('receipt_id', receiptId)
-    .order('created_at', { ascending: true })
-    .returns<ReceiptAuditView[]>()
+export async function listReceiptAuditPage(
+  householdId: string,
+  receiptId: string,
+  cursor: ReceiptAuditCursor | null = null,
+  limit = RECEIPT_AUDIT_PAGE_LIMIT,
+): Promise<BoundedList<ReceiptAuditView>> {
+  const { data, error } = await getSupabaseClient().rpc('list_receipt_audit_events_page', {
+    p_household_id: householdId,
+    p_receipt_id: receiptId,
+    p_limit: limit,
+    p_cursor_created_at: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+  })
   if (error) throw error
-  return data ?? []
+  if (!Array.isArray(data)) throw new Error('receipt audit page contained an unexpected shape')
+  return bounded(data as ReceiptAuditView[], limit)
+}
+
+export function receiptAuditCursorAfter(rows: ReceiptAuditView[]): ReceiptAuditCursor | null {
+  const last = rows.at(-1)
+  return last ? { createdAt: last.created_at, id: last.id } : null
 }
 
 /** Active receipts sharing a content fingerprint — the possible-duplicate warning. */

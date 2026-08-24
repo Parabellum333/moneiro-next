@@ -139,11 +139,14 @@ track.
 
 ## Track A — local Product Completion (Master Batch 2)
 
-Owner decision `OD-019` authorizes every `AUTHORIZED_AUTO` gate below. The
-track contains **25 real gates**: the audit/roadmap gate `20-a`, followed by 24
-implementation and proof gates through `43`. Gates are executed in dependency
-order; a later independent GREEN gate may proceed when an earlier gate is
-`AWAITING_OWNER`, but no dependency may be skipped.
+Owner decisions `OD-019` through `OD-021` authorize every `AUTHORIZED_AUTO`
+gate below. The original contract contains **25 real gates**: `20-a`, `20-b`,
+then `21`–`43`. The later owner mandate preserves every historical number and
+extends local completion through `79` with the collision-free sequence
+`44`–`79`. Gates are executed in dependency order; a later independent GREEN
+gate may proceed when an earlier gate is `AWAITING_OWNER`, but no dependency
+may be skipped. The durable status/dependency/finding matrix is maintained in
+`product-completion-execplan.md`.
 
 ### Validation profiles
 
@@ -173,7 +176,7 @@ order; a later independent GREEN gate may proceed when an earlier gate is
 | `22` | `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` | Account/category archive and restore lifecycle consistency | Finance/Money lifecycle UI/services/tests; new local migration/types; canonical docs | `V-DB`; checked `SECURITY INVOKER` archive/restore RPCs, direct-write denial, account-limit/system-category/RLS/money invariants, 45 focused and 1,082 full pgTAP assertions, 595 wire assertions, indexed lock plans, rollback to migration 46, deterministic types, full application/Playwright proof and reviewed 320/1440 captures; GitHub jobs were refused before runner allocation solely for billing | Destructive restore ambiguity or balance change | `feat(money): complete account and category lifecycle` | Local complete; remote validation accumulated for the final checkpoint |
 | `23` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction archive/restore lifecycle, including receipt/transfer ownership constraints | Finance/Money/receipt transaction lifecycle; migration/types/tests; canonical docs | `V-DB`; checked `SECURITY INVOKER` RPCs, direct-write denial, parent-owned refusal, archived-account restore refusal, transfer/effect invariants, 60 focused and 1,143 full pgTAP assertions, 628 wire assertions, archived keyset plan, rollback to migration 47, deterministic types, full application/Playwright proof and reviewed 320/1440 captures | Any possibility of double effect, orphan, or silent data loss | `feat(money): complete transaction lifecycle` | Local green; remote validation accumulated for the final checkpoint |
 | `24` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Goal, reserve/interest event, recurring-rule, budget-period and import-profile restore consistency | Planning/reconciliation lifecycle paths; migration 49/types/tests; canonical docs | `V-DB`; 12 checked `SECURITY INVOKER` verbs, direct-write/role denial, exact status provenance, dependency/conflict and reserve/interest invariants, 95 focused and 1,238 full pgTAP assertions, 628 wire assertions, indexed locks, rollback to migration 48, deterministic types, full application/Playwright proof and reviewed 320/1440 Restore-only captures | Domain status cannot be preserved without owner choice | `feat(planning): complete lifecycle consistency` | Local green; deferred lifecycle backlog closed and remote validation accumulated for the final checkpoint |
-| `25` | `AUTHORIZED_AUTO` | Documents data layer: bounded receipts, permission composition, truthful detail/history states | Receipts/Documents data/hooks/components/tests; migration/types if needed; canonical docs | `V-DB` if SQL changes, otherwise `V-FE`; large-list and role matrix | Photo/raw OCR persistence or permission widening | `fix(documents): harden receipt data access` | Documents data contract green |
+| `25` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Documents data layer: bounded receipts, permission composition, truthful detail/history states | Receipts/Documents data/hooks/components/tests; migration 50/types; canonical docs and ExecPlan | `V-DB`; 21 focused and 1,259 full pgTAP assertions, 667 wire assertions, exact index plans, rollback to migration 49, deterministic types, 23 focused app tests, full application/Playwright/CAPTCHA proof | Photo/raw OCR persistence or permission widening | `fix(documents): harden receipt data access` | Documents data contract locally green; remote validation accumulated for the final checkpoint |
 | `26` | `AUTHORIZED_AUTO` | Documents production-grade IA and discoverable scan/review flow; remove obsolete placeholder behavior while paid OCR stays off | Documents/receipts/Add/navigation/env/i18n/tests/dev preview; canonical docs | `V-FE`; 320–1440, RO/EN/pseudo-RTL, a11y capture | Navigation change beyond approved seven destinations or paid OCR | `feat(documents): complete receipt experience` | Documents locally complete |
 | `27` | `AUTHORIZED_AUTO` | Reports architecture and database summary contracts using existing financial truth | Reports service/model/tests; new local migrations/types/pgTAP/wire; canonical docs | `V-DB`; exact decimals, currencies, date filters, explainability | Any new formula or cross-currency total without approved semantics | `feat(reports): add auditable report summaries` | Report data layer green |
 | `28` | `AUTHORIZED_AUTO` | Reports Overview in both modes; Advanced filters/comparisons and explicit spreadsheet export | Reports UI/i18n/tests/dev preview, route/nav flags; approved export helper/dependency; canonical docs | `V-FE`; Simple/Advanced parity, export fixture verification | New entitlement/pricing or materially different report catalog choice | `feat(reports): deliver reports experience` | Reports locally complete |
@@ -193,6 +196,52 @@ order; a later independent GREEN gate may proceed when an earlier gate is
 | `42` | `AUTHORIZED_AUTO` | Export, deletion, retention and billing Test Mode regression proof | Existing feature/tests/docs; code only for demonstrated local defect | `V-DB`; export allowlist/formula defense, deletion/tombstone, no-Live structural proof | Legal retention choice, Live billing, real deletion, or provider call | `test(release): verify lifecycle and test billing` | Local lifecycle/billing proof green |
 | `43` | `AUTHORIZED_AUTO` | Final fresh-local rehearsal, complete product walkthrough, visual matrix and canonical Track A closeout | Tests/previews plus four canonical autopilot docs; fixes only through a newly recorded scoped gate | `V-DB`; full Playwright/capture/CAPTCHA/build/bundle and clean-tree proof | Any open Track A finding or non-green workflow | `chore(release): close local product completion track` | Track A complete; Track B deferred |
 | `FINAL-REMOTE-VALIDATION` | `DEFERRED_UNTIL_OWNER_FUNDING` | Consolidated GitHub CI/E2E and Production Launch Track after local Product Completion | No mutation until a fresh funded owner gate; canonical docs only for current deferral | Resolve GitHub Actions billing, integrate the complete local branch into master once, exact-SHA CI/E2E, then separately authorized Pro/backups/LPP/Gate 15-b/deploy/smoke sequence | Any absent funding/approval, failed remote validation, Production precondition drift, or secret/payment step | owner-gate subject to be defined | Remote CI/E2E and Production launch remain deferred |
+
+### Extended Local Product Completion — Gates 44–79
+
+Gate `43` retains its historical checkpoint meaning, but is not the terminal
+objective under `OD-021`. After it is locally green, continue through this
+sequence. All verdicts are local-only; exact acceptance evidence and open
+findings are tracked in `product-completion-execplan.md`.
+
+| Gate | State | Scope | Profile / dependency | Stop condition | Commit subject |
+|---|---|---|---|---|---|
+| `44` | `AUTHORIZED_AUTO` | Audit multi-currency source-of-truth, rounding, dates, and aggregates | `V-DB` after 43 | New formula or rate-source decision | `docs(product): audit currency truth` |
+| `45` | `AUTHORIZED_AUTO` | Repair demonstrated multi-currency data/math defects | `V-DB` after 44 | Unapproved conversion or cross-currency semantics | `fix(money): reconcile multi-currency contracts` |
+| `46` | `AUTHORIZED_AUTO` | Make multi-currency UI, reports, and exports truthful | `V-FE` after 45 | Provider FX, advice, or pricing change | `fix(ui): make currency presentation truthful` |
+| `47` | `AUTHORIZED_AUTO` | Versioned Tax Organizer framework and source registry | `V-DB` after 46 | Legal formula or effective legal content | `feat(tax): establish organizer framework` |
+| `48` | `AUTHORIZED_AUTO` | Moldova/Romania draft packs, fixtures, provenance, and missing-source states | `V-DB` after 47 | Current-law/filing assertion without legal approval | `feat(tax): add draft jurisdiction packs` |
+| `49` | `AUTHORIZED_AUTO` | Deterministic tax classify/review/override/unknown workflow | `V-DB` after 47–48 | Autonomous filing or legal conclusion | `feat(tax): add classification review` |
+| `50` | `AUTHORIZED_AUTO` | Accountant export manifest and reproducible audit trail | `V-DB` after 49 | External submission or transmission | `feat(tax): add accountant export trail` |
+| `51` | `AUTHORIZED_AUTO` | Tax draft labels, consent, explainability, a11y, and local safety closure | `V-FE` after 47–50 | Jurisdictional content remains `AWAITING_OWNER_LEGAL` | `test(tax): close local organizer safety` |
+| `52` | `AUTHORIZED_AUTO` | Provider-neutral AI adapters and bounded context | `V-FE` after 30 | Provider, SDK, secret, purchase, or remote call | `feat(ai): add provider-neutral adapters` |
+| `53` | `AUTHORIZED_AUTO` | AI consent, allowlists, privacy boundaries, and redaction | `V-FE` after 52 | New legal claim or hidden telemetry | `feat(ai): enforce consent and redaction` |
+| `54` | `AUTHORIZED_AUTO` | Grounded transaction and budget explanations | `V-FE` after 52–53 | Advice claim or new calculation | `feat(ai): explain money and budgets` |
+| `55` | `AUTHORIZED_AUTO` | Explainable unusual-spend detection | `V-DB` after 52–53 | Credit/risk scoring or opaque inference | `feat(ai): detect unusual spending` |
+| `56` | `AUTHORIZED_AUTO` | Grounded goal, savings, and debt scenarios | `V-FE` after 52–53 | New recommendation formula or advice | `feat(ai): explain plans and scenarios` |
+| `57` | `AUTHORIZED_AUTO` | Provider-neutral AI/Documents/OCR/Tax orchestration | `V-FE` after 51–56 | Paid OCR/provider or legal interpretation | `feat(ai): integrate documents and tax context` |
+| `58` | `AUTHORIZED_AUTO` | AI golden evals, injection/leak, grounding, and no-mutation proof | `V-FE` after 52–57 | Live/provider evaluation | `test(ai): close local safety evaluation` |
+| `59` | `AUTHORIZED_AUTO` | Provider-neutral voice capture with manual fallback | `V-FE` after 58 | Paid STT, remote audio, secret, or provider | `feat(voice): add provider-neutral capture` |
+| `60` | `AUTHORIZED_AUTO` | Voice review, correction, cancel, ambiguity, and confirmation | `V-FE` after 59 | Any silent financial mutation | `feat(voice): require explicit confirmation` |
+| `61` | `AUTHORIZED_AUTO` | Local reminders, permissions, timezone, dismiss, and snooze | `V-FE` after 60 | Push/email/SMS provider | `feat(reminders): add local schedules` |
+| `62` | `AUTHORIZED_AUTO` | Reviewable local automations, dry-run, audit, and idempotency | `V-DB` after 61 | Unattended financial or remote mutation | `feat(automation): add reviewable local rules` |
+| `63` | `AUTHORIZED_AUTO` | Canonical BCP-47 locale/bundle/fallback contract | `V-FE` after 62 | Material regional product/legal decision | `feat(i18n): establish locale bundle contract` |
+| `64` | `AUTHORIZED_AUTO` | Western and Nordic locale bundles | `V-FE` after 63 | Effective legal translation | `feat(i18n): add western and nordic locales` |
+| `65` | `AUTHORIZED_AUTO` | Portuguese and Spanish regional variants | `V-FE` after 63 | Invented regional legal content | `feat(i18n): add portuguese and spanish variants` |
+| `66` | `AUTHORIZED_AUTO` | Arabic variants, Hebrew, bidi, and RTL layout | `V-FE` after 63 | Unresolved materially different locale mapping | `feat(i18n): add rtl locale coverage` |
+| `67` | `AUTHORIZED_AUTO` | CJK, Indic, and Indonesian locale bundles | `V-FE` after 63 | Enabling an incomplete locale | `feat(i18n): add asian locale coverage` |
+| `68` | `AUTHORIZED_AUTO` | Locale-sensitive numeric, currency, date, plural, and timezone behavior | `V-FE` after 64–67 | Stored money/date semantic change | `fix(i18n): localize numeric and temporal formats` |
+| `69` | `AUTHORIZED_AUTO` | Linguistic, pseudo, RTL, a11y, and 200% locale QA | `V-FE` after 64–68 | Unreviewed legal text becoming effective | `test(i18n): close locale quality matrix` |
+| `70` | `AUTHORIZED_AUTO` | Final Auth/onboarding/household/role regression matrix | `V-DB` after 69 | New invite-only mechanism | `test(auth): close onboarding and roles matrix` |
+| `71` | `AUTHORIZED_AUTO` | Final Settings/mode/entitlement/billing Test Mode matrix | `V-FE` after 70 | Live billing or provider mutation | `test(settings): close modes and test billing` |
+| `72` | `AUTHORIZED_AUTO` | Final PWA install/offline/update/cache audit | `V-FE` after 71 | Public deploy or destructive cache change | `test(pwa): close offline release contract` |
+| `73` | `AUTHORIZED_AUTO` | Final keyboard/focus/screen-reader/RTL/200% closure | `V-FE` after 72 | Unproven baseline removal | `fix(a11y): close final accessibility findings` |
+| `74` | `AUTHORIZED_AUTO` | Final responsive, pagination, performance, and bundle closure | `V-FE` after 73 | Unjustified budget inflation | `perf(app): close responsive and bundle budgets` |
+| `75` | `AUTHORIZED_AUTO` | Final local security/export/deletion/retention consolidation | `V-DB` after 74 | Legal retention or Production mutation | `test(security): close local lifecycle audit` |
+| `76` | `AUTHORIZED_AUTO` | Cross-feature synthetic integration E2E | `V-DB` after 75 | Real user/data, provider, payment, or remote | `test(e2e): verify integrated product journeys` |
+| `77` | `AUTHORIZED_AUTO` | Fresh local release-candidate audit and finding inventory | `V-DB` after 76 | Any failed proof or unresolved local finding | `chore(release): audit local release candidate` |
+| `78` | `AUTHORIZED_AUTO` | Remediate only Gate 77 findings and repeat full proof | Gate-specific plus `V-DB` after 77 | New owner/legal/provider decision | `fix(release): resolve local rc findings` |
+| `79` | `AUTHORIZED_AUTO` | Final Local Acceptance and deferred-work handoff | `V-DB` after 78 | Any non-green local proof or launch-ready claim | `chore(release): complete local acceptance` |
 
 ### Track B remains unchanged
 
