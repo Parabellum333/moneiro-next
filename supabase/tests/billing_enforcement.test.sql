@@ -87,7 +87,7 @@ select is(
   3, 'the rejected 4th account was not created (still exactly 3 active)');
 
 select lives_ok($$
-  update public.accounts set is_archived = true where id = '00000000-0000-0000-0000-00000acc0e01'
+  select public.archive_account('00000000-0000-0000-0000-00000acc0e01')
 $$, 'archiving an active account is always allowed');
 
 select is(
@@ -100,7 +100,7 @@ select lives_ok($$
 $$, 'a new account is allowed again now that archiving freed a slot (back to exactly 3 active)');
 
 select throws_ok($$
-  update public.accounts set is_archived = false where id = '00000000-0000-0000-0000-00000acc0e01'
+  select public.restore_account('00000000-0000-0000-0000-00000acc0e01')
 $$, 'MN001', null, 'reactivating the archived account is rejected while already at the limit (3 active)');
 
 select lives_ok($$
@@ -134,7 +134,7 @@ select lives_ok($$
 $$, 'Pro (active): unlimited accounts, well past the old Free limit');
 
 select lives_ok($$
-  update public.accounts set is_archived = false where id = '00000000-0000-0000-0000-00000acc0e01'
+  select public.restore_account('00000000-0000-0000-0000-00000acc0e01')
 $$, 'the previously-rejected reactivation now succeeds under Pro');
 
 -- Status mapping, exercised through the real trigger (not just the RPC).

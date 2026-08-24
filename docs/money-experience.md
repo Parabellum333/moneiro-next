@@ -212,12 +212,14 @@ and nothing is ever converted.**
   both legs of a cross-currency transfer without converting either.
 - There is no grand total anywhere in Money.
 
-## Archive without restore
+## Archive and restore
 
 Archiving is the existing soft archive: the row stops counting, stays in
 history and in the audit trail, and the database refuses edits it should
-refuse. Gate 9a adds no restore/unarchive path anywhere — asserted statically,
-and separately proven for the accounts list.
+refuse. Gate 22 adds paired restore actions for accounts and custom categories.
+Both directions use checked `SECURITY INVOKER` RPCs, while direct archive-flag
+writes are refused. Restoring a reference does not rewrite transactions or
+balances, and restoring an account still obeys the active-account plan limit.
 
 ## State matrix
 
@@ -231,7 +233,7 @@ and separately proven for the accounts list.
 | **Partial failure** | per tab | A failed transactions query leaves Accounts fully usable, and vice versa. |
 | Mutation error | existing forms | Unchanged: the existing toast/inline error paths. |
 | Limit reached | existing gate | The pre-existing `PlanLimitDialog` via `usePlanLimitGate` — a limit state, never a permission error. |
-| Archived item | Accounts tab | Hidden until requested, then shown with a visible badge. No restore. |
+| Archived item | Accounts/detail and Categories | Hidden until requested, then shown with a visible badge and a checked Restore action. Archived account details expose no Edit or Archive action. |
 | Truncation / query limit | Transactions tab | Stated in words, in the same line as the result count. |
 | Multi-currency | both tabs | Per-currency totals; no conversion. |
 | Long content | both tabs | Scrolls; the last row clears the fixed bottom bar. |
@@ -350,7 +352,7 @@ drift. The dev preview mounts the real view and marks the surface with
 `data-route-under-test="/app/money/:accountId"`. The capture report asserts that
 this scenario has no tabs and no accounts master list, so a repeat of the V1
 mistake fails the run. `AccountDetailView.test.tsx` covers the real surface
-(header, balance, badges, archive separate from edit, no restore,
+(header, balance, badges, archive separate from edit, archived read-only plus restore,
 loading/not-found/error) plus a parity check that the view owns no fetching or
 routing.
 

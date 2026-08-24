@@ -3190,6 +3190,8 @@ export type Database = {
         Args: { p_date: string; p_freq: string }
         Returns: string
       }
+      archive_account: { Args: { p_account_id: string }; Returns: undefined }
+      archive_category: { Args: { p_category_id: string }; Returns: undefined }
       archive_debt_payment: {
         Args: { p_payment_id: string }
         Returns: undefined
@@ -3750,6 +3752,8 @@ export type Database = {
         }
         Returns: string
       }
+      restore_account: { Args: { p_account_id: string }; Returns: undefined }
+      restore_category: { Args: { p_category_id: string }; Returns: undefined }
       restore_debt_payment: {
         Args: { p_payment_id: string }
         Returns: undefined

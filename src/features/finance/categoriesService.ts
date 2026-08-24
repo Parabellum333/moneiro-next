@@ -1,9 +1,7 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import type { CategoryKind, CategoryView } from './model'
 
-export async function listCategories(
-  householdId: string,
-): Promise<CategoryView[]> {
+export async function listCategories(householdId: string): Promise<CategoryView[]> {
   const { data, error } = await getSupabaseClient()
     .from('categories')
     .select('id, key, name, kind, is_default, is_essential, is_archived')
@@ -42,9 +40,16 @@ export async function createCategory(
  * this for a system category.
  */
 export async function archiveCategory(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('categories')
-    .update({ is_archived: true })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_category', {
+    p_category_id: id,
+  })
+  if (error) throw error
+}
+
+/** Restores a custom category; historical transaction links are untouched. */
+export async function restoreCategory(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_category', {
+    p_category_id: id,
+  })
   if (error) throw error
 }

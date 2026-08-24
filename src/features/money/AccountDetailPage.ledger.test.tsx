@@ -36,14 +36,29 @@ const state = vi.hoisted(() => ({
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
-  return { ...actual, useParams: () => ({ accountId: 'a1' }), useNavigate: () => vi.fn() }
+  return {
+    ...actual,
+    useParams: () => ({ accountId: 'a1' }),
+    useNavigate: () => vi.fn(),
+  }
 })
 
-const inertMutation = { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false, reset: vi.fn() }
+const inertMutation = {
+  mutate: vi.fn(),
+  mutateAsync: vi.fn(),
+  isPending: false,
+  isError: false,
+  reset: vi.fn(),
+}
 
 vi.mock('@/features/finance/useFinance', () => ({
-  useAccounts: () => ({ data: [state.account], isLoading: false, isPending: false }),
+  useAccounts: () => ({
+    data: [state.account],
+    isLoading: false,
+    isPending: false,
+  }),
   useArchiveAccount: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreAccount: () => ({ mutate: vi.fn(), isPending: false }),
   useSavings: () => ({ data: [] }),
   useCategories: () => ({ data: [{ id: 'cat-1', key: null, name: 'Groceries' }] }),
   // AccountEditModal is rendered (closed) by this page and calls these
@@ -54,7 +69,17 @@ vi.mock('@/features/finance/useFinance', () => ({
   useHousehold: () => ({ data: 'hh-1' }),
 }))
 
-vi.mock('@/features/planning/usePlanning', () => ({ useDebts: () => ({ data: [] }) }))
+vi.mock('@/features/billing/usePlanLimitGate', () => ({
+  usePlanLimitGate: () => ({
+    checkActiveCount: () => true,
+    handleError: () => false,
+    dialogProps: null,
+  }),
+}))
+
+vi.mock('@/features/planning/usePlanning', () => ({
+  useDebts: () => ({ data: [] }),
+}))
 
 vi.mock('./useLedger', () => ({
   useAccountLedger: () => ({
@@ -114,32 +139,51 @@ describe('AccountDetailPage — the ledger section', () => {
     state.ledgerLoading = false
     renderPage()
     expect(section()).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Account history' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Account history' }),
+    ).toBeInTheDocument()
     // Still exactly one h1 — the account name.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
   it('replays THIS account, and lands on the balance the database publishes', () => {
     state.rows = [
-      txn({ id: 'b', type: 'income', amount: '100.0000', occurred_at: '2026-03-02' }),
-      txn({ id: 'a', type: 'expense', amount: '10.0000', occurred_at: '2026-03-01' }),
+      txn({
+        id: 'b',
+        type: 'income',
+        amount: '100.0000',
+        occurred_at: '2026-03-02',
+      }),
+      txn({
+        id: 'a',
+        type: 'expense',
+        amount: '10.0000',
+        occurred_at: '2026-03-01',
+      }),
     ]
     state.ledgerError = false
     renderPage()
 
     // 100 opening − 10 + 100 = 190, which is `account.balance` above.
-    const balances = [...document.querySelectorAll('[data-ledger-running]')].map((el) =>
-      el.getAttribute('data-ledger-running'),
+    const balances = [...document.querySelectorAll('[data-ledger-running]')].map(
+      (el) => el.getAttribute('data-ledger-running'),
     )
     expect(balances).toContain('190.0000')
 
     // And the same claim, checked the way the capture report checks it.
     const view = buildLedgerView({
-      list: { rows: state.rows as never, limit: 100, loadedCount: state.rows.length, isTruncated: false },
+      list: {
+        rows: state.rows as never,
+        limit: 100,
+        loadedCount: state.rows.length,
+        isTruncated: false,
+      },
       accountId: 'a1',
       initialBalance: '100.0000',
     })
-    expect(balanceMatchesCanonical(view, state.account.balance as string)).toBe(true)
+    expect(balanceMatchesCanonical(view, state.account.balance as string)).toBe(
+      true,
+    )
   })
 
   it('a failed ledger read leaves the account details usable — a PARTIAL failure', () => {
@@ -148,9 +192,13 @@ describe('AccountDetailPage — the ledger section', () => {
     renderPage()
 
     // The ledger says it failed…
-    expect(screen.getByRole('alert')).toHaveTextContent('The account history could not be loaded.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The account history could not be loaded.',
+    )
     // …and everything above it still works: the name, the balance, the actions.
-    expect(screen.getByRole('heading', { level: 1, name: 'Fixture current account' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Fixture current account' }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/190([.,]00)?\s*RON|RON\s*190/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /edit/i })).toBeInTheDocument()
   })

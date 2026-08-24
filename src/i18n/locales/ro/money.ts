@@ -46,7 +46,8 @@ export default {
     alertNoIncomeTitle: 'Niciun venit apropiat nu este planificat',
     alertNoIncomeBody:
       'Fără o dată planificată de venit, Banii disponibili folosesc o fereastră de 30 de zile în loc de perioada până la următorul venit.',
-    alertNoSpendableTitle: 'Niciun cont nu este marcat ca disponibil pentru cheltuieli',
+    alertNoSpendableTitle:
+      'Niciun cont nu este marcat ca disponibil pentru cheltuieli',
     alertNoSpendableBody:
       'Banii disponibili pornesc de la soldul conturilor pe care le marchezi ca disponibile pentru cheltuieli. Momentan niciunul nu este marcat.',
     alertGoToRecurring: 'Deschide recurente',
@@ -125,7 +126,8 @@ export default {
     resultsCount_one: '{{count}} tranzacție',
     resultsCount_few: '{{count}} tranzacții',
     resultsCount_other: '{{count}} de tranzacții',
-    scopeNote: 'Se caută în cele mai recente {{count}} tranzacții încărcate pentru această gospodărie.',
+    scopeNote:
+      'Se caută în cele mai recente {{count}} tranzacții încărcate pentru această gospodărie.',
     // Gate 9b-e-e-b — paginare keyset. Pluralul romanesc are trei forme:
     // 1, 2-19, si >=20 (care cere „de").
     loadedSoFar_one: '{{count}} tranzacție încărcată',
@@ -142,12 +144,16 @@ export default {
     // gospodăriei, deci textul nu mai are nevoie de rezerve. Cheile pe care le
     // înlocuiește descriau o limitare care nu mai există.
     searchEmptyTitle: 'Nicio tranzacție nu corespunde căutării.',
-    searchEmptyBody: 'A fost căutat tot istoricul gospodăriei, nu doar tranzacțiile încărcate aici.',
-    scopeNoteFull: 'Se caută în toate cele {{count}} tranzacții încărcate pentru această gospodărie.',
+    searchEmptyBody:
+      'A fost căutat tot istoricul gospodăriei, nu doar tranzacțiile încărcate aici.',
+    scopeNoteFull:
+      'Se caută în toate cele {{count}} tranzacții încărcate pentru această gospodărie.',
     filteredEmptyTitle: 'Nicio tranzacție nu corespunde acestor filtre',
-    filteredEmptyBody: 'Încearcă alt termen de căutare sau resetează filtrele ca să le vezi pe toate.',
+    filteredEmptyBody:
+      'Încearcă alt termen de căutare sau resetează filtrele ca să le vezi pe toate.',
     transactionsEmptyTitle: 'Nicio tranzacție încă',
-    transactionsEmptyBody: 'Înregistrează un venit, o cheltuială sau un transfer ca să apară aici.',
+    transactionsEmptyBody:
+      'Înregistrează un venit, o cheltuială sau un transfer ca să apară aici.',
     addTransaction: 'Adaugă tranzacție',
     typeAdjustment: 'Ajustare',
     typeTransfer: 'Transfer',
@@ -189,9 +195,11 @@ export default {
     effectiveDate: 'Data efectivă',
     loading: 'Se obține rata…',
     missing: 'Nu s-a găsit o rată pentru această pereche și dată.',
-    offline: 'Nu s-a putut contacta serviciul de rate. Verifică conexiunea și reîncearcă.',
+    offline:
+      'Nu s-a putut contacta serviciul de rate. Verifică conexiunea și reîncearcă.',
     invalid: 'Verifică monedele și data.',
-    referenceDisclaimer: 'Rată de referință. Banca poate aplica o rată și comisioane diferite.',
+    referenceDisclaimer:
+      'Rată de referință. Banca poate aplica o rată și comisioane diferite.',
     open: 'Convertor valutar',
     sources: {
       NBM: 'BNM (Moldova, oficial)',
@@ -204,7 +212,8 @@ export default {
     },
     warnings: {
       stale_rate: 'Această rată are {{days}} zi(le) vechime.',
-      previous_rate_used: 'Fără rată pentru data exactă — se afișează ultima rată disponibilă.',
+      previous_rate_used:
+        'Fără rată pentru data exactă — se afișează ultima rată disponibilă.',
       reference_vs_bank_differs: 'Rata băncii diferă de referință cu {{percent}}%.',
     },
     selector: {
@@ -261,11 +270,14 @@ export default {
     includeInNetWorth: 'Inclus în averea netă',
     isLiability: 'Cont de datorie',
     availableForSpending: 'Disponibil pentru cheltuieli',
-    availableForSpendingHint: 'Se ia în calcul la „Bani disponibili". Doar conturi din care cheltui.',
+    availableForSpendingHint:
+      'Se ia în calcul la „Bani disponibili". Doar conturi din care cheltui.',
     currencyLocked: 'Moneda nu poate fi schimbată după creare.',
     owed: 'de plată',
     archive: 'Arhivează',
     archived: 'Arhivat',
+    restore: 'Restaurează',
+    restored: 'Cont restaurat.',
     addFirst: 'Adaugă primul cont',
     emptyTitle: 'Încă nu ai conturi',
     emptyBody: 'Adaugă un cont pentru a începe să urmărești banii.',
@@ -297,14 +309,21 @@ export default {
     archiveConfirm:
       'Nu mai intră în solduri și bugete, dar rămâne în istoric și în jurnalul de audit. Nu se șterge nimic.',
     archived: 'Tranzacție arhivată.',
-    sameCurrencyOnly: 'O poți muta în alt cont în {{currency}}. Pentru altă monedă, arhiveaz-o și adaugă una nouă.',
+    sameCurrencyOnly:
+      'O poți muta în alt cont în {{currency}}. Pentru altă monedă, arhiveaz-o și adaugă una nouă.',
     lockedTitle: 'Această tranzacție nu poate fi modificată aici',
-    lockedReconciled: 'Aparține unei reconcilieri finalizate. Redeschide întâi acea reconciliere.',
-    lockedReceipt: 'Aparține unui bon. Modific-o sau arhiveaz-o din Documente → Bonuri.',
-    lockedDebtPayment: 'Face parte dintr-o plată de datorie. Administreaz-o din istoricul plăților.',
-    lockedInterest: 'Face parte dintr-o dobândă înregistrată. Administreaz-o din istoricul dobânzilor.',
-    lockedRecurring: 'A achitat o factură programată. Administreaz-o din planul recurent.',
-    categoryKindMismatch: 'Categoria nu se potrivește cu venit/cheltuială. Alege alta.',
+    lockedReconciled:
+      'Aparține unei reconcilieri finalizate. Redeschide întâi acea reconciliere.',
+    lockedReceipt:
+      'Aparține unui bon. Modific-o sau arhiveaz-o din Documente → Bonuri.',
+    lockedDebtPayment:
+      'Face parte dintr-o plată de datorie. Administreaz-o din istoricul plăților.',
+    lockedInterest:
+      'Face parte dintr-o dobândă înregistrată. Administreaz-o din istoricul dobânzilor.',
+    lockedRecurring:
+      'A achitat o factură programată. Administreaz-o din planul recurent.',
+    categoryKindMismatch:
+      'Categoria nu se potrivește cu venit/cheltuială. Alege alta.',
   },
   transfer: {
     title: 'Transfer',
@@ -425,8 +444,10 @@ export default {
     neededContribution: 'Contribuție necesară',
     overdraftLimit: 'Limită overdraft',
     overdraftHint: 'Descoperit de cont permis (opțional).',
-    overdraftNotSpendable: 'Overdraftul este credit, nu bani proprii — nu intră în „Bani disponibili".',
-    investmentNote: 'Valoarea este introdusă manual. Fără prețuri bursiere sau sincronizare în această etapă.',
+    overdraftNotSpendable:
+      'Overdraftul este credit, nu bani proprii — nu intră în „Bani disponibili".',
+    investmentNote:
+      'Valoarea este introdusă manual. Fără prețuri bursiere sau sincronizare în această etapă.',
   },
   calc: {
     assumptionFixedRate: 'Estimare cu dobândă și rată fixe.',
@@ -446,26 +467,35 @@ export default {
   // Gate 9b-d-a — ledgerul per cont de pe /app/money/:accountId.
   ledger: {
     title: 'Istoricul contului',
-    subtitle: 'Fiecare operațiune care a modificat acest sold, cele mai noi primele.',
+    subtitle:
+      'Fiecare operațiune care a modificat acest sold, cele mai noi primele.',
     loading: 'Se încarcă istoricul contului…',
     error: 'Istoricul contului nu a putut fi încărcat.',
-    errorHint: 'Detaliile contului de mai sus nu sunt afectate — lipsește doar istoricul.',
+    errorHint:
+      'Detaliile contului de mai sus nu sunt afectate — lipsește doar istoricul.',
     empty: 'Nicio operațiune nu a modificat încă acest sold.',
-    emptyWithOpening: 'Nicio operațiune nu a modificat încă acest sold — este în continuare soldul inițial.',
+    emptyWithOpening:
+      'Nicio operațiune nu a modificat încă acest sold — este în continuare soldul inițial.',
     openingBalance: 'Sold inițial',
-    openingBalanceHint: 'Soldul de la care a pornit contul, înainte de orice operațiune.',
-    complete_one: 'Acesta este istoricul complet al contului: {{count}} operațiune.',
-    complete_few: 'Acesta este istoricul complet al contului: {{count}} operațiuni.',
-    complete_other: 'Acesta este istoricul complet al contului: {{count}} de operațiuni.',
+    openingBalanceHint:
+      'Soldul de la care a pornit contul, înainte de orice operațiune.',
+    complete_one:
+      'Acesta este istoricul complet al contului: {{count}} operațiune.',
+    complete_few:
+      'Acesta este istoricul complet al contului: {{count}} operațiuni.',
+    complete_other:
+      'Acesta este istoricul complet al contului: {{count}} de operațiuni.',
     truncated_one: 'Este afișată cea mai recentă operațiune.',
     truncated_few: 'Sunt afișate cele mai recente {{count}} operațiuni.',
     truncated_other: 'Sunt afișate cele mai recente {{count}} de operațiuni.',
-    truncatedHint: 'Istoricul mai vechi nu este încărcat, deci soldul după fiecare operațiune nu poate fi afișat corect — ar fi greșit exact cu partea care lipsește.',
+    truncatedHint:
+      'Istoricul mai vechi nu este încărcat, deci soldul după fiecare operațiune nu poate fi afișat corect — ar fi greșit exact cu partea care lipsește.',
     // Gate 9b-e-b — aceeași regulă, dar acum există cum să încarci restul.
     partial_one: '{{count}} operațiune încărcată până acum.',
     partial_few: '{{count}} operațiuni încărcate până acum.',
     partial_other: '{{count}} de operațiuni încărcate până acum.',
-    partialHint: 'Mai există istoric de încărcat. Soldul după fiecare operațiune apare după ce istoricul este încărcat complet — până atunci ar fi greșit exact cu partea care lipsește.',
+    partialHint:
+      'Mai există istoric de încărcat. Soldul după fiecare operațiune apare după ce istoricul este încărcat complet — până atunci ar fi greșit exact cu partea care lipsește.',
     loadMore: 'Încarcă mai multe',
     loadingMore: 'Se încarcă…',
     loadedSoFar_one: '{{count}} operațiune încărcată.',
@@ -502,7 +532,8 @@ export default {
   // conține cheile traduse ale categoriilor predefinite.
   categoryManager: {
     title: 'Categorii',
-    subtitle: 'Categoriile Moneiro sunt mereu disponibile. Adaugă-le pe ale tale pentru ce lipsește.',
+    subtitle:
+      'Categoriile Moneiro sunt mereu disponibile. Adaugă-le pe ale tale pentru ce lipsește.',
     open: 'Administrează categoriile',
     back: 'Înapoi la conturi',
     yours: 'Categoriile tale',
@@ -521,10 +552,13 @@ export default {
     archiveConfirm:
       'Nu va mai fi oferită la înregistrări noi. Tranzacțiile care o folosesc o păstrează, iar istoricul rămâne lizibil.',
     archived: 'Categorie arhivată.',
+    restore: 'Restaurează',
+    restored: 'Categorie restaurată.',
     archivedBadge: 'Arhivată',
     showArchived: 'Arată arhivate',
     hideArchived: 'Ascunde arhivate',
     empty: 'Încă nu ai categorii proprii',
-    emptyBody: 'Adaugă una pentru un tip de cheltuială sau venit pe care Moneiro nu îl acoperă.',
+    emptyBody:
+      'Adaugă una pentru un tip de cheltuială sau venit pe care Moneiro nu îl acoperă.',
   },
 } as const

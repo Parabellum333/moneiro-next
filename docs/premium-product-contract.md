@@ -718,15 +718,11 @@ the real key contract where a real key already exists:
    ("Suspend"). Both mean the same thing to a user. Recommend standardizing
    on "Pause" going forward (friendlier, more common consumer-app term) —
    a copy-only change for a future gate, not made here.
-3. **"Restore"** exists only for a skipped recurring occurrence
-   (`recurring.restore`) — there is no restore action anywhere for an
-   archived account, category, debt, or savings product (confirmed:
-   grepping for "restore"/"unarchive" across `src/features/finance`,
-   `planning` finds no such action). This is a real, confirmed
-   archive/restore asymmetry — flagged for `docs/launch-roadmap.md` § 9
-   item 8's own already-tracked "inventory every domain where archiving has
-   no matching restore path" — Gate 3 does not invent that inventory here,
-   only confirms it is still open.
+3. **"Restore"** was originally limited to a skipped recurring occurrence.
+   Gate 22 closes the account/custom-category portion of that historical
+   asymmetry with paired, checked lifecycle verbs. Debt, savings and the other
+   deferred lifecycle domains remain assigned to their later Track A gates;
+   this Gate 3 note is retained as provenance, not current-state evidence.
 
 **Nu se rescriu traducerile existente** — this section documents, it does
 not change, any `.ts` locale file.

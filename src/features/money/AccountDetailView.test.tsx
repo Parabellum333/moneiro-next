@@ -21,20 +21,38 @@ vi.mock('@/features/finance/components/AccountEditModal', () => ({
 }))
 
 const ACCOUNT: AccountView = {
-  id: 'acc-1', name: 'Everyday', type: 'checking', currency: 'RON', initial_balance: '0',
-  institution: 'Fixture Bank', include_in_net_worth: true, is_liability: false,
-  available_for_spending: true, is_archived: false, balance: '8420.5000', overdraft_limit: '500.0000',
+  id: 'acc-1',
+  name: 'Everyday',
+  type: 'checking',
+  currency: 'RON',
+  initial_balance: '0',
+  institution: 'Fixture Bank',
+  include_in_net_worth: true,
+  is_liability: false,
+  available_for_spending: true,
+  is_archived: false,
+  balance: '8420.5000',
+  overdraft_limit: '500.0000',
 }
 const CARD: AccountView = {
-  ...ACCOUNT, id: 'acc-card', name: 'Credit card', type: 'card', is_liability: true,
-  balance: '-1250.0000', available_for_spending: false, overdraft_limit: null,
+  ...ACCOUNT,
+  id: 'acc-card',
+  name: 'Credit card',
+  type: 'card',
+  is_liability: true,
+  balance: '-1250.0000',
+  available_for_spending: false,
+  overdraft_limit: null,
 }
 
 function render(over: Partial<Parameters<typeof AccountDetailView>[0]> = {}) {
   const onEdit = vi.fn()
   const onArchive = vi.fn()
+  const onRestore = vi.fn()
   const onNavigate = vi.fn()
-  const account = (over.account === undefined ? ACCOUNT : over.account) as AccountView | null
+  const account = (
+    over.account === undefined ? ACCOUNT : over.account
+  ) as AccountView | null
   const utils = renderWithProviders(
     <AccountDetailView
       account={account}
@@ -47,11 +65,12 @@ function render(over: Partial<Parameters<typeof AccountDetailView>[0]> = {}) {
       onEdit={onEdit}
       onCloseEdit={vi.fn()}
       onArchive={onArchive}
+      onRestore={onRestore}
       onNavigate={onNavigate}
       {...over}
     />,
   )
-  return { ...utils, onEdit, onArchive, onNavigate }
+  return { ...utils, onEdit, onArchive, onRestore, onNavigate }
 }
 
 beforeAll(async () => {
@@ -61,10 +80,14 @@ beforeAll(async () => {
 describe('AccountDetailView — the real detail surface', () => {
   it('shows the account name, type, institution, balance and currency', () => {
     render()
-    expect(screen.getByRole('heading', { level: 1, name: 'Everyday' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Everyday' }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/Fixture Bank/)).toBeInTheDocument()
     expect(screen.getByText('RON 8,420.50')).toBeInTheDocument()
-    expect(screen.getByText(i18n.t('money:detail.currentBalance'))).toBeInTheDocument()
+    expect(
+      screen.getByText(i18n.t('money:detail.currentBalance')),
+    ).toBeInTheDocument()
   })
 
   it('shows a liability as the amount owed, with its own label', () => {
@@ -81,17 +104,20 @@ describe('AccountDetailView — the real detail surface', () => {
 
   it('surfaces the account flags as badges, not as colour alone', () => {
     render()
-    expect(screen.getByText(i18n.t('money:account.includeInNetWorth'))).toBeInTheDocument()
-    expect(screen.getByText(i18n.t('money:account.availableForSpending'))).toBeInTheDocument()
+    expect(
+      screen.getByText(i18n.t('money:account.includeInNetWorth')),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(i18n.t('money:account.availableForSpending')),
+    ).toBeInTheDocument()
     expect(screen.getByText(/RON 500\.00/)).toBeInTheDocument()
   })
 
   it('offers a real back link to the accounts tab', () => {
     render()
-    expect(screen.getByRole('link', { name: i18n.t('money:detail.back') })).toHaveAttribute(
-      'href',
-      '/app/money?tab=accounts',
-    )
+    expect(
+      screen.getByRole('link', { name: i18n.t('money:detail.back') }),
+    ).toHaveAttribute('href', '/app/money?tab=accounts')
   })
 
   it('keeps edit and archive as separate, individually named actions', async () => {
@@ -102,24 +128,47 @@ describe('AccountDetailView — the real detail surface', () => {
     expect(onEdit).toHaveBeenCalledTimes(1)
     expect(onArchive).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: i18n.t('money:account.archive') }))
+    await user.click(
+      screen.getByRole('button', { name: i18n.t('money:account.archive') }),
+    )
     expect(onArchive).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no restore for an archived account, only the archived badge', () => {
+  it('makes an archived account read-only and offers the paired restore action', async () => {
+    const user = userEvent.setup()
     const archived = { ...ACCOUNT, is_archived: true }
-    render({ account: archived, draft: draftFromAccount(archived, null, null) })
+    const { onEdit, onArchive, onRestore } = render({
+      account: archived,
+      draft: draftFromAccount(archived, null, null),
+    })
     expect(screen.getByText(i18n.t('money:account.archived'))).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /restore|restaur/i })).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: i18n.t('money:account.restore') }),
+    )
+    expect(onRestore).toHaveBeenCalledTimes(1)
+    expect(onEdit).not.toHaveBeenCalled()
+    expect(onArchive).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: i18n.t('common:edit') }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: i18n.t('money:account.archive') }),
     ).not.toBeInTheDocument()
   })
 
+  it('surfaces lifecycle failures without exposing a raw database message', () => {
+    render({ lifecycleError: 'common:saveError' })
+    expect(screen.getByText(i18n.t('common:saveError'))).toBeInTheDocument()
+  })
+
   it('routes the statement and reconcile actions to their existing destinations', async () => {
     const user = userEvent.setup()
     const { onNavigate } = render()
-    await user.click(screen.getByRole('button', { name: i18n.t('reconciliation:actions.reconcile') }))
+    await user.click(
+      screen.getByRole('button', {
+        name: i18n.t('reconciliation:actions.reconcile'),
+      }),
+    )
     expect(onNavigate).toHaveBeenCalledWith('/app/money/acc-1/reconcile')
   })
 
@@ -135,7 +184,9 @@ describe('AccountDetailView — the real detail surface', () => {
 
     render({ account: null, draft: null, isError: true })
     expect(document.querySelector('[data-money-state="error"]')).not.toBeNull()
-    expect(screen.queryByText(i18n.t('money:detail.notFound'))).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(i18n.t('money:detail.notFound')),
+    ).not.toBeInTheDocument()
   })
 
   it('is neither a tab list nor the accounts master list — it is its own page', () => {
@@ -167,8 +218,16 @@ describe('AccountDetailView — parity with the real route', () => {
   })
 
   it('owns no data fetching or routing of its own — those stay in the container', () => {
-    const viewBody = source.slice(source.indexOf('export function AccountDetailView'))
-    for (const banned of ['useAccounts(', 'useDebts(', 'useSavings(', 'useNavigate(', 'useParams(']) {
+    const viewBody = source.slice(
+      source.indexOf('export function AccountDetailView'),
+    )
+    for (const banned of [
+      'useAccounts(',
+      'useDebts(',
+      'useSavings(',
+      'useNavigate(',
+      'useParams(',
+    ]) {
       expect(viewBody, `${banned} must stay in the container`).not.toContain(banned)
     }
   })

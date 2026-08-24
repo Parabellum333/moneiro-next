@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   isLoading: false,
   createMutate: vi.fn(),
   archiveMutate: vi.fn(),
+  restoreMutate: vi.fn(),
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({
@@ -24,6 +25,12 @@ vi.mock('@/features/finance/useFinance', () => ({
   }),
   useArchiveCategory: () => ({
     mutate: state.archiveMutate,
+    mutateAsync: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
+  useRestoreCategory: () => ({
+    mutate: state.restoreMutate,
     mutateAsync: vi.fn(),
     isPending: false,
     isError: false,
@@ -49,14 +56,21 @@ function cat(over: Partial<CategoryView> & Pick<CategoryView, 'id'>): CategoryVi
 /** Seeded by Moneiro: carries a translated key. */
 const seededKeyed = cat({ id: 'sys-1', key: 'groceries', is_default: true })
 /** Seeded without a key — the `is_default` half of isSystemCategory(). */
-const seededDefault = cat({ id: 'sys-2', name: 'Legacy salary', kind: 'income', is_default: true })
+const seededDefault = cat({
+  id: 'sys-2',
+  name: 'Legacy salary',
+  kind: 'income',
+  is_default: true,
+})
 const coffee = cat({ id: 'cus-1', name: 'Coffee' })
 const oldGym = cat({ id: 'cus-2', name: 'Old gym', is_archived: true })
 
 const ARCHIVE = 'money:categoryManager.archive'
 
 function sectionFor(headingKey: string): HTMLElement {
-  const section = screen.getByRole('heading', { name: headingKey }).closest('section')
+  const section = screen
+    .getByRole('heading', { name: headingKey })
+    .closest('section')
   expect(section).not.toBeNull()
   return section as HTMLElement
 }
@@ -75,6 +89,7 @@ function renderPage(categories: CategoryView[]) {
 beforeEach(() => {
   state.createMutate = vi.fn()
   state.archiveMutate = vi.fn()
+  state.restoreMutate = vi.fn()
   state.isLoading = false
 })
 
@@ -84,7 +99,9 @@ describe('CategoriesPage — system vs custom', () => {
 
     const system = systemSection()
     // A keyed category shows its translated label; a keyless default its name.
-    expect(within(system).getByText('money:categories.groceries')).toBeInTheDocument()
+    expect(
+      within(system).getByText('money:categories.groceries'),
+    ).toBeInTheDocument()
     expect(within(system).getByText('Legacy salary')).toBeInTheDocument()
     expect(within(system).queryByRole('button', { name: ARCHIVE })).toBeNull()
     expect(screen.queryByTestId('category-archive-sys-1')).toBeNull()
@@ -105,7 +122,9 @@ describe('CategoriesPage — system vs custom', () => {
     expect(within(yours).getByRole('button', { name: ARCHIVE })).toBeInTheDocument()
     expect(screen.getByTestId('category-archive-cus-1')).toBeInTheDocument()
     // Nothing is archived, so the toggle stays out of the way.
-    expect(screen.queryByRole('button', { name: 'money:categoryManager.showArchived' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'money:categoryManager.showArchived' }),
+    ).toBeNull()
   })
 })
 
@@ -118,7 +137,10 @@ describe('CategoriesPage — creating a category', () => {
     await userEvent.click(createButton())
 
     expect(state.createMutate).toHaveBeenCalledTimes(1)
-    expect(state.createMutate.mock.calls[0]![0]).toEqual({ name: 'Coffee beans', kind: 'income' })
+    expect(state.createMutate.mock.calls[0]![0]).toEqual({
+      name: 'Coffee beans',
+      kind: 'income',
+    })
   })
 
   it('refuses a blank name without touching the mutation', async () => {
@@ -127,7 +149,9 @@ describe('CategoriesPage — creating a category', () => {
     await userEvent.type(nameField(), '    ')
     await userEvent.click(createButton())
 
-    expect(screen.getByText('money:categoryManager.nameRequired')).toBeInTheDocument()
+    expect(
+      screen.getByText('money:categoryManager.nameRequired'),
+    ).toBeInTheDocument()
     expect(state.createMutate).not.toHaveBeenCalled()
   })
 
@@ -149,8 +173,12 @@ describe('CategoriesPage — archiving a category', () => {
     await userEvent.click(screen.getByTestId('category-archive-cus-1'))
 
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('money:categoryManager.archiveTitle')).toBeInTheDocument()
-    expect(within(dialog).getByText('money:categoryManager.archiveConfirm')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('money:categoryManager.archiveTitle'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('money:categoryManager.archiveConfirm'),
+    ).toBeInTheDocument()
     // Nothing has been written yet — the dialog is the gate.
     expect(state.archiveMutate).not.toHaveBeenCalled()
 
@@ -164,7 +192,9 @@ describe('CategoriesPage — archiving a category', () => {
 
     await userEvent.click(screen.getByTestId('category-archive-cus-1'))
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'common:cancel' }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'common:cancel',
+      }),
     )
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -174,7 +204,9 @@ describe('CategoriesPage — archiving a category', () => {
   it('explains a database refusal in the dialog instead of a raw Postgres message', async () => {
     state.archiveMutate = vi.fn(
       (_id: string, options: { onError: (error: unknown) => void }) => {
-        options.onError(new Error('a system category cannot be renamed or archived'))
+        options.onError(
+          new Error('a system category cannot be renamed or archived'),
+        )
       },
     )
     renderPage([seededKeyed, coffee])
@@ -183,7 +215,9 @@ describe('CategoriesPage — archiving a category', () => {
     const dialog = screen.getByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: ARCHIVE }))
 
-    expect(within(dialog).getByText('money:categoryManager.systemLocked')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('money:categoryManager.systemLocked'),
+    ).toBeInTheDocument()
     expect(
       within(dialog).queryByText(/a system category cannot be renamed or archived/),
     ).toBeNull()
@@ -195,16 +229,34 @@ describe('CategoriesPage — archiving a category', () => {
     expect(screen.queryByText('Old gym')).toBeNull()
     expect(screen.getByText('Coffee')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'money:categoryManager.showArchived' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'money:categoryManager.showArchived' }),
+    )
 
     const yours = yoursSection()
     expect(within(yours).getByText('Old gym')).toBeInTheDocument()
-    expect(within(yours).getByText('money:categoryManager.archivedBadge')).toBeInTheDocument()
+    expect(
+      within(yours).getByText('money:categoryManager.archivedBadge'),
+    ).toBeInTheDocument()
     // An already-archived row offers no second archive control.
     expect(screen.queryByTestId('category-archive-cus-2')).toBeNull()
+    expect(screen.getByTestId('category-restore-cus-2')).toBeInTheDocument()
     expect(screen.getByTestId('category-archive-cus-1')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'money:categoryManager.hideArchived' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'money:categoryManager.hideArchived' }),
+    )
     expect(screen.queryByText('Old gym')).toBeNull()
+  })
+
+  it('restores an archived custom category through the paired lifecycle verb', async () => {
+    renderPage([seededKeyed, oldGym])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'money:categoryManager.showArchived' }),
+    )
+    await userEvent.click(screen.getByTestId('category-restore-cus-2'))
+
+    expect(state.restoreMutate).toHaveBeenCalledTimes(1)
+    expect(state.restoreMutate.mock.calls[0]![0]).toBe('cus-2')
   })
 })

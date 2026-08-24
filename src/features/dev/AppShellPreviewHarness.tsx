@@ -298,7 +298,10 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
   // behind `/app/money/:accountId` (`AccountDetailView`, which
   // `AccountDetailPage` itself returns), never a lookalike rebuilt here. Only
   // the container's hooks are replaced by fixture values.
-  if (scenario === 'money-account-detail') {
+  if (
+    scenario === 'money-account-detail' ||
+    scenario === 'money-account-detail-archived'
+  ) {
     const account = fixture.accounts.data.find((a) => a.id === fixture.selectedAccountId) ?? null
     return (
       <div
@@ -318,6 +321,7 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
           onEdit={() => undefined}
           onCloseEdit={() => undefined}
           onArchive={() => undefined}
+          onRestore={() => undefined}
           onNavigate={() => undefined}
         />
       </div>

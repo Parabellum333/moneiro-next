@@ -16,9 +16,14 @@ import {
   Skeleton,
   useToast,
 } from '@/components/ui'
-import { Archive, Tag } from 'lucide-react'
+import { Archive, Tag, Undo2 } from 'lucide-react'
 import { tk } from '@/i18n/tk'
-import { useArchiveCategory, useCategories, useCreateCategory } from '@/features/finance/useFinance'
+import {
+  useArchiveCategory,
+  useCategories,
+  useCreateCategory,
+  useRestoreCategory,
+} from '@/features/finance/useFinance'
 import { categoryLabel, isSystemCategory } from '@/features/finance/model'
 import type { CategoryKind, CategoryView } from '@/features/finance/model'
 import { errorKeyFor } from '@/features/finance/writeErrors'
@@ -33,11 +38,18 @@ import { errorKeyFor } from '@/features/finance/writeErrors'
  * that already uses it keeps both the link and a readable label.
  */
 export function CategoriesPage() {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+  const { t } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'money',
+  ])
   const { toast } = useToast()
   const categories = useCategories()
   const create = useCreateCategory()
   const archive = useArchiveCategory()
+  const restore = useRestoreCategory()
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CategoryKind>('expense')
@@ -45,6 +57,8 @@ export function CategoriesPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [archiving, setArchiving] = useState<CategoryView | null>(null)
   const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [restoringId, setRestoringId] = useState<string | null>(null)
 
   const all = useMemo(() => categories.data ?? [], [categories.data])
   const system = all.filter((c) => isSystemCategory(c))
@@ -61,7 +75,8 @@ export function CategoriesPage() {
     // Same-name check against what is already loaded; the database's unique
     // index is the real authority and its 23505 is translated below.
     const clash = custom.some(
-      (c) => (c.name ?? '').trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
+      (c) =>
+        (c.name ?? '').trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
     )
     if (clash) {
       setFormError('money:categoryManager.duplicate')
@@ -75,7 +90,8 @@ export function CategoriesPage() {
           setName('')
           toast({ message: t('money:categoryManager.created'), tone: 'positive' })
         },
-        onError: (e) => setFormError(errorKeyFor(e, 'money:categoryManager.duplicate')),
+        onError: (e) =>
+          setFormError(errorKeyFor(e, 'money:categoryManager.duplicate')),
       },
     )
   }
@@ -92,6 +108,21 @@ export function CategoriesPage() {
     })
   }
 
+  const restoreArchived = (category: CategoryView) => {
+    setRestoreError(null)
+    setRestoringId(category.id)
+    restore.mutate(category.id, {
+      onSuccess: () => {
+        toast({ message: t('money:categoryManager.restored'), tone: 'positive' })
+        setRestoringId(null)
+      },
+      onError: (error) => {
+        setRestoreError(errorKeyFor(error))
+        setRestoringId(null)
+      },
+    })
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <BackLink to="/app/money">{t('money:categoryManager.back')}</BackLink>
@@ -100,7 +131,9 @@ export function CategoriesPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
           {t('money:categoryManager.title')}
         </h1>
-        <p className="text-sm text-ink-muted">{t('money:categoryManager.subtitle')}</p>
+        <p className="text-sm text-ink-muted">
+          {t('money:categoryManager.subtitle')}
+        </p>
       </header>
 
       <Card className="flex flex-col gap-4">
@@ -150,6 +183,8 @@ export function CategoriesPage() {
           )}
         </div>
 
+        {restoreError && <Alert tone="danger">{tk(t, restoreError)}</Alert>}
+
         {categories.isLoading ? (
           <Skeleton className="h-24 w-full" />
         ) : visibleCustom.length === 0 ? (
@@ -162,17 +197,35 @@ export function CategoriesPage() {
           <Card elevation="plain" padded={false}>
             <ul className="divide-y divide-border">
               {visibleCustom.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <li
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-base text-ink">{c.name}</span>
                     <Badge tone="neutral">
-                      {c.kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
+                      {c.kind === 'income'
+                        ? t('money:txn.income')
+                        : t('money:txn.expense')}
                     </Badge>
                     {c.is_archived && (
-                      <Badge tone="warning">{t('money:categoryManager.archivedBadge')}</Badge>
+                      <Badge tone="warning">
+                        {t('money:categoryManager.archivedBadge')}
+                      </Badge>
                     )}
                   </div>
-                  {!c.is_archived && (
+                  {c.is_archived ? (
+                    <Button
+                      variant="ghost"
+                      leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
+                      onClick={() => restoreArchived(c)}
+                      loading={restore.isPending && restoringId === c.id}
+                      disabled={restore.isPending}
+                      data-testid={`category-restore-${c.id}`}
+                    >
+                      {t('money:categoryManager.restore')}
+                    </Button>
+                  ) : (
                     <IconButton
                       label={t('money:categoryManager.archive')}
                       icon={<Archive className="h-5 w-5" />}
@@ -191,16 +244,23 @@ export function CategoriesPage() {
         <h2 className="text-lg font-semibold tracking-tight text-ink">
           {t('money:categoryManager.system')}
         </h2>
-        <p className="text-sm text-ink-subtle">{t('money:categoryManager.systemHint')}</p>
+        <p className="text-sm text-ink-subtle">
+          {t('money:categoryManager.systemHint')}
+        </p>
         <Card elevation="plain" padded={false}>
           <ul className="divide-y divide-border">
             {system.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={c.id}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
                 <span className="truncate text-base text-ink">
                   {categoryLabel(c, (k) => tk(t, k))}
                 </span>
                 <Badge tone="neutral">
-                  {c.kind === 'income' ? t('money:txn.income') : t('money:txn.expense')}
+                  {c.kind === 'income'
+                    ? t('money:txn.income')
+                    : t('money:txn.expense')}
                 </Badge>
               </li>
             ))}

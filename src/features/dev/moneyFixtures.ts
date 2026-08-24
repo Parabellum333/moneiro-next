@@ -187,6 +187,7 @@ export const MONEY_SCENARIOS = [
   'money-limit-reached',
   'money-long-content',
   'money-account-detail',
+  'money-account-detail-archived',
   'money-transaction-create',
   'money-transaction-edit',
 ] as const
@@ -208,6 +209,7 @@ export const MONEY_SCENARIO_LABEL: Record<MoneyScenario, string> = {
   'money-limit-reached': 'Free limit reached',
   'money-long-content': 'Long content (scroll)',
   'money-account-detail': 'Account detail (real route)',
+  'money-account-detail-archived': 'Archived account detail (restore)',
   'money-transaction-create': 'Create transaction',
   'money-transaction-edit': 'Edit transaction',
 }
@@ -332,6 +334,8 @@ export function moneyFixtureFor(scenario: MoneyScenario): MoneyFixture {
       // Rendered by the REAL AccountDetailView, not by MoneyView — see the
       // harness. The fixture only names which account the route resolves to.
       return base({ selectedAccountId: 'acc-checking' })
+    case 'money-account-detail-archived':
+      return base({ selectedAccountId: 'acc-archived' })
     case 'money-transaction-create':
       return base({ tab: 'transactions', openForm: 'create' })
     case 'money-transaction-edit':

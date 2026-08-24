@@ -5,6 +5,7 @@ import {
   archiveAccount,
   createAccount,
   listAccounts,
+  restoreAccount,
   updateAccount,
 } from './accountsService'
 import type { AccountInput } from './accountsService'
@@ -22,11 +23,13 @@ import {
   listSavings,
   updateAccountWithSavings,
 } from './savingsService'
-import type {
-  SavingsAccountCore,
-  SavingsTermsInput,
-} from './savingsService'
-import { archiveCategory, createCategory, listCategories } from './categoriesService'
+import type { SavingsAccountCore, SavingsTermsInput } from './savingsService'
+import {
+  archiveCategory,
+  createCategory,
+  listCategories,
+  restoreCategory,
+} from './categoriesService'
 import {
   archiveTransaction,
   createIncomeOrExpense,
@@ -118,7 +121,13 @@ export function useSavings() {
 function useInvalidateFinance() {
   const queryClient = useQueryClient()
   return () => {
-    for (const key of ['accounts', 'transactions', 'categories', 'debts', 'savings']) {
+    for (const key of [
+      'accounts',
+      'transactions',
+      'categories',
+      'debts',
+      'savings',
+    ]) {
       void queryClient.invalidateQueries({ queryKey: [key] })
     }
   }
@@ -146,6 +155,14 @@ export function useArchiveAccount() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: (id: string) => archiveAccount(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRestoreAccount() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: (id: string) => restoreAccount(id),
     onSuccess: invalidate,
   })
 }
@@ -261,7 +278,8 @@ export function useUpdateIncomeExpense() {
 export function useUpdateTransfer() {
   const invalidate = useInvalidateFinance()
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: TransferEdit }) => updateTransfer(id, input),
+    mutationFn: ({ id, input }: { id: string; input: TransferEdit }) =>
+      updateTransfer(id, input),
     onSuccess: invalidate,
   })
 }
@@ -271,7 +289,8 @@ export function useUpdateTransfer() {
 export function useUpdateAdjustment() {
   const invalidate = useInvalidateFinance()
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: AdjustmentEdit }) => updateAdjustment(id, input),
+    mutationFn: ({ id, input }: { id: string; input: AdjustmentEdit }) =>
+      updateAdjustment(id, input),
     onSuccess: invalidate,
   })
 }
@@ -298,6 +317,14 @@ export function useArchiveCategory() {
   const invalidate = useInvalidateFinance()
   return useMutation({
     mutationFn: (id: string) => archiveCategory(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRestoreCategory() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: (id: string) => restoreCategory(id),
     onSuccess: invalidate,
   })
 }

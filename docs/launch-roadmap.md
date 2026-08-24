@@ -5467,3 +5467,40 @@ contractuale; 28 teste CAPTCHA. Verdictul extern Gate `21` este permis numai
 după commitul distinct `perf(planning): bound history and aggregate totals`,
 push normal și CI/E2E `success` pe SHA-ul exact. Gate `22` este următorul numai
 după acea dovadă; toate interdicțiile Track B rămân neschimbate.
+
+## Gate 22 — account and custom-category lifecycle consistency (2026-08-24)
+
+Gate `21` este green în CI și E2E pe SHA-ul exact `04b626a`. Gate `22`
+completează local perechile Archive/Restore pentru conturi și categorii custom.
+Cele patru tranziții trec exclusiv prin RPC-uri autentificate `SECURITY
+INVOKER`; trigger-ele target-scoped refuză scrierea directă a flagului de
+arhivare. Restaurarea unui cont păstrează limita existentă de conturi active,
+iar categoriile system rămân nemodificabile. Nicio operațiune nu schimbă sold,
+tranzacții, istoric, monedă, formulă, rol, entitlement sau rută.
+
+În UI, un cont arhivat este read-only cu excepția Restore și nu mai expune Edit
+sau Archive. O categorie custom arhivată expune Restore în loc de Archive;
+refuzurile sunt vizibile, iar restaurarea contului reutilizează dialogul
+existent pentru limita planului. Documentele Money și Premium au fost
+reconciliate cu acest contract, inclusiv eliminarea afirmației stale „No
+restore”.
+
+Migrarea `20260824120156_account_category_lifecycle` este a 47-a din
+repository. Stack-ul fresh a trecut 29 fișiere pgTAP / 1.082 aserțiuni, dintre
+care 45 focalizate pe lifecycle, și 595 aserțiuni PostgREST. Planurile
+`EXPLAIN` au folosit indexurile țintă; rollback-ul la migrarea 46 a eliminat
+exact funcțiile și trigger-ele Gate 22, iar resetul complet a restaurat toate
+cele 47 de migrații și tipurile generate byte-deterministic. Supabase local a
+fost oprit înainte de Playwright; niciun proiect remote nu a fost contactat.
+
+Validarea aplicației este green: lint, typecheck, 280 fișiere Vitest / 4.055
+teste, 320 teste de script, audit-baseline, 33 teste a11y, build și toate
+bugetele bundle, 3.903 teste Playwright complete cu 705 skip-uri contractuale și
+28 teste CAPTCHA. Scenariul real de cont arhivat a trecut la
+320/390/768/1440; două capturi temporare revizuite la 320 și 1440 arată badge-ul
+Arhivat și un singur Restore, fără Edit/Archive ori overflow. Fișierele
+temporare au fost șterse. Verdictul extern Gate `22` rămâne condiționat de
+commitul distinct
+`feat(money): complete account and category lifecycle`, push normal și CI/E2E
+`success` pe SHA-ul exact. Gate `23` poate începe numai după această dovadă;
+toate interdicțiile Track B rămân neschimbate.

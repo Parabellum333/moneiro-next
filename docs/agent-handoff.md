@@ -29,12 +29,12 @@ checkpoint. The active ordering and authorization are maintained in the queue.
 
 Master Batch 2 now authorizes a separate **Track A — local Product
 Completion**. Its canonical plan contains 25 gates (`20-a`, `20-b`, then
-`21`–`43`). Gates `20-a` and `20-b` are complete and green in exact-SHA CI/E2E
-at `59f10d3` and `cf5b52a`, respectively. Gate `21` is implemented and fully
-green locally; its final external verdict still requires CI/E2E success on its
-own exact commit. Gate `22` is next only after that proof. Track A may use only
-local/throwaway Supabase and synthetic data. It does not relax any Production
-prohibition below.
+`21`–`43`). Gates `20-a`, `20-b`, and `21` are complete and green in exact-SHA
+CI/E2E at `59f10d3`, `cf5b52a`, and `04b626a`, respectively. Gate `22` has
+complete local proof and is awaiting its distinct commit plus exact-SHA CI/E2E;
+Gate `23` cannot begin before that proof. Track A may use only local/throwaway
+Supabase and synthetic data. It does not relax any Production prohibition
+below.
 
 The 2026-08-24 read-only remaining-work audit found these concrete Track A
 classes:
@@ -44,9 +44,9 @@ classes:
   evidence reconciles them as (8) missing viewer guards in Recurring/Budget,
   (9) dependent query failures collapsing into empty/partial planning views,
   and (10) unbounded planning histories/client-side interest aggregation;
-- lifecycle restore symmetry remains missing for accounts, categories,
-  transactions, goals, reserve/interest events, recurring rules, budget
-  periods, and import profiles;
+- lifecycle restore symmetry remains missing for transactions, goals,
+  reserve/interest events, recurring rules, budget periods, and import
+  profiles; Gate `22` closes accounts and custom categories locally;
 - Documents is real but default-off and has an unbounded receipt list; Reports
   and Moneiro AI remain real placeholders hidden/redirected in production;
 - raw ISO display remains in recurring, goals/savings, receipts and some
@@ -108,6 +108,32 @@ behavior, RLS, routes, entitlements, or any remote project:
   full Playwright tests, and 28 CAPTCHA tests. Supabase local was stopped before
   Playwright and no remote service was contacted.
 
+Gate `22` completes the account/custom-category archive/restore pair without
+changing balances, transactions, history, currencies, formulas, roles,
+entitlements, routes, or any remote project:
+
+- authenticated `SECURITY INVOKER` RPCs own all four lifecycle transitions;
+  target-scoped guard context rejects direct archive-flag writes, while the
+  existing active-account limit remains authoritative on account restore and
+  system categories remain immutable;
+- archived accounts are read-only except for Restore, and archived custom
+  categories expose Restore instead of Archive. Errors are visible, the
+  existing plan-limit dialog handles account restore, and successful mutations
+  invalidate the same query contracts as their archive pair;
+- migration `20260824120156_account_category_lifecycle` is the 47th repository
+  migration. A fresh local stack passed 29 pgTAP files / 1,082 assertions and
+  595 PostgREST assertions; the focused lifecycle suite passed 45 assertions.
+  Exact indexed target locks were observed, rollback removed all Gate 22
+  functions/triggers at migration 46, and a reset restored all 47 migrations
+  with byte-deterministic generated types;
+- the archived-account surface passed the focused 320/390/768/1440 browser
+  matrix. Reviewed temporary captures at 320 and 1440 showed the archived
+  badge and single Restore action, no Edit/Archive action, and no overflow;
+  the captures and harness script were removed. Full application proof passes
+  280 Vitest files / 4,055 tests, 320 script tests, 33 a11y tests, build and all
+  bundle budgets, 3,903 Playwright tests with 705 contractual skips, and 28
+  CAPTCHA tests. Supabase is stopped and no remote service was contacted.
+
 ## Production candidate
 
 - Organization: `Moneiro Production`
@@ -118,7 +144,7 @@ behavior, RLS, routes, entitlements, or any remote project:
 - Spend Cap active; PITR disabled; automatic backups and Leaked Password
   Protection unavailable on Free
 - Migration state at the 2026-08-23 read-only audit: 38 remote migrations. They
-  remain an exact ordered prefix; Track A now contains 46 repository migrations.
+  remain an exact ordered prefix; Track A now contains 47 repository migrations.
 - Pending migrations, in order:
   1. `20260819140812_ledger_keyset_pagination`
   2. `20260819175349_emergency_fund_essential_spend_summary`
@@ -128,6 +154,7 @@ behavior, RLS, routes, entitlements, or any remote project:
   6. `20260821154425_debt_payments_keyset_pagination`
   7. `20260821215621_debt_payment_restore_and_line_lifecycle`
   8. `20260824104812_planning_history_pagination_and_interest_totals`
+  9. `20260824120156_account_category_lifecycle`
 - Deployed non-billing Edge Functions: `fx-rates`, `export-household`,
   `account-deletion-status`, `delete-account`
 - Current custom Edge Function secret names, re-audited without values:

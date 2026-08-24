@@ -15,16 +15,30 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
-  return { ...actual, useParams: () => ({ accountId: 'a1' }), useNavigate: () => vi.fn() }
+  return {
+    ...actual,
+    useParams: () => ({ accountId: 'a1' }),
+    useNavigate: () => vi.fn(),
+  }
 })
 
 const finance = vi.hoisted(() => ({
   accountsData: [] as Record<string, unknown>[],
 }))
-const inertMutation = { mutateAsync: vi.fn(), mutate: vi.fn(), isPending: false, isError: false }
+const inertMutation = {
+  mutateAsync: vi.fn(),
+  mutate: vi.fn(),
+  isPending: false,
+  isError: false,
+}
 vi.mock('@/features/finance/useFinance', () => ({
-  useAccounts: () => ({ data: finance.accountsData, isLoading: false, isPending: false }),
+  useAccounts: () => ({
+    data: finance.accountsData,
+    isLoading: false,
+    isPending: false,
+  }),
   useArchiveAccount: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreAccount: () => ({ mutate: vi.fn(), isPending: false }),
   useSavings: () => ({ data: [] }),
   // Gate 9b-d-a — the page resolves category labels for the ledger rows.
   useCategories: () => ({ data: [] }),
@@ -33,6 +47,13 @@ vi.mock('@/features/finance/useFinance', () => ({
   useUpdateAccount: () => inertMutation,
   useUpdateAccountWithDebt: () => inertMutation,
   useUpdateAccountWithSavings: () => inertMutation,
+}))
+vi.mock('@/features/billing/usePlanLimitGate', () => ({
+  usePlanLimitGate: () => ({
+    checkActiveCount: () => true,
+    handleError: () => false,
+    dialogProps: null,
+  }),
 }))
 // Gate 9b-d-a — the ledger read. Its own behaviour is covered by
 // useLedger.test.tsx and ledgerService.test.ts; here it only has to exist so
@@ -88,10 +109,18 @@ describe('AccountDetailPage — BackLink (not-found branch)', () => {
 
 describe('AccountDetailPage — PageHeader (found branch)', () => {
   const account = {
-    id: 'a1', name: 'Main checking', type: 'checking', currency: 'RON',
-    initial_balance: '0', institution: 'Test Bank', include_in_net_worth: true,
-    is_liability: false, available_for_spending: true, is_archived: false,
-    balance: '1250.00', overdraft_limit: null,
+    id: 'a1',
+    name: 'Main checking',
+    type: 'checking',
+    currency: 'RON',
+    initial_balance: '0',
+    institution: 'Test Bank',
+    include_in_net_worth: true,
+    is_liability: false,
+    available_for_spending: true,
+    is_archived: false,
+    balance: '1250.00',
+    overdraft_limit: null,
   }
 
   it('renders exactly one h1 with the account name, plus the BackLink, no duplicate heading', () => {

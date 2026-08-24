@@ -125,7 +125,8 @@ export default {
     resultsCount_one: '{{count}} transaction',
     resultsCount_few: '{{count}} transactions',
     resultsCount_other: '{{count}} transactions',
-    scopeNote: 'Searching the {{count}} most recent transactions loaded for this household.',
+    scopeNote:
+      'Searching the {{count}} most recent transactions loaded for this household.',
     // Gate 9b-e-e-b — keyset pagination. English has no CLDR `few` category;
     // those keys exist only to satisfy EN/RO key parity (dictionaries.test.ts)
     // and are kept identical to `_other`.
@@ -144,12 +145,16 @@ export default {
     // textEmptyPartial*, textEmptyComplete*) all described a limitation that
     // no longer exists and were removed rather than left to be reused.
     searchEmptyTitle: 'No transaction matches your search.',
-    searchEmptyBody: 'The whole history of this household was searched, not only the transactions loaded here.',
-    scopeNoteFull: 'Searching all {{count}} transactions loaded for this household.',
+    searchEmptyBody:
+      'The whole history of this household was searched, not only the transactions loaded here.',
+    scopeNoteFull:
+      'Searching all {{count}} transactions loaded for this household.',
     filteredEmptyTitle: 'No transaction matches these filters',
-    filteredEmptyBody: 'Try a different search term, or reset the filters to see everything again.',
+    filteredEmptyBody:
+      'Try a different search term, or reset the filters to see everything again.',
     transactionsEmptyTitle: 'No transactions yet',
-    transactionsEmptyBody: 'Record income, an expense or a transfer to see it here.',
+    transactionsEmptyBody:
+      'Record income, an expense or a transfer to see it here.',
     addTransaction: 'Add transaction',
     typeAdjustment: 'Adjustment',
     typeTransfer: 'Transfer',
@@ -193,7 +198,8 @@ export default {
     missing: 'No rate found for this pair and date.',
     offline: 'Could not reach the rate service. Check your connection and retry.',
     invalid: 'Please check the currencies and date.',
-    referenceDisclaimer: 'Reference rate. The bank may apply a different rate and fees.',
+    referenceDisclaimer:
+      'Reference rate. The bank may apply a different rate and fees.',
     open: 'Currency converter',
     sources: {
       NBM: 'NBM (Moldova, official)',
@@ -206,8 +212,10 @@ export default {
     },
     warnings: {
       stale_rate: 'This rate is {{days}} day(s) old.',
-      previous_rate_used: 'No rate for the exact date — the last available rate is shown.',
-      reference_vs_bank_differs: 'The bank rate differs from the reference by {{percent}}%.',
+      previous_rate_used:
+        'No rate for the exact date — the last available rate is shown.',
+      reference_vs_bank_differs:
+        'The bank rate differs from the reference by {{percent}}%.',
     },
     selector: {
       title: 'Exchange rate',
@@ -263,11 +271,14 @@ export default {
     includeInNetWorth: 'Include in net worth',
     isLiability: 'Liability account',
     availableForSpending: 'Available for spending',
-    availableForSpendingHint: 'Counts toward "Safe to spend". Only accounts you spend from.',
+    availableForSpendingHint:
+      'Counts toward "Safe to spend". Only accounts you spend from.',
     currencyLocked: 'Currency cannot change after creation.',
     owed: 'owed',
     archive: 'Archive',
     archived: 'Archived',
+    restore: 'Restore',
+    restored: 'Account restored.',
     addFirst: 'Add your first account',
     emptyTitle: 'No accounts yet',
     emptyBody: 'Add an account to start tracking your money.',
@@ -299,14 +310,20 @@ export default {
     archiveConfirm:
       'It stops counting towards balances and budgets, but it is kept in your history and in the audit trail. Nothing is deleted.',
     archived: 'Transaction archived.',
-    sameCurrencyOnly: 'You can move it to another account in {{currency}}. To change the currency, archive it and add a new one.',
+    sameCurrencyOnly:
+      'You can move it to another account in {{currency}}. To change the currency, archive it and add a new one.',
     lockedTitle: 'This transaction cannot be edited here',
-    lockedReconciled: 'It belongs to a completed reconciliation. Reopen that reconciliation first.',
-    lockedReceipt: 'It belongs to a receipt. Edit or archive it from Documents → Receipts.',
-    lockedDebtPayment: 'It is part of a debt payment. Manage it from the payment history.',
-    lockedInterest: 'It is part of a recorded interest event. Manage it from the interest history.',
+    lockedReconciled:
+      'It belongs to a completed reconciliation. Reopen that reconciliation first.',
+    lockedReceipt:
+      'It belongs to a receipt. Edit or archive it from Documents → Receipts.',
+    lockedDebtPayment:
+      'It is part of a debt payment. Manage it from the payment history.',
+    lockedInterest:
+      'It is part of a recorded interest event. Manage it from the interest history.',
     lockedRecurring: 'It paid a scheduled bill. Manage it from the recurring plan.',
-    categoryKindMismatch: 'That category does not match income/expense. Pick another one.',
+    categoryKindMismatch:
+      'That category does not match income/expense. Pick another one.',
   },
   transfer: {
     title: 'Transfer',
@@ -327,7 +344,8 @@ export default {
     otherAsset: 'Asset (you have this money)',
     otherLiability: 'Debt (you owe this)',
     amountOwed: 'Amount owed now',
-    amountOwedHint: 'Enter the amount as a positive number; we track it as a debt internally.',
+    amountOwedHint:
+      'Enter the amount as a positive number; we track it as a debt internally.',
     balanceHint: 'The current balance of the account.',
     termsTitle: 'Details for {{type}}',
     moreDetails: 'More details',
@@ -427,8 +445,10 @@ export default {
     neededContribution: 'Needed contribution',
     overdraftLimit: 'Overdraft limit',
     overdraftHint: 'Allowed overdraft (optional).',
-    overdraftNotSpendable: 'Overdraft is credit, not your own money — it does not count toward “Safe to spend”.',
-    investmentNote: 'The value is entered manually. No market prices or syncing at this stage.',
+    overdraftNotSpendable:
+      'Overdraft is credit, not your own money — it does not count toward “Safe to spend”.',
+    investmentNote:
+      'The value is entered manually. No market prices or syncing at this stage.',
   },
   calc: {
     assumptionFixedRate: 'Estimate assuming a fixed rate and payment.',
@@ -451,27 +471,35 @@ export default {
     subtitle: 'Every operation that changed this balance, newest first.',
     loading: 'Loading the account history…',
     error: 'The account history could not be loaded.',
-    errorHint: 'The account details above are unaffected — only the history is missing.',
+    errorHint:
+      'The account details above are unaffected — only the history is missing.',
     empty: 'No operation has changed this balance yet.',
-    emptyWithOpening: 'No operation has changed this balance yet — it is still the opening balance.',
+    emptyWithOpening:
+      'No operation has changed this balance yet — it is still the opening balance.',
     openingBalance: 'Opening balance',
-    openingBalanceHint: 'The balance the account started from, before any operation.',
-    complete_one: 'This is the complete history of the account: {{count}} operation.',
+    openingBalanceHint:
+      'The balance the account started from, before any operation.',
+    complete_one:
+      'This is the complete history of the account: {{count}} operation.',
     // English has no CLDR "few" plural category — this key exists only to
     // satisfy EN/RO key parity (dictionaries.test.ts); i18next never selects
     // it for the 'en' locale, so it's kept identical to _other. Romanian does
     // use it: "7 operațiuni" but "20 de operațiuni".
-    complete_few: 'This is the complete history of the account: {{count}} operations.',
-    complete_other: 'This is the complete history of the account: {{count}} operations.',
+    complete_few:
+      'This is the complete history of the account: {{count}} operations.',
+    complete_other:
+      'This is the complete history of the account: {{count}} operations.',
     truncated_one: 'Showing the most recent operation.',
     truncated_few: 'Showing the {{count}} most recent operations.',
     truncated_other: 'Showing the {{count}} most recent operations.',
-    truncatedHint: 'Older history is not loaded, so a running balance cannot be shown for these rows — it would be wrong by exactly the part that is missing.',
+    truncatedHint:
+      'Older history is not loaded, so a running balance cannot be shown for these rows — it would be wrong by exactly the part that is missing.',
     // Gate 9b-e-b — the same rule, now with a way to load the rest.
     partial_one: '{{count}} operation loaded so far.',
     partial_few: '{{count}} operations loaded so far.',
     partial_other: '{{count}} operations loaded so far.',
-    partialHint: 'There is older history still to load. The balance after each operation appears once the whole history is loaded — until then it would be wrong by exactly the part that is missing.',
+    partialHint:
+      'There is older history still to load. The balance after each operation appears once the whole history is loaded — until then it would be wrong by exactly the part that is missing.',
     loadMore: 'Load more',
     loadingMore: 'Loading more…',
     loadedSoFar_one: '{{count}} operation loaded.',
@@ -508,12 +536,14 @@ export default {
   // holds the translated keys of the seeded categories.
   categoryManager: {
     title: 'Categories',
-    subtitle: 'Moneiro’s categories are always available. Add your own for anything that is missing.',
+    subtitle:
+      'Moneiro’s categories are always available. Add your own for anything that is missing.',
     open: 'Manage categories',
     back: 'Back to accounts',
     yours: 'Your categories',
     system: 'Moneiro categories',
-    systemHint: 'These are translated automatically and cannot be renamed or archived.',
+    systemHint:
+      'These are translated automatically and cannot be renamed or archived.',
     add: 'Add a category',
     name: 'Name',
     kind: 'Type',
@@ -527,6 +557,8 @@ export default {
     archiveConfirm:
       'It will no longer be offered for new entries. Transactions already using it keep it, and their history stays readable.',
     archived: 'Category archived.',
+    restore: 'Restore',
+    restored: 'Category restored.',
     archivedBadge: 'Archived',
     showArchived: 'Show archived',
     hideArchived: 'Hide archived',

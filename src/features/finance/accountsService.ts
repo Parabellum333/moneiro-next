@@ -95,9 +95,16 @@ export async function updateAccount(
 
 /** Archives (never physically deletes) an account. */
 export async function archiveAccount(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('accounts')
-    .update({ is_archived: true })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_account', {
+    p_account_id: id,
+  })
+  if (error) throw error
+}
+
+/** Restores an archived account without changing its balance or history. */
+export async function restoreAccount(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_account', {
+    p_account_id: id,
+  })
   if (error) throw error
 }

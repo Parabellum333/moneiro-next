@@ -1,14 +1,25 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Archive, FileUp, Pencil, Scale } from 'lucide-react'
-import { Alert, BackLink, Badge, Button, Card, PageHeader, Skeleton } from '@/components/ui'
+import { Archive, FileUp, Pencil, Scale, Undo2 } from 'lucide-react'
+import {
+  Alert,
+  BackLink,
+  Badge,
+  Button,
+  Card,
+  PageHeader,
+  Skeleton,
+} from '@/components/ui'
 import {
   useAccounts,
   useArchiveAccount,
   useCategories,
+  useRestoreAccount,
   useSavings,
 } from '@/features/finance/useFinance'
+import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
+import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 import { useDebts } from '@/features/planning/usePlanning'
 import { formatMoney, fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { draftFromAccount } from '@/features/finance/components/accountDraft'
@@ -20,6 +31,7 @@ import {
 } from '@/features/finance/components/productForms'
 import { AccountEditModal } from '@/features/finance/components/AccountEditModal'
 import { tk } from '@/i18n/tk'
+import { errorKeyFor } from '@/features/finance/writeErrors'
 import { categoryLabel as resolveCategoryLabel } from '@/features/finance/model'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import { AccountLedgerSection } from './components/AccountLedgerSection'
@@ -44,21 +56,35 @@ function owedMagnitude(balance: string): string {
  */
 export function AccountDetailPage() {
   const { accountId } = useParams()
-  const { i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
+  const { i18n } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'money',
+    'debts',
+    'reconciliation',
+  ])
   const navigate = useNavigate()
   const accounts = useAccounts()
   const debts = useDebts()
   const savingsQuery = useSavings()
   const categories = useCategories()
   const archive = useArchiveAccount()
+  const restore = useRestoreAccount()
+  const planLimitGate = usePlanLimitGate()
   const ledgerQuery = useAccountLedger(accountId)
   const [editOpen, setEditOpen] = useState(false)
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null)
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId) ?? null
   const debt =
-    (debts.data ?? []).find((d) => d.account_id === accountId && !d.is_archived) ?? null
+    (debts.data ?? []).find((d) => d.account_id === accountId && !d.is_archived) ??
+    null
   const savings =
-    (savingsQuery.data ?? []).find((s) => s.account_id === accountId && !s.is_archived) ?? null
+    (savingsQuery.data ?? []).find(
+      (s) => s.account_id === accountId && !s.is_archived,
+    ) ?? null
 
   const draft = useMemo(
     () => (account ? draftFromAccount(account, debt, savings) : null),
@@ -105,34 +131,65 @@ export function AccountDetailPage() {
     [categories.data],
   )
 
+  const restoreAccount = () => {
+    if (!account) return
+    const activeCount = (accounts.data ?? []).filter(
+      (candidate) => !candidate.is_archived,
+    ).length
+    if (!planLimitGate.checkActiveCount('accounts', activeCount)) return
+    setLifecycleError(null)
+    restore.mutate(account.id, {
+      onError: (error) => {
+        if (!planLimitGate.handleError(error)) setLifecycleError(errorKeyFor(error))
+      },
+    })
+  }
+
   return (
-    <AccountDetailView
-      account={account}
-      debt={debt}
-      savings={savings}
-      draft={draft}
-      language={i18n.language}
-      isLoading={accounts.isLoading || accounts.isPending}
-      isError={accounts.isError}
-      editOpen={editOpen}
-      onEdit={() => setEditOpen(true)}
-      onCloseEdit={() => setEditOpen(false)}
-      onArchive={() => archive.mutate(account!.id, { onSuccess: () => navigate('/app/money') })}
-      onNavigate={navigate}
-      ledger={ledger}
-      ledgerLoading={ledgerQuery.isLoading}
-      ledgerError={ledgerQuery.isError}
-      hasNextPage={ledgerQuery.hasNextPage}
-      isFetchingNextPage={ledgerQuery.isFetchingNextPage}
-      isNextPageError={ledgerQuery.isNextPageError}
-      pageCount={ledgerQuery.pageCount}
-      onLoadMore={ledgerQuery.fetchNextPage}
-      accountName={(id) => accountsById.get(id) ?? null}
-      categoryLabel={(id) => {
-        const category = categoriesById.get(id)
-        return category ? resolveCategoryLabel(category, (key) => tk(i18n.t, key)) : null
-      }}
-    />
+    <>
+      <AccountDetailView
+        account={account}
+        debt={debt}
+        savings={savings}
+        draft={draft}
+        language={i18n.language}
+        isLoading={accounts.isLoading || accounts.isPending}
+        isError={accounts.isError}
+        editOpen={editOpen}
+        onEdit={() => setEditOpen(true)}
+        onCloseEdit={() => setEditOpen(false)}
+        onArchive={() => {
+          if (!account) return
+          setLifecycleError(null)
+          archive.mutate(account.id, {
+            onSuccess: () => navigate('/app/money?tab=accounts'),
+            onError: (error) => setLifecycleError(errorKeyFor(error)),
+          })
+        }}
+        onRestore={restoreAccount}
+        lifecyclePending={archive.isPending || restore.isPending}
+        lifecycleError={lifecycleError}
+        onNavigate={navigate}
+        ledger={ledger}
+        ledgerLoading={ledgerQuery.isLoading}
+        ledgerError={ledgerQuery.isError}
+        hasNextPage={ledgerQuery.hasNextPage}
+        isFetchingNextPage={ledgerQuery.isFetchingNextPage}
+        isNextPageError={ledgerQuery.isNextPageError}
+        pageCount={ledgerQuery.pageCount}
+        onLoadMore={ledgerQuery.fetchNextPage}
+        accountName={(id) => accountsById.get(id) ?? null}
+        categoryLabel={(id) => {
+          const category = categoriesById.get(id)
+          return category
+            ? resolveCategoryLabel(category, (key) => tk(i18n.t, key))
+            : null
+        }}
+      />
+      {planLimitGate.dialogProps && (
+        <PlanLimitDialog {...planLimitGate.dialogProps} />
+      )}
+    </>
   )
 }
 
@@ -148,6 +205,9 @@ export interface AccountDetailViewProps {
   onEdit: () => void
   onCloseEdit: () => void
   onArchive: () => void
+  onRestore?: () => void
+  lifecyclePending?: boolean
+  lifecycleError?: string | null
   onNavigate: (path: string) => void
   /** Gate 9b-d-a — the per-account ledger, already modelled. */
   ledger?: LedgerView | null
@@ -172,7 +232,7 @@ export interface AccountDetailViewProps {
  * Nothing about this page's behaviour changed in Gate 9a.1: the same header,
  * the same balance and badges, the same statement/reconcile actions, the same
  * adaptive card/loan/savings terms, archive still separate from edit, and
- * still no restore.
+ * archived accounts are read-only except for the checked restore lifecycle.
  */
 export function AccountDetailView({
   account,
@@ -186,6 +246,9 @@ export function AccountDetailView({
   onEdit,
   onCloseEdit,
   onArchive,
+  onRestore = () => undefined,
+  lifecyclePending = false,
+  lifecycleError = null,
   onNavigate,
   ledger = null,
   ledgerLoading = false,
@@ -198,11 +261,23 @@ export function AccountDetailView({
   pageCount = 0,
   onLoadMore,
 }: AccountDetailViewProps) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'debts', 'reconciliation'])
+  const { t } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'money',
+    'debts',
+    'reconciliation',
+  ])
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-4" data-money-state="loading" data-money-section="account-detail">
+      <div
+        className="flex flex-col gap-4"
+        data-money-state="loading"
+        data-money-section="account-detail"
+      >
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-28 w-full" />
       </div>
@@ -211,7 +286,11 @@ export function AccountDetailView({
 
   if (isError) {
     return (
-      <div className="flex flex-col gap-4" data-money-state="error" data-money-section="account-detail">
+      <div
+        className="flex flex-col gap-4"
+        data-money-state="error"
+        data-money-section="account-detail"
+      >
         <BackLink to="/app/money?tab=accounts">{t('money:detail.back')}</BackLink>
         <Alert tone="danger">{t('common:loadError')}</Alert>
       </div>
@@ -220,7 +299,11 @@ export function AccountDetailView({
 
   if (!account) {
     return (
-      <div className="flex flex-col gap-4" data-money-state="not-found" data-money-section="account-detail">
+      <div
+        className="flex flex-col gap-4"
+        data-money-state="not-found"
+        data-money-section="account-detail"
+      >
         <BackLink to="/app/money?tab=accounts">{t('money:detail.back')}</BackLink>
         <Alert tone="warning">{t('money:detail.notFound')}</Alert>
       </div>
@@ -229,7 +312,9 @@ export function AccountDetailView({
 
   const money = (v: string, cur = account.currency) => formatMoney(v, cur, language)
   const isLiability = account.is_liability
-  const displayBalance = isLiability ? owedMagnitude(account.balance) : account.balance
+  const displayBalance = isLiability
+    ? owedMagnitude(account.balance)
+    : account.balance
 
   return (
     <div className="flex flex-col gap-6">
@@ -245,31 +330,47 @@ export function AccountDetailView({
         }
         actions={
           <>
-            <Button
-              variant="secondary"
-              leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
-              onClick={onEdit}
-            >
-              {t('common:edit')}
-            </Button>
-            {!account.is_archived && (
+            {account.is_archived ? (
               <Button
                 variant="secondary"
-                leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
-                onClick={onArchive}
+                leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
+                onClick={onRestore}
+                loading={lifecyclePending}
               >
-                {t('money:account.archive')}
+                {t('money:account.restore')}
               </Button>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  leadingIcon={<Pencil className="h-5 w-5" aria-hidden="true" />}
+                  onClick={onEdit}
+                >
+                  {t('common:edit')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  leadingIcon={<Archive className="h-5 w-5" aria-hidden="true" />}
+                  onClick={onArchive}
+                  loading={lifecyclePending}
+                >
+                  {t('money:account.archive')}
+                </Button>
+              </>
             )}
           </>
         }
       />
 
+      {lifecycleError && <Alert tone="danger">{tk(t, lifecycleError)}</Alert>}
+
       <Card elevation="plain" className="flex flex-col gap-1 p-4">
         <span className="text-sm text-ink-muted">
           {isLiability ? t('debts:debt.owed') : t('money:detail.currentBalance')}
         </span>
-        <span className="text-3xl font-semibold text-ink">{money(displayBalance)}</span>
+        <span className="text-3xl font-semibold text-ink">
+          {money(displayBalance)}
+        </span>
         <div className="mt-2 flex flex-wrap gap-2">
           {account.include_in_net_worth && (
             <Badge tone="neutral">{t('money:account.includeInNetWorth')}</Badge>
@@ -282,7 +383,9 @@ export function AccountDetailView({
               {t('money:detail.overdraft')}: {money(account.overdraft_limit)}
             </Badge>
           )}
-          {account.is_archived && <Badge tone="warning">{t('money:account.archived')}</Badge>}
+          {account.is_archived && (
+            <Badge tone="warning">{t('money:account.archived')}</Badge>
+          )}
         </div>
       </Card>
 
@@ -291,7 +394,9 @@ export function AccountDetailView({
           <Button
             variant="secondary"
             leadingIcon={<FileUp className="h-5 w-5" aria-hidden="true" />}
-            onClick={() => onNavigate(`/app/money/statements/import?account=${account.id}`)}
+            onClick={() =>
+              onNavigate(`/app/money/statements/import?account=${account.id}`)
+            }
           >
             {t('reconciliation:actions.import')}
           </Button>
@@ -302,26 +407,42 @@ export function AccountDetailView({
           >
             {t('reconciliation:actions.reconcile')}
           </Button>
-          <Button variant="ghost" onClick={() => onNavigate('/app/money/statements')}>
+          <Button
+            variant="ghost"
+            onClick={() => onNavigate('/app/money/statements')}
+          >
             {t('reconciliation:actions.viewStatements')}
           </Button>
         </div>
       )}
 
       {/* Adaptive terms + estimates */}
-      {draft && (account.type === 'card') && (
+      {draft && account.type === 'card' && (
         <TermsSection title={t('money:detail.cardTerms')}>
-          <CardCalcPreview draft={draft} currency={account.currency} language={language} />
+          <CardCalcPreview
+            draft={draft}
+            currency={account.currency}
+            language={language}
+          />
         </TermsSection>
       )}
-      {draft && (account.type === 'loan' || (account.type === 'other' && isLiability)) && (
-        <TermsSection title={t('money:detail.loanTerms')}>
-          <LoanCalcPreview draft={draft} currency={account.currency} language={language} />
-        </TermsSection>
-      )}
+      {draft &&
+        (account.type === 'loan' || (account.type === 'other' && isLiability)) && (
+          <TermsSection title={t('money:detail.loanTerms')}>
+            <LoanCalcPreview
+              draft={draft}
+              currency={account.currency}
+              language={language}
+            />
+          </TermsSection>
+        )}
       {draft && account.type === 'savings' && (
         <TermsSection title={t('money:detail.savingsTerms')}>
-          <SavingsCalcPreview draft={draft} currency={account.currency} language={language} />
+          <SavingsCalcPreview
+            draft={draft}
+            currency={account.currency}
+            language={language}
+          />
         </TermsSection>
       )}
       {account.type === 'investment' && (
@@ -356,7 +477,13 @@ export function AccountDetailView({
   )
 }
 
-function TermsSection({ title, children }: { title: string; children: React.ReactNode }) {
+function TermsSection({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold text-ink">{title}</h2>

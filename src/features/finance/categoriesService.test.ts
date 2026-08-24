@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const captured = vi.hoisted(() => ({
   clientCalls: 0,
   inserts: [] as { table: string; payload: Record<string, unknown> }[],
-  updates: [] as { table: string; payload: Record<string, unknown>; column: string; value: unknown }[],
+  rpcs: [] as { name: string; args: Record<string, unknown> }[],
   nextError: null as unknown,
 }))
 
@@ -16,23 +16,25 @@ vi.mock('@/lib/supabase/client', () => ({
           captured.inserts.push({ table, payload })
           return Promise.resolve({ error: captured.nextError })
         },
-        update: (payload: Record<string, unknown>) => ({
-          eq: (column: string, value: unknown) => {
-            captured.updates.push({ table, payload, column, value })
-            return Promise.resolve({ error: captured.nextError })
-          },
-        }),
       }),
+      rpc: (name: string, args: Record<string, unknown>) => {
+        captured.rpcs.push({ name, args })
+        return Promise.resolve({ error: captured.nextError })
+      },
     }
   },
 }))
 
-import { archiveCategory, createCategory } from './categoriesService'
+import {
+  archiveCategory,
+  createCategory,
+  restoreCategory,
+} from './categoriesService'
 
 beforeEach(() => {
   captured.clientCalls = 0
   captured.inserts = []
-  captured.updates = []
+  captured.rpcs = []
   captured.nextError = null
 })
 
@@ -71,33 +73,56 @@ describe('createCategory', () => {
     ['only spaces', '   '],
     ['only whitespace characters', '\t\n  \r'],
   ])('rejects %s before touching the network', async (_label, name) => {
-    await expect(createCategory('h1', name, 'expense')).rejects.toThrow('category name is required')
+    await expect(createCategory('h1', name, 'expense')).rejects.toThrow(
+      'category name is required',
+    )
     expect(captured.clientCalls).toBe(0)
     expect(captured.inserts).toHaveLength(0)
   })
 
   it('rethrows the database error untouched so the caller can translate a 23505', async () => {
-    const duplicate = { message: 'duplicate key value violates unique constraint', code: '23505' }
+    const duplicate = {
+      message: 'duplicate key value violates unique constraint',
+      code: '23505',
+    }
     captured.nextError = duplicate
-    await expect(createCategory('h1', 'Groceries', 'expense')).rejects.toBe(duplicate)
+    await expect(createCategory('h1', 'Groceries', 'expense')).rejects.toBe(
+      duplicate,
+    )
   })
 })
 
 describe('archiveCategory', () => {
-  it('soft-archives the given id instead of deleting it', async () => {
+  it('uses the checked soft-archive RPC', async () => {
     await archiveCategory('cat-7')
-    expect(captured.updates).toHaveLength(1)
-    expect(captured.updates[0]!.table).toBe('categories')
-    expect(captured.updates[0]!.payload).toEqual({ is_archived: true })
-    expect(captured.updates[0]!.column).toBe('id')
-    expect(captured.updates[0]!.value).toBe('cat-7')
+    expect(captured.rpcs).toEqual([
+      { name: 'archive_category', args: { p_category_id: 'cat-7' } },
+    ])
   })
 
   it('rethrows the database refusal for a system category', async () => {
-    const refusal = { message: 'a system category cannot be renamed or archived', code: 'P0001' }
+    const refusal = {
+      message: 'a system category cannot be renamed or archived',
+      code: 'P0001',
+    }
     captured.nextError = refusal
     await expect(archiveCategory('cat-system')).rejects.toBe(refusal)
-    // The write was still attempted — the guard is the database's job, not the client's.
-    expect(captured.updates).toHaveLength(1)
+    expect(captured.rpcs).toHaveLength(1)
+  })
+})
+
+describe('restoreCategory', () => {
+  it('uses the checked restore RPC and rethrows refusals untouched', async () => {
+    await restoreCategory('cat-8')
+    expect(captured.rpcs).toEqual([
+      { name: 'restore_category', args: { p_category_id: 'cat-8' } },
+    ])
+
+    const refusal = {
+      message: 'only an archived category can be restored',
+      code: 'P0001',
+    }
+    captured.nextError = refusal
+    await expect(restoreCategory('cat-8')).rejects.toBe(refusal)
   })
 })

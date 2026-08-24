@@ -132,7 +132,7 @@ update public.transactions set category_id = (select id from public.categories w
   where merchant = 'Shop';
 
 select lives_ok(
-  $$ update public.categories set is_archived = true where name = 'Hobby' $$,
+  $$ select public.archive_category((select id from public.categories where name = 'Hobby')) $$,
   'A can archive their own custom category');
 
 -- Archiving is a soft-archive only: historical transactions keep their
