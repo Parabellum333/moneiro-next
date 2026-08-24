@@ -56,7 +56,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 25 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded receipt/audit access, role composition, truthful states, rollback, full app, Playwright, and CAPTCHA proof are green. |
 | 26 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Documents IA, discoverability, shared on-device scan/review/save flow, role/prerequisite states, responsive/i18n/a11y proof, full app, Playwright, and CAPTCHA are locally green. |
 | 27 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Bounded report summaries preserve exact decimals, currency/status provenance, canonical net-worth effects, RLS, rollback, and full local proof. |
-| 28 | AUTHORIZED_AUTO | Depends on 27; complete Reports UI, filters, comparisons, and explicit export. |
+| 28 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Reports UI, exact per-currency filters/comparisons, and owner-only explicit XLSX export are locally complete; remote validation is accumulated for the final checkpoint. |
 | 29 | AUTHORIZED_AUTO | Add deterministic provider-free insight engine with source attribution. |
 | 30 | AUTHORIZED_AUTO | Depends on 29; complete the read-only Moneiro AI surface. |
 | 31 | AUTHORIZED_AUTO | Complete the locked seven-group Settings and Help contract. |
@@ -199,6 +199,36 @@ authority.
   master, Reports UI, or protected .claude path was touched.
 - Next: Gate 28, Reports Overview in both display modes plus approved advanced
   filters, comparisons, and explicit spreadsheet export.
+
+## Gate 28 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 27 local-green commit `43bac07`.
+- Implementation: Reports is unflagged and production-reachable. Simple and
+  Advanced consume the same bounded Gate 27 dataset; Advanced adds date,
+  account, category, currency and status filters plus an equal-duration prior
+  period. Loading, error/retry, empty, partial and viewer states are explicit.
+- Exactness and scope: every result stays per original currency; exact decimal
+  strings use integer arithmetic and are never converted into floating-point
+  totals. There is no FX conversion, mixed-currency total, new formula,
+  entitlement, price, database change or write path.
+- Export: owner-only and explicit, generated locally after the click. The
+  Summary, Cash Flow, Categories and Net Worth sheets use typed dates/counts,
+  exact text money and frozen styled headers. `write-excel-file@4.1.1` is pinned
+  and dynamically imported only by the export path; the real XLSX integration
+  fixture proves the sheet catalog and an exact value above JavaScript's safe
+  integer range.
+- Application proof: 294 passing Vitest files plus one skipped, 4,163 passing
+  tests plus three contractual skips; 320 script tests; lint; typecheck; audit
+  baseline; production build. All fail-level bundle budgets pass; absolute
+  total JavaScript is 654.01 KiB, above its 650 KiB warning threshold but below
+  the 750 KiB failure threshold, while the initial chunk and relative-growth
+  budgets pass. Full browser proof passes 3,980 Playwright tests with 778
+  contractual skips and 28 CAPTCHA tests.
+- Environment: no Supabase instance, remote service, provider, secret,
+  Production data, deploy, master, or protected .claude path was touched.
+- Next: Gate 29, the provider-free, deterministic, read-only Moneiro AI
+  explanation engine.
 
 ## Production and remote deferrals
 

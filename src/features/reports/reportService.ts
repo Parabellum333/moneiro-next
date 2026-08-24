@@ -2,6 +2,7 @@ import { getSupabaseClient } from '@/lib/supabase/client'
 import type {
   CashFlowDailyRow,
   NetWorthDailyRow,
+  ReportDataset,
   ReportFilters,
   ReportTransactionStatus,
   SpendingByCategoryRow,
@@ -103,4 +104,14 @@ export async function getNetWorthDaily(filters: ReportFilters): Promise<NetWorth
     accountCount: count(row, 'account_count'),
     effectCount: count(row, 'effect_count'),
   }))
+}
+
+/** Load the three bounded report families for one page request. */
+export async function getReportDataset(filters: ReportFilters): Promise<ReportDataset> {
+  const [cashFlow, spending, netWorth] = await Promise.all([
+    getCashFlowDaily(filters),
+    getSpendingByCategory(filters),
+    getNetWorthDaily(filters),
+  ])
+  return { cashFlow, spending, netWorth }
 }

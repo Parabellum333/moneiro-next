@@ -5728,3 +5728,50 @@ provider, secret, deploy sau mutație remote; `master` și calea protejată
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
 `FINAL-REMOTE-VALIDATION`, iar Gate `28` — experiența Reports — este următorul
 gate local autorizat.
+
+## Gate 28 — complete Reports experience (2026-08-24)
+
+Gate `28` înlocuiește placeholder-ul Reports cu o suprafață reală și elimină
+flag-ul Reports din producție. Simple și Advanced consumă același dataset
+bounded din Gate `27`: Simple afișează overview-ul, iar Advanced adaugă filtre
+de perioadă, cont, categorie, valută și status, comparația cu perioada
+precedentă de aceeași lungime și exportul explicit. Loading, error/retry, empty,
+partial-data și viewer sunt stări distincte și adevărate.
+
+Toate sumele rămân separate pe valuta originală. Agregarea decimalelor folosește
+aritmetică exactă, fără conversie FX, total multi-valută sau formulă nouă. Net
+worth nu este alterat de filtrul de categorie/status, conform contractului său
+de sursă. Exportul este disponibil exclusiv owner-ului și pornește numai la
+click; workbook-ul conține exact foile Summary, Cash Flow, Categories și Net
+Worth, cu date/count-uri tipizate, bani ca text exact și headere stilizate și
+înghețate. `write-excel-file@4.1.1` este pinned și încărcat dinamic numai pe
+calea de export. Fixture-ul XLSX real confirmă catalogul foilor și păstrarea
+exactă a unei valori peste limita sigură JavaScript.
+
+În timpul construirii probei au fost corectate două probleme deterministe de
+test, fără retry ascuns: fixture-ul comun workbook a fost mutat în afara unui
+fișier `.test.ts` pentru a preveni înregistrarea duplicată prin import, iar o
+așteptare vizuală care presupunea o singură apariție a valorii `42 EUR` a fost
+aliniată la cele două secțiuni corecte care o afișează. Ulterior, un proces Vite
+preview rămas dintr-o rulare anterioară a fost identificat exact și oprit înainte
+de proba pseudo-RTL fresh. Testul istoric de contract pentru paginarea
+tranzacțiilor a fost ancorat la commitul său Gate imuabil; astfel, dependența
+explicit autorizată de Gate `28` nu mai invalidează artificial o dovadă veche,
+iar restul protecțiilor curente ale modulului financiar au rămas intacte.
+
+Capturile temporare revizuite la 320 RO, 1440 EN și 390 pseudo-RTL arată layout
+responsive, ordine RTL corectă și zero clipping/overflow. Validarea finală este
+green: 294 fișiere Vitest trecute plus unul skipped, 4.163 teste trecute și trei
+skip-uri contractuale; 320 teste de script; lint; typecheck; audit-baseline;
+build; 3.980 teste Playwright trecute cu 778 skip-uri contractuale; 28 teste
+CAPTCHA. Toate pragurile bundle de eșec trec. Totalul JavaScript absolut este
+654,01 KiB — warning peste pragul de 650 KiB, sub pragul de eșec de 750 KiB —
+în timp ce bugetul chunk-ului inițial, creșterea relativă, CSS, OCR și cel mai
+mare chunk dinamic trec. Workbook-ul rămâne în afara closure-ului inițial.
+
+Nu s-a pornit Supabase, nu s-a contactat niciun serviciu remote și nu s-au
+adăugat entitlement, preț, provider, secret, deploy, date Production sau mutații
+de bază de date. `master` și calea protejată `.claude` rămân neatinse. Gate `28`
+primește verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se
+acumulează pentru `FINAL-REMOTE-VALIDATION`, iar Gate `29` — motorul Moneiro AI
+determinist, read-only și fără provider — este următorul gate local autorizat.

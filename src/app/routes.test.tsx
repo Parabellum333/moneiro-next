@@ -62,9 +62,9 @@ describe('router error coverage (5S.6a)', () => {
 })
 
 /**
- * Etapa 7B.1 — Reports/AI are still `PagePlaceholder` stubs; direct
- * navigation to their route must not render that placeholder in a real
- * production build. `placeholderRouteElement` is tested directly (both
+ * Etapa 7B.1 — AI is still a `PagePlaceholder` stub; direct navigation to
+ * that route must not render the placeholder in a real production build.
+ * Reports became unconditional in Gate 28. `placeholderRouteElement` is tested directly (both
  * branches, no env mocking); the real exported `router` is only checked for
  * its current build's behavior — Vitest runs with `PROD=false`, so both
  * routes are expected to be live here (same as the dev server).
@@ -87,7 +87,7 @@ describe('placeholder route guard (7B.1)', () => {
     expect((el.props as { to: string }).to).not.toBe('/app/ai')
   })
 
-  it('the real router currently renders the real (placeholder-stub) pages for reports/ai, not a redirect — this build has PROD=false', () => {
+  it('the real router renders Reports unconditionally and the AI stub in this non-production test build', () => {
     const chains = collectLeafChains(router.routes)
     const reportsChain = chains.find((c) => c[c.length - 1]?.path === 'reports')
     const aiChain = chains.find((c) => c[c.length - 1]?.path === 'ai')

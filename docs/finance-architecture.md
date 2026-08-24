@@ -108,8 +108,13 @@ All three contracts are `SECURITY INVOKER`, keep RLS authoritative, deny
 anonymous/public execution, validate ISO-shaped currency filters, and cap an
 inclusive date interval at 366 days. PostgreSQL numerics are returned as text;
 no `base_amount`, exchange rate, provider FX, or cross-currency total is used.
-Two partial covering indexes support the bounded transaction scans. Report UI,
-charts, comparisons and explicit spreadsheet export remain Gate 28.
+Two partial covering indexes support the bounded transaction scans. Gate 28's
+Reports surface consumes only these bounded rows: Simple and Advanced share the
+same dataset, while Advanced adds filters and an equal-length previous-period
+comparison. The owner-only explicit workbook exports Summary, Cash Flow,
+Categories and Net Worth with exact decimal money as text. No spreadsheet
+formula, FX conversion, mixed-currency aggregate or alternate financial formula
+is used.
 
 ## Billing & entitlements (Free/Pro)
 

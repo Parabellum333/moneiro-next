@@ -24,13 +24,11 @@ export const isSupabaseConfigured = supabaseConfig !== null
 export const isProduction = import.meta.env.PROD
 
 /**
- * Etapa 7B.1 — Reports and AI are still `PagePlaceholder` stubs (no real
- * feature behind them). This is the single gate deciding whether their nav
- * entries/routes render the placeholder (dev server and Vitest — `PROD` is
- * `false` in both) or are hidden/redirected (any real `vite build`). Not a
- * security boundary, purely a visibility gate.
+ * AI is still a `PagePlaceholder` stub. Reports became a real destination in
+ * Gate 28 and is deliberately not controlled by this flag. This is not a
+ * security boundary; it only prevents a placeholder promise in production.
  */
-export const showPlaceholderPages = !isProduction
+export const showAiPlaceholderPage = !isProduction
 
 /**
  * Cloudflare Turnstile CAPTCHA (Security Gate 5S.3a — frontend preparation

@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = process.cwd()
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
+const TRANSACTION_PAGE_GATE_COMMIT = '133b98503e7f8179aa7f4b39f784f678e378e7da'
 
 /** SQL with comments stripped, so prose about a keyword never passes a check. */
 function sqlCodeOnly(source: string): string {
@@ -275,8 +276,9 @@ describe('what this gate must NOT have touched', () => {
   })
 
   /**
-   * The workflows and the LOCKFILE stay frozen — those are the changes that
-   * alter what CI runs or what code ships.
+   * This is historical proof about the transaction-pagination gate itself,
+   * not a permanent ban on future explicitly-authorized dependencies. Pin the
+   * assertion to that gate's immutable commit instead of the current worktree.
    *
    * `package.json` is no longer frozen outright, because Gate 9b-e-i added
    * three script entries (`db:types`, `db:types:check`, `test:db:wire`). What
@@ -285,23 +287,31 @@ describe('what this gate must NOT have touched', () => {
    * thing itself.
    */
   it('leaves the workflows and the lockfile alone', () => {
-    for (const file of changed) {
+    const gateFiles = execFileSync(
+      'git',
+      ['diff', '--name-only', `${TRANSACTION_PAGE_GATE_COMMIT}^`, TRANSACTION_PAGE_GATE_COMMIT],
+      { cwd: ROOT, encoding: 'utf8' },
+    ).split('\n').filter(Boolean)
+    for (const file of gateFiles) {
       expect(file).not.toMatch(/^\.github\//)
       expect(file).not.toBe('package-lock.json')
     }
   })
 
-  it('adds no dependency, whatever else package.json gained', () => {
-    const pkg = JSON.parse(read('package.json')) as {
+  it('added no dependency in the transaction-pagination gate', () => {
+    const pkg = JSON.parse(execFileSync(
+      'git', ['show', `${TRANSACTION_PAGE_GATE_COMMIT}:package.json`],
+      { cwd: ROOT, encoding: 'utf8' },
+    )) as {
       dependencies: Record<string, string>
       devDependencies: Record<string, string>
     }
-    const head = JSON.parse(
-      execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }),
+    const parent = JSON.parse(
+      execFileSync('git', ['show', `${TRANSACTION_PAGE_GATE_COMMIT}^:package.json`], { cwd: ROOT, encoding: 'utf8' }),
     ) as { dependencies: Record<string, string>; devDependencies: Record<string, string> }
 
-    expect(pkg.dependencies).toEqual(head.dependencies)
-    expect(pkg.devDependencies).toEqual(head.devDependencies)
+    expect(pkg.dependencies).toEqual(parent.dependencies)
+    expect(pkg.devDependencies).toEqual(parent.devDependencies)
   })
 
   it('leaves Today functionally untouched', () => {

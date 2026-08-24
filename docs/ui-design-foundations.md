@@ -520,9 +520,9 @@ Settings is never build-flag-gated, so the bar is now unconditionally
 exactly Today, Money, Plans, Settings (plus the FAB), never a fifth slot.
 `MOBILE_MENU` changed from `[documents?, reports?, settings, help]` to
 `[documents?, reports?, ai?, help]` — Settings moved out (now in the primary
-bar, not duplicated), Moneiro AI moved in (still flag-gated exactly as
-before — `showPlaceholderPages`, off in real production since `AiPage.tsx`
-is still a placeholder; Gate 7a does not touch that gating). FAB, its
+bar, not duplicated), Moneiro AI moved in (still flag-gated; the current flag
+is `showAiPlaceholderPage`, off in real production since `AiPage.tsx` is still
+a placeholder). Reports became unconditional in Gate 28. FAB, its
 handler, and the underlying `AddFlow` are untouched — same modal, same
 transaction-primary/transfer/account options it already had.
 

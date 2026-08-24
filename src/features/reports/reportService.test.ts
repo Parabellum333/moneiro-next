@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase/client', () => ({
   }),
 }))
 
-import { getCashFlowDaily, getNetWorthDaily, getSpendingByCategory } from './reportService'
+import { getCashFlowDaily, getNetWorthDaily, getReportDataset, getSpendingByCategory } from './reportService'
 
 const filters = {
   householdId: 'hh-1',
@@ -90,5 +90,17 @@ describe('Gate 27 report service', () => {
   it('propagates RPC errors unchanged', async () => {
     state.error = new Error('report unavailable')
     await expect(getSpendingByCategory(filters)).rejects.toThrow('report unavailable')
+  })
+
+  it('loads the three report families as one bounded dataset', async () => {
+    state.data = []
+    await expect(getReportDataset(filters)).resolves.toEqual({
+      cashFlow: [], spending: [], netWorth: [],
+    })
+    expect(state.calls.map((call) => call.name)).toEqual([
+      'get_report_cash_flow_daily',
+      'get_report_spending_by_category',
+      'get_report_net_worth_daily',
+    ])
   })
 })

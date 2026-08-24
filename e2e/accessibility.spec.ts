@@ -133,6 +133,19 @@ test.describe('accessibility — Documents', () => {
   })
 })
 
+test.describe('accessibility — Reports', () => {
+  test('real Reports overview and advanced controls have no blocking findings', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== DESKTOP_PROJECT && testInfo.project.name !== MOBILE_PROJECT,
+      'Reports a11y scan runs on representative desktop/mobile projects',
+    )
+    await page.goto('/dev/reports?mode=advanced&lang=en&compare=true')
+    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible()
+    await expect(page.locator('[data-reports-state="ready"]')).toBeVisible()
+    await checkA11y(page, 'pw:ReportsPage', testInfo.project.name)
+  })
+})
+
 /**
  * Only 2 of the 6 configured Playwright projects run these scans — a
  * representative desktop and mobile viewport, not all six. `test.beforeEach`

@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `27` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `28` is next on
+Track A gates without remote-green verdicts. Gates `23` through `28` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `29` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -57,9 +57,9 @@ classes:
   covers goals, reserve/interest events, recurring rules, budget periods and
   import profiles;
 - Documents is always discoverable, uses bounded receipt reads, and exposes one
-  shared on-device Capture -> Review -> Save flow; Reports now has a bounded,
-  auditable data contract but its page, together with Moneiro AI, remains a
-  placeholder hidden/redirected in production until its own UI gate;
+  shared on-device Capture -> Review -> Save flow; Reports is now an
+  unconditional production destination backed by its bounded, auditable data
+  contract, while only Moneiro AI remains a flag-gated placeholder;
 - raw ISO display remains in recurring, goals/savings, receipts and some
   reconciliation UI; Settings does not yet implement the seven approved groups
   as an explicit structure and turns a profile load error into a loader;
@@ -253,6 +253,36 @@ export, formula, FX conversion, entitlement, write capability, or remote action:
   and 28 CAPTCHA passes. Supabase was stopped before browser validation; no
   remote service, Production data, provider, secret, deploy, `master`, Reports
   UI, or protected `.claude` path was touched.
+
+Gate `28` delivers the Reports experience without changing financial formulas,
+RLS, migrations, entitlements, pricing, or any remote system:
+
+- Simple and Advanced render the same exact per-currency source data. Simple
+  provides the overview; Advanced adds bounded date/account/category/currency/
+  status filters, an equal-length previous-period comparison, and an explicit
+  owner-only spreadsheet export. Display mode changes presentation only;
+- income, expense, category spending and net worth remain separated by original
+  currency. Decimal strings are aggregated with exact integer arithmetic; no FX
+  conversion, mixed-currency total, or spreadsheet formula is introduced;
+- the workbook is created only after the owner clicks Export. Its four sheets
+  are Summary, Cash Flow, Categories and Net Worth; dates/counts are typed while
+  money is emitted as exact text, with frozen styled headers. The pinned
+  `write-excel-file@4.1.1` dependency is dynamically imported only on export;
+- loading, error/retry, empty, partial-data warning and viewer states are
+  explicit. RO/EN and pseudo-RTL behavior is covered from 320 through 1440,
+  and reviewed captures show no clipping or overflow. The historical
+  transaction contract test was anchored to its immutable Gate commit so this
+  gate's explicitly approved dependency cannot invalidate an unrelated proof;
+- local application proof passes 294 Vitest files plus one skipped file, 4,163
+  tests plus three contractual skips, 320 script tests, audit-baseline,
+  typecheck, lint and the production build. Every fail-level bundle budget
+  passes; total absolute JavaScript is 654.01 KiB and therefore records the
+  warning-tier result rather than claiming an all-green bundle result. Full
+  browser proof passes 3,980 Playwright tests with 778 contractual skips and 28
+  CAPTCHA tests.
+
+No Supabase instance, remote service, provider, secret, Production data,
+deploy, `master`, or protected `.claude` path was touched.
 
 ## Production candidate
 

@@ -10,8 +10,8 @@ import {
 import type { NavItem } from './navigation'
 
 /**
- * Reports/AI (still `PagePlaceholder` stubs) must never appear as a clickable
- * promise in a real production build. Gate 26 makes Documents unconditional.
+ * AI (still a `PagePlaceholder` stub) must never appear as a clickable
+ * promise in a real production build. Documents and Reports are unconditional.
  * `filterNavItemsForBuild` takes its flag as a plain boolean so both build
  * shapes are directly testable in one process, with no env mocking.
  */
@@ -26,39 +26,39 @@ const item = (id: string): NavItem => ({
 const SAMPLE: NavItem[] = ['today', 'documents', 'reports', 'ai', 'settings'].map(item)
 
 describe('filterNavItemsForBuild (7B.1)', () => {
-  it('hides reports and ai but keeps documents in a production-shaped build', () => {
+  it('hides ai but keeps documents and reports in a production-shaped build', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: false,
+      showAiPlaceholderPage: false,
     })
-    expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'settings'])
+    expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'reports', 'settings'])
   })
 
   it('shows reports and ai in a dev/test-shaped build', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: true,
+      showAiPlaceholderPage: true,
     })
     expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'reports', 'ai', 'settings'])
   })
 
   it('shows everything when placeholder pages are enabled', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: true,
+      showAiPlaceholderPage: true,
     })
     expect(result.map((i) => i.id)).toEqual(['today', 'documents', 'reports', 'ai', 'settings'])
   })
 
-  it('never filters out an item other than reports/ai', () => {
+  it('never filters out an item other than ai', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: false,
+      showAiPlaceholderPage: false,
     })
     expect(result.map((i) => i.id)).toEqual(
-      expect.arrayContaining(['today', 'documents', 'settings']),
+      expect.arrayContaining(['today', 'documents', 'reports', 'settings']),
     )
   })
 
   it('preserves the original order — no reordering beyond removal', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: true,
+      showAiPlaceholderPage: true,
     })
     expect(result.map((i) => i.id)).toEqual(SAMPLE.map((i) => i.id))
   })
@@ -110,7 +110,7 @@ describe('mobile bottom bar / More sheet — Gate 7a shape (Gate 3a §17 decisio
 
   it('settings is always present in the bottom bar, in every build (never flag-gated)', () => {
     const result = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: false,
+      showAiPlaceholderPage: false,
     })
     expect(result.map((i) => i.id)).toContain('settings')
   })
@@ -129,12 +129,12 @@ describe('mobile bottom bar / More sheet — Gate 7a shape (Gate 3a §17 decisio
 
   it('the More sheet contains AI only when the build shows placeholder pages (never in a real production build)', () => {
     // The real, exported MOBILE_MENU reflects this Vitest run's build flags
-    // (PROD=false, so showPlaceholderPages is true) — Vitest itself doesn't
+    // (PROD=false, so showAiPlaceholderPage is true) — Vitest itself doesn't
     // re-derive the module with different flags, so this asserts the
     // logical rule via filterNavItemsForBuild instead of MOBILE_MENU
     // directly, mirroring the existing NAV_ITEMS-flag tests above.
     const prodShaped = filterNavItemsForBuild(SAMPLE, {
-      showPlaceholderPages: false,
+      showAiPlaceholderPage: false,
     })
     expect(prodShaped.map((i) => i.id)).not.toContain('ai')
   })

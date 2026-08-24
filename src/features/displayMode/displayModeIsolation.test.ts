@@ -104,6 +104,7 @@ describe('no financial module reads the mode', () => {
       'features/today/TodayPage.tsx',
       'features/planning/components/DebtsTab.tsx',
       'features/planning/components/DebtContractPage.tsx',
+      'features/reports/ReportsPage.tsx',
     ]
     const callers: string[] = []
     for (const [path, text] of source) {
@@ -120,6 +121,7 @@ describe('no financial module reads the mode', () => {
       'features/today/components/ShortcutsCard.tsx',
       'features/planning/components/DebtsView.tsx',
       'features/planning/components/DebtContractView.tsx',
+      'features/reports/ReportsView.tsx',
     ]
     for (const path of VIEWS) {
       const text = source.get(path)
