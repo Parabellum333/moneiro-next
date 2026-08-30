@@ -136,6 +136,8 @@ export function ReportsPageHarness() {
         }}
         onComparisonChange={setComparison}
         onRetry={() => window.location.reload()}
+        onRetryFilterData={() => window.location.reload()}
+        onRetryAccessData={() => window.location.reload()}
         onExport={() => void exportWorkbook()}
       />
     </main>

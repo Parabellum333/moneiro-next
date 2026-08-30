@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ErrorState,
   IconButton,
   Input,
   Modal,
@@ -102,7 +103,24 @@ export function RecurringTab() {
     || (canWrite && (accounts.isLoading || accounts.isPending || horizon.isLoading))
 
   if (hasLoadError) {
-    return <Alert tone="danger">{t('common:loadError')}</Alert>
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            rules.refetch(),
+            occurrences.refetch(),
+            categories.refetch(),
+            role.refetch(),
+            accounts.refetch(),
+            horizon.refetch(),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
   }
   if (isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>

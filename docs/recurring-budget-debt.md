@@ -8,6 +8,15 @@ membership/ownership checks (`viewer` is read-only), no `anon`, no `DELETE`
 Functions are `SECURITY INVOKER`, `search_path=''`, not executable by
 `anon`/`public`.
 
+## Planning surface state contract (Gate 32)
+
+Overview, Recurring, Budget, Debts, Goals and Savings distinguish initial
+loading, successful empty data and dependency failure. Every recoverable read
+failure has a real Retry action; a failed supporting query no longer collapses
+into an empty or silently partial planning view. Derived summaries are withheld
+when required dependencies fail. These UI-state changes do not alter any formula,
+write permission, role rule, query boundary or financial result.
+
 ## Recurring rules & occurrences
 
 - `recurring_rules`: `expense` / `income` / `transfer`, with the same currency

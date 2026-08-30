@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp, Archive } from 'lucide-react'
-import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Skeleton, useToast } from '@/components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney } from '@/features/finance/money'
 import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
@@ -62,10 +62,27 @@ export function SavingsTab() {
     [interestTotals.data],
   )
 
-  if (accounts.isLoading || savings.isLoading || interestTotals.isLoading) {
+  if (accounts.isLoading || savings.isLoading || interestTotals.isLoading || role.isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
   }
-  if (interestTotals.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
+  if (accounts.isError || savings.isError || interestTotals.isError || role.isError) {
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            accounts.refetch(),
+            savings.refetch(),
+            interestTotals.refetch(),
+            role.refetch(),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">

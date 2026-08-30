@@ -60,6 +60,7 @@ export function TodayPage() {
   const accounts = accountsQuery.data ?? []
   const hasActiveAccount = accounts.some((a) => !a.is_archived)
   const accountsPending = accountsQuery.isLoading || accountsQuery.isPending
+  const accountsInitialError = accountsQuery.isError && accountsQuery.data === undefined
 
   const displayName = profile.data?.display_name?.trim() ?? null
   const greeting = displayName
@@ -72,7 +73,7 @@ export function TodayPage() {
   // through to the first-run branch: "we could not load your accounts" and
   // "you have no accounts" are different facts, and showing the second for
   // the first would be a lie.
-  if (accountsPending && !accountsQuery.isError) {
+  if (accountsPending && !accountsInitialError) {
     return (
       <div className="flex flex-col gap-6">
         <Skeleton className="h-8 w-48" />
@@ -82,7 +83,7 @@ export function TodayPage() {
     )
   }
 
-  if (!accountsQuery.isError && !hasActiveAccount) {
+  if (!accountsInitialError && !hasActiveAccount) {
     return <TodayFirstRun greeting={greeting} />
   }
 
@@ -94,11 +95,19 @@ export function TodayPage() {
       safeToSpend={safeToSpend}
       accounts={{
         isLoading: accountsPending,
-        isError: accountsQuery.isError,
+        isError: accountsInitialError,
+        hasStaleError: accountsQuery.isError && accountsQuery.data !== undefined,
         data: accounts,
+        onRetry: () => {
+          void accountsQuery.refetch()
+        },
       }}
       transactions={recentTransactions}
       categories={categoriesQuery.data ?? []}
+      categoriesError={categoriesQuery.isError}
+      onRetryCategories={() => {
+        void categoriesQuery.refetch()
+      }}
       showDocuments
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}

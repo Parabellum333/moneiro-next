@@ -242,6 +242,7 @@ test.describe('Today dashboard — section-state semantics', () => {
       els.map((el) => el.getAttribute('data-today-section')).sort(),
     )
     expect(failed).toEqual(['obligations', 'recent', 'safe-to-spend'])
+    await expect(page.getByRole('button', { name: /Retry|Reîncearcă/ })).toHaveCount(3)
     // A failed Safe-to-Spend must not produce alerts derived from it.
     expect(await page.locator('[data-today-alert]').count()).toBe(0)
   })

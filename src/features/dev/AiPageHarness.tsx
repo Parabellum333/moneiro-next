@@ -218,6 +218,7 @@ export function AiPageHarness() {
           ],
           onChange: setDebtAccount,
         }}
+        onRetry={() => undefined}
       />
     </main>
   )

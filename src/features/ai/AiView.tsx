@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ErrorState,
   LinkButton,
   LoadingState,
   PageHeader,
@@ -51,6 +52,7 @@ export interface AiViewProps {
   onQuestionChange: (question: InsightQuestion) => void
   categoryLabels?: Readonly<Record<string, string>>
   debtPicker?: AiDebtPicker
+  onRetry?: () => void
 }
 
 const QUESTION_ICONS: Record<InsightQuestion, LucideIcon> = {
@@ -464,12 +466,15 @@ function InsightAnswer({
   insight,
   language,
   categoryLabels,
+  onRetry,
 }: {
   insight: DeterministicInsight
   language: string
   categoryLabels: Readonly<Record<string, string>>
+  onRetry?: () => void
 }) {
   const { t } = useTranslation('ai')
+  const { t: commonT } = useTranslation('common')
   if (insight.status === 'unavailable') {
     const reason = insight.uncertainties[0] ?? 'source_missing'
     const copy = unavailableCopy(t, reason)
@@ -478,6 +483,20 @@ function InsightAnswer({
         <div className="space-y-4" data-ai-state="loading">
           <LoadingState label={copy.title} />
           <p className="text-center text-sm text-ink-muted">{copy.description}</p>
+          <SourceCard insight={insight} />
+        </div>
+      )
+    }
+    if (reason === 'source_error') {
+      return (
+        <div className="space-y-4" data-ai-state="error">
+          <ErrorState
+            title={copy.title}
+            onRetry={onRetry}
+            retryLabel={commonT('retry')}
+          >
+            {copy.description}
+          </ErrorState>
           <SourceCard insight={insight} />
         </div>
       )
@@ -525,6 +544,7 @@ export function AiView({
   onQuestionChange,
   categoryLabels = {},
   debtPicker,
+  onRetry,
 }: AiViewProps) {
   const { t, i18n } = useTranslation('ai')
   return (
@@ -620,6 +640,7 @@ export function AiView({
           insight={insight}
           language={i18n.language}
           categoryLabels={categoryLabels}
+          onRetry={onRetry}
         />
       </section>
     </div>

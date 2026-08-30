@@ -64,6 +64,10 @@ export function SafeToSpendCard({ variant = 'full', titleAs = 'span' }: SafeToSp
     <SafeToSpendView
       data={s}
       categories={categories.data ?? []}
+      categoriesError={categories.isError}
+      onRetryCategories={() => {
+        void categories.refetch()
+      }}
       variant={variant}
       titleAs={titleAs}
     />
@@ -74,6 +78,8 @@ export interface SafeToSpendViewProps extends SafeToSpendCardProps {
   /** Exactly what `useSafeToSpend()` returns — never a re-derived variant. */
   data: SafeToSpend
   categories: CategoryView[]
+  categoriesError?: boolean
+  onRetryCategories?: () => void
 }
 
 /**
@@ -85,6 +91,8 @@ export interface SafeToSpendViewProps extends SafeToSpendCardProps {
 export function SafeToSpendView({
   data: s,
   categories,
+  categoriesError = false,
+  onRetryCategories,
   variant = 'full',
   titleAs = 'span',
 }: SafeToSpendViewProps) {
@@ -95,7 +103,13 @@ export function SafeToSpendView({
   if (s.isError && !s.result) {
     return (
       <Card data-today-state="error" data-today-section="safe-to-spend">
-        <ErrorState title={t('common:errorTitle')}>{t('common:loadError')}</ErrorState>
+        <ErrorState
+          title={t('common:errorTitle')}
+          onRetry={s.retry}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
       </Card>
     )
   }
@@ -127,6 +141,26 @@ export function SafeToSpendView({
 
   return (
     <Card className="flex flex-col gap-4">
+      {s.isError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={s.retry}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+      {categoriesError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryCategories}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
       <div className="flex flex-col gap-1">
         <Title className="text-sm font-medium text-ink-muted">{t('planning:safeToSpend.title')}</Title>
         <span className="text-3xl font-semibold tracking-tight text-ink">{money(r.safeToSpend)}</span>

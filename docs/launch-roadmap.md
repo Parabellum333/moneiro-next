@@ -5890,3 +5890,44 @@ plăți sau sisteme remote și nu s-a făcut deploy. `master` și calea protejat
 `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
 `FINAL-REMOTE-VALIDATION`, iar Gate `32` — matricea app-wide pentru loading,
 error/retry, empty și not-found — este următorul gate local autorizat.
+
+## Gate 32 — App-wide truthful state matrix (2026-08-26)
+
+Gate `32` este `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Today, Money, toate
+taburile Plans, Reports și Moneiro AI separă acum loading, empty reușit și
+failure, cu Retry real pentru sursele recuperabile. Documents a fost auditat și
+avea deja erori de context retryable, păstrând lista de receipts. Datele cache
+cunoscute nu dispar la un background/next-page failure: conturile și tranzacțiile
+Today, conturile/paginile Money și rezultatul Reports rămân vizibile lângă un
+warning retryable. Nicio dependență eșuată nu mai devine zero, empty sau
+not-found fals.
+
+AI rămâne provider-free, determinist și read-only; retry-ul său nu activează
+generarea occurrence-urilor, iar sursele missing/loading/error/offline/
+incomplete nu produc facts. Fallback-ul global `*` și ramurile not-found ale
+detaliilor au fost auditate fără schimbarea contractului de disclosure sau a
+topologiei de rute. Matricea completă deep-link/refresh/back/404 rămâne Gate
+`33` și nu a început.
+
+Validarea locală finală este green: 211 teste focalizate; lint; typecheck; 302
+fișiere Vitest trecute plus unul skipped, 4.200 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.592 module; 4.005 teste
+Playwright trecute cu 843 skip-uri contractuale; cinci teste CAPTCHA reale.
+Toate pragurile bundle de eșec trec; totalul JavaScript este 668,90 KiB, iar
++15,8% rămâne warning-tier. Capturile stărilor la 320, 390, 768 și 1440 au fost
+revizuite fără clipping sau overflow.
+
+Prima suită Vitest completă a identificat determinist o aserțiune veche pentru
+forma hook-ului Today după adăugarea intenționată `hasStaleError`/`retry`; testul
+a fost reconciliat, apoi matricea focalizată și suita completă au trecut, fără
+flaky sau retry ascuns. Prima invocare CAPTCHA s-a oprit la preflight deoarece
+Docker era închis, înainte de test/stack; cu Docker pornit, suita reală a rulat
+o singură dată și a trecut. Configurația locală a fost restaurată, Supabase
+oprit și au rămas zero containere.
+
+Nu s-au modificat migrații, schema bazei de date, calcule financiare, rute,
+provideri, secrete, Production, plăți sau sisteme remote și nu s-a făcut deploy.
+`master` și `.claude` rămân neatinse. Proba GitHub rămâne acumulată pentru
+`FINAL-REMOTE-VALIDATION` conform deferral-ului de billing; Gate `33` este
+următorul gate local autorizat, dar nu este început de acest commit.

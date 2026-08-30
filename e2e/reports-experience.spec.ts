@@ -106,9 +106,15 @@ test.describe('Gate 28 Reports experience', () => {
       test.skip(testInfo.project.name !== 'desktop-1440', 'state matrix runs once')
       const { guard, errors } = await openReports(page, `mode=advanced&lang=en&scenario=${scenario}`)
       if (scenario === 'loading') await expect(page.getByText('Loading reports')).toHaveCount(1)
-      if (scenario === 'error') await expect(page.getByText('Reports could not be loaded')).toBeVisible()
+      if (scenario === 'error') {
+        await expect(page.getByText('Reports could not be loaded')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+      }
       if (scenario === 'empty') await expect(page.getByText('No report activity in this period')).toBeVisible()
-      if (scenario === 'partial') await expect(page.getByText(/filter labels could not be loaded/)).toBeVisible()
+      if (scenario === 'partial') {
+        await expect(page.getByText(/filter labels could not be loaded/)).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+      }
       expectLocalOnly(guard, errors)
     })
   }

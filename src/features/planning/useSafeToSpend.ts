@@ -59,6 +59,8 @@ export interface SafeToSpend {
    */
   occurrenceHorizonReady?: boolean
   occurrenceHorizonError?: boolean
+  /** Refetches every read that contributes to this composed result. */
+  retry?: () => void
 }
 
 export interface SafeToSpendOptions {
@@ -181,14 +183,18 @@ export function useSafeToSpend({
     )
   })
 
+  const hasActiveRules = (rules.data ?? []).some((rule) => rule.status === 'active')
+
   const isError =
+    household.isError ||
     profile.isError ||
     accounts.isError ||
     rules.isError ||
     occurrences.isError ||
     debts.isError ||
     reserves.isError ||
-    reserved.isError
+    reserved.isError ||
+    (hasActiveRules && occurrenceHorizon.isError)
 
   const isLoading =
     !base ||
@@ -197,7 +203,8 @@ export function useSafeToSpend({
     occurrences.isLoading ||
     debts.isLoading ||
     reserves.isLoading ||
-    reserved.isLoading
+    reserved.isLoading ||
+    (generateOccurrences && hasActiveRules && occurrenceHorizon.isLoading)
 
   const result =
     !isLoading && base
@@ -239,9 +246,24 @@ export function useSafeToSpend({
         })
       : undefined
 
-  const hasActiveRules = (rules.data ?? []).some((rule) => rule.status === 'active')
   const occurrenceHorizonReady =
     !hasActiveRules || occurrenceHorizon.data === addDays(today, 62)
+
+  const retry = () => {
+    void Promise.all([
+      household.refetch(),
+      profile.refetch(),
+      accounts.refetch(),
+      rules.refetch(),
+      occurrences.refetch(),
+      debts.refetch(),
+      reserves.refetch(),
+      reserved.refetch(),
+      ...(generateOccurrences && hasActiveRules
+        ? [occurrenceHorizon.refetch()]
+        : []),
+    ])
+  }
 
   return {
     isLoading,
@@ -257,5 +279,6 @@ export function useSafeToSpend({
     hasVariableRateDue,
     occurrenceHorizonReady,
     occurrenceHorizonError: hasActiveRules && occurrenceHorizon.isError,
+    retry,
   }
 }

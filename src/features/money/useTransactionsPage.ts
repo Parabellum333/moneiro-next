@@ -47,6 +47,8 @@ export interface TransactionsPagination {
   isNextPageError: boolean
   isFetchingNextPage: boolean
   fetchNextPage: () => void
+  /** Refetches the first page after an initial load failure. */
+  retry?: () => void
 }
 
 export function transactionsPageQueryKey(
@@ -186,6 +188,9 @@ export function useTransactionsPage(
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: () => {
       void query.fetchNextPage()
+    },
+    retry: () => {
+      void query.refetch()
     },
   } satisfies TransactionsPagination
 }

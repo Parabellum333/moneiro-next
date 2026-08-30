@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { RotateCcw, Target, Plus } from 'lucide-react'
-import { Alert, Badge, Button, Card, EmptyState, Modal, Skeleton } from '@/components/ui'
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, Modal, Skeleton } from '@/components/ui'
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, toMinorUnits } from '@/features/finance/money'
@@ -102,10 +102,39 @@ export function GoalsTab() {
     updateStatus(goal, 'active', (e) => planLimitGate.handleError(e))
   }
 
-  if (goals.isLoading || accounts.isLoading || reserveTotalsByAccount.isLoading) {
+  const isLoading = goals.isLoading
+    || reservedTotals.isLoading
+    || accounts.isLoading
+    || reserveTotalsByAccount.isLoading
+    || role.isLoading
+  const hasLoadError = goals.isError
+    || reservedTotals.isError
+    || accounts.isError
+    || reserveTotalsByAccount.isError
+    || role.isError
+
+  if (isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
   }
-  if (reserveTotalsByAccount.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
+  if (hasLoadError) {
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            goals.refetch(),
+            reservedTotals.refetch(),
+            accounts.refetch(),
+            reserveTotalsByAccount.refetch(),
+            role.refetch(),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
+  }
 
   const visible = goals.data ?? []
 

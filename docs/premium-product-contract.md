@@ -654,15 +654,16 @@ reused, not reinvented.
 
 | Suprafață | Loading | Empty | Error | Offline | Limit reached | Read-only | Success |
 |---|---|---|---|---|---|---|---|
-| Today | `Skeleton` ✓ | dedicated onboarding empty state ✓ | not distinctly handled (gap) | global `OfflineBanner` ✓ | n/a | n/a | implicit (data renders) |
-| Money (accounts) | `Skeleton` ✓ | `EmptyState` + CTA ✓ | not distinctly handled (gap — query errors aren't surfaced on this page today) | global `OfflineBanner` ✓ | `PlanLimitDialog` on create ✓ | n/a | toast on save (existing pattern) |
-| Money — Transactions (new, § 5) | needed | needed | needed | global banner applies | n/a (no transaction-count limit exists) | n/a | needed |
-| Plans (each tab) | `Skeleton` ✓ | `EmptyState` ✓ | `Alert tone="danger"` ✓ | global banner applies | `PlanLimitDialog` ✓ | n/a | toast ✓ |
-| Documents | not distinctly handled per-row (gap) | dashed-border empty block ✓ | `Alert tone="danger"` ✓ | global banner applies | `PlanLimitDialog` (OCR) ✓ | n/a | implicit |
-| Reports (future) | needed | needed | needed | needed | n/a | n/a | needed |
-| Ask Moneiro (future) | needed | needed (no conversation yet) | needed | needed — must degrade to "unavailable," never a hang | needed (message quota) | ✓ always read-only (§ 16) | needed |
+| Today | Page and per-section `Skeleton` ✓ | first-run plus honest per-section `EmptyState` ✓ | generic per-section `ErrorState` + real retry ✓; cached accounts/transactions stay visible with a warning on background failure | global `OfflineBanner` ✓ | n/a | n/a | implicit (data renders) |
+| Money (accounts) | `Skeleton` ✓ | `EmptyState` + CTA ✓ | generic `ErrorState` + real retry ✓; cached account data survives background failure | global `OfflineBanner` ✓ | `PlanLimitDialog` on create ✓ | n/a | toast on save (existing pattern) |
+| Money — Transactions (§ 5) | initial and next-page loading ✓ | zero-transactions and filtered-empty are distinct ✓ | initial and next-page errors are retryable ✓; already loaded pages survive a next-page failure | global banner applies | n/a (no transaction-count limit exists) | n/a | toast on save (existing pattern) |
+| Plans (each tab) | dependency-aware `Skeleton` ✓ | `EmptyState` ✓ | every required query failure is generic and retryable ✓; no failed dependency collapses into empty/partial truth | global banner applies | `PlanLimitDialog` ✓ | viewer controls remain read-only ✓ | toast ✓ |
+| Documents | context/detail loading is explicit ✓ | receipt list and detail empties ✓ | retryable context/detail errors ✓; a receipt list remains visible when only a supporting query fails | global banner applies | `PlanLimitDialog` (OCR) ✓ | role and prerequisite states ✓ | implicit |
+| Reports | page loading ✓ | zero-data result ✓ | fatal and partial/filter failures are retryable ✓; cached report output remains visible during background failure | global banner applies | n/a | export remains owner-only ✓ | explicit generated result/export |
+| Moneiro AI | source loading is explicit ✓ | fail-closed unavailable state ✓ | source failure is retryable ✓; missing/loading/error/offline/incomplete inputs never fabricate facts | explicit unavailable/offline state ✓ | n/a (provider-free surface) | ✓ always read-only (§ 16) | deterministic attributed answer |
 | Settings | `FullScreenLoader` ✓ | n/a | `ProfileGate`'s retryable `Alert` ✓ | global banner applies | n/a | n/a | toast ✓ |
 | Global app shell | `FullScreenLoader`/`HouseholdGate` skeleton ✓ | n/a | `HouseholdGate`'s retryable `Alert` ✓, `RouteErrorBoundary` ✓ | `OfflineBanner` (native online/offline events) ✓ | n/a | n/a | n/a |
+| Unknown route / unavailable detail | n/a | global `*` route uses `NotFoundPage`; detail pages distinguish successful-empty/not-found from failed reads ✓ | failed reads never claim not-found ✓ | global banner applies | n/a | preserves the existing indistinguishable inaccessible/missing contract ✓ | recovery action returns to a real route ✓ |
 
 Every state, per the prompt's own requirement:
 

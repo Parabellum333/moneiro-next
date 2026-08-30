@@ -60,7 +60,7 @@ validation, and commit subjects remain canonical in gate-queue.md.
 | 29 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Deterministic provider-free insight engine copies authoritative outputs with source attribution, explicit uncertainty and fail-closed source states; no provider/network/write/calculation path exists. |
 | 30 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Five preset questions render the exact provider-free engine outputs with source attribution and fail-closed states; route/navigation, RO/EN/pseudo-RTL, a11y, responsive, no-network and no-write proof are locally green. |
 | 31 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Exact seven-group Settings, canonical Help/support/legal reachability and truthful profile error/retry are locally green; remote validation is accumulated for the final checkpoint. |
-| 32 | AUTHORIZED_AUTO | Depends on shipped top-level surfaces; close truthful state matrices. |
+| 32 | LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED | Today/Money/Plans/Documents/Reports/AI state matrices, real retry, cached-data preservation and existing not-found recovery are locally green; remote validation is accumulated for the final checkpoint. |
 | 33 | AUTHORIZED_AUTO | Depends on real routes/surfaces; close deep-link and navigation contracts. |
 | 34 | AUTHORIZED_AUTO | Centralize all displayed date/time formatting without storage-semantic changes. |
 | 35 | AUTHORIZED_AUTO | Prove Simple/Advanced parity across all completed surfaces. |
@@ -322,6 +322,49 @@ authority.
   changed. Local Supabase was restored and stopped after CAPTCHA proof.
 - Next: Gate 32, the app-wide truthful loading/error/retry/empty/not-found
   matrix.
+
+## Gate 32 checkpoint
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED.
+- Dependency satisfied: Gate 31 local-green commit `ebe48d2`.
+- Truthful states: Today, Money, every Plans tab, Reports and Moneiro AI now
+  distinguish initial loading, successful empty data and failed reads. Every
+  recoverable failure has a real Retry action. Documents was audited and
+  already preserves its receipt list while retrying supporting/context reads.
+- Known data survives: cached Today accounts/recent transactions, Money
+  accounts and loaded transaction pages, and generated report output remain
+  visible beside a generic retryable warning when a background/next-page read
+  fails. A failed dependency never becomes a false zero, empty household or
+  not-found claim.
+- Safety: Moneiro AI still fails closed for missing/loading/error/offline/
+  incomplete sources. Its Safe-to-Spend retry is read-only because occurrence
+  generation remains disabled for the AI consumer. No financial formula,
+  permission, query bound, write path, route topology or not-found disclosure
+  contract changed. The existing global `*` fallback and existing detail
+  not-found branches were audited; the complete deep-link matrix remains Gate
+  33.
+- Application proof: 211 focused tests; lint; typecheck; 302 passing Vitest
+  files plus one skipped, 4,200 passing tests plus three contractual skips;
+  320 script tests; 33 a11y tests with exactly the three existing Onboarding
+  findings; audit-baseline; production build with 2,592 modules. Every
+  fail-level bundle budget passes; total app JavaScript is 668.90 KiB and the
+  +15.8% relative result remains warning-tier. Full browser proof passes 4,005
+  Playwright tests with 843 contractual skips and five real local CAPTCHA
+  tests. Reviewed state captures at 320, 390, 768 and 1440 show no clipping or
+  horizontal overflow.
+- Test correction: the first full Vitest pass exposed one deterministic stale
+  assertion in the existing Today hook-shape test after the intentional
+  `hasStaleError`/`retry` additions. The assertion was reconciled, its 14 tests
+  passed, then the complete suite passed; no flaky classification or hidden
+  retry was used. The CAPTCHA command first stopped at its explicit preflight
+  because Docker was off; after Docker was started, the real suite ran once
+  and passed.
+- Boundary: no migration, database schema, financial calculation, route,
+  provider, secret, remote service, Production data, payment, deploy, `master`
+  or protected `.claude` path changed. Local CAPTCHA config was restored,
+  Supabase stopped and zero containers remained.
+- Next: Gate 33, the route/deep-link/refresh/back and 404 contract. It has not
+  started.
 
 ## Production and remote deferrals
 

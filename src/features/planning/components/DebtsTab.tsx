@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ConfirmDialog, useToast } from '@/components/ui'
+import { ErrorState, ConfirmDialog, useToast } from '@/components/ui'
 import { fromMinorUnits, toMinorUnits } from '@/features/finance/money'
 import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import type { AccountView } from '@/features/finance/model'
@@ -101,6 +101,19 @@ export function DebtsTab() {
 
   return (
     <>
+      {role.isError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={() => {
+            void role.refetch()
+          }}
+          retryLabel={t('common:retry')}
+          className="mb-4"
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
       <DebtsView
         debts={cards}
         canWrite={canWrite}

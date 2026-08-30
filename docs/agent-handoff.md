@@ -38,8 +38,8 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `31` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `32` is next on
+Track A gates without remote-green verdicts. Gates `23` through `32` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `33` is next on
 `product/local-completion`; `master` stays untouched after `62da4e7`. Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
@@ -373,8 +373,53 @@ adding a setting, account permission, legal assertion or payment behavior:
   tests. The local CAPTCHA config was restored and Supabase was stopped.
 
 No migration, database schema, remote service, provider, secret, Production
-data, payment, deploy, `master`, or protected `.claude` path changed. Gate `32`
-is the next authorized local gate.
+data, payment, deploy, `master`, or protected `.claude` path changed.
+
+Gate `32` closes the app-wide truthful-state matrix without changing financial
+logic, authorization, query bounds or route topology:
+
+- Today, Money, all Plans tabs, Reports and Moneiro AI distinguish loading,
+  successful empty data and failed reads, with a real retry for each
+  recoverable source. Documents was audited and already has retryable context
+  failures while preserving the receipt list;
+- cached Today accounts/recent rows, Money accounts/loaded pages and report
+  output remain visible beside a retryable warning after background or
+  next-page failure. Failed dependencies no longer render false zero, empty or
+  not-found claims;
+- AI remains deterministic, provider-free and read-only. Its retry never
+  enables occurrence generation and missing/loading/error/offline/incomplete
+  sources still produce no facts;
+- the existing global `*` `NotFoundPage` and detail not-found branches were
+  audited. Gate `32` does not alter disclosure or navigation; the full
+  deep-link/refresh/back/404 matrix remains Gate `33`;
+- final local proof passes 211 focused tests, lint, typecheck, 302 Vitest files
+  plus one skipped / 4,200 tests plus three contractual skips, 320 script
+  tests, 33 a11y tests with exactly the three known Onboarding findings,
+  audit-baseline and a 2,592-module production build. Every fail-level bundle
+  budget passes; total app JavaScript is 668.90 KiB and +15.8% is warning-tier.
+  Full browser proof passes 4,005 Playwright tests plus 843 contractual skips
+  and five real local CAPTCHA tests. Reviewed 320/390/768/1440 state captures
+  have no clipping or horizontal overflow;
+- the first full Vitest pass identified one deterministic stale hook-shape
+  assertion after the intentional retry fields were added. It was corrected
+  and the focused/full suites then passed; no flaky classification or hidden
+  retry was used. The first CAPTCHA invocation stopped at its Docker-off
+  preflight before testing; with Docker available, the suite ran once and
+  passed. Configuration was restored, Supabase stopped and zero containers
+  remained.
+
+The initial targeted Playwright attempt reused a lingering development server
+instead of the isolated test build. The network guard blocked its non-placeholder
+Supabase requests; no external request succeeded. After stopping that server,
+the isolated targeted run passed 372 tests with 90 contractual skips, followed
+by the full green suite above. This environment correction is not hidden retry
+or flaky-test evidence. The final 320/1440 visual check also covers Reports
+loading/empty and global not-found, in addition to the error/retry captures.
+
+No migration, database schema, financial module, provider, secret, remote
+service, Production data, payment, deploy, `master`, or protected `.claude`
+path changed. Gate `32` is `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `33`
+is next and has not started.
 
 ## Production candidate
 

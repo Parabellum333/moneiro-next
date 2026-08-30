@@ -152,6 +152,7 @@ function safeToSpendFixture(accounts: AccountView[], bills: BillItem[]): SafeToS
     upcomingBills: bills,
     overdueCount: bills.filter((b) => b.status === 'overdue').length,
     hasVariableRateDue: false,
+    retry: () => undefined,
   }
 }
 
@@ -175,6 +176,7 @@ const EMPTY_SAFE_TO_SPEND: SafeToSpend = {
   upcomingBills: [],
   overdueCount: 0,
   hasVariableRateDue: false,
+  retry: () => undefined,
 }
 
 const LOADING_SAFE_TO_SPEND: SafeToSpend = {
@@ -349,13 +351,13 @@ const base = (over: Partial<TodayFixtureProps> = {}): TodayFixtureProps => ({
   today: TODAY,
   language: 'en',
   safeToSpend: safeToSpendFixture(RON_ACCOUNTS, RON_BILLS),
-  accounts: { isLoading: false, isError: false, data: RON_ACCOUNTS },
+  accounts: { isLoading: false, isError: false, data: RON_ACCOUNTS, onRetry: () => undefined },
   // Gate 12-b — Advanced by default, so every pre-existing Today fixture keeps
   // describing exactly the screen it described before this gate.
   showAdvancedTools: true,
   // Gate 9b-e-f-b — `items` (already bounded to six by the query) plus the
   // measured `hasMore`, never a household-wide array and a length comparison.
-  transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true },
+  transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true, onRetry: () => undefined },
   categories: FIXTURE_CATEGORIES,
   showDocuments: true,
   goalsFixture: 'populated',
@@ -388,7 +390,7 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
       return withLanguage(
         base({
           safeToSpend: ERROR_SAFE_TO_SPEND,
-          transactions: { isLoading: false, isError: true, items: [], hasMore: false },
+          transactions: { isLoading: false, isError: true, items: [], hasMore: false, onRetry: () => undefined },
         }),
       )
     case 'today-loading':
@@ -443,7 +445,7 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
       // fully usable, and the section must not read as "no transactions yet".
       return withLanguage(
         base({
-          transactions: { isLoading: false, isError: true, items: [], hasMore: false },
+          transactions: { isLoading: false, isError: true, items: [], hasMore: false, onRetry: () => undefined },
         }),
       )
     case 'today-complete':

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import i18n from '@/i18n'
 import { AiView } from './AiView'
@@ -106,9 +107,11 @@ function context(): InsightContext {
 function Experience({
   initial = 'safe_to_spend',
   source = context(),
+  onRetry,
 }: {
   initial?: InsightQuestion
   source?: InsightContext
+  onRetry?: () => void
 }) {
   const [question, setQuestion] = useState<InsightQuestion>(initial)
   return (
@@ -126,6 +129,7 @@ function Experience({
           ],
           onChange: () => undefined,
         }}
+        onRetry={onRetry}
       />
     </MemoryRouter>
   )
@@ -193,6 +197,20 @@ describe('Gate 30 Moneiro AI view', () => {
     render(<Experience source={{}} />)
     expect(screen.getByText('There is no source calculation yet')).toBeVisible()
     expect(screen.queryByTestId('ai-safe-to-spend')).not.toBeInTheDocument()
+  })
+
+  it('renders a recoverable source error with a real retry action', async () => {
+    const onRetry = vi.fn()
+    render(
+      <Experience
+        source={{ safeToSpend: { status: 'unavailable', reason: 'source_error' } }}
+        onRetry={onRetry}
+      />,
+    )
+
+    expect(screen.getByText('The source could not be loaded')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetry).toHaveBeenCalledOnce()
   })
 
   it('renders a debt selector and labels the authoritative schedule as an estimate', () => {

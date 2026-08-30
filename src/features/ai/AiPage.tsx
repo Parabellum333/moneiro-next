@@ -65,7 +65,13 @@ function SafeToSpendSource(props: SharedViewProps) {
   }
 
   const context: InsightContext = { safeToSpend: state }
-  return <AiView {...props} insight={explainInsight('safe_to_spend', context)} />
+  return (
+    <AiView
+      {...props}
+      insight={explainInsight('safe_to_spend', context)}
+      onRetry={source.retry}
+    />
+  )
 }
 
 function OverdueSource(props: SharedViewProps) {
@@ -95,7 +101,11 @@ function OverdueSource(props: SharedViewProps) {
 
   const context: InsightContext = { overdueObligations: state }
   return (
-    <AiView {...props} insight={explainInsight('overdue_obligations', context)} />
+    <AiView
+      {...props}
+      insight={explainInsight('overdue_obligations', context)}
+      onRetry={source.retry}
+    />
   )
 }
 
@@ -132,7 +142,15 @@ function CashFlowSource(props: SharedViewProps) {
   }
 
   const context: InsightContext = { cashFlow: state }
-  return <AiView {...props} insight={explainInsight('cash_flow', context)} />
+  return (
+    <AiView
+      {...props}
+      insight={explainInsight('cash_flow', context)}
+      onRetry={() => {
+        void Promise.all([household.refetch(), report.refetch()])
+      }}
+    />
+  )
 }
 
 function BudgetSource(props: SharedViewProps) {
@@ -171,6 +189,9 @@ function BudgetSource(props: SharedViewProps) {
       {...props}
       insight={explainInsight('budget_progress', context)}
       categoryLabels={categoryLabels}
+      onRetry={() => {
+        void Promise.all([periods.refetch(), progress.refetch(), categories.refetch()])
+      }}
     />
   )
 }
@@ -276,6 +297,10 @@ function DebtSource(props: SharedViewProps) {
       {...props}
       insight={explainInsight('debt_interest', context)}
       debtPicker={debtPicker}
+      onRetry={() => {
+        void Promise.all([accounts.refetch(), debts.refetch()])
+        ratePeriods.retry()
+      }}
     />
   )
 }

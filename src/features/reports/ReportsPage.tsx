@@ -90,6 +90,7 @@ export function ReportsPage() {
 
   const retry = () => {
     void Promise.all([
+      household.refetch(),
       current.refetch(),
       ...(comparisonEnabled ? [previous.refetch()] : []),
     ])
@@ -167,8 +168,18 @@ export function ReportsPage() {
       categories={categories}
       currencies={currencies}
       isLoading={household.isLoading || current.isLoading || (comparisonEnabled && previous.isLoading)}
-      isError={household.isError || current.isError || (comparisonEnabled && previous.isError)}
+      isError={
+        (household.isError && household.data === undefined) ||
+        (current.isError && current.data === undefined) ||
+        (comparisonEnabled && previous.isError && previous.data === undefined)
+      }
+      staleDataError={
+        (household.isError && household.data !== undefined) ||
+        (current.isError && current.data !== undefined) ||
+        (comparisonEnabled && previous.isError && previous.data !== undefined)
+      }
       filterDataError={accountsQuery.isError || categoriesQuery.isError}
+      accessDataError={role.isError}
       canExport={role.data === 'owner'}
       exportAccessKnown={!role.isLoading && !role.isError && role.data != null}
       exportState={exportState}
@@ -189,6 +200,12 @@ export function ReportsPage() {
         setExportState('idle')
       }}
       onRetry={retry}
+      onRetryFilterData={() => {
+        void Promise.all([accountsQuery.refetch(), categoriesQuery.refetch()])
+      }}
+      onRetryAccessData={() => {
+        void role.refetch()
+      }}
       onExport={() => void exportWorkbook()}
     />
   )

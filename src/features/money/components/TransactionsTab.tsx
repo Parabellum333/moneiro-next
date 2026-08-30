@@ -79,7 +79,12 @@ export function TransactionsTab({
   if (pagination.isError) {
     return (
       <div data-money-state="error" data-money-section="transactions">
-        <ErrorState tone="warning" title={t('money:money.sectionErrorTitle')}>
+        <ErrorState
+          tone="warning"
+          title={t('money:money.sectionErrorTitle')}
+          onRetry={pagination.retry}
+          retryLabel={t('common:retry')}
+        >
           {t('money:money.sectionErrorBody')}
         </ErrorState>
       </div>

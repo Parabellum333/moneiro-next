@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/ui'
+import { ErrorState, PageHeader } from '@/components/ui'
 import { formatIsoDate } from '@/i18n/format'
 import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
 import { SafeToSpendView } from '@/features/planning/components/SafeToSpendCard'
@@ -16,7 +16,9 @@ import { currencyTotalsFor, obligationsFrom, RECENT_TRANSACTIONS_LIMIT } from '.
 export interface TodayQuery<T> {
   isLoading: boolean
   isError: boolean
+  hasStaleError?: boolean
   data: T
+  onRetry?: () => void
 }
 
 /**
@@ -35,6 +37,8 @@ export interface TodayRecentTransactions {
   items: TransactionView[]
   /** True only when a real further row exists beyond the ones supplied. */
   hasMore: boolean
+  hasStaleError?: boolean
+  onRetry?: () => void
 }
 
 export interface TodayDashboardProps {
@@ -49,6 +53,8 @@ export interface TodayDashboardProps {
   accounts: TodayQuery<AccountView[]>
   transactions: TodayRecentTransactions
   categories: CategoryView[]
+  categoriesError?: boolean
+  onRetryCategories?: () => void
   /** `true` when the Documents/receipts feature flag is on. */
   showDocuments: boolean
   /**
@@ -98,6 +104,8 @@ export function TodayDashboard({
   accounts,
   transactions,
   categories,
+  categoriesError = false,
+  onRetryCategories,
   showDocuments,
   showAdvancedTools,
   goals,
@@ -142,6 +150,31 @@ export function TodayDashboard({
         </p>
       </div>
 
+      {categoriesError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryCategories}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+
+      {(accounts.hasStaleError || transactions.hasStaleError) && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={() => {
+            if (accounts.hasStaleError) accounts.onRetry?.()
+            if (transactions.hasStaleError) transactions.onRetry?.()
+          }}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+
       <SafeToSpendView
         data={safeToSpend}
         categories={categories}
@@ -157,6 +190,7 @@ export function TodayDashboard({
           language={language}
           isLoading={accounts.isLoading}
           isError={accounts.isError}
+          onRetry={accounts.onRetry}
         />
         <ShortcutsCard showDocuments={showDocuments} showAdvancedTools={showAdvancedTools} />
       </div>
@@ -169,6 +203,7 @@ export function TodayDashboard({
           language={language}
           isLoading={safeToSpend.isLoading}
           isError={safeToSpend.isError}
+          onRetry={safeToSpend.retry}
         />
         <div className="flex min-w-0 flex-col gap-3">{goals}</div>
       </div>
@@ -181,6 +216,7 @@ export function TodayDashboard({
         isLoading={transactions.isLoading}
         isError={transactions.isError}
         hasMore={hasMoreRecent}
+        onRetry={transactions.onRetry}
       />
     </div>
   )

@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { formatIsoDate } from '@/i18n/format'
 import { renderWithProviders } from '@/test/render'
@@ -383,6 +384,34 @@ describe('TodayDashboard — states', () => {
     expect(screen.queryByText(i18n.t('money:today.balancesEmptyTitle'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('money:today.recentEmptyTitle'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('money:today.sectionErrorTitle'))).not.toBeInTheDocument()
+  })
+
+  it('keeps cached sections visible after a background refresh error and retries them', async () => {
+    const retryAccounts = vi.fn()
+    const retryTransactions = vi.fn()
+    render({
+      accounts: {
+        isLoading: false,
+        isError: false,
+        hasStaleError: true,
+        data: [RON_ACCOUNT],
+        onRetry: retryAccounts,
+      },
+      transactions: {
+        isLoading: false,
+        isError: false,
+        hasStaleError: true,
+        items: [txn({ id: 'cached', merchant: 'Cached bakery' })],
+        hasMore: false,
+        onRetry: retryTransactions,
+      },
+    })
+
+    expect(screen.getByText('Cached bakery')).toBeVisible()
+    expect(screen.getAllByText('RON 5,000.00').length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }))
+    expect(retryAccounts).toHaveBeenCalledOnce()
+    expect(retryTransactions).toHaveBeenCalledOnce()
   })
 })
 

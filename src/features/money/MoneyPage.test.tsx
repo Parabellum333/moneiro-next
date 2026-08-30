@@ -33,7 +33,14 @@ vi.mock('@/features/displayMode/useDisplayMode', () => ({
  */
 
 const holder = vi.hoisted(() => ({
-  accounts: { data: [] as AccountView[], isLoading: false, isPending: false, isError: false },
+  accountRefetch: vi.fn(),
+  accounts: {
+    data: [] as AccountView[] | undefined,
+    isLoading: false,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  },
   /**
    * Gate 9b-e-e-b — the container reads a PAGINATED hook now, so the fixture
    * is the shape that hook returns. `data`/`isPending` belonged to a single
@@ -112,7 +119,8 @@ afterEach(() => {
 
 beforeEach(() => {
   restoreMedia = setMatchingMediaQueries([MONEY_MASTER_DETAIL_QUERY])
-  holder.accounts = { data: [ACCOUNT, ACCOUNT_2], isLoading: false, isPending: false, isError: false }
+  holder.accountRefetch.mockReset()
+  holder.accounts = { data: [ACCOUNT, ACCOUNT_2], isLoading: false, isPending: false, isError: false, refetch: holder.accountRefetch }
   holder.transactions = {
     rows: [TXN],
     loadedCount: [TXN].length,
@@ -219,17 +227,25 @@ describe('MoneyPage — partial failure', () => {
   })
 
   it('keeps Transactions fully usable when the accounts query failed', () => {
-    holder.accounts = { data: [], isLoading: false, isPending: false, isError: true }
+    holder.accounts = { data: [], isLoading: false, isPending: false, isError: true, refetch: holder.accountRefetch }
     render('/app/money?tab=transactions')
     expect(screen.getByTestId('txn-search')).toBeInTheDocument()
     expect(screen.getByText('Kaufland')).toBeInTheDocument()
   })
 
   it('never shows an empty state for a failed accounts query', () => {
-    holder.accounts = { data: [], isLoading: false, isPending: false, isError: true }
+    holder.accounts = { data: undefined, isLoading: false, isPending: false, isError: true, refetch: holder.accountRefetch }
     render('/app/money')
     expect(screen.queryByText(i18n.t('money:account.emptyTitle'))).not.toBeInTheDocument()
     expect(screen.getByText(i18n.t('money:money.sectionErrorTitle'))).toBeInTheDocument()
+  })
+
+  it('keeps cached accounts visible after a background refresh error and exposes retry', async () => {
+    holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: true, refetch: holder.accountRefetch }
+    render('/app/money')
+    expect(screen.getByText('Everyday')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }))
+    expect(holder.accountRefetch).toHaveBeenCalledOnce()
   })
 })
 
@@ -273,7 +289,7 @@ describe('MoneyPage — the search term is debounced before it reaches the query
 
   beforeEach(() => {
     holder.searchCalls = []
-    holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: false }
+    holder.accounts = { data: [ACCOUNT], isLoading: false, isPending: false, isError: false, refetch: holder.accountRefetch }
   })
 
   afterEach(() => {

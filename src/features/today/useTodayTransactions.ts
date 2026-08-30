@@ -35,6 +35,8 @@ export function todayRecentQueryKey(householdId: string | undefined): unknown[] 
 export interface TodayRecentQuery extends RecentTransactions {
   isLoading: boolean
   isError: boolean
+  hasStaleError: boolean
+  retry: () => void
 }
 
 export function useTodayTransactions(): TodayRecentQuery {
@@ -60,6 +62,10 @@ export function useTodayTransactions(): TodayRecentQuery {
     // A query held back by a missing household is still pending, not empty —
     // the same treatment the accounts query gets one level up.
     isLoading: query.isLoading || query.isPending,
-    isError: query.isError,
+    isError: query.isError && query.data === undefined,
+    hasStaleError: query.isError && query.data !== undefined,
+    retry: () => {
+      void query.refetch()
+    },
   }
 }

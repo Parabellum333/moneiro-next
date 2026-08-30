@@ -34,6 +34,7 @@ export function RecentTransactionsCard({
   isLoading,
   isError,
   hasMore,
+  onRetry,
 }: {
   /** Already sliced to the display limit by the caller. */
   transactions: TransactionView[]
@@ -44,6 +45,7 @@ export function RecentTransactionsCard({
   isError: boolean
   /** Proven by the query's sentinel: older transactions exist beyond these. */
   hasMore: boolean
+  onRetry?: () => void
 }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -59,7 +61,12 @@ export function RecentTransactionsCard({
     >
       {isError ? (
         <div data-today-state="error" data-today-section="recent">
-          <ErrorState tone="warning" title={t('money:today.sectionErrorTitle')}>
+          <ErrorState
+            tone="warning"
+            title={t('money:today.sectionErrorTitle')}
+            onRetry={onRetry}
+            retryLabel={t('common:retry')}
+          >
             {t('money:today.sectionErrorBody')}
           </ErrorState>
         </div>

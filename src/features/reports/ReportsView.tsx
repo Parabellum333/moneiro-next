@@ -46,7 +46,9 @@ export interface ReportsViewProps {
   currencies: ReportFilterOption[]
   isLoading: boolean
   isError: boolean
+  staleDataError?: boolean
   filterDataError: boolean
+  accessDataError?: boolean
   canExport: boolean
   exportAccessKnown: boolean
   exportState: 'idle' | 'loading' | 'success' | 'error'
@@ -56,6 +58,8 @@ export interface ReportsViewProps {
   onReset: () => void
   onComparisonChange: (enabled: boolean) => void
   onRetry: () => void
+  onRetryFilterData?: () => void
+  onRetryAccessData?: () => void
   onExport: () => void
 }
 
@@ -219,7 +223,9 @@ export function ReportsView({
   currencies,
   isLoading,
   isError,
+  staleDataError = false,
   filterDataError,
+  accessDataError = false,
   canExport,
   exportAccessKnown,
   exportState,
@@ -229,6 +235,8 @@ export function ReportsView({
   onReset,
   onComparisonChange,
   onRetry,
+  onRetryFilterData,
+  onRetryAccessData,
   onExport,
 }: ReportsViewProps) {
   const { t } = useTranslation(['common', 'reports'])
@@ -340,7 +348,36 @@ export function ReportsView({
         </Card>
       )}
 
-      {filterDataError && <Alert tone="warning">{t('reports:filterDataError')}</Alert>}
+      {filterDataError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryFilterData}
+          retryLabel={t('common:retry')}
+        >
+          {t('reports:filterDataError')}
+        </ErrorState>
+      )}
+      {staleDataError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetry}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+      {accessDataError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryAccessData}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
       {mode === 'advanced' && exportAccessKnown && !canExport && (
         <Alert tone="info">{t('reports:exportOwnerOnly')}</Alert>
       )}

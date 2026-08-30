@@ -164,6 +164,14 @@ describe('TransactionsTab — archived recovery surface', () => {
     expect(onShowArchivedChange).toHaveBeenCalledWith(true)
   })
 
+  it('retries the failed first page without fabricating an empty result', async () => {
+    const retry = vi.fn()
+    render({ pagination: pagination({ rows: [], isError: true, pageCount: 0, retry }) })
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }))
+    expect(retry).toHaveBeenCalledOnce()
+    expect(state('empty')).toBeNull()
+  })
+
   it('renders a truthful archived-empty state and a way back to active rows', async () => {
     const user = userEvent.setup()
     const { onShowArchivedChange } = render({

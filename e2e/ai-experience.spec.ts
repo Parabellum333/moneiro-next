@@ -126,6 +126,11 @@ test.describe('Gate 30 Moneiro AI experience', () => {
       const { guard, errors } = await openAi(page, `lang=en&scenario=${scenario}`)
       await expect(page.locator(`[data-ai-state="${scenario}"]`)).toBeVisible()
       await expect(page.getByTestId('ai-safe-to-spend')).toHaveCount(0)
+      if (scenario === 'error') {
+        await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+      } else {
+        await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+      }
       expectLocalOnly(guard, errors)
     })
   }

@@ -246,8 +246,9 @@ overwriting or renaming data.
 | Zero accounts | Accounts tab | Empty state + the existing "add your first account" CTA. |
 | Zero transactions | Transactions tab | Its own empty state; the filter bar is not rendered at all. |
 | Filtered empty | Transactions tab | A **different** state, with a reset action. |
-| Query error | each tab | `ErrorState`, visibly distinct from empty. |
+| Query error | each tab | Generic `ErrorState` with a real Retry action, visibly distinct from empty. Cached account data remains visible with a retryable warning when only a background refresh fails. |
 | **Partial failure** | per tab | A failed transactions query leaves Accounts fully usable, and vice versa. |
+| Next-page failure | Transactions tab | Already loaded pages remain visible beside a retryable warning; no known transaction is discarded and end-of-list is never guessed. |
 | Mutation error | existing forms | Unchanged: the existing toast/inline error paths. |
 | Limit reached | existing gate | The pre-existing `PlanLimitDialog` via `usePlanLimitGate` — a limit state, never a permission error. |
 | Archived item | Accounts/detail and Categories | Hidden until requested, then shown with a visible badge and a checked Restore action. Archived account details expose no Edit or Archive action. |

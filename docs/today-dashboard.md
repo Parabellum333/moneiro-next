@@ -88,10 +88,11 @@ Debt payments, goal reserves, planned contributions, horizon semantics,
 recurrence, the timezone contract, the known "tab left open past midnight"
 limitation and FX semantics are all unchanged.
 
-The one change to `useSafeToSpend.ts` is **purely additive**: a new `isError`
-field, true when any composed query failed. Without it a failed section can
-only render an indefinite skeleton, and Gate 8a requires a real per-section
-error state. No existing field changed meaning.
+The state contract added to `useSafeToSpend.ts` is **purely additive**:
+`isError` identifies any failed composed query and `retry()` refetches those
+read sources. The retry remains read-only for read-only consumers: occurrence
+generation is retried only when the caller explicitly enabled it and active
+rules require it. No calculation or existing field changed meaning.
 
 ## Section → source matrix
 
@@ -103,8 +104,8 @@ error state. No existing field changed meaning.
 | Balances | `useAccounts()` | `listAccounts(householdId)` — `.eq('household_id', …)` on both `accounts` and `account_balances` | none needed (accounts are bounded per household) | — | **one total per currency**, never summed across | loading / error / empty / normal |
 | Shortcuts | static list of existing routes | — | — | — | — | always renders |
 | Obligations | `useSafeToSpend().upcomingBills` — the same open occurrences the engine consumes; **no new query** | inherits | horizon-bounded, then capped at `OBLIGATIONS_LIMIT = 5` with an explicit "showing X of Y" note | household day (`effectiveOccurrenceStatus`) | amount in the rule's own currency | loading / error / empty / truncated / normal |
-| Goals | `useGoals()`, `useGoalReserved()`, `useAccounts()`, `useSavings()` | each `.eq('household_id', …)` | one primary goal + one deposit maturing ≤ 60 days | household day for the 60-day horizon | goal's own currency | error → renders nothing; empty → opt-in empty state |
-| Recent transactions | `useTransactions()` | `listTransactions(householdId)` — `.eq('household_id', …)` | query capped at **100**, display capped at `RECENT_TRANSACTIONS_LIMIT = 6`, with a "showing the 6 most recent" note | occurrence date as stored | each transaction in its own currency | loading / error / empty / truncated / normal |
+| Goals | `useGoals()`, `useGoalReserved()`, `useAccounts()`, `useSavings()` | each `.eq('household_id', …)` | one primary goal + one deposit maturing ≤ 60 days | household day for the 60-day horizon | goal's own currency | loading / retryable error / empty / normal |
+| Recent transactions | `useTodayTransactions()` | bounded household transaction query | **6 + 1 sentinel** proves truncation; display capped at `RECENT_TRANSACTIONS_LIMIT = 6`, with a "showing the 6 most recent" note | occurrence date as stored | each transaction in its own currency | loading / retryable error / cached-warning / empty / truncated / normal |
 
 **No query, service call, RPC or migration was added in this gate.** Every
 row above uses a hook that already existed.
@@ -187,9 +188,10 @@ detail route, recent → `/app/money`.
 | First run / zero accounts | `TodayPage` → `TodayFirstRun` | The pre-existing honest onboarding branch, unchanged. Also used when every account is archived. |
 | Onboarding incomplete | route level | `OnboardingGuard` (`src/app/routes.tsx`) never lets a pre-onboarding user reach `/app`, so Today has no branch of its own for it. |
 | Empty (accounts / obligations / goals / transactions) | each card | Its own `EmptyState` with a real CTA where one exists. |
-| Error (section) | each card | `ErrorState`, visibly distinct from an empty state. |
+| Error (section) | each card | Generic `ErrorState` with a real Retry action, visibly distinct from an empty state. |
 | **Partial failure** | per section | One failed query degrades exactly one section; every other section stays fully usable. Proven in `TodayDashboard.test.tsx` and `e2e/today-dashboard.spec.ts`. |
-| Accounts query failed | `TodayPage` | Renders the dashboard with the balances section in error — never the first-run branch, because "could not load" and "you have none" are different facts. |
+| Accounts query failed | `TodayPage` | Without cached data, renders the dashboard with the balances section in retryable error — never the first-run branch, because "could not load" and "you have none" are different facts. With cached accounts, keeps the known dashboard visible and adds a retryable warning. |
+| Background transaction failure | recent card | Keeps the already loaded recent rows visible and adds a retryable warning; it never replaces known data with a false empty state. |
 | Truncation | obligations, recent | Explicit "showing X of Y" / "showing the N most recent" note. |
 | Offline / fetch-paused | not implemented | TanStack Query does not expose a distinct paused state through these hooks today, and inventing a second offline detector was explicitly out of scope. `OfflineBanner` (PWA) already covers the app-wide case. See findings. |
 

@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ErrorState,
   IconButton,
   Input,
   Modal,
@@ -127,7 +128,23 @@ export function BudgetTab() {
     || (Boolean(activePeriod) && (progress.isLoading || progress.isPending))
 
   if (hasLoadError) {
-    return <Alert tone="danger">{t('common:loadError')}</Alert>
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            periods.refetch(),
+            categories.refetch(),
+            profile.refetch(),
+            role.refetch(),
+            ...(activePeriod ? [progress.refetch()] : []),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
   }
 
   return (

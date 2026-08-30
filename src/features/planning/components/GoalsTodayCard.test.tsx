@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 
@@ -33,7 +34,7 @@ vi.mock('../usePlanning', async (importOriginal) => {
 })
 
 const { todayISO } = await import('@/lib/regions/timezones')
-const { GoalsTodayCard } = await import('./GoalsTodayCard')
+const { GoalsTodayCard, GoalsTodayView } = await import('./GoalsTodayCard')
 
 const account: AccountView = {
   id: 'acc-1', name: 'Term deposit', type: 'savings', currency: 'RON', initial_balance: '0',
@@ -117,5 +118,34 @@ describe('GoalsTodayCard — Premium 1.0 Gate 1b (60-day maturity horizon from t
     // Just asserting this renders without throwing while loading — the exact
     // fallback chain itself is covered end-to-end in usePlanning.test.ts.
     renderCard()
+  })
+})
+
+describe('GoalsTodayView — Gate 32 truthful states', () => {
+  const renderView = (props: Partial<Parameters<typeof GoalsTodayView>[0]> = {}) => render(
+    <MemoryRouter>
+      <GoalsTodayView
+        primary={null}
+        progress={null}
+        deposit={null}
+        showEmpty
+        {...props}
+      />
+    </MemoryRouter>,
+  )
+
+  it('never presents loading as an empty goals state', () => {
+    renderView({ isLoading: true })
+    expect(document.querySelector('[data-today-state="loading"]')).not.toBeNull()
+    expect(screen.queryByText('money:today.goalsEmptyTitle')).not.toBeInTheDocument()
+  })
+
+  it('never hides a recoverable error and exposes its retry', async () => {
+    const onRetry = vi.fn()
+    renderView({ isError: true, onRetry })
+    expect(document.querySelector('[data-today-state="error"]')).not.toBeNull()
+    expect(screen.queryByText('money:today.goalsEmptyTitle')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(onRetry).toHaveBeenCalledOnce()
   })
 })

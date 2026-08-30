@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -18,11 +19,14 @@ const planning = vi.hoisted(() => ({
   rulesData: [] as { id: string; status: string }[],
   periodsData: [] as { id: string; month: string; status: string }[],
   debtsData: [] as { id: string; is_archived: boolean }[],
+  loading: false,
+  error: false,
+  refetch: vi.fn(),
 }))
 vi.mock('../usePlanning', () => ({
-  useRecurringRules: () => ({ data: planning.rulesData }),
-  useBudgetPeriods: () => ({ data: planning.periodsData }),
-  useDebts: () => ({ data: planning.debtsData }),
+  useRecurringRules: () => ({ data: planning.rulesData, isLoading: planning.loading, isError: planning.error, refetch: planning.refetch }),
+  useBudgetPeriods: () => ({ data: planning.periodsData, isLoading: planning.loading, isError: planning.error, refetch: planning.refetch }),
+  useDebts: () => ({ data: planning.debtsData, isLoading: planning.loading, isError: planning.error, refetch: planning.refetch }),
 }))
 
 import { OverviewTab } from './OverviewTab'
@@ -33,10 +37,27 @@ beforeEach(() => {
   planning.rulesData = []
   planning.periodsData = []
   planning.debtsData = []
+  planning.loading = false
+  planning.error = false
+  planning.refetch.mockReset()
   mockUseProfile.mockReset().mockReturnValue({ data: { timezone: 'UTC' }, isLoading: false })
 })
 
 describe('OverviewTab — stats', () => {
+  it('never renders zero-valued facts while their sources load or fail', async () => {
+    planning.loading = true
+    const loading = render(<OverviewTab />)
+    expect(screen.queryByText('planning:overview.recurring')).not.toBeInTheDocument()
+    loading.unmount()
+
+    planning.loading = false
+    planning.error = true
+    render(<OverviewTab />)
+    expect(screen.queryByText('planning:overview.recurring')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(planning.refetch).toHaveBeenCalledTimes(3)
+  })
+
   it('counts active recurring rules and non-archived debts', () => {
     planning.rulesData = [{ id: 'r1', status: 'active' }, { id: 'r2', status: 'suspended' }]
     planning.debtsData = [{ id: 'd1', is_archived: false }, { id: 'd2', is_archived: true }]

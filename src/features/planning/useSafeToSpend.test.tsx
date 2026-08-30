@@ -7,6 +7,11 @@ import type { ReactNode } from 'react'
 // "same today used consistently by every input" contract (Premium 1.0 Gate
 // 1) is provable at the integration level, not just by code inspection.
 const ensureHorizonCalls = vi.hoisted(() => [] as Array<[number, string, boolean]>)
+const queryMocks = vi.hoisted(() => ({
+  readRefetch: vi.fn(),
+  horizonRefetch: vi.fn(),
+  activeRules: false,
+}))
 
 // `todayISO`'s own internal fallback call to `detectTimeZone` is a
 // same-module reference that `importOriginal()` + spread cannot intercept
@@ -49,8 +54,8 @@ vi.mock('@/features/profile/useProfile', () => ({
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({
-  useHousehold: () => ({ data: 'household-1' }),
-  useAccounts: () => ({ data: [], isLoading: false }),
+  useHousehold: () => ({ data: 'household-1', refetch: queryMocks.readRefetch }),
+  useAccounts: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
 }))
 
 vi.mock('./budgetService', () => ({
@@ -61,13 +66,23 @@ vi.mock('./usePlanning', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./usePlanning')>()
   return {
     ...actual,
-    useRecurringRules: () => ({ data: [], isLoading: false }),
-    useOccurrences: () => ({ data: [], isLoading: false }),
-    useDebts: () => ({ data: [], isLoading: false }),
-    useAccountReserved: () => ({ data: [], isLoading: false }),
+    useRecurringRules: () => ({
+      data: queryMocks.activeRules
+        ? [{ id: 'rule-1', status: 'active', kind: 'expense' }]
+        : [],
+      isLoading: false,
+      refetch: queryMocks.readRefetch,
+    }),
+    useOccurrences: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
+    useDebts: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
+    useAccountReserved: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
     useEnsureHorizon: (days: number, today: string, enabled: boolean) => {
       ensureHorizonCalls.push([days, today, enabled])
-      return { data: undefined, isError: false }
+      return {
+        data: undefined,
+        isError: false,
+        refetch: queryMocks.horizonRefetch,
+      }
     },
   }
 })
@@ -92,7 +107,11 @@ beforeEach(() => {
   mockUseProfile.mockReset().mockReturnValue({
     data: { timezone: 'Pacific/Kiritimati', base_currency: 'RON' },
     isLoading: false,
+    refetch: queryMocks.readRefetch,
   })
+  queryMocks.readRefetch.mockReset()
+  queryMocks.horizonRefetch.mockReset()
+  queryMocks.activeRules = false
   mockDetectTimeZone.mockReset().mockReturnValue('UTC')
   vi.useFakeTimers()
   // 11:00 UTC on 2026-06-15 — still June 15 in UTC, already June 16 in
@@ -133,6 +152,7 @@ describe('useSafeToSpend — timezone-aware "today", threaded consistently', () 
   })
 
   it('keeps occurrence generation disabled for a read-only consumer', () => {
+    queryMocks.activeRules = true
     const qc = makeQueryClient()
     const { result } = renderHook(
       () => useSafeToSpend({ generateOccurrences: false }),
@@ -140,8 +160,11 @@ describe('useSafeToSpend — timezone-aware "today", threaded consistently', () 
     )
 
     expect(ensureHorizonCalls).toEqual([[62, result.current.today, false]])
-    expect(result.current.occurrenceHorizonReady).toBe(true)
+    expect(result.current.occurrenceHorizonReady).toBe(false)
     expect(result.current.occurrenceHorizonError).toBe(false)
+    result.current.retry?.()
+    expect(queryMocks.readRefetch).toHaveBeenCalled()
+    expect(queryMocks.horizonRefetch).not.toHaveBeenCalled()
   })
 
   it('falls back to the browser-detected zone (never a silent UTC guess) while the profile is still loading', () => {

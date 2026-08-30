@@ -69,6 +69,25 @@ describe('ReportsView — Gate 28 product surface', () => {
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
+  it('keeps report results visible when supporting filters fail and retries only that data', async () => {
+    const onRetryFilterData = vi.fn()
+    render(<ReportsView {...props({ filterDataError: true, onRetryFilterData })} />)
+
+    expect(screen.getByText('18,400 RON')).toBeVisible()
+    expect(screen.getByText('Some account or category filter labels could not be loaded. The report itself is still available.')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetryFilterData).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a cached report visible when its background refresh fails', async () => {
+    const onRetry = vi.fn()
+    render(<ReportsView {...props({ staleDataError: true, onRetry })} />)
+
+    expect(screen.getByText('18,400 RON')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetry).toHaveBeenCalledOnce()
+  })
+
   it('applies the explicit status to summaries without changing net worth', () => {
     const pending = { ...reportFixtureSelection, status: 'pending' as const }
     render(<ReportsView {...props({ draft: pending, applied: pending })} />)

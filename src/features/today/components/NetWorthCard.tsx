@@ -26,11 +26,13 @@ export function NetWorthCard({
   language,
   isLoading,
   isError,
+  onRetry,
 }: {
   totals: CurrencyTotals[]
   language: string
   isLoading: boolean
   isError: boolean
+  onRetry?: () => void
 }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -46,7 +48,12 @@ export function NetWorthCard({
     >
       {isError ? (
         <div data-today-state="error" data-today-section="balances">
-          <ErrorState tone="warning" title={t('money:today.sectionErrorTitle')}>
+          <ErrorState
+            tone="warning"
+            title={t('money:today.sectionErrorTitle')}
+            onRetry={onRetry}
+            retryLabel={t('common:retry')}
+          >
             {t('money:today.sectionErrorBody')}
           </ErrorState>
         </div>
