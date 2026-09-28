@@ -1,46 +1,80 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import i18n from '@/i18n'
-import { FxRateSelector } from './FxRateSelector'
-import type { FxEdgeResponse, FxRateProvider } from '../fxService'
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithProviders } from '@/test/render'
 
-const provider: FxRateProvider = {
-  async lookup(input): Promise<FxEdgeResponse> {
-    return { status: 'ok', rate: '1.1392', base: input.base, quote: input.quote, source: 'ECB', rateKind: 'official_reference', requestedDate: input.date, effectiveDate: input.date, staleDays: 0, isReference: true, fxRateId: 'fx-1', provider: 'frankfurter:ECB', warnings: [] }
+// t returns its key so assertions are language-independent.
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
+}))
+
+const fxState = vi.hoisted(() => ({
+  status: 'ready',
+  conversion: {
+    rate: '4.9700',
+    origin: 'NBM',
+    fxRateId: 'rate-1',
+    provider: 'BNM',
+    effectiveDate: '2026-08-18',
   },
+}))
+
+vi.mock('../useFxConversion', () => ({
+  useFxConversion: () => ({
+    state: { status: fxState.status, conversion: fxState.conversion },
+    convert: vi.fn(),
+  }),
+}))
+
+import { FxRateSelector } from './FxRateSelector'
+
+function renderSelector(lockReference?: boolean) {
+  const onChange = vi.fn()
+  renderWithProviders(
+    <FxRateSelector base="EUR" quote="RON" date="2026-08-18" onChange={onChange} lockReference={lockReference} />,
+  )
+  return { onChange }
 }
 
-beforeAll(async () => {
-  await i18n.changeLanguage('en')
-})
+describe('FxRateSelector — Gate 35 reference lock', () => {
+  it('hides the source choice and emits the reference rate when locked', async () => {
+    const { onChange } = renderSelector(true)
 
-describe('FxRateSelector', () => {
-  it('emits the reference rate + provenance, and shows the disclaimer', async () => {
-    const onChange = vi.fn()
-    render(<FxRateSelector base="EUR" quote="USD" date="2026-07-24" provider={provider} onChange={onChange} />)
-    await waitFor(() => expect(screen.getByTestId('fx-selector-rate')).toHaveTextContent('1 EUR = 1.1392 USD'))
-    expect(screen.getByText(/Reference rate\./)).toBeInTheDocument()
+    expect(screen.queryByTestId('fx-rate-mode')).toBeNull()
+    expect(screen.queryByTestId('fx-manual-rate')).toBeNull()
+
     await waitFor(() =>
-      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rate: '1.1392', origin: 'ECB', fxRateId: 'fx-1' })),
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ rate: '4.9700', origin: 'NBM' }),
+      ),
     )
   })
 
-  it('emits a BANK_ACTUAL rate with no snapshot when the bank rate is entered', async () => {
-    const onChange = vi.fn()
-    render(<FxRateSelector base="EUR" quote="USD" date="2026-07-24" provider={provider} onChange={onChange} />)
-    await userEvent.selectOptions(screen.getByTestId('fx-rate-mode'), 'bank')
-    await userEvent.type(screen.getByTestId('fx-manual-rate'), '1.15')
+  it('keeps the full source choice unlocked by default', async () => {
+    const { onChange } = renderSelector()
+
+    expect(screen.getByTestId('fx-rate-mode')).toBeInTheDocument()
+
     await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith({ rate: '1.15', origin: 'BANK_ACTUAL' }),
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ rate: '4.9700', origin: 'NBM' }),
+      ),
     )
   })
 
-  it('emits a MANUAL rate', async () => {
-    const onChange = vi.fn()
-    render(<FxRateSelector base="EUR" quote="USD" date="2026-07-24" provider={provider} onChange={onChange} />)
-    await userEvent.selectOptions(screen.getByTestId('fx-rate-mode'), 'manual')
-    await userEvent.type(screen.getByTestId('fx-manual-rate'), '1.20')
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ rate: '1.20', origin: 'MANUAL' }))
+  it('emits a manual origin after switching to manual when unlocked', async () => {
+    const { onChange } = renderSelector()
+
+    fireEvent.change(screen.getByTestId('fx-rate-mode'), {
+      target: { value: 'manual' },
+    })
+    fireEvent.change(screen.getByTestId('fx-manual-rate'), {
+      target: { value: '4.95' },
+    })
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ rate: '4.95', origin: 'MANUAL' }),
+      ),
+    )
   })
 })

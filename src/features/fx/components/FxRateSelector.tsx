@@ -31,13 +31,25 @@ interface Props {
   residency?: FxTaxResidency
   provider?: FxRateProvider
   onChange: (choice: FxRateChoice | null) => void
+  /**
+   * Gate 35 — when true the source choice is hidden and the reference rate is
+   * the only path (§ 6: Simple keeps the auto reference rate; bank-actual and
+   * manual choice are Advanced). The transfer itself is never hidden.
+   */
+  lockReference?: boolean
 }
 
-export function FxRateSelector({ base, quote, date, residency, provider, onChange }: Props) {
+export function FxRateSelector({ base, quote, date, residency, provider, onChange, lockReference = false }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const { state, convert } = useFxConversion({ provider })
   const [mode, setMode] = useState<FxRateMode>('reference')
   const [manualRate, setManualRate] = useState('')
+
+  // A locked selector can never leave the reference path, even if the prop
+  // flips mid-life: the choice UI is hidden (below) and the mode is pinned.
+  useEffect(() => {
+    if (lockReference) setMode('reference')
+  }, [lockReference])
 
   // Fetch the reference rate whenever the pair/date changes in reference mode.
   useEffect(() => {
@@ -70,14 +82,16 @@ export function FxRateSelector({ base, quote, date, residency, provider, onChang
 
   return (
     <div className="flex flex-col gap-2">
-      <Select
-        label={t('money:fx.selector.title')}
-        value={mode}
-        onChange={(e) => setMode(e.target.value as FxRateMode)}
-        options={modeOptions}
-        hint={t('money:fx.selector.hint')}
-        data-testid="fx-rate-mode"
-      />
+      {!lockReference && (
+        <Select
+          label={t('money:fx.selector.title')}
+          value={mode}
+          onChange={(e) => setMode(e.target.value as FxRateMode)}
+          options={modeOptions}
+          hint={t('money:fx.selector.hint')}
+          data-testid="fx-rate-mode"
+        />
+      )}
 
       {mode === 'reference' ? (
         <>

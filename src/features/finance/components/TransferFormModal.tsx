@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { isPositiveAmount, normalizeAmountInput, positiveAmountSchema } from '../money'
 import type { AccountView, TransactionView } from '../model'
@@ -61,6 +62,12 @@ interface Props {
 export function TransferFormModal({ open, onClose, accounts, defaultToAccountId, initialValues, txn = null }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const { toast } = useToast()
+  // Gate 35 — this modal is the flow container for transfers, so it reads the
+  // mode once here instead of threading a boolean through its four callers
+  // (TransactionList, AddFlow, GoalDetailPage, SavingsTab). Only the rate
+  // SOURCE choice is mode-gated (§ 6 `fx.rateSourceChoice`); the transfer
+  // itself, its amounts and its accounts are identical in both modes.
+  const displayMode = useDisplayMode()
   const createTransfer = useCreateTransfer()
   const updateTransferMutation = useUpdateTransfer()
   const editing = txn != null
@@ -270,6 +277,7 @@ export function TransferFormModal({ open, onClose, accounts, defaultToAccountId,
               quote={toAccount.currency}
               date={occurredAt || today}
               onChange={setFxChoice}
+              lockReference={!displayMode.isVisible('fx.rateSourceChoice')}
             />
           )}
           <Input

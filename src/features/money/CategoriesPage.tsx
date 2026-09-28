@@ -18,6 +18,7 @@ import {
 } from '@/components/ui'
 import { Archive, Tag, Undo2 } from 'lucide-react'
 import { tk } from '@/i18n/tk'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import {
   useArchiveCategory,
   useCategories,
@@ -46,6 +47,12 @@ export function CategoriesPage() {
     'money',
   ])
   const { toast } = useToast()
+  // Gate 35 — this page is the container for category management, so it reads
+  // the mode here (§ 6 `category.archiveManagement`). Add/use stay in both
+  // modes; the archived view, archiving and restoring are Advanced-only.
+  // Archived data is never deleted — switching to Advanced reveals it as was.
+  const displayMode = useDisplayMode()
+  const archiveManagement = displayMode.isVisible('category.archiveManagement')
   const categories = useCategories()
   const create = useCreateCategory()
   const archive = useArchiveCategory()
@@ -174,7 +181,7 @@ export function CategoriesPage() {
           <h2 className="text-lg font-semibold tracking-tight text-ink">
             {t('money:categoryManager.yours')}
           </h2>
-          {hasArchived && (
+          {hasArchived && archiveManagement && (
             <Button variant="ghost" onClick={() => setShowArchived((v) => !v)}>
               {showArchived
                 ? t('money:categoryManager.hideArchived')
@@ -215,23 +222,27 @@ export function CategoriesPage() {
                     )}
                   </div>
                   {c.is_archived ? (
-                    <Button
-                      variant="ghost"
-                      leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
-                      onClick={() => restoreArchived(c)}
-                      loading={restore.isPending && restoringId === c.id}
-                      disabled={restore.isPending}
-                      data-testid={`category-restore-${c.id}`}
-                    >
-                      {t('money:categoryManager.restore')}
-                    </Button>
+                    archiveManagement && (
+                      <Button
+                        variant="ghost"
+                        leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
+                        onClick={() => restoreArchived(c)}
+                        loading={restore.isPending && restoringId === c.id}
+                        disabled={restore.isPending}
+                        data-testid={`category-restore-${c.id}`}
+                      >
+                        {t('money:categoryManager.restore')}
+                      </Button>
+                    )
                   ) : (
-                    <IconButton
-                      label={t('money:categoryManager.archive')}
-                      icon={<Archive className="h-5 w-5" />}
-                      onClick={() => setArchiving(c)}
-                      data-testid={`category-archive-${c.id}`}
-                    />
+                    archiveManagement && (
+                      <IconButton
+                        label={t('money:categoryManager.archive')}
+                        icon={<Archive className="h-5 w-5" />}
+                        onClick={() => setArchiving(c)}
+                        data-testid={`category-archive-${c.id}`}
+                      />
+                    )
                   )}
                 </li>
               ))}

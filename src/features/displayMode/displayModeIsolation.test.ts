@@ -98,10 +98,17 @@ describe('no financial module reads the mode', () => {
    */
   it('only page containers call useDisplayMode', () => {
     // `AppShell` only MOUNTS the guard; it never reads the mode itself.
+    // `TransferFormModal` is the flow container for transfers (Gate 35: it is
+    // rendered from four non-container callers, so threading a boolean through
+    // all of them would scatter the contract; reading once here keeps the
+    // `fx.rateSourceChoice` gate in exactly one place). `CategoriesPage` is
+    // the container for category management (Gate 35 `category.archiveManagement`).
     const CONTAINERS = [
       'features/settings/ModeSection.tsx',
       'features/money/MoneyPage.tsx',
+      'features/money/CategoriesPage.tsx',
       'features/today/TodayPage.tsx',
+      'features/finance/components/TransferFormModal.tsx',
       'features/planning/components/DebtsTab.tsx',
       'features/planning/components/DebtContractPage.tsx',
       'features/reports/ReportsPage.tsx',
@@ -115,6 +122,9 @@ describe('no financial module reads the mode', () => {
   })
 
   it('no pure view imports the mode module directly', () => {
+    // Gate 35 — Documents and Moneiro AI have no Advanced-only control (§ 6:
+    // both fully in Simple), so they must not read the mode at all: parity by
+    // construction, locked here.
     const VIEWS = [
       'features/money/MoneyView.tsx',
       'features/today/TodayDashboard.tsx',
@@ -122,6 +132,9 @@ describe('no financial module reads the mode', () => {
       'features/planning/components/DebtsView.tsx',
       'features/planning/components/DebtContractView.tsx',
       'features/reports/ReportsView.tsx',
+      'features/documents/DocumentsPage.tsx',
+      'features/ai/AiPage.tsx',
+      'features/ai/AiView.tsx',
     ]
     for (const path of VIEWS) {
       const text = source.get(path)

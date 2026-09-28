@@ -454,6 +454,44 @@ authority.
   or protected `.claude` path touched. Docker up, zero containers.
 - Next: Gate 35, Simple/Advanced parity.
 
+## Gate 35 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ui): complete display-mode parity`).
+- Dependency satisfied: Gate 34 local-green commit `733688e`.
+- Audit against locked § 6: Documents, Moneiro AI and Settings read no mode
+  (parity by construction); Reports gates filters/comparison/export on
+  `mode === 'advanced'` with owner-only export (comparison toggle lives
+  inside the Advanced card). Two real enforcement gaps closed without
+  touching the locked matrix: `fx.rateSourceChoice` (the transfer modal
+  offered bank/manual choice in Simple) and `category.archiveManagement`
+  (archived toggle/restore/archive actions visible in Simple).
+- Implementation: `FxRateSelector` gains `lockReference` (hides the source
+  Select, pins reference); `TransferFormModal` reads the mode once as the
+  flow container and locks Simple to the auto reference path — amounts,
+  accounts and the transfer itself identical; `CategoriesPage` gates the
+  archived toggle, per-item archive and restore on the capability (add/use
+  stay; archived data reveals on switch, never deleted). Structural proof
+  extended: `TransferFormModal` + `CategoriesPage` join the exact container
+  allowlist, `DocumentsPage`/`AiPage`/`AiView` join the no-mode-import views;
+  stale `displayModeContract.test.ts` filename fixed to `displayMode.test.ts`.
+- Vacuous capabilities recorded (no UI exists to gate; a future building
+  gate must gate it): `recurring.goalLinking`, `recurring.safeToSpendToggle`,
+  `budget.archivedPeriods` history/tuning, `debt.payoffStrategy` ordering
+  (ordering is automatic, badge display stays — data is never hidden).
+  Budget-period and account archive browsing deliberately ungated, consistent
+  with the lifecycle gates and reveal-on-switch.
+- Proof: 114 focused unit tests (8 files, incl. new Simple/Advanced
+  visibility matrices for transfer rate choice and category archives, plus
+  the extended structural suite); lint; typecheck; production build with
+  fresh `sw.js`; targeted Playwright `display-mode.spec` 252 passed /
+  0 failed (×6 projects).
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No math/query/RLS/entitlement change (structural proof), no migration,
+  no remote, no `master`, no protected `.claude` path. Docker up, zero
+  containers.
+- Next: Gate 36, responsive hardening.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain

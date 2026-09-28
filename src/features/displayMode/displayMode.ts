@@ -10,7 +10,7 @@
  * `docs/premium-product-contract.md` § 6, OWNER APPROVED at Gate 3a
  * (2026-08-13) and explicitly not reopened by Gate 12. Every entry cites the
  * matrix row it comes from. Adding a capability that § 6 does not name is a
- * contract change, not an implementation detail — `displayModeContract.test.ts`
+ * contract change, not an implementation detail — `displayMode.test.ts`
  * asserts the list against the approved rows so drift fails a test rather than
  * shipping.
  */

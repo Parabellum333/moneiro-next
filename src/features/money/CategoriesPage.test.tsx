@@ -37,6 +37,16 @@ vi.mock('@/features/finance/useFinance', () => ({
   }),
 }))
 
+const modeState = vi.hoisted(() => ({ mode: 'advanced' as 'simple' | 'advanced' }))
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  // The page only ever queries `category.archiveManagement`.
+  useDisplayMode: () => ({
+    mode: modeState.mode,
+    isSimple: modeState.mode === 'simple',
+    isVisible: () => modeState.mode === 'advanced',
+  }),
+}))
+
 import { renderWithProviders } from '@/test/render'
 import type { CategoryView } from '@/features/finance/model'
 import { CategoriesPage } from './CategoriesPage'
@@ -87,6 +97,7 @@ function renderPage(categories: CategoryView[]) {
 }
 
 beforeEach(() => {
+  modeState.mode = 'advanced'
   state.createMutate = vi.fn()
   state.archiveMutate = vi.fn()
   state.restoreMutate = vi.fn()
@@ -258,5 +269,34 @@ describe('CategoriesPage — archiving a category', () => {
 
     expect(state.restoreMutate).toHaveBeenCalledTimes(1)
     expect(state.restoreMutate.mock.calls[0]![0]).toBe('cus-2')
+  })
+})
+
+describe('CategoriesPage — Gate 35 archive management visibility', () => {
+  it('keeps add/use in Simple while the entire archive UI is absent', () => {
+    modeState.mode = 'simple'
+    renderPage([seededKeyed, coffee, oldGym])
+
+    // Add form and the active list stay fully usable.
+    expect(createButton()).toBeInTheDocument()
+    expect(screen.getByText('Coffee')).toBeInTheDocument()
+    // Archived data is hidden with no management UI: no toggle, no per-item
+    // archive control, no restore control. Switching to Advanced reveals it.
+    expect(screen.queryByText('Old gym')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'money:categoryManager.showArchived' }),
+    ).toBeNull()
+    expect(screen.queryByTestId('category-archive-cus-1')).toBeNull()
+    expect(screen.queryByTestId('category-restore-cus-2')).toBeNull()
+  })
+
+  it('shows the full archive management UI in Advanced', () => {
+    modeState.mode = 'advanced'
+    renderPage([seededKeyed, coffee, oldGym])
+
+    expect(
+      screen.getByRole('button', { name: 'money:categoryManager.showArchived' }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('category-archive-cus-1')).toBeInTheDocument()
   })
 })

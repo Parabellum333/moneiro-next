@@ -31,7 +31,20 @@ vi.mock('../useFinance', () => ({
   useUpdateTransfer: () => updateTransfer,
 }))
 vi.mock('@/features/fx/components/FxRateSelector', () => ({
-  FxRateSelector: () => <div data-testid="fx-selector" />,
+  FxRateSelector: (props: { lockReference?: boolean }) => (
+    <div data-testid="fx-selector" data-locked={String(props.lockReference ?? 'unset')} />
+  ),
+}))
+
+const modeState = vi.hoisted(() => ({ mode: 'advanced' as 'simple' | 'advanced' }))
+vi.mock('@/features/displayMode/useDisplayMode', () => ({
+  // The modal only ever queries `fx.rateSourceChoice`; Advanced preserves the
+  // choice, Simple locks the reference path.
+  useDisplayMode: () => ({
+    mode: modeState.mode,
+    isSimple: modeState.mode === 'simple',
+    isVisible: () => modeState.mode === 'advanced',
+  }),
 }))
 
 import type { AccountView, TransactionView } from '../model'
@@ -89,6 +102,7 @@ const dateField = () => screen.getByLabelText('money:txn.date')
 const saveButton = () => screen.getByRole('button', { name: 'common:save' })
 
 beforeEach(() => {
+  modeState.mode = 'advanced'
   createTransfer.mutateAsync = vi.fn<WriteFn>(async () => {})
   createTransfer.isPending = false
   createTransfer.isError = false
@@ -195,5 +209,30 @@ describe('TransferFormModal — Premium 1.0 Gate 1d (create-mode date defaults f
       />,
     )
     expect(dateField()).toHaveValue('2025-11-20')
+  })
+})
+
+describe('TransferFormModal — Gate 35 rate-source choice visibility', () => {
+  const crossAccounts: AccountView[] = [
+    { ...anAccount, id: 'a1', name: 'Cont curent', currency: 'RON' },
+    { ...anAccount, id: 'a3', name: 'Cont EUR', currency: 'EUR' },
+  ]
+  const renderCrossCurrency = () => {
+    renderWithProviders(
+      <TransferFormModal open onClose={vi.fn()} accounts={crossAccounts} txn={null} />,
+    )
+  }
+
+  it('locks the reference path in Simple — the transfer stays, the choice goes', () => {
+    modeState.mode = 'simple'
+    renderCrossCurrency()
+    expect(screen.getByTestId('fx-selector')).toHaveAttribute('data-locked', 'true')
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it('keeps the full source choice in Advanced', () => {
+    modeState.mode = 'advanced'
+    renderCrossCurrency()
+    expect(screen.getByTestId('fx-selector')).toHaveAttribute('data-locked', 'false')
   })
 })
