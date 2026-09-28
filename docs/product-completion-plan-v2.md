@@ -299,3 +299,21 @@ Playwright passes/skips, pgTAP, wire); capturi revizuite (viewport-uri);
 delta bundle (`initialStaticClosure`, `totalAppJs` vs checkpoint fază);
 limitări și retry-uri (zero ascunse); boundary-uri atinse vs deferate; următoarea
 dependență. Un gate fără record complet nu primește verdict verde.
+
+## Anexă C — Buget de lansare (F-0, 2026-09-29, read-only, zero plăți)
+
+Bazat pe workflow-uri reale + prețuri publice (de confirmat la plată).
+
+| # | Element | Cost / detalii | Status |
+|---|---|---|---|
+| 1 | GitHub Actions, run auto (push master / PR): CI 1 job (cap 10 min) + E2E 3 shard-uri (cap 30 min, real ~15–20 min conform comentariilor) + CAPTCHA-stub (cap 20 min) | ~72 min ubuntu/run ≈ **~$0,58/run dacă repo privat**, **$0 dacă public**; quota gratuită 2000 min/lună ≈ 27 run-uri | Calculat, neconfirmat remote |
+| 2 | Workflows manuale (cost zero automat): `supabase-local` (cap 45 min), `cloudflare-pages` (cap 15 min, 5 guard-uri + frază de confirmare) | $0 până la dispatch owner | Prin design sigure |
+| 3 | **Constatare blocantă**: API-ul GitHub nu rezolvă repo-ul (`Could not resolve to a Repository with the name 'Parabellum333/moneiro-next'`; `runs` → 404). Refuzul CI (OD-020) **nu e explicat de cost** (banal) — cauze probabile: spending limit $0 / fără metodă de plată, Actions dezactivat, token fără acces, sau problemă de cont/vizibilitate | **Necesită verificare owner** (acces, vizibilitate repo, billing GitHub) — nu e rezolvabil read-only de aici |
+| 4 | Supabase Pro (preț public): **$25/lună** — backup-uri automate + Leaked Password Protection incluse = precondiții 15-b/16–19 | De confirmat la upgrade (owner-controlled) |
+| 5 | Counsel fiscal MD/RO (PC-03): **NECUNOSCUT** | Input owner la C-3; fără el Taxa rămâne draft |
+| 6 | Altele: domeniu `moneiro.app` (existent, costuri curente în afara scope-ului); Sentry plan Developer Free $0 (deja testat); comisioane Lemon Squeezy Live la activare | Parțial cunoscute |
+| 7 | **Total estimat lansare (fără counsel)**: ~$25/lună + ~$0–5 Actions/lună | Decizie owner la C-5 / FINAL-REMOTE-VALIDATION |
+
+Concluzie F-0: blocajul remote nu e financiar ci de acces/configurare (pct. 3) —
+se rezolvă cu o sesiune owner, nu cu buget. Bugetul real de lansare e dominat
+de Supabase Pro + counsel, nu de CI.
