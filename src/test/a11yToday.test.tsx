@@ -107,7 +107,6 @@ function renderDashboard(safeToSpend: SafeToSpend = SAFE_TO_SPEND) {
       accounts={{ isLoading: false, isError: false, data: ACCOUNTS }}
       transactions={{ isLoading: false, isError: false, items: TRANSACTIONS, hasMore: true }}
       categories={CATEGORIES}
-      showDocuments
       showAdvancedTools
       goals={<GoalsTodayView primary={null} progress={null} deposit={null} showEmpty />}
     />,

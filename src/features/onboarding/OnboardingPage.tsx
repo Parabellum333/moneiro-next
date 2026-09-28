@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import {
@@ -19,6 +19,7 @@ import { detectTimeZone } from '@/lib/regions/timezones'
 import { countryName, currencyName } from '@/lib/regions/names'
 import { cn } from '@/lib/cn'
 import { tk } from '@/i18n/tk'
+import { appReturnToFromState } from '@/components/routing/returnTo'
 import {
   profileStepSchema,
   regionStepSchema,
@@ -35,6 +36,8 @@ const TOTAL_STEPS = 3
 export function OnboardingPage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = appReturnToFromState(location.state)
   const updateProfile = useUpdateProfile()
   const uiLocale = i18n.language
 
@@ -115,7 +118,7 @@ export function OnboardingPage() {
         onboarding_completed: true,
       },
       {
-        onSuccess: () => navigate('/app/today', { replace: true }),
+        onSuccess: () => navigate(returnTo ?? '/app/today', { replace: true }),
         onError: () => setSubmitError('onboarding:saveError'),
       },
     )

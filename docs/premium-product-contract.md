@@ -549,26 +549,18 @@ as equivalent to "is not allowed to." The distinction from entitlements:
 ## 9. Navigația mobilă
 
 Confirmed current implementation (`MobileNavigation.tsx`): bottom bar with
-Today, Money, a raised central Add FAB, Plans, and a 5th slot (AI, when
-`showAiPlaceholderPage` is true — absent in a real production build today,
-since AI is still a placeholder) — a **hybrid** of "bottom nav (≤5 items)"
-and "header menu/drawer for the rest" already, not a choice still to make
-structurally, but a real usability gap exists in what fills those five slots.
+Today, Money, a raised central Add FAB, Plans and Settings — exactly four
+persistent destinations plus Add. Documents, Reports, Moneiro AI and Help are
+unconditionally reachable from the header menu. This remains the approved
+**hybrid** of "bottom nav (≤5 items)" and "header menu/drawer for the rest".
 
-- **Destinațiile primare** (bottom bar): recommend **Today, Money, [Add],
-  Plans, Settings** — replacing today's AI slot. Rationale: Settings is
-  needed far more often, and by a wider range of users (including the
-  least tech-confident, per § 1's "10 to 80" requirement) than a read-only
-  AI assistant that can wait one tap away in More; AI is not even shown in
-  a real production build today anyway (`showAiPlaceholderPage` is false in
-  `PROD`), so the current 5th slot is effectively unused in production as
-  it stands.
+- **Destinațiile primare** (bottom bar): **Today, Money, [Add], Plans,
+  Settings**, implemented in the approved order.
 - **Conținutul "More"** (the existing header menu `BottomSheet`): Documents,
-  Reports (once real), Ask Moneiro, Help — plus Settings stays reachable
-  from both places is unnecessary; move it fully to the primary bar per
-  above, and drop it from the sheet.
-- **Accesul la Settings**: fixed by the above — a primary bottom-bar slot
-  instead of buried in a sheet.
+  Reports, Moneiro AI and Help. All four are real destinations; none is a
+  placeholder or build-flag promise.
+- **Accesul la Settings**: a primary bottom-bar slot instead of a destination
+  buried in the sheet.
 - **Preserved route state**: not implemented today (no scroll-position or
   form-state restoration on tab switch) — acceptable for Premium 1.0, not a
   blocker; flagged only.
@@ -821,10 +813,14 @@ Confirmed inventory, `src/lib/env.ts`:
 
 | Feature flag | Valoare implicită | Suprafața | Motivul | Criteriul de eliminare |
 |---|---|---|---|---|
-| `showAiPlaceholderPage` | `!isProduction` (true in dev/test, false in any real build) | AI nav entry + route only | AI remains a literal placeholder and cannot appear as a clickable promise in production | Remove when AI has a real implementation, then show it unconditionally |
 | `captchaEnabled` (`VITE_CAPTCHA_ENABLED`) | `false` | Sign-in/sign-up CAPTCHA challenge | Opt-in until Turnstile is provisioned for the target environment | Remove once Turnstile (or a replacement) is permanently active everywhere it's needed |
 | `sentryEnabled` (`VITE_SENTRY_ENABLED`) | `false` | Global error monitoring | Opt-in until a DSN is wired for the target environment (`docs/launch-roadmap.md` § 9 decision log #7) | Becomes an environment-only toggle once Sentry is permanently live in production — not a product decision at that point |
 | `isSupabaseConfigured` (derived, not a manual flag) | computed from env vars | `ConfigGate` — blocks the entire app | Hard requirement, not a product toggle | n/a — always required |
+
+Gate 33 reconfirmed that the former AI placeholder flag and the former
+Documents shortcut prop are absent from `src/`: Documents, Reports and
+Moneiro AI are real, unconditional product routes. The remaining entries above
+are environment/security configuration, not product-surface placeholders.
 
 **Not a code-level flag today**: "maintenance mode" and "invite-only" are
 referenced in Gate 3's own brief as current operational states, but an
@@ -836,9 +832,9 @@ signup-gating decisions are recorded in
 invite-session finding), not a `src/lib/env.ts` flag this document can
 inventory as one. Not touched, not implemented, by this gate.
 
-**Placeholder-uri reale care trebuie înlocuite în Premium**: exactly one page
-surface — **Ask Moneiro** (`AiPage.tsx`, zero logic). Gate 26 made Documents a
-real built-in feature, and Gate 28 did the same for Reports.
+**Placeholder-uri reale care trebuie înlocuite în Premium**: none. Gate 26
+made Documents a real built-in feature, Gate 28 completed Reports and Gate 30
+completed the provider-free read-only Moneiro AI surface.
 
 ## 16. Non-goals pentru Premium 1.0
 
@@ -1156,11 +1152,12 @@ niciunul nu este rezolvat de acest gate:
 - `/app/money` nu are încă lista completă Transactions (§ 3, § 5, decizia 5).
 - `/app/help` nu are un punct de acces desktop clar (§ 3) — decizia 6
   adaugă un link din Settings ca remediu propus, neconstruit încă.
-- `/app/reports` este placeholder (§ 3, § 15).
+- `/app/reports` era placeholder la Gate 3a; Gate 28 îl înlocuiește cu
+  suprafața completă, built-in și neflagată descrisă în § 3.
 - `/app/ai` (Moneiro AI) era placeholder la Gate 3a; Gate 30 îl înlocuiește cu
   suprafața read-only, provider-free, bazată pe cinci întrebări presetate.
-- `/app/documents` este feature-flagged, real doar când flag-ul e activ
-  (§ 3, § 15).
+- `/app/documents` era feature-flagged la Gate 3a; Gate 26 îl înlocuiește cu
+  suprafața built-in și neflagată descrisă în § 3.
 - Today și Money nu au astăzi toate stările obligatorii distincte (lipsește
   o stare de eroare dedicată pe fiecare — § 11).
 

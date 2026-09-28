@@ -108,7 +108,6 @@ export function TodayPage() {
       onRetryCategories={() => {
         void categoriesQuery.refetch()
       }}
-      showDocuments
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
     />

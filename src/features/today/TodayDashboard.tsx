@@ -55,8 +55,6 @@ export interface TodayDashboardProps {
   categories: CategoryView[]
   categoriesError?: boolean
   onRetryCategories?: () => void
-  /** `true` when the Documents/receipts feature flag is on. */
-  showDocuments: boolean
   /**
    * Gate 12-b — `true` in Advanced. Governs the two § 6 Advanced-only Money
    * shortcuts only; every financial figure on Today is identical in both
@@ -106,7 +104,6 @@ export function TodayDashboard({
   categories,
   categoriesError = false,
   onRetryCategories,
-  showDocuments,
   showAdvancedTools,
   goals,
 }: TodayDashboardProps) {
@@ -192,7 +189,7 @@ export function TodayDashboard({
           isError={accounts.isError}
           onRetry={accounts.onRetry}
         />
-        <ShortcutsCard showDocuments={showDocuments} showAdvancedTools={showAdvancedTools} />
+        <ShortcutsCard showAdvancedTools={showAdvancedTools} />
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

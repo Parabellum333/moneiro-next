@@ -28,6 +28,12 @@ function collectPaths(routes: RouteObject[]): string[] {
   })
 }
 
+// Importing routes.tsx after resetModules intentionally transforms the whole
+// route graph. A cold production-mode import is ~8s on the Windows CI-class
+// workstation used for Gate 33, so Vitest's generic 5s ceiling tests machine
+// speed rather than route isolation. Keep the headroom local to this file.
+const ROUTER_IMPORT_TIMEOUT_MS = 15_000
+
 describe('dev-only routes are excluded from a real production build', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -44,7 +50,7 @@ describe('dev-only routes are excluded from a real production build', () => {
     const devPaths = paths.filter((p) => p.includes('/dev/'))
 
     expect(devPaths, `dev-only routes leaked into a DEV=false, no-VITE_E2E build: ${JSON.stringify(devPaths)}`).toEqual([])
-  })
+  }, ROUTER_IMPORT_TIMEOUT_MS)
 
   it('sanity: the same routes ARE present when VITE_E2E=true (the mode Playwright a11y scans run under)', async () => {
     vi.stubEnv('DEV', false)
@@ -55,7 +61,7 @@ describe('dev-only routes are excluded from a real production build', () => {
     const paths = collectPaths(router.routes)
 
     expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell/:context?', '/dev/onboarding']))
-  })
+  }, ROUTER_IMPORT_TIMEOUT_MS)
 
   it('sanity: the same routes ARE present in a normal dev server (DEV=true)', async () => {
     vi.stubEnv('DEV', true)
@@ -66,5 +72,5 @@ describe('dev-only routes are excluded from a real production build', () => {
     const paths = collectPaths(router.routes)
 
     expect(paths).toEqual(expect.arrayContaining(['/dev/app-shell/:context?', '/dev/onboarding']))
-  })
+  }, ROUTER_IMPORT_TIMEOUT_MS)
 })

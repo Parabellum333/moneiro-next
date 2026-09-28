@@ -359,7 +359,6 @@ const base = (over: Partial<TodayFixtureProps> = {}): TodayFixtureProps => ({
   // measured `hasMore`, never a household-wide array and a length comparison.
   transactions: { isLoading: false, isError: false, items: RON_TRANSACTIONS, hasMore: true, onRetry: () => undefined },
   categories: FIXTURE_CATEGORIES,
-  showDocuments: true,
   goalsFixture: 'populated',
   ...over,
 })

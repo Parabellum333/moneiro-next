@@ -133,7 +133,6 @@ function props(over: Partial<TodayDashboardProps> = {}): TodayDashboardProps {
     showAdvancedTools: true,
     transactions: { isLoading: false, isError: false, items: [txn({ id: 't1', merchant: 'Bakery' })], hasMore: false },
     categories: CATEGORIES,
-    showDocuments: false,
     goals: <GoalsTodayView primary={null} progress={null} deposit={null} showEmpty />,
     ...over,
   }
@@ -206,7 +205,7 @@ describe('TodayDashboard — complete overview', () => {
   })
 
   it('offers only shortcuts to routes that really exist, and points the add action at the global + button', () => {
-    render({ showDocuments: true })
+    render()
     const section = screen.getByRole('region', { name: i18n.t('money:today.shortcutsTitle') })
     const hrefs = within(section)
       .getAllByRole('link')
@@ -222,15 +221,6 @@ describe('TodayDashboard — complete overview', () => {
     expect(within(section).getByText(i18n.t('money:today.shortcutsAddNote'))).toBeInTheDocument()
   })
 
-  it('hides the Documents shortcut when the receipts feature flag is off', () => {
-    render({ showDocuments: false })
-    const section = screen.getByRole('region', { name: i18n.t('money:today.shortcutsTitle') })
-    expect(
-      within(section)
-        .getAllByRole('link')
-        .map((a) => a.getAttribute('href')),
-    ).not.toContain('/app/documents')
-  })
 })
 
 describe('TodayDashboard — timezone', () => {
