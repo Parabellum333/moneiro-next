@@ -166,6 +166,87 @@ may be skipped. The durable status/dependency/finding matrix is maintained in
   CI/E2E is accumulated for `FINAL-REMOTE-VALIDATION`; the permitted interim
   classification is `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`, never remote-green.
 
+### Plan v2 amendments — OD-022 (signed 2026-09-29, N-0)
+
+Execution of Gates 33–79 follows `docs/product-completion-plan-v2.md` in 7
+phases with owner checkpoints `C-1`–`C-5`; the next phase needs a green
+checkpoint. Gate numbers, scopes and Production prohibitions are unchanged.
+Gate 22 keeps its historical `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED`
+record (no history rewrite); all verdicts going forward use
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+
+- Tiered-B validation (replaces per-gate full profiles): targeted unit/
+  component tests + smoke (lint, typecheck, build) per gate; the COMPLETE
+  profile (full Vitest, scripts, audit-baseline, build+bundle, full
+  Playwright, CAPTCHA, plus V-DB database proof where applicable) runs at
+  every phase checkpoint `C-n` and at every V-DB gate. Full Playwright +
+  CAPTCHA evidence for Phase 1 gates accumulates at `C-1`. Zero hidden
+  retries still YELLOW everywhere.
+- Contract-doc freeze: `premium-product-contract.md`, `security.md`,
+  `billing-architecture.md`, `finance-architecture.md` and other contract docs
+  are not edited per gate; per-gate evidence goes only to
+  `product-completion-execplan.md` + roadmap appendix. Exceptions need an
+  explicit amendment gate.
+- Bundle-delta rule: any gate growing `initialStaticClosureGzip` by more than
+  5 KiB or `totalAppJsGzip` by more than 10 KiB versus its phase checkpoint
+  must justify in its record, else STOP.
+- Any pause longer than 7 days triggers a mini `R-1` (environment re-verify)
+  before resuming.
+
+| Gate | State | Scope |
+|---|---|---|
+| `R-0` | `COMPLETE` | Gate 33 resume audit: all 19 dirty paths verified in Gate 33 scope, no split needed |
+| `R-1` | `COMPLETE` | Environment re-verify 2026-09-29: Docker up, typecheck/lint green, no scope edits (Node pin deferred to a future scoped gate) |
+| `N-0` | `COMPLETE` | This governance amendment: OD-022 registry entry, queue/handoff/execplan updates, a11y `removeByGate` fix, 44–79 contract completion |
+| `F-0` | `AUTHORIZED_AUTO` | Read-only funding reconnaissance: repo visibility, Actions cost, Supabase Pro, counsel estimate → launch-budget table, zero payments |
+| `W-1…W-5` | `PLANNED` | Read-only Gate 15-b precondition re-verification at each checkpoint; any drift is YELLOW |
+| `C-1` | `AWAITING_OWNER` | End of Phase 1 (Gate 43): full-profile proof, analytics decision, `CURRENCY_BY_LANGUAGE` decision, velocity recalibration |
+| `C-2` | `AWAITING_OWNER` | End of Phase 2 (Gate 46): recalibration only |
+| `C-3` | `AWAITING_OWNER` | End of Phase 3 (Gate 51): fiscal-counsel budget decision; Tax stays draft-safe without it |
+| `C-4` | `AWAITING_OWNER` | End of Phase 4 (Gate 58): recalibration only |
+| `C-5` | `AWAITING_OWNER` | End of Phase 7 (Gate 79): funding, invite-only, Sentry path, Track B order |
+
+Phases: 1 = Gates 33–43 (hardening) → C-1; 2 = 44–46 (currency truth) → C-2;
+3 = 47–51 (Tax draft-safe) → C-3; 4 = 52–58 (provider-neutral AI) → C-4;
+5 = 59–62 (voice/reminders/automations, no separate checkpoint);
+6 = 63–69 (locales) → joins C-5; 7 = 70–79 (closure) → C-5 final.
+
+### Extended-gate executable contracts — 44–79 (OD-022 completion of P-04)
+
+Allowed paths are exhaustive; everything else is protected. Acceptance is
+executable local proof under Tiered B.
+
+| Gate | Allowed paths | Acceptance |
+|---|---|---|
+| `44` | docs + `fx` fixtures/tests only, no migration | executable currency fixtures + findings register green |
+| `45` | `fx`/money math + migration/types/pgTAP/wire + docs | exact decimals, currency separation, rollback proof |
+| `46` | currency UI/reports/exports/i18n/tests + docs | no implied invalid totals; no provider FX/advice/pricing |
+| `47` | tax framework/sources/tests/docs (new `features/tax` may open) | versioned registry + draft flags + no-advice boundary; legal packet started |
+| `48` | tax MD/RO packs/fixtures/docs | non-effective drafts + provenance + missing-source states only |
+| `49` | tax workflow/audit/tests/docs | deterministic classify/review/override/unknown + provenance |
+| `50` | tax export manifest/tests/docs | versioned formula-safe manifest, reproducible trail, no transmission |
+| `51` | tax labels/consent/a11y/i18n/tests/docs | draft-safe closure; jurisdictional content stays `AWAITING_OWNER_LEGAL` |
+| `52` | `ai` adapters/context/tests + boundary-test amendment + docs | replaceable interfaces, bounded context, zero default network; boundary tests explicitly allowlisted |
+| `53` | ai consent/redaction/tests/docs | opt-in boundaries, allowlists, redaction tests, local deletion |
+| `54` | ai explanations + source links/tests/docs | grounded, uncertainty-labelled, no mutation, no advice |
+| `55` | signals/history/dismiss/tests/docs (+migration if bounded store needed) | deterministic explainable signals, false-positive controls |
+| `56` | scenario explainers/tests/docs | existing schedules only, no new formula/advice |
+| `57` | orchestration/provenance/review states/tests/docs | manual fallback, failure isolation, no paid OCR/provider |
+| `58` | golden fixtures/safety tests/docs | injection/leak/grounding/no-mutation/offline proof |
+| `59` | voice capture/fallback/tests/docs | local interface, explicit recording states, no upload |
+| `60` | voice review/confirm/tests/docs + `public/_headers` directive | review-before-apply, zero silent mutation |
+| `61` | reminders/permissions/timezone/tests/docs | deterministic local schedules, dismiss/snooze, no provider |
+| `62` | rules/dry-run/audit/tests/docs (+migration if store needed) | reviewable rules, idempotency, explicit enable/disable |
+| `63` | BCP-47 registry/tooling/completeness checker/docs — BLOCKS 64–67 | PC-05 resolved + checker green before any dictionary work |
+| `64`–`67` | locale dictionaries/tests/docs only | completeness checker + visual gates per locale; no locale enabled until green |
+| `68` | format/plural/timezone/tests/docs | exact money unchanged; display boundaries fixture-proven |
+| `69` | locale QA matrix/tests/docs | dictionary/pseudo/RTL/keyboard/overflow/route proof |
+| `70`–`75` | respective regression surfaces/tests/docs (+migration only if 75 proves a defect) | matrices green; baseline shrinks only with reproduced proof |
+| `76` | synthetic E2E journeys/tests/docs | no real user/data/provider/payment/remote |
+| `77` | RC audit/tests/docs | fresh-install proof + complete finding inventory |
+| `78` | Gate 77 findings only + docs | zero unexplained baseline delta |
+| `79` | acceptance/handoff docs | clean tree, stopped services, deferred-work handoff; no launch-ready claim |
+
 ### Gate contracts and order
 
 | Gate | State | Scope | Allowed paths; everything else protected | Validation | Stop condition | Commit subject | Permitted verdict |
@@ -184,7 +265,7 @@ may be skipped. The durable status/dependency/finding matrix is maintained in
 | `30` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Moneiro AI surface with approved name, preset questions and explicit unavailable/offline states | AI UI/i18n/tests/dev preview, route/navigation placeholder removal; canonical docs | `V-FE`; five bounded presets, exact source attribution, fail-closed missing/loading/error/offline/incomplete states, RO/EN/pseudo-RTL from 320–1440, read-only/no-network structural proof, full local application/Playwright/CAPTCHA validation | Conversational free-form/provider choice or navigation change required | `feat(ai): deliver read-only insight experience` | Moneiro AI surface locally complete; remote validation accumulated for the final checkpoint |
 | `31` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Settings regrouped into the seven approved groups, Help reachability, truthful profile error/retry and support/about facts | Settings/Help/i18n/tests/dev preview; canonical docs | `V-FE`; exact seven-group order, unchanged controls/permissions, generic profile error/retry, canonical support/legal destinations, RO/EN/pseudo-RTL 320–1440, 31 focused tests, full local application/Playwright/CAPTCHA proof; all fail-level bundle budgets pass with documented 667.88 KiB absolute and +15.6% relative warnings | New setting, legal assertion, or account permission change | `feat(settings): complete account settings experience` | Settings locally complete; remote validation accumulated for the final checkpoint |
 | `32` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | App-wide loading/error/retry/empty/not-found truthfulness | Today/Money/Plans/Documents/Reports/AI containers/views/tests and shared state primitives; canonical docs | `V-FE`; 211 focused tests, 302 Vitest files / 4,200 tests, 320 script tests, 33 a11y tests with the exact three known Onboarding findings, build/bundle, 4,005 Playwright tests plus 843 contractual skips, five real local CAPTCHA tests, reviewed 320–1440 state captures | Error semantics require backend/product policy change | `fix(ui): make application states truthful` | State matrix locally green; remote validation accumulated for the final checkpoint |
-| `33` | `AUTHORIZED_AUTO` | Route/deep-link/refresh/back behavior and flag removal after real surfaces ship | Routes/guards/navigation/page tests and canonical docs | `V-FE`; every public/app/detail deep link and 404 | Approved navigation topology would change | `fix(routing): complete deep-link contracts` | Route matrix green |
+| `33` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Route/deep-link/refresh/back behavior and flag removal after real surfaces ship | Routes/guards/navigation/page tests and canonical docs | Tiered B at `d817479`: 45 focused unit tests, full Vitest 4,226, scripts 320, audit-baseline, build+bundle with WARN-tier total 669.13 KiB, targeted Playwright 155 passed / 643 contractual skips; full Playwright + CAPTCHA deferred to `C-1` | Approved navigation topology would change | `fix(routing): complete deep-link contracts` | Route matrix locally green; `34` next |
 | `34` | `AUTHORIZED_AUTO` | Remove raw ISO output and centralize locale/timezone display across all surfaces | Date formatting helpers, affected components/i18n/tests; canonical docs | `V-FE`; RO/EN/pseudo-RTL and timezone boundary fixtures | Stored date or financial period semantics would change | `fix(i18n): localize all displayed dates` | Zero raw ISO display |
 | `35` | `AUTHORIZED_AUTO` | Simple/Advanced parity for newly completed Documents/Reports/AI and remaining approved advanced controls | Display-mode containers/contracts/tests and affected UI; canonical docs | `V-FE`; structural no-math/no-query/no-RLS mode proof | Any change to locked mode matrix | `feat(ui): complete display-mode parity` | Mode contract green |
 | `36` | `AUTHORIZED_AUTO` | Responsive 320–1440, 200% reflow, clipping/overflow and touch-target remediation | Affected UI/styles/tests/dev previews; canonical docs | `V-FE`; capture matrix, zero assertion failures | Two materially different UX variants | `fix(ui): harden responsive product surfaces` | Preview `TECHNICALLY_ACCEPTED` |

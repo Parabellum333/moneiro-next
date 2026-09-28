@@ -9,7 +9,7 @@
     "maxCount": 1,
     "reason": "REAL finding, verified in a real Chromium browser: OnboardingPage.tsx's top logo bar (`<div className=\"flex items-center px-4 py-4 sm:px-6\">`, src/features/onboarding/OnboardingPage.tsx) sits directly inside the page's root <div>, outside any landmark region (no <header>, no role=\"banner\"). Reproduces identically on every onboarding step since the logo bar is rendered once, outside the per-step <Card>.",
     "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
-    "removeByGate": "Gate 26"
+    "removeByGate": "Gate 37"
   },
   {
     "environment": "chromium",
@@ -21,7 +21,7 @@
     "maxCount": 1,
     "reason": "Same root cause and same element as the pw:Onboarding-step1 entry above (OnboardingPage.tsx's logo bar is rendered once, outside the per-step <Card>) — reproduced on step 2 (the region form) as well.",
     "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
-    "removeByGate": "Gate 26"
+    "removeByGate": "Gate 37"
   },
   {
     "environment": "chromium",
@@ -33,6 +33,6 @@
     "maxCount": 1,
     "reason": "Same root cause and same element as the pw:Onboarding-step1 entry above (OnboardingPage.tsx's logo bar is rendered once, outside the per-step <Card>) — reproduced on step 3 (the final/preferences step) as well.",
     "owner": "src/features/onboarding/OnboardingPage.tsx maintainer — Gate 5+ UI overhaul",
-    "removeByGate": "Gate 26"
+    "removeByGate": "Gate 37"
   }
 ]

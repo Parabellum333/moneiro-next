@@ -38,9 +38,14 @@ funding-gated checkpoint after local completion. Gates `20-a`, `20-b`, and
 `LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED` at `62da4e7`: all local proof is
 green, while GitHub refused CI/E2E before runner allocation solely because of
 billing. Owner override `OD-020` authorizes Gate `23` and the remaining local
-Track A gates without remote-green verdicts. Gates `23` through `32` are now
-`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; Gate `33` is next on
-`product/local-completion`; `master` stays untouched after `62da4e7`. Track A
+Track A gates without remote-green verdicts. Gates `23` through `33` are now
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (Gate 33 closed 2026-09-29 at
+`d817479` with full Playwright + CAPTCHA deferred to `C-1` per Tiered B);
+Gate `34` is next on `product/local-completion`; `master` stays untouched
+after `62da4e7`. Owner decision `OD-022` (2026-09-29) adopts Plan v2
+(`docs/product-completion-plan-v2.md`): 7 phases with owner checkpoints
+`C-1`–`C-5`, Tiered-B validation, contract-doc freeze, bundle-delta rule, and
+the accepted npm-audit baseline update (`61ebaa8`). Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
 

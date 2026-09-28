@@ -366,6 +366,54 @@ authority.
 - Next: Gate 33, the route/deep-link/refresh/back and 404 contract. It has not
   started.
 
+## Gate 33 checkpoint (Tiered B — OD-022)
+
+- Status: LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED at `d817479`
+  (`fix(routing): complete deep-link contracts`, 2026-09-29).
+- Dependency satisfied: Gate 32 local-green commit `6794925`.
+- Resume: Gate 33 work was found uncommitted after a ~29-day pause (P-01);
+  all 19 dirty paths audited against Gate 33 scope — every one in scope
+  (including `AdvancedRouteGuard.test.tsx`, which proves route-redirect
+  contracts), none split out. `docs/product-completion-plan-v2.md` was
+  excluded from the commit and rides with N-0.
+- Implementation: new open-redirect-safe `returnTo` helper
+  (`safeAppReturnTo` accepts only `/app/*` same-origin destinations,
+  rejecting protocol URLs, `//`, backslashes and control characters);
+  `ProtectedRoute`/`OnboardingGuard`/`PublicOnlyRoute` carry `returnTo`
+  through sign-in, onboarding and back; onboarding completion lands on
+  `returnTo`; 404 uses a semantic Home link to `/`; `showDocuments` flag
+  prop removed after real surfaces shipped; new `e2e/routing.spec.ts`
+  deep-link/refresh/back/404 matrix (4 tests, incl. guard-replace Back
+  semantics).
+- Proof: 45 focused unit tests (6 files); full Vitest 305 files / 4,226
+  tests + 3 contractual skips; 320 script tests; audit-baseline green only
+  after separately committed triage `61ebaa8` (7 dev-only time-decay
+  findings, zero package changes); lint; typecheck; production build with
+  fresh `sw.js`; every fail-level bundle budget passes — total app JS
+  669.13 KiB (+15.9%, warning-tier, +0.23 KiB versus Gate 32, inside the
+  N-0 delta rule); targeted Playwright 155 passed / 643 contractual skips /
+  0 failed (routing matrix 4 tests × 6 projects + accessibility spec).
+  `devRoutesIsolation` cold-import timeout raised to 15 s (machine-speed
+  headroom, not a product change); 4 EOF blank-line whitespace findings
+  fixed and re-verified (19 unit tests re-run green).
+- Deferred to `C-1` per Tiered B: full Playwright suite + local CAPTCHA.
+  Zero hidden retries. No migration, schema, formula, provider, secret,
+  remote, deploy, `master` or protected `.claude` path touched. Docker
+  daemon verified up with zero containers; local Supabase never started.
+- Next: Gate 34, centralized locale/timezone display without storage changes.
+
+## N-0 checkpoint (governance — OD-022)
+
+- `OD-022` signed 2026-09-29: Plan v2 ACTIVE (`product-completion-plan-v2.md`),
+  7 phases with checkpoints `C-1`–`C-5`, Tiered-B validation, contract-doc
+  freeze, bundle-delta rule, accepted npm-audit triage.
+- This amendment updates `gate-queue.md` (OD-022 block, transverse gates,
+  Gate 33 verdict, executable 44–79 contracts), `agent-handoff.md`
+  (Gate 33 closed, Gate 34 next), `owner-decisions.md` (`OD-022` registry
+  entry), and fixes a11y `removeByGate` (`Gate 26` → `Gate 37`, test-safe:
+  only asserted non-empty).
+- Next: `F-0` read-only funding reconnaissance, then Phase 1 Gate 34.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
