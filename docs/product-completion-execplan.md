@@ -414,6 +414,46 @@ authority.
   only asserted non-empty).
 - Next: `F-0` read-only funding reconnaissance, then Phase 1 Gate 34.
 
+## Gate 34 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(i18n): localize all displayed dates`).
+- Dependency satisfied: Gate 33 local-green commit `d817479`.
+- Scope: zero raw ISO on shipped surfaces + centralization. Seven display
+  sites converted to the single `formatIsoDate` helper (codebase `day()`
+  convention): `AllocationEditorModal` candidate `occurred_at`,
+  `GoalDetailPage` target-date Row + reserve-event `occurred_at`,
+  `GoalsTab` target-date `dd`, `RecurringTab` occurrence `due_date` +
+  rule `next_due_date`, `SavingsTab` maturity badge, dev `RateChangeHarness`
+  history rows. `ReportsView`'s local `formatDate` now delegates to
+  `formatIsoDate` with identical UTC day/month-short/year options, so
+  rendered output is unchanged (en-US preserved via the locale registry).
+- Deliberately untouched (stop condition: stored/period semantics unchanged):
+  month-bucket `slice(0, 7)` computations, `isoDayOf` composition helper
+  (callers already wrap it), native `type="date"`/`type="month"` inputs,
+  export manifest + workbook machine formats, RPC lease timestamps,
+  `timezones.ts` UTC-day computation, tests/fixtures, `PublicLayout`
+  copyright year, dev `AppShellPreviewHarness` fixture-ID label.
+- Proof: 61 focused unit tests (6 files, incl. new localized-date
+  assertions with the e2e ISO-regex contract for composite text);
+  lint; typecheck; production build in 14.41 s with fresh `sw.js`;
+  bundle budgets on a clean production build — every fail-level PASS, total
+  app JS 669.15 KiB (+15.9% warning-tier; delta +0.02 KiB versus Gate 33,
+  inside the N-0 rule). Process lesson recorded: measuring `bundle:check`
+  against the Playwright webServer build (`VITE_E2E=true`, dev harnesses
+  included) reported a bogus 724.71 KiB; bundle evidence is only valid from
+  a clean `npm run build`. Targeted Playwright 42 passed /
+  0 failed (`rate-change` incl. localized `1 iun. 2026`, `allocation-editor`
+  incl. localized candidate date, ×6 projects).
+- Deterministic corrections (no retry/flaky): two new assertions initially
+  used full-text matching on composite nodes (fixed to substring/regex) and
+  one wrong NetWorthCard count (fixed after proving `endingNetWorth` keeps
+  only the latest day).
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No migration, schema, formula, provider, secret, remote, deploy, `master`
+  or protected `.claude` path touched. Docker up, zero containers.
+- Next: Gate 35, Simple/Advanced parity.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain

@@ -26,7 +26,9 @@ test.describe('variable rate change', () => {
 
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(page.getByTestId('rate-row')).toHaveCount(2)
-    await expect(page.getByTestId('rate-list')).toContainText('2026-06-01')
+    // Gate 34 — the dev harness renders the stored day localized (ro runtime), never raw ISO.
+    await expect(page.getByTestId('rate-list')).toContainText('1 iun. 2026')
+    await expect(page.getByTestId('rate-list')).not.toContainText('2026-06-01')
   })
 
   test('rejects a duplicate effective date without adding a row', async ({ page }) => {

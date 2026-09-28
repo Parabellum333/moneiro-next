@@ -13,6 +13,7 @@ import {
   Select,
 } from '@/components/ui'
 import { formatDecimalString, toMinorUnits } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import type {
   CashFlowSummary,
   CategorySummary,
@@ -63,15 +64,13 @@ export interface ReportsViewProps {
   onExport: () => void
 }
 
+/**
+ * Gate 34 — centralized on `formatIsoDate`: same explicit UTC day/month/year
+ * options as before, so rendered output is unchanged; locale resolution,
+ * invalid-input handling and bidi isolation now come from the single helper.
+ */
 function formatDate(value: string, language: string): string {
-  const locale = language === 'ro' ? 'ro-RO' : language === 'en' ? 'en-US' : language
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-    }).format(new Date(`${value}T00:00:00.000Z`))
-  } catch {
-    return value
-  }
+  return formatIsoDate(value, language, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function money(value: string, currency: string, language: string): string {

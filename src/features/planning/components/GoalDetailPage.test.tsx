@@ -177,5 +177,8 @@ describe('GoalDetailPage — Premium 1.0 Gate 1b (targetPeriods derives from use
     expect(nearValue).toBeTruthy()
     expect(farValue).toBeTruthy()
     expect(nearValue).not.toBe(farValue)
+    // Gate 34 — the stored target day renders localized, never raw ISO.
+    expect(screen.getByText('Jan 1, 2027')).toBeVisible()
+    expect(screen.queryByText('2027-01-01')).not.toBeInTheDocument()
   })
 })

@@ -5,6 +5,7 @@ import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp, Arc
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
@@ -51,6 +52,7 @@ export function SavingsTab() {
 
   const canWrite = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   const savingsAccounts = (accounts.data ?? []).filter((a) => a.type === 'savings' && !a.is_archived)
   const detailByAccount = useMemo(
@@ -131,7 +133,7 @@ export function SavingsTab() {
                         {detail && <Badge tone="neutral">{detail.apy}% {detail.rate_kind}</Badge>}
                         {detail && <Badge tone="neutral">{tk(t, `debts:contract.rate.${detail.rate_type}`)}</Badge>}
                         {detail && <Badge tone="neutral">{t(`savings:savings.${detail.interest_method}`)}</Badge>}
-                        {detail?.maturity_date && <Badge tone="warning">{t('savings:savings.maturity')}: {detail.maturity_date}</Badge>}
+                        {detail?.maturity_date && <Badge tone="warning">{t('savings:savings.maturity')}: {day(detail.maturity_date)}</Badge>}
                         {detail?.auto_renewal && <Badge tone="neutral">{t('savings:savings.autoRenew')}</Badge>}
                         {detail?.contract_status === 'incomplete' && <Badge tone="warning">{t('savings:savings.incomplete')}</Badge>}
                       </div>

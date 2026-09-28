@@ -18,6 +18,7 @@ import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { CalendarClock } from 'lucide-react'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { categoryLabel } from '@/features/finance/model'
 import type { CategoryView } from '@/features/finance/model'
 import {
@@ -148,6 +149,7 @@ export function RecurringTab() {
   const skippedOcc = occ.filter((o) => o.eff === 'skipped')
 
   const money = (amt: string, cur: string) => formatMoney(amt, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   return (
     <div className="flex flex-col gap-6">
@@ -183,7 +185,7 @@ export function RecurringTab() {
                       <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
-                          <span className="text-sm text-ink-muted">{o.due_date}</span>
+                          <span className="text-sm text-ink-muted">{day(o.due_date)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Badge tone={STATUS_TONE[o.eff]}>{tk(t, `planning:recurring.status${o.eff[0]!.toUpperCase()}${o.eff.slice(1)}`)}</Badge>
@@ -219,7 +221,7 @@ export function RecurringTab() {
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
                           <span className="text-sm text-ink-muted">
-                            {t(`common:frequency.${r.frequency}`)}{r.next_due_date ? ` · ${r.next_due_date}` : ''}
+                            {t(`common:frequency.${r.frequency}`)}{r.next_due_date ? ` · ${day(r.next_due_date)}` : ''}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">

@@ -162,10 +162,14 @@ describe('RecurringTab — Gate 20-b viewer controls and truthful query states',
     planning.rulesData = [activeRule('r1')]
     planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
 
-    render(<RecurringTab />)
+    const { container } = render(<RecurringTab />)
 
     expect(screen.getAllByText('Gym')).toHaveLength(2)
     expect(screen.getByText('planning:recurring.statusPlanned')).toBeInTheDocument()
+    // Gate 34 — stored ISO days render localized, never raw (same regex contract as the e2e ISO sweeps).
+    expect(screen.getByText('Jun 16, 2026')).toBeInTheDocument()
+    expect(screen.getByText(/Aug 1, 2026/)).toBeInTheDocument()
+    expect(container.textContent ?? '').not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/)
     expect(screen.queryByRole('button', { name: 'planning:recurring.addRule' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'common:edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'planning:recurring.suspend' })).not.toBeInTheDocument()

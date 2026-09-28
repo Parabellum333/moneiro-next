@@ -45,7 +45,7 @@ describe('ReportsView — Gate 28 product surface', () => {
   })
 
   it('keeps the same exact per-currency overview in Simple and Advanced', () => {
-    const { rerender } = render(<ReportsView {...props({ mode: 'simple' })} />)
+    const { container, rerender } = render(<ReportsView {...props({ mode: 'simple' })} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible()
     expect(screen.getByText('18,400 RON')).toBeVisible()
     expect(screen.getByText('2,400 EUR')).toBeVisible()
@@ -58,6 +58,11 @@ describe('ReportsView — Gate 28 product surface', () => {
     expect(screen.getByText('2,400 EUR')).toBeVisible()
     expect(screen.getByText('Advanced filters')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Export spreadsheet' })).toBeEnabled()
+    // Gate 34 — stored ISO days render localized (period line + ending net-worth cards), never raw.
+    // endingNetWorth keeps only the latest day per dataset, hence 1x Jul 26 (period start) and 3x Aug 24.
+    expect(screen.getAllByText(/Jul 26, 2026/)).toHaveLength(1)
+    expect(screen.getAllByText(/Aug 24, 2026/)).toHaveLength(3)
+    expect(container.textContent ?? '').not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/)
   })
 
   it('does not misrepresent an error as an empty report and exposes retry', async () => {

@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, EmptyState, ErrorState, Modal, Skeleton } f
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney, toMinorUnits } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { useAccounts, useHouseholdRole } from '@/features/finance/useFinance'
 import {
   useArchiveGoal,
@@ -52,6 +53,7 @@ export function GoalsTab() {
 
   const canWrite = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   const reservedByGoal = useMemo(
     () => new Map((reservedTotals.data ?? []).map((r) => [r.goal_id!, r.reserved])),
@@ -215,7 +217,7 @@ export function GoalsTab() {
                   <dl className="flex flex-col gap-1 text-sm">
                     <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:goal.remaining')}</dt><dd className="font-medium text-ink">{money(progress.remaining, goal.currency)}</dd></div>
                     {goal.target_date && (
-                      <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:goal.targetDate')}</dt><dd className="font-medium text-ink">{goal.target_date}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink-muted">{t('savings:goal.targetDate')}</dt><dd className="font-medium text-ink">{day(goal.target_date)}</dd></div>
                     )}
                   </dl>
 

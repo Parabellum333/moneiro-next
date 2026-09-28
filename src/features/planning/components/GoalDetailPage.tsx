@@ -6,6 +6,7 @@ import { Alert, BackLink, Badge, Button, Card, Modal, Skeleton } from '@/compone
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, toMinorUnits } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
 import { useProfileToday } from '@/features/profile/useProfileToday'
@@ -70,6 +71,7 @@ export function GoalDetailPage() {
   const canWrite = role.data != null && role.data !== 'viewer'
   const goal = (goals.data ?? []).find((g) => g.id === goalId) ?? null
   const money = (v: string, cur = goal?.currency ?? 'RON') => formatMoney(v, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   const linked = goal?.linked_account_id ? (accounts.data ?? []).find((a) => a.id === goal.linked_account_id) ?? null : null
   const reservedTotal = reservedTotals.data?.find((r) => r.goal_id === goalId)?.reserved ?? '0'
@@ -199,7 +201,7 @@ export function GoalDetailPage() {
         )}
         <dl className="flex flex-col gap-1 text-sm">
           <Row label={t('savings:goal.remaining')} value={money(progress.remaining)} />
-          {goal.target_date && <Row label={t('savings:goal.targetDate')} value={goal.target_date} />}
+          {goal.target_date && <Row label={t('savings:goal.targetDate')} value={day(goal.target_date)} />}
           {linked && <Row label={t('savings:goal.account')} value={linked.name} />}
           {proj.requiredPerPeriod && targetPeriods && <Row label={t('savings:goal.recommendedContribution')} value={money(proj.requiredPerPeriod)} />}
         </dl>
@@ -253,7 +255,7 @@ export function GoalDetailPage() {
                 {events.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
                     <div className="flex min-w-0 flex-col">
-                      <span className="text-ink">{e.occurred_at} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
+                      <span className="text-ink">{day(e.occurred_at)} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
                       {e.note && <span className="truncate text-xs text-ink-muted">{e.note}</span>}
                     </div>
                     <div className="flex items-center gap-2">
