@@ -787,6 +787,33 @@ authority.
   No migration, no remote, no `master`, no protected `.claude` path.
 - Next: Gate 45, multi-currency remediation of demonstrated defects.
 
+## Gate 45 checkpoint (Tiered B — OD-022/OD-023)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(money): reconcile multi-currency contracts`).
+- Dependency satisfied: Gate 44 local-green commit `f440f39`.
+- Falsification probes (all closed without repair): cross-currency transfer
+  without a recorded rate is consistent by design (user-entered toAmount
+  required, DB trigger derives the effective rate, provenance stays empty);
+  `formatMoney` is exact at and below 2^53 with per-currency fraction tiers
+  (new boundary assertions: 2^53−1 USD, JPY 0-decimal, USD 2-decimal).
+- Known accepted limitation (no code change — rewriting display formatting
+  is a new display-semantics decision for the owner, not this gate):
+  `formatMoney` uses `Number()` internally, so display past 2^53 units can
+  lose low-order digits; storage, wire and math stay exact BigInt at any
+  magnitude, and household sums cannot reach 9 quadrillion units.
+- F-CUR-01 stays open as an owner decision (wire vs remove the dead
+  language→currency mapping); Gate 45 does not redefine it per OD-023.
+  No other defect demonstrated → no remediation, no migration, no rollback
+  rehearsal needed (no lifecycle change).
+- Proof: currencyTruth fixtures 11/11; lint; typecheck; fresh 51-migration
+  stack with pgTAP 1,289 + wire 772 + deterministic types. Stack stopped,
+  zero containers.
+- Deferred to `C-2` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No cross-currency total or conversion rule added (STOP respected), no
+  remote, no `master`, no protected `.claude` path.
+- Next: Gate 46, truthful currency presentation.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain

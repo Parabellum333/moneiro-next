@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultCurrencyFor } from '@/i18n/config'
-import { roundToDecimals, sumAmounts } from '@/features/finance/money'
+import { formatMoney, roundToDecimals, sumAmounts } from '@/features/finance/money'
 import { divCeil } from '@/features/finance/calcMath'
 import { currencyTotalsFor } from '@/features/today/todayModel'
 import type { AccountView } from '@/features/finance/model'
@@ -151,5 +151,16 @@ describe('Gate 44 — rounding is exact', () => {
   it('counts months with ceiling division by contract', () => {
     expect(divCeil(10n, 3n)).toBe(4n)
     expect(divCeil(9n, 3n)).toBe(3n)
+  })
+})
+
+describe('Gate 45 — display is exact up to 2^53, tier-aware per currency', () => {
+  it('formats exactly at the float boundary (2^53 - 1)', () => {
+    expect(formatMoney('9007199254740991.00', 'USD', 'en')).toBe('$9,007,199,254,740,991.00')
+  })
+
+  it('applies currency fraction tiers (JPY 0, USD 2)', () => {
+    expect(formatMoney('1000', 'JPY', 'en')).toBe('¥1,000')
+    expect(formatMoney('1234.50', 'USD', 'en')).toBe('$1,234.50')
   })
 })
