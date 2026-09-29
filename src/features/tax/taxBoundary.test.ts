@@ -75,6 +75,12 @@ describe('tax stays draft-safe', () => {
     const text = readFileSync(join(DIR, 'taxFramework.ts'), 'utf8')
     expect(text).toContain(`export type TaxPackStatus = 'draft' | 'review' | 'effective'`)
   })
+
+  it('review state is stored or unknown, never computed', () => {
+    const text = readFileSync(join(DIR, 'taxFramework.ts'), 'utf8')
+    expect(text).toContain(`export type TaxReviewState = 'unknown' | 'reviewed' | 'overridden'`)
+    expect(text).toContain(`return stored ?? 'unknown'`)
+  })
 })
 
 /**

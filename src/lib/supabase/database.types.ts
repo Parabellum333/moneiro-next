@@ -2755,6 +2755,105 @@ export type Database = {
           },
         ]
       }
+      tax_classification_events: {
+        Row: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          from_state: string | null
+          household_id: string
+          id: string
+          review_id: string
+          to_state: string
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          detail?: Json
+          event_type: string
+          from_state?: string | null
+          household_id: string
+          id?: string
+          review_id: string
+          to_state: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          detail?: Json
+          event_type?: string
+          from_state?: string | null
+          household_id?: string
+          id?: string
+          review_id?: string
+          to_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_classification_events_review_household_fk"
+            columns: ["review_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "tax_classification_reviews"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      tax_classification_reviews: {
+        Row: {
+          created_at: string
+          household_id: string
+          id: string
+          label: string | null
+          pack_id: string
+          state: string
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          id?: string
+          label?: string | null
+          pack_id: string
+          state?: string
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          id?: string
+          label?: string | null
+          pack_id?: string
+          state?: string
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_classification_reviews_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_classification_reviews_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "tax_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_classification_reviews_txn_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
       tax_jurisdictions: {
         Row: {
           code: string
@@ -3331,6 +3430,14 @@ export type Database = {
         Args: { p_transaction_id: string }
         Returns: undefined
       }
+      classify_tax_review: {
+        Args: {
+          p_household_id: string
+          p_pack_id: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
       complete_account_reconciliation: {
         Args: { p_reconciliation_id: string }
         Returns: undefined
@@ -3860,6 +3967,18 @@ export type Database = {
         Args: { p_occurrence: string }
         Returns: undefined
       }
+      open_tax_classification: {
+        Args: {
+          p_household_id: string
+          p_pack_id: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
+      override_tax_classification: {
+        Args: { p_label: string; p_reason: string; p_review_id: string }
+        Returns: undefined
+      }
       process_lemon_squeezy_webhook: {
         Args: {
           p_event_name: string
@@ -4050,6 +4169,10 @@ export type Database = {
       }
       restore_transaction: {
         Args: { p_transaction_id: string }
+        Returns: undefined
+      }
+      review_tax_classification: {
+        Args: { p_label: string; p_review_id: string }
         Returns: undefined
       }
       save_debt_contract: {

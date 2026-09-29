@@ -36,3 +36,10 @@ export interface TaxPack {
   status: TaxPackStatus
   version: number
 }
+
+/** Gate 49 — organizer workflow only. Never a computed legal class. */
+export type TaxReviewState = 'unknown' | 'reviewed' | 'overridden'
+
+export function storedReviewState(stored: TaxReviewState | null): TaxReviewState {
+  return stored ?? 'unknown'
+}

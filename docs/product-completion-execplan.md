@@ -917,7 +917,7 @@ authority.
 
 ## Gate 48 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `a629a1a`,
   `feat(tax): add draft jurisdiction packs`).
 - Dependency satisfied: Gate 47 (`31f2106`).
 - Packs (migration 53 via CLI, `tax_draft_packs`): global `tax_packs`
@@ -943,6 +943,38 @@ authority.
 - Deferred: full-suite re-proof at C-3. Jurisdictional content remains
   `AWAITING_OWNER_LEGAL`.
 - Next: Gate 49, classification review workflow.
+
+## Gate 49 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(tax): add classification review`).
+- Dependency satisfied: Gates 47–48 (`a629a1a`).
+- Workflow (migration 54 via CLI, `tax_classification_review`):
+  household-scoped `tax_classification_reviews` (transaction + pack,
+  unique, state unknown/reviewed/overridden, person-supplied label only)
+  plus append-only `tax_classification_events` provenance. `classify`
+  returns stored state or unknown — never derived from money data.
+  Strict transitions: review only from unknown; override (with reason)
+  only from reviewed/overridden. Writes RPC-only (`app.tax_ctx` guard);
+  events immutable by trigger; RLS owner/admin/member write, viewer read,
+  anon denied; cross-household invisible. App types (`TaxReviewState` +
+  `storedReviewState`) stay structural; boundary extended.
+- pgTAP 36 files / 1,353 assertions (22 new: unknown default, idempotent
+  open, review/override flow, transition refusals, blank-label refusal,
+  direct-write refusal, viewer/anon/cross-household matrices, determinism,
+  provenance count). Deterministic corrections, no retries: non-hex
+  fixture UUIDs; household bootstrap trigger needs per-user authenticated
+  seeding with trigger-disabled viewer fixture (debt-test pattern);
+  state machine tightened so re-labeling always needs an override reason.
+- Rollback rehearsal: reset to migration 53 left 0 classification tables;
+  full reset restored both. Types regenerated deterministically.
+- Proof: full Vitest 4,333 + 3 skips; scripts 321; audit-baseline exit 0;
+  a11y 33; build+bundle (all fail PASS, 670.31 KiB unchanged); full
+  Playwright 4,280/1,018 skips/0 failed; CAPTCHA 5/5 with restore.
+  Stack stopped, zero containers, tree clean except protected `.claude/`.
+- Deferred: full-suite re-proof at C-3. Jurisdictional content remains
+  `AWAITING_OWNER_LEGAL`; the workflow classifies nothing by itself.
+- Next: Gate 50, accountant export manifest and audit trail.
 
 ## Production and remote deferrals
 
