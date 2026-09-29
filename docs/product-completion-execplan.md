@@ -585,6 +585,33 @@ authority.
 - Next: Gate 39, PWA offline/update closure (Phase 1 checkpoint C-1 follows
   Gate 43, not here).
 
+## Gate 39 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(pwa): complete offline and update experience`).
+- Dependency satisfied: Gate 38 local-green commit `4ae4630`.
+- Audit: install (manifest/install prompt/iOS path), offline banner, update
+  prompt (explicit-click only), precache/runtime/never-cache boundaries were
+  already implemented with unit + live proof (87 pwa unit tests incl. 35
+  real-build assertions; live SW activation, offline banner, never-cache
+  Cache Storage audit). The gap was the offline NAVIGATION fallback:
+  no test proved a deep link reload while offline serves the shell.
+- New proof: `pwa.spec` offline UX gains an offline deep-link reload on
+  `/pricing` — precached shell renders with the honest offline banner,
+  never the browser dinosaur page. First attempt failed deterministically
+  with `ERR_INTERNET_DISCONNECTED` because the worker installs
+  asynchronously and `registerType: 'prompt'` never calls clientsClaim;
+  the test now waits activation, reloads once online to take control, then
+  goes offline — the documented local contract, not a product defect.
+- No source change in this gate (verification-only): no store submission,
+  no deploy, no cache-behavior change (stop conditions untouched).
+- Proof: PWA browser suite 66 passed / 0 failed (×6 projects); pwa unit
+  87/87; lint.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No remote, no `master`, no protected `.claude` path. Docker up, zero
+  containers.
+- Next: Gate 40, completion-track debt cleanup.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain

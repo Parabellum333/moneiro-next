@@ -100,6 +100,48 @@ test.describe('offline UX', () => {
     await expect(page.getByText('You’re back online.')).toBeVisible()
     await expect(page.getByText('You’re back online.')).toBeHidden({ timeout: 6000 })
   })
+
+  test('an offline reload of a deep link still serves the app shell with the offline banner', async ({
+    page,
+    context,
+  }) => {
+    // Gate 39 — the deterministic fallback boundary: the service worker serves
+    // the precached shell (all app chunks are precached build outputs, so no
+    // lazy-chunk fetch can fail), and the app itself reports the honest
+    // connectivity state instead of the browser's offline dinosaur page.
+    await page.addInitScript(() => window.localStorage.setItem('moneiro.language', 'en'))
+    await page.goto('/pricing')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    // The worker installs asynchronously (precache download) and, with
+    // `registerType: 'prompt'` (no clientsClaim), only controls pages loaded
+    // after activation. Both must settle before offline means anything.
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready
+      for (let i = 0; i < 100 && reg.active?.state !== 'activated'; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      if (reg.active?.state !== 'activated') throw new Error('SW never activated')
+    })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(async () => {
+      for (let i = 0; i < 100 && !navigator.serviceWorker.controller; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      if (!navigator.serviceWorker.controller) throw new Error('SW never took control')
+    })
+
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(
+      page.getByText('You’re offline. Financial data and account actions need a connection.'),
+    ).toBeVisible()
+
+    await context.setOffline(false)
+  })
 })
 
 test.describe('update UX — baseline only (see file header for the documented limitation)', () => {
