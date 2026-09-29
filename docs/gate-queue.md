@@ -200,13 +200,14 @@ record (no history rewrite); all verdicts going forward use
 | `N-0` | `COMPLETE` | This governance amendment: OD-022 registry entry, queue/handoff/execplan updates, a11y `removeByGate` fix, 44–79 contract completion |
 | `F-0` | `AUTHORIZED_AUTO` | Read-only funding reconnaissance: repo visibility, Actions cost, Supabase Pro, counsel estimate → launch-budget table, zero payments |
 | `W-1…W-5` | `PLANNED` | Read-only Gate 15-b precondition re-verification at each checkpoint; any drift is YELLOW |
-| `C-1` | `AWAITING_OWNER` | End of Phase 1 (Gate 43): full-profile proof, analytics decision, `CURRENCY_BY_LANGUAGE` decision, velocity recalibration |
+| `C-1` | `GREEN` | End of Phase 1 (Gate 43): full-profile proof reviewed and accepted 2026-09-29 (OD-023); analytics → new gate `AN-1`; `CURRENCY_BY_LANGUAGE` kept, audited by Gate 44. Phase 2 open. |
+| `AN-1` | `AUTHORIZED_AUTO` | Privacy-safe product analytics in Phase 2 (after Gate 46): audit options, owner picks the approach inside the gate, implement, prove no PII exfiltration and no third-party tracker without a separate owner choice |
 | `C-2` | `AWAITING_OWNER` | End of Phase 2 (Gate 46): recalibration only |
 | `C-3` | `AWAITING_OWNER` | End of Phase 3 (Gate 51): fiscal-counsel budget decision; Tax stays draft-safe without it |
 | `C-4` | `AWAITING_OWNER` | End of Phase 4 (Gate 58): recalibration only |
 | `C-5` | `AWAITING_OWNER` | End of Phase 7 (Gate 79): funding, invite-only, Sentry path, Track B order |
 
-Phases: 1 = Gates 33–43 (hardening) → C-1; 2 = 44–46 (currency truth) → C-2;
+Phases: 1 = Gates 33–43 (hardening) → C-1 (GREEN); 2 = 44–46 + AN-1 (currency truth, analytics) → C-2;
 3 = 47–51 (Tax draft-safe) → C-3; 4 = 52–58 (provider-neutral AI) → C-4;
 5 = 59–62 (voice/reminders/automations, no separate checkpoint);
 6 = 63–69 (locales) → joins C-5; 7 = 70–79 (closure) → C-5 final.

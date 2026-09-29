@@ -136,11 +136,13 @@
 | 42 | regresie export/deletion/retenție/billing Test Mode | V-DB |
 | 43 | rucsac fresh-local + walkthrough complet (checkpoint istoric Track A) | V-DB |
 
-- **C-1 decide**: analytics — gate nou de implementare vs OD-defer explicit?
-  `CURRENCY_BY_LANGUAGE` (ro→RON) rămâne sau se redefinește înainte de Faza 2?
+- **C-1 (GREEN 2026-09-29, OD-023)**: analytics → new gate `AN-1`
+  (privacy-safe implementation, Phase 2 after Gate 46 — decided FOR
+  implementation, not deferral); `CURRENCY_BY_LANGUAGE` (ro→RON) stays,
+  audited as-is by Gate 44.
 - Estimare: P50 12 zile-agent / P90 25.
 
-### Faza 2 — Adevăr valutar (44–46)
+### Faza 2 — Adevăr valutar (44–46 + AN-1)
 
 - 44: audit sursă-de-adevăr (ownership valută, conversii, rotunjiri, date,
   agregate) + fixtures executabile + findings. STOP la orice formulă nouă de
@@ -148,6 +150,8 @@
 - 45: remedieri dovedite local, zecimale exacte, separare valutară, pgTAP/wire,
   rollback.
 - 46: UI/rapoarte/exporturi truthful (V-FE), fără FX provider, fără advice.
+- AN-1: analytics privacy-safe (după 46): audit opțiuni, alegerea owner-ului
+  în gate, implementare, dovadă no-PII/no-third-party-exfiltration.
 - C-2: doar recalibrare. Estimare: P50 4 / P90 8.
 
 ### Faza 3 — Tax Organizer draft-safe (47–51)

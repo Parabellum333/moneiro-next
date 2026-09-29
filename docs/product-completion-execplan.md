@@ -743,6 +743,18 @@ authority.
   `CURRENCY_BY_LANGUAGE` before Phase 2). No Phase 2 work starts without
   a green `C-1`.
 
+## Checkpoint C-1 — GREEN (OD-023, 2026-09-29)
+
+- Phase 1 evidence (Gate 43 full proof) reviewed and accepted by the owner.
+- Decisions: analytics is IMPLEMENTED via new gate `AN-1` (privacy-safe,
+  Phase 2 after Gate 46 — no third-party tracker without a separate owner
+  choice, no PII exfiltration); `CURRENCY_BY_LANGUAGE` stays as-is and
+  Gate 44 audits it without redefining.
+- Velocity recalibration: Phase 1 delivered Gates 33–43 plus R-0/R-1/N-0/
+  F-0 and two baseline triages in one working day (2026-09-29) at full
+  Tiered-B rigor — Phase 2 estimate P50 4 / P90 8 days stands.
+- Phase 2 (Gates 44–46 + `AN-1`) is open. Watchdog `W-2` runs at `C-2`.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
