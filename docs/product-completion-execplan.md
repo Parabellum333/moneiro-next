@@ -714,6 +714,35 @@ authority.
 - Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
 - Next: Gate 43, Track A historical checkpoint (then C-1).
 
+## Gate 43 checkpoint (Tiered B — OD-022; Phase 1 full proof)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `chore(release): close local product completion track`).
+- Dependency satisfied: Gate 42 local-green commit `ab21a83`.
+- Fresh local stack (51 migrations in order, explicit `--local`, no seed),
+  then the complete validation profile in sequence (Supabase and Playwright
+  never concurrent): pgTAP 33 files / 1,289 assertions; wire 772; types
+  deterministic; db lint = the 5 known pre-existing warnings; lint;
+  typecheck; full Vitest 305 files / 4,231 tests + 3 skips; scripts 321
+  (incl. the Gate 40 TODO guard); audit-baseline green after separately
+  committed triage `ed650bf` (fast-uri 1239943, same dev-only class);
+  a11y 33 with empty baseline; production build + bundle (every fail-level
+  PASS, total 669.31 KiB warning-tier, unchanged); full Playwright 4,280
+  passed / 1,018 contractual skips / 0 failed (10.4 min); 5 real local
+  CAPTCHA tests; 38 fresh responsive-matrix captures, 4 reviewed
+  (home-1440, settings-320, ai-1440, onboarding-320 — no clipping).
+- This full run covers the entire Phase 1 tree (Gates 33–43): the Tiered-B
+  deferrals accumulated per gate (full Playwright + CAPTCHA) are now
+  discharged against the final tree. Zero hidden retries; the single
+  audit-baseline YELLOW was triaged and committed separately before
+  proceeding, per the rule.
+- Local stack stopped afterwards, zero containers, working tree clean
+  except the protected pre-existing `.claude/` path. `master` untouched.
+- Phase 1 CLOSED locally. Next: owner checkpoint `C-1` — review of Gates
+  33–43 evidence plus the two parked decisions (analytics gate vs defer;
+  `CURRENCY_BY_LANGUAGE` before Phase 2). No Phase 2 work starts without
+  a green `C-1`.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
