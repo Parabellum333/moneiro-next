@@ -657,6 +657,37 @@ authority.
   `master`, no protected `.claude` path. Docker up, zero containers.
 - Next: Gate 41, local security audit.
 
+## Gate 41 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(security): close local database findings`).
+- Dependency satisfied: Gate 40 local-green commit `b1f345f`.
+- Fresh local stack (pinned CLI 2.111.0; 2.118.0 available, staying pinned):
+  `supabase start` + `db reset --local` applied all 51 migrations in order,
+  no seed (expected warning only). Link safety: `config.toml` project_id is
+  the local name, no remote link; every command used the explicit `--local`
+  flag, never `--linked`/`--db-url`.
+- Proof: pgTAP 33 files / 1,289 assertions PASS (incl. all RLS files);
+  PostgREST wire 772 assertions PASS (exact decimal strings);
+  `db:types:check` deterministic (byte-identical double generation);
+  `db lint --local` = exactly the 5 known pre-existing function-variable
+  warnings (same set as Gate 27: webhook unused var + statement-line
+  reader/params); security suites 154/154 (authBoundary 18, billing 1+16+23,
+  data export 6 + delete-account 16, fx 15+3+14+42).
+- Matrices: anon/auth/household/role denial covered by authBoundary +
+  finance/planning/profiles/edit-archive/export/deletion RLS pgTAP, all
+  green. DEFINER inventory audited: only the documented justified set
+  (entitlements read path + enforcement triggers + deletion-saga workers);
+  every other migration header explicitly records no-DEFINER; Gate 27-28
+  RPCs confirmed INVOKER. No permission change, no financial invariant
+  change (stop conditions untouched).
+- Verdict: ZERO repository-authoritative findings → no migration, no code
+  change, no rollback rehearsal needed (no lifecycle change). `F-14-a-1`
+  remains Track B / non-authority; local stack stopped afterwards with zero
+  containers remaining.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+- Next: Gate 42, lifecycle/Test-Mode regression.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
