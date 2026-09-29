@@ -755,6 +755,38 @@ authority.
   Tiered-B rigor — Phase 2 estimate P50 4 / P90 8 days stands.
 - Phase 2 (Gates 44–46 + `AN-1`) is open. Watchdog `W-2` runs at `C-2`.
 
+## Gate 44 checkpoint (Tiered B — OD-022/OD-023)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `docs(product): audit currency truth`).
+- Dependency satisfied: C-1 GREEN (`f7a74b1`).
+- Inventory (source-of-truth audit, no formula or rate-source decision):
+  ownership — every money value carries its own currency (account/transaction
+  `currency`, household `base_currency`, FX provenance origin/date/provider);
+  conversions — none computed in-app (transfers declare both user-entered
+  amounts + provenance; FxConverter/FxRateSelector are read-only reference
+  lookups, structurally mutation-free); rounding — BigInt half-up canonical
+  scale-4, exact beyond 2^53, month counts ceiling by contract, `Math.round`
+  only for integer day-diffs; dates — FX effectiveDate, transfer rate dates,
+  calendar-day UTC pinning (Gate 34); aggregates — per-currency grouping
+  everywhere (Today/accounts/Reports/safe-to-spend base+foreign-tally),
+  month buckets and running balances single-currency by construction.
+- Findings register: F-CUR-01 — `CURRENCY_BY_LANGUAGE` (ro→RON, en→USD) is
+  pinned but has zero production callers (onboarding derives currency from
+  the region step, OD-023 keeps the mapping); wire-vs-remove is a Gate 45+
+  owner decision, not taken here. F-CUR-02 — `divCeil` month rounding and
+  F-CUR-03 — integer day-diff rounding verified intentional, not defects.
+  No other defect demonstrated → no code change (STOP respected).
+- Proof: new executable `currencyTruth.test.ts` (9 tests: mapping pin +
+  dead-mapping structural scan, FX mutation-free structural scan, transfer
+  provenance scan, non-mixing totals fixture, rounding edges); lint;
+  typecheck; fresh 51-migration stack with pgTAP 1,289 + wire 772 +
+  deterministic types; build+bundle unchanged 669.31 KiB (test-only delta).
+  Stack stopped, zero containers.
+- Deferred to `C-2` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No migration, no remote, no `master`, no protected `.claude` path.
+- Next: Gate 45, multi-currency remediation of demonstrated defects.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
