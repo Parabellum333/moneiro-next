@@ -2755,6 +2755,74 @@ export type Database = {
           },
         ]
       }
+      tax_jurisdictions: {
+        Row: {
+          code: string
+          created_at: string
+          name: string
+          status: string
+          version: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          name: string
+          status?: string
+          version?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          name?: string
+          status?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      tax_sources: {
+        Row: {
+          accessed_on: string | null
+          created_at: string
+          id: string
+          jurisdiction_code: string
+          publisher: string
+          status: string
+          title: string
+          url: string | null
+          version: number
+        }
+        Insert: {
+          accessed_on?: string | null
+          created_at?: string
+          id?: string
+          jurisdiction_code: string
+          publisher: string
+          status?: string
+          title: string
+          url?: string | null
+          version?: number
+        }
+        Update: {
+          accessed_on?: string | null
+          created_at?: string
+          id?: string
+          jurisdiction_code?: string
+          publisher?: string
+          status?: string
+          title?: string
+          url?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_sources_jurisdiction_code_fkey"
+            columns: ["jurisdiction_code"]
+            isOneToOne: false
+            referencedRelation: "tax_jurisdictions"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       transaction_splits: {
         Row: {
           amount: number

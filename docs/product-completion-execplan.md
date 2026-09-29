@@ -886,6 +886,35 @@ authority.
 - Phase 3 (Gates 47–51, Tax draft-safe) is open. `AWAITING_OWNER_LEGAL`
   stands for all jurisdictional content.
 
+## Gate 47 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(tax): establish organizer framework`).
+- Dependency satisfied: C-2 GREEN (`bfe0240`).
+- Framework (migration 52 via CLI, `tax_organizer_framework`): global
+  `tax_jurisdictions` + `tax_sources` tables (codes/names/bibliography
+  only — zero rates, thresholds, formulas, filing claims or advice);
+  RLS authenticated-SELECT-only with explicit Data-API grants
+  (revoke-all-first, per repo convention); MD/RO bootstrap rows, draft v1.
+  App side: `taxFramework.ts` types + `taxBoundary.test.ts` structural
+  no-advice/no-filing/no-compute/no-network proof.
+- pgTAP 34 files / 1,312 assertions (23 new: structure, draft defaults,
+  anon/authenticated matrices incl. no-flip-to-effective). Deterministic
+  corrections, no retries: this CLI's pgTAP build lacks `has_table/2-arg`,
+  `col_is_pk/3-arg` and miscompares in `col_default_is` — structure uses
+  direct-catalog `ok()` + proven 4-arg `has_column`; grants were missing
+  (Data-API pattern) and added; `service_role` verified denied (no grant
+  until a future owner-authorized edge gate — migration comment corrected).
+- Rollback rehearsal: reset to 51 verified 0 tax tables, full reset
+  restored both. Types regenerated deterministically (FK verified).
+- Proof: full Vitest 4,325 + 3 skips; scripts 321; audit-baseline exit 0;
+  a11y 33; build+bundle (all fail PASS, 670.31 KiB unchanged — types-only
+  app delta); full Playwright 4,280/1,018 skips/0 failed; CAPTCHA 5/5.
+  Stack stopped, zero containers, tree clean except protected `.claude/`.
+- Deferred: full-suite re-proof happens again at C-3. Jurisdictional
+  content remains `AWAITING_OWNER_LEGAL` (STOP respected throughout).
+- Next: Gate 48, Moldova/Romania draft packs.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
