@@ -524,6 +524,35 @@ authority.
   `master`, no protected `.claude` path. Docker up, zero containers.
 - Next: Gate 37, accessibility closure.
 
+## Gate 37 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(a11y): close remaining accessibility findings`).
+- Dependency satisfied: Gate 36 local-green commit `58a1f43`.
+- Fix (one element, no redesign): `OnboardingPage.tsx`'s logo bar was a bare
+  `<div>` outside every landmark, tripping axe `region` identically on all
+  three steps. It is now a `<header>` (banner landmark) alongside the
+  existing `<main>` — zero visual change, zero focus/keyboard behavior
+  change (semantics-only element swap).
+- Proof by falsification (the baseline-shrink discipline): the 3 baseline
+  entries were removed FIRST, then the exact baseline surfaces
+  (`pw:Onboarding-step1/step2-form/step3-final` on desktop-1440) re-scanned
+  in real Chromium — green, so the findings no longer reproduce. Had any
+  persisted, its test would have failed as an unbaselined moderate finding.
+- The emptied baseline exposed a second real defect:
+  `a11yBaselineCoverage.test.ts` asserted `baseline.length > 0`, i.e. zero
+  known findings was an unconsidered state and failed. Updated to treat
+  zero as the healthy end state (report kept, count assertion removed) —
+  the verdict `Zero known reproducible findings` is now mechanically
+  provable, not just claimed.
+- Proof: axe onboarding describes green with emptied baseline; full jsdom
+  a11y suite 33/33 (8 files); 13 onboarding unit tests; lint; typecheck.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No product redesign (stop condition untouched), no route/data/formula
+  change, no remote, no `master`, no protected `.claude` path. Docker up,
+  zero containers.
+- Next: Gate 38, bilingual/RTL coverage.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
