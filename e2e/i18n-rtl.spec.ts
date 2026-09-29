@@ -26,6 +26,12 @@ const PAGES = [
   { name: 'Money', path: '/dev/money' },
   { name: 'Plans', path: '/dev/plans' },
   { name: 'Documents', path: '/dev/documents' },
+  // Gate 38 — the locale matrix now covers every top-level destination:
+  // Reports, AI and Settings had EN/pseudo browser proof nowhere.
+  { name: 'Reports', path: '/dev/reports' },
+  { name: 'AI', path: '/dev/ai' },
+  { name: 'Settings', path: '/dev/settings' },
+  { name: 'Onboarding', path: '/dev/onboarding' },
   { name: 'Help', path: '/dev/help' },
 ] as const
 

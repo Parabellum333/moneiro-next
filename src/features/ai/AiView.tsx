@@ -604,7 +604,10 @@ export function AiView({
                 }
                 onClick={() => onQuestionChange(item)}
               >
-                {questionLabel(t, item)}
+                {/* Gate 38 — the Button base is `whitespace-nowrap`; an explicit
+                    span beats the inherited value regardless of utility order,
+                    so expanded copy wraps instead of pushing past 320px. */}
+                <span className="whitespace-normal break-words">{questionLabel(t, item)}</span>
               </Button>
             )
           })}

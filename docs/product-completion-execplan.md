@@ -553,6 +553,38 @@ authority.
   zero containers.
 - Next: Gate 38, bilingual/RTL coverage.
 
+## Gate 38 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(i18n): complete bilingual and rtl coverage`).
+- Dependency satisfied: Gate 37 local-green commit `b339fae`.
+- Audit: unit-level parity/pseudo/plural/hardcoded machinery already green
+  (113 i18n tests); `en`+`ro` namespace file sets identical (20 each, incl.
+  `dev.ts`); zero production imports of `features/dev`; pseudo-locales
+  structurally absent from the language selector. The gap was browser proof:
+  the `i18n-rtl` matrix covered only sign-in/Money/Plans/Documents/Help.
+- Matrix extended to every top-level destination: Reports, AI, Settings and
+  Onboarding join, each asserting correct lang/dir, no raw `ns:key`, no
+  sideways scroll and reachable controls across en/ro/pseudo-LTR/pseudo-RTL
+  × 6 projects. Reports harness `?lang=` override verified compatible
+  (absent query ⇒ localStorage language stands).
+- Remediation (1 real finding, same single-variant UI): AI preset question
+  buttons overflowed at phone-320 under expanded pseudo copy — the Button
+  base `whitespace-nowrap` beat the `whitespace-normal` override by
+  stylesheet order. Fixed by wrapping the label in an explicit span
+  (explicit declaration beats inheritance regardless of order) plus
+  `break-words`; no `!important`, no redesign, no legal wording touched.
+- Process note: the temporary probe initially ran without the suite's
+  `ro-RO` locale and reported clean — same locale lesson as Gate 36.
+  Probe files lived outside the repo and were deleted after use.
+- Proof: locale matrix 264 passed / 0 failed; 140 ai+i18n unit tests;
+  lint; typecheck.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No legal wording, no remote, no `master`, no protected `.claude` path.
+  Docker up, zero containers.
+- Next: Gate 39, PWA offline/update closure (Phase 1 checkpoint C-1 follows
+  Gate 43, not here).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
