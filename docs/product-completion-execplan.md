@@ -814,6 +814,34 @@ authority.
   remote, no `master`, no protected `.claude` path.
 - Next: Gate 46, truthful currency presentation.
 
+## Gate 46 checkpoint (Tiered B — OD-022/OD-023)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(ui): make currency presentation truthful`).
+- Dependency satisfied: Gate 45 local-green commit `e5d6064`.
+- Presentation audit (no defect demonstrated): labels always pair amounts
+  with currency (`formatMoney` by construction; the three
+  `formatDecimalString` uses are non-money or explicitly suffixed); every
+  `sumAmounts` site sums same-currency inputs (per-currency grouping,
+  per-period base, per-debt, per-receipt single-currency documents);
+  filters are household-scoped with no implied totals (Money states no
+  total at all); Reports per-currency with Advanced-only extras;
+  safe-to-spend foreign exclusions disclosed with currency; mode parity
+  structural (Gate 35, identical data both modes).
+- Export currency context (new executable invariant): all 27 export specs
+  audited — amounts ship with same-table currency columns, documented FK
+  joins (7 cases, all targets inside the same export), or are
+  currency-agnostic rates. Locked by `exportCurrencyContext.test.ts`
+  (28 tests): any future money column without currency context fails.
+  Denormalizing the 7 join cases is a Gate 50 accountant-export
+  consideration, explicitly not a Gate 46 defect.
+- Proof: new invariant 28/28; dataExport dir 114/114; lint; typecheck.
+  Zero src changes (audit + test only) — build/bundle provably unaffected.
+- Deferred to `C-2` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No provider FX, advice, or pricing change (STOP respected), no remote,
+  no `master`, no protected `.claude` path.
+- Next: gate `AN-1`, privacy-safe analytics (then C-2).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
