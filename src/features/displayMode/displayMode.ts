@@ -133,7 +133,7 @@ export const ADVANCED_TOOL_ROUTES: ReadonlyArray<{
  * deleted. All five approved conditions apply — in particular the Advanced
  * actions are hidden with a visible reason, and authorization is unchanged.
  */
-export const ADVANCED_RECORD_ROUTES: ReadonlyArray<RegExp> = [
+const ADVANCED_RECORD_ROUTES: ReadonlyArray<RegExp> = [
   /^\/app\/plans\/debt\/[^/]+\/?$/,
 ]
 

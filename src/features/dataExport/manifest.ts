@@ -6,7 +6,7 @@
  * household *name* is fine, it's already the user's own chosen label.
  */
 
-export const EXPORT_FORMAT_VERSION = '1.0'
+const EXPORT_FORMAT_VERSION = '1.0'
 
 export interface ManifestTableEntry {
   table: string

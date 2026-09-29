@@ -44,7 +44,7 @@ export interface DebtPaymentsPagination {
   retry: () => void
 }
 
-export function debtPaymentsPageQueryKey(
+function debtPaymentsPageQueryKey(
   householdId: string | undefined,
   debtAccountId: string | undefined,
   includeArchived = false,

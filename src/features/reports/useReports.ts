@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReportFilters } from './reportModel'
 import { getReportDataset } from './reportService'
 
-export function reportQueryKey(filters: ReportFilters) {
+function reportQueryKey(filters: ReportFilters) {
   return [
     'reports',
     filters.householdId,

@@ -24,12 +24,7 @@ export const MAX_FILE_MEGABYTES = MAX_FILE_BYTES / (1024 * 1024)
  *  - `committed` — the linked reconciliation is finalized; the import is read-only
  *  - `archived`  — the import has been archived
  */
-export const IMPORT_STATUSES = ['staging', 'reviewed', 'committed', 'archived'] as const
-export type ImportStatus = (typeof IMPORT_STATUSES)[number]
-
-export function isImportStatus(value: string): value is ImportStatus {
-  return (IMPORT_STATUSES as readonly string[]).includes(value)
-}
+export type ImportStatus = 'staging' | 'reviewed' | 'committed' | 'archived'
 
 /**
  * Lifecycle → badge tone.
@@ -117,16 +112,7 @@ export const ACCEPTED_FILE_ACCEPT_ATTRIBUTE = [
 ].join(',')
 
 /** Statement-line statuses, as stored. `suggested` is still an OPEN line. */
-export const LINE_STATUSES = ['unmatched', 'suggested', 'matched', 'created', 'ignored'] as const
-export type LineStatus = (typeof LINE_STATUSES)[number]
-
-export const LINE_STATUS_TONE: Record<LineStatus, BadgeTone> = {
-  unmatched: 'neutral',
-  suggested: 'primary',
-  matched: 'positive',
-  created: 'positive',
-  ignored: 'warning',
-}
+export type LineStatus = 'unmatched' | 'suggested' | 'matched' | 'created' | 'ignored'
 
 /**
  * The line filters the detail page offers, and which statuses each covers.

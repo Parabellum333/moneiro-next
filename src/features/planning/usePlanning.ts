@@ -180,15 +180,6 @@ export function useRestoreRule() {
   return useMutation({ mutationFn: restoreRule, onSuccess: invalidate })
 }
 
-export function useGenerateOccurrences() {
-  const invalidate = usePlanningInvalidate()
-  return useMutation({
-    mutationFn: ({ ruleId, until }: { ruleId: string; until: string }) =>
-      generateOccurrences(ruleId, until),
-    onSuccess: invalidate,
-  })
-}
-
 export function useMarkOccurrencePaid() {
   const invalidate = usePlanningInvalidate()
   return useMutation({

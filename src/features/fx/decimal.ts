@@ -79,14 +79,3 @@ export function cmpDec(a: Dec, b: Dec): number {
   const raw = av === bv ? 0 : av < bv ? -1 : 1
   return a.neg ? -raw : raw
 }
-
-/** Absolute difference as a canonical string. */
-export function absDiff(a: string, b: string, scale = 12): string {
-  const da = parseDec(a)
-  const db = parseDec(b)
-  if (!da || !db) return '0'
-  const s = Math.max(da.scale, db.scale, scale > 12 ? 12 : scale)
-  const diff = rescale(da, s).coef * (da.neg ? -1n : 1n) - rescale(db, s).coef * (db.neg ? -1n : 1n)
-  const abs = diff < 0n ? -diff : diff
-  return decToString({ neg: false, coef: abs, scale: s })
-}

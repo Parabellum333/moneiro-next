@@ -79,8 +79,6 @@ export function sumAmounts(values: string[]): string {
   return fromMinorUnits(total)
 }
 
-export { SCALE_FACTOR as MONEY_SCALE_FACTOR }
-
 /**
  * Fraction digits a currency is settled in (JPY→0, USD→2, BHD→3), via Intl.
  * Internal math always keeps the full scale-4 precision; this only governs how

@@ -27,8 +27,3 @@ export function normalizeDigits(input: string): string {
   }
   return out
 }
-
-/** True if the character is an ASCII digit after normalization. */
-export function isAsciiDigit(ch: string): boolean {
-  return ch >= '0' && ch <= '9'
-}

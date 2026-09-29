@@ -300,17 +300,3 @@ export async function findFingerprintDuplicates(householdId: string, fingerprint
   if (error) throw error
   return data ?? []
 }
-
-/** An active receipt with the same image — the exact-duplicate pre-check. */
-export async function findImageDuplicate(householdId: string, imageSha256: string): Promise<ReceiptView | null> {
-  const { data, error } = await getSupabaseClient()
-    .from('receipts')
-    .select(RECEIPT_SELECT)
-    .eq('household_id', householdId)
-    .eq('image_sha256', imageSha256)
-    .eq('is_archived', false)
-    .maybeSingle()
-    .returns<ReceiptView>()
-  if (error) throw error
-  return data ?? null
-}

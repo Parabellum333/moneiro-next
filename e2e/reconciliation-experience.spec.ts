@@ -112,7 +112,7 @@ test.describe('Reconciliation — the financial fields survive every width', () 
 })
 
 test.describe('Reconciliation — the split layout appears only where it fits', () => {
-  /** Keep in step with `RECONCILE_SPLIT_QUERY`. */
+  /** Keep in step with the 1280px two-pane breakpoint (`xl:` classes in ReconcileView). */
   const SPLIT_MIN_WIDTH = 1280
   const widthOf = (testInfo: { project: { use: { viewport?: { width: number } | null } } }) =>
     testInfo.project.use.viewport?.width ?? 0

@@ -79,9 +79,12 @@ vi.mock('../useFinance', async () => {
 })
 
 // Keep the edit modals real (their titles are what we assert) but free of
-// network-backed dependencies.
+// network-backed dependencies. `useUpdateProfile` rides along because the
+// real TransferFormModal reads the display mode (Gate 35), whose hook needs
+// both profile functions.
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => ({ data: { base_currency: 'RON' } }),
+  useUpdateProfile: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('@/features/fx/components/FxRateSelector', () => ({ FxRateSelector: () => null }))
 

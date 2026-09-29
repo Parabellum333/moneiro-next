@@ -612,6 +612,51 @@ authority.
   containers.
 - Next: Gate 40, completion-track debt cleanup.
 
+## Gate 40 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `refactor(app): remove completion-track debt`).
+- Dependency satisfied: Gate 39 local-green commit `6fa82f1`.
+- Reachability audit (repo-wide, incl. tests/e2e/scripts): every remaining
+  `as unknown as` in production is structural (Supabase insert/update
+  narrowing against generated types — never edited by hand; DOM/canvas/
+  worker/i18n bridges), not temporary — no safe removal exists, recorded
+  as intentional. The roadmap's `useTransactions` legacy note is stale:
+  Today keeps it as its bounded 6+1 source (contract-tested), Money dropped
+  it in 9b-e-e-b.
+- Removals (all zero-reference proven, typecheck-clean): `PagePlaceholder`
+  file (no route renders placeholders anymore), `useGenerateOccurrences`
+  hook (service stays, horizon path uses it), `findImageDuplicate`,
+  `absDiff`, `isAsciiDigit`, `isConceptLine`, `MONEY_SCALE_FACTOR` alias;
+  dead runtime const arrays converted to explicit unions or deleted
+  (`DEFAULT_*_KEYS`, `LIABILITY/ASSET_TYPES`, six planning model arrays,
+  `IMPORT/LINE/RECONCILE_*_STATUSES`, `LINE_STATUS_TONE`,
+  `RECONCILE_SPLIT/LIST/INSPECTOR/INLINE` remnants of the pre-Tailwind
+  matchMedia approach); unexported self-used-only
+  (`ADVANCED_RECORD_ROUTES`, both page query keys, `EXPORT_FORMAT_VERSION`).
+  Pure types, the generated `database.types.ts`, and everything with any
+  runtime reference (incl. self-use and tests) deliberately kept.
+- Caught by this gate's own sweep (Gate 35 latent breakage): the real
+  `TransferFormModal` now needs `useUpdateProfile` via `useDisplayMode`,
+  and `TransactionList.test`'s partial profile mock broke — mock extended,
+  full suite re-run green. Lesson recorded: shared-component contract
+  changes need wider-than-focused test runs; C-1 full suite remains the
+  backstop.
+- Query inventory: all histories bounded (`bounded()`+limits keyset RPCs,
+  Gates 9b/21/25); remaining `.from(` reads are small config sets or
+  single-row gets. Casts: audit-only verdict above. Markers: zero
+  TODO/FIXME/HACK outside tests + new durable `scripts/ci/noTodoMarkers`
+  guard (321 script tests).
+- Proof: full Vitest 305 files / 4,231 tests + 3 skips; scripts 321;
+  lint; typecheck; build+bundle — every fail-level PASS, total 669.31 KiB
+  (+15.9% WARN, +0.16 KiB vs Gate 34, inside the N-0 rule; deletions were
+  mostly already-tree-shaken types — the win is maintainability).
+  No baseline change (none justified).
+- Deferred to `C-1` per Tiered B: full Playwright/CAPTCHA suites.
+  No formula/query/RLS/entitlement change, no migration, no remote, no
+  `master`, no protected `.claude` path. Docker up, zero containers.
+- Next: Gate 41, local security audit.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
