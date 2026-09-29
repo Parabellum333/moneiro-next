@@ -8,6 +8,7 @@ import { useProfile, useUpdateProfile } from '@/features/profile/useProfile'
 import { ModeSection } from './ModeSection'
 import { PlanSection } from './PlanSection'
 import { ExportSection } from './ExportSection'
+import { DiagnosticsSection } from '@/features/diagnostics/DiagnosticsSection'
 import { DeleteAccountSection } from './DeleteAccountSection'
 import { InstallAppSection } from '@/features/pwa/InstallAppSection'
 import type { ProfileRow } from '@/lib/supabase/database.types'
@@ -199,6 +200,7 @@ function SettingsForm({ profile }: { profile: ProfileRow }) {
             </div>
           </Card>
           <ExportSection />
+          <DiagnosticsSection />
           <DeleteAccountSection />
         </>
       }

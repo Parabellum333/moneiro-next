@@ -10,6 +10,7 @@ import { BottomSheet, Button, IconButton, Logo } from '@/components/ui'
 import { MOBILE_MENU } from '@/app/navigation'
 import type { NavItem } from '@/app/navigation'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useDiagnosticsVisit } from '@/features/diagnostics/useDiagnosticsVisit'
 import { AddFlow } from '@/features/finance/components/AddFlow'
 import { HouseholdGate } from '@/components/routing/HouseholdGate'
 import { RouteFallback } from '@/components/routing/RouteFallback'
@@ -79,6 +80,9 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   useRouteChangeFocus(mainRef)
+  // AN-1 — one surface-visit record per in-app navigation (no-op unless the
+  // user opted in via Settings → Privacy & security).
+  useDiagnosticsVisit()
 
   return (
     <div className="flex min-h-screen bg-canvas">

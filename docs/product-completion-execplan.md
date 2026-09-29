@@ -842,6 +842,36 @@ authority.
   no `master`, no protected `.claude` path.
 - Next: gate `AN-1`, privacy-safe analytics (then C-2).
 
+## Gate AN-1 checkpoint (Tiered B — OD-022/OD-023)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(diagnostics): add local-only opt-in usage counts`).
+- Dependency satisfied: Gate 46 local-green commit `13a2c65`.
+- Approach chosen by the owner inside the gate: A (local-only opt-in).
+  Audit driver: the Privacy page promises (RO+EN, test-enforced) no
+  analytics/trackers/cookies; backend aggregation would need privacy-copy
+  changes (legal wording, blocked by OD-008) and third-party needs a
+  separate purchase — both recorded as deferred, not built.
+- Implementation (`src/features/diagnostics/`): closed 8-surface visit
+  counters, counts only (no timestamps/identifiers/values/free-form),
+  `localStorage` `moneiro.diagnostics.*` only, OFF by default, user-visible
+  counts + full deletion in Settings → Privacy & security; one
+  `useDiagnosticsVisit` hook mounted in `AppShell` covers all destinations
+  without touching seven pages. No privacy-copy change needed (nothing is
+  collected, transmitted, shared or sold — the tested promise stands).
+- Proof: 36 diagnostics unit tests (store matrix, boundary no-exfiltration
+  scan incl. closed allowlist, section opt-in/counts/reset); 179
+  settings/layout/i18n tests (incl. dictionary parity for the new keys);
+  lint; typecheck; settings-experience browser 11 passed; build+bundle —
+  every fail-level PASS, total 670.31 KiB (+1.0 KiB vs Gate 46, inside the
+  N-0 rule). Process note: a parallel build during browser proof corrupted
+  `dist/` (gitignored); rebuilt cleanly and re-measured — never validate
+  artifacts from concurrent builds.
+- Deferred to `C-2` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No PII, no network, no third-party, no remote, no `master`, no protected
+  `.claude` path. Docker up, zero containers.
+- Next: checkpoint `C-2` (recalibration + watchdog `W-2`).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain

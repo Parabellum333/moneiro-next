@@ -131,6 +131,16 @@ export default {
       'Your household’s data is too large to export right now. Please contact support.',
     errorGeneric: 'We could not generate your export. Please try again.',
   },
+  // AN-1 — local-only, opt-in usage counts (never transmitted, deletable).
+  diagnostics: {
+    title: 'Local usage counts',
+    description:
+      'If you turn this on, Moneiro counts which sections you visit — on this device only. Counts never leave your device, contain no financial data, and you can delete them anytime.',
+    enable: 'Count my visits on this device',
+    onNote: 'On. Counts stay on this device and are never sent anywhere.',
+    visitsTitle: 'Visits by section',
+    reset: 'Delete everything and turn off',
+  },
   // Etapa 7C.2a/7C.2c — the Settings "Delete account" section, plus the
   // real destructive confirmation dialog (7C.2c).
   deleteAccount: {

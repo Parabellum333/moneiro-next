@@ -135,6 +135,16 @@ export default {
       'Datele gospodăriei tale sunt prea mari pentru a fi exportate acum. Te rugăm să contactezi suportul.',
     errorGeneric: 'Nu am putut genera exportul. Te rugăm să încerci din nou.',
   },
+  // AN-1 — contoare locale de utilizare, opt-in (niciodată transmise, ștergibile).
+  diagnostics: {
+    title: 'Contoare locale de utilizare',
+    description:
+      'Dacă activezi, Moneiro numără secțiunile pe care le vizitezi — doar pe acest dispozitiv. Contoarele nu părăsesc niciodată dispozitivul, nu conțin date financiare și pot fi șterse oricând.',
+    enable: 'Numără vizitele mele pe acest dispozitiv',
+    onNote: 'Activat. Contoarele rămân pe acest dispozitiv și nu sunt trimise nicăieri.',
+    visitsTitle: 'Vizite pe secțiuni',
+    reset: 'Șterge tot și dezactivează',
+  },
   // Etapa 7C.2a/7C.2c — secțiunea „Ștergerea contului” din Settings, plus
   // dialogul real de confirmare distructivă (7C.2c).
   deleteAccount: {
