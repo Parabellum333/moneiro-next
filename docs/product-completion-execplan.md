@@ -978,7 +978,7 @@ authority.
 
 ## Gate 50 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `aea5a11`,
   `feat(tax): add accountant export trail`).
 - Dependency satisfied: Gate 49 (`d841205`).
 - Manifest (migration 55 via CLI, `tax_export_manifest`): household-scoped
@@ -1005,6 +1005,33 @@ authority.
 - Deferred: full-suite re-proof at C-3. Jurisdictional content remains
   `AWAITING_OWNER_LEGAL`.
 - Next: Gate 51, tax safety and local closure.
+
+## Gate 51 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(tax): close local organizer safety`).
+- Dependency satisfied: Gates 47–50 (`aea5a11`).
+- Safety surface (app only, zero DB writes): `taxSafety.ts` — versioned
+  consent key (`unasked/granted/declined`, unknown values fail closed),
+  draft-banner contract (`role=status`, never blocking), consent-dialog
+  contract (`role=alertdialog` with both choices), per-state explanations
+  (unknown/unopened share not-reviewed copy; reviewed/overridden name
+  notes and carry label/reason params). Copy lives in the new lazy `tax:`
+  namespace (EN/RO, parity enforced, pseudo-covered): banner denies
+  filing instructions, legal conclusions, and computed results; export
+  note states nothing is sent anywhere.
+- Wiring: `tax` added to `LAZY_NAMESPACES`, the lazy-backend glob, and
+  the i18next types; `namespaceLoading` covers `tax:title` on demand;
+  pseudo count 20 → 21. Boundary file list extended to `taxSafety.ts`.
+- Proof: full Vitest 4,345 + 3 skips (12 new safety tests); scripts 321;
+  audit-baseline exit 0; a11y 33; build+bundle (all fail PASS, 671.48
+  KiB, +1.17 vs Gate 50 — under the 10 KiB rule, lazy chunk).
+  Deterministic corrections, no retries: pseudo count, indexed-access
+  typing in the storage fake. No Playwright/CAPTCHA delta (V-FE, no
+  route or DB change); full-suite re-proof due at C-3.
+- Phase 3 complete locally. Jurisdictional content remains
+  `AWAITING_OWNER_LEGAL`. Next: checkpoint `C-3` (OWNER ACTION:
+  fiscal-counsel budget decision; Tax stays draft-safe without it).
 
 ## Production and remote deferrals
 

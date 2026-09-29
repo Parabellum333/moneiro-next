@@ -41,7 +41,7 @@ describe('tax stays draft-safe', () => {
 
   it('touches the expected files only', () => {
     // Test files are excluded from the scan by construction.
-    expect(files.map((f) => f.file).sort()).toEqual(['taxFramework.ts'])
+    expect(files.map((f) => f.file).sort()).toEqual(['taxFramework.ts', 'taxSafety.ts'])
   })
 
   it.each([

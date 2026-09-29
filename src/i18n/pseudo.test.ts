@@ -112,9 +112,9 @@ describe('pseudo-locale text transform', () => {
 })
 
 describe('pseudo-locale bundles', () => {
-  it('covers all 20 physical namespaces with identical key paths', () => {
+  it('covers all 21 physical namespaces with identical key paths', () => {
     const namespaces = Object.keys(EN_BY_NS)
-    expect(namespaces.length).toBe(20)
+    expect(namespaces.length).toBe(21)
     for (const [ns, bundle] of Object.entries(EN_BY_NS)) {
       for (const tag of PSEUDO_LANGUAGES) {
         const pseudo = pseudoBundle(bundle, tag)
