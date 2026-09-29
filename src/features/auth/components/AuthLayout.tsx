@@ -30,7 +30,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
               onClick={() => void i18n.changeLanguage(lng)}
               aria-pressed={i18n.language.startsWith(lng)}
               className={cn(
-                'min-h-touch rounded-md px-3 text-sm font-medium transition-colors ' +
+                'min-h-touch min-w-touch rounded-md px-3 text-sm font-medium transition-colors ' +
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                 i18n.language.startsWith(lng)
                   ? 'bg-primary-soft text-primary'

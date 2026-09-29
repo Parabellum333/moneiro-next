@@ -492,6 +492,38 @@ authority.
   containers.
 - Next: Gate 36, responsive hardening.
 
+## Gate 36 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(ui): harden responsive product surfaces`).
+- Dependency satisfied: Gate 35 local-green commit `7ee203c`.
+- New durable proof: `e2e/responsive-matrix.spec.ts` — 19 auth-free surfaces
+  (7 public + 3 auth + 404 + 8 dev harnesses) × 6 projects with zero
+  sideways scroll; 200% zoom reflow (halved viewport) on 9 core surfaces ×
+  3 desktop/tablet projects; every visible `button` on phone-320 meets the
+  repo's own 44px bar (links/inputs out of scope; 24px WCAG floor stays with
+  the axe scans). Captures for 320 + 1440 land in gitignored
+  `screenshots/matrix/` (38 files).
+- Remediation (2 real findings, same single-variant UI, no redesign):
+  `EN` language button on auth measured 43×44 — `min-w-touch` added to all
+  three language switchers (AuthLayout + PublicLayout desktop/mobile);
+  all 7 public pages overflowed 6px at exactly tablet-768 with Romanian
+  copy (md: header cluster too crowded) — desktop header/nav/menu-button
+  breakpoints moved `md:` → `lg:` so 768 uses the mobile menu.
+- Process lesson recorded: the temporary probe initially ran without the
+  suite's `ro-RO` locale and reported clean — locale is load-bearing for
+  responsive proof; the matrix inherits `ro-RO` from `playwright.config.ts`.
+  A stray blank-line probe also confirmed the skip-link is position-fixed
+  and never affects document scroll (not a finding).
+- Proof: matrix 149 passed / 175 contractual project-skips / 0 failed;
+  reviewed captures (Plans/Reports/Money/Documents at phone-320: no
+  clipping, correct RO stacking) → Preview `TECHNICALLY_ACCEPTED`;
+  215 public+auth unit tests; lint; typecheck.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+  No second UX variant, no route/data/formula change, no remote, no
+  `master`, no protected `.claude` path. Docker up, zero containers.
+- Next: Gate 37, accessibility closure.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
