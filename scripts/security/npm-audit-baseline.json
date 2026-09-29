@@ -1,5 +1,5 @@
 {
-  "_comment": "Etapa 10B — checked-in npm audit baseline. Etapa 10B.1 reconciled the exact counts: `npm audit`'s own metadata reports 4 PACKAGES flagged (brace-expansion, postcss, react-router, react-router-dom — the last inherits its flag from depending on react-router, contributing no advisory of its own) and 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — see docs/security.md § 5S.15.1). npm's own audit JSON additionally splits the first two brace-expansion advisories into 2 npm-internal `source` ids each (one per affected semver range), which is why this file — keyed at (package, source) granularity for maximum stability, see scripts/security/auditBaselineDiff.mjs's own doc comment — has 6 entries, not 4. All pre-existing, already-triaged, unrelated to this project's own code (GHSA-qwww-vcr4-c8h2 specifically already has its own dedicated re-evaluation entry, docs/launch-roadmap.md's Etapa 11 scope). A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted. Triage 2026-09-28 (owner-accepted, Gate 33 resume): 7 added entries are pure time-decay, all dev/build-time only — js-yaml via eslint (lint), fast-uri x4 via workbox-build/ajv (PWA build), vitest/@vitest/mocker x2 (test runner); none ships in the production bundle; no package.json/lock change. react-router 1124282 no longer present upstream (fixed) but kept as informational per checker semantics.",
+  "_comment": "Etapa 10B — checked-in npm audit baseline. Etapa 10B.1 reconciled the exact counts: `npm audit`'s own metadata reports 4 PACKAGES flagged (brace-expansion, postcss, react-router, react-router-dom — the last inherits its flag from depending on react-router, contributing no advisory of its own) and 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — see docs/security.md § 5S.15.1). npm's own audit JSON additionally splits the first two brace-expansion advisories into 2 npm-internal `source` ids each (one per affected semver range), which is why this file — keyed at (package, source) granularity for maximum stability, see scripts/security/auditBaselineDiff.mjs's own doc comment — has 6 entries, not 4. All pre-existing, already-triaged, unrelated to this project's own code (GHSA-qwww-vcr4-c8h2 specifically already has its own dedicated re-evaluation entry, docs/launch-roadmap.md's Etapa 11 scope). A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted. Triage 2026-09-28 (owner-accepted, Gate 33 resume): 7 added entries are pure time-decay, all dev/build-time only — js-yaml via eslint (lint), fast-uri x4 via workbox-build/ajv (PWA build), vitest/@vitest/mocker x2 (test runner); none ships in the production bundle; no package.json/lock change. react-router 1124282 no longer present upstream (fixed) but kept as informational per checker semantics. Triage 2026-09-29 (owner-accepted, Gate 43): 1 added entry, same class — fast-uri 1239943 via workbox-build/ajv (PWA build-time only), published after the morning triage; none ships in the production bundle; no package.json/lock change.",
   "findings": [
     {
       "package": "brace-expansion",
@@ -91,6 +91,13 @@
       "severity": "moderate",
       "title": "Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock",
       "advisory": "https://github.com/advisories/GHSA-82fw-gwwq-j7x9"
+    },
+    {
+      "package": "fast-uri",
+      "source": 1239943,
+      "severity": "high",
+      "title": "fast-uri vulnerable to authority injection via an unvalidated port in serialize",
+      "advisory": "https://github.com/advisories/GHSA-qw65-cvwx-89v3"
     }
   ]
 }
