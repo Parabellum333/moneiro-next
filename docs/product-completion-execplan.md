@@ -688,6 +688,32 @@ authority.
 - Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
 - Next: Gate 42, lifecycle/Test-Mode regression.
 
+## Gate 42 checkpoint (Tiered B — OD-022)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(release): verify lifecycle and test billing`).
+- Dependency satisfied: Gate 41 local-green commit `4466032`.
+- Regression proof on a fresh local stack (51 migrations, explicit
+  `--local`, no seed): export allowlist + versioned manifest + formula-safe
+  serialization; deletion eligibility/saga/tombstone with 0-day billing-row
+  retention (docs and runtime agree — legalRetentionPolicy tests); billing
+  Test Mode fail-closed in both directions (`test_mode_not_allowed` for
+  mismatched meta/attributes under either expectation).
+- Proof: 650 focused unit tests (accountDeletion/dataExport/billing/public/
+  settings); pgTAP lifecycle subset 279 assertions (export RLS, deletion
+  eligibility RLS, checkout intents, enforcement, entitlements, webhook);
+  edge suites 62 (export 6, delete-account 16, webhook 16, portal 23,
+  entitlement concurrency 1). No-Live structural: no live credentials/URLs
+  in repo (official API base is a documented literal in Edge Functions
+  only), delete-account never fetches LS hosts (parity test), LS origins
+  never cached (Gate 39/41 proof stands).
+- No defect demonstrated → no code change (allowed scope: existing
+  feature/tests/docs only). No legal retention choice, no Live billing, no
+  real deletion, no provider call (stop conditions untouched). Local stack
+  stopped afterwards with zero containers remaining.
+- Deferred to `C-1` per Tiered B: full Vitest/Playwright/CAPTCHA suites.
+- Next: Gate 43, Track A historical checkpoint (then C-1).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
