@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const ROOT = process.cwd()
 const engine = readFileSync(join(ROOT, 'src/features/ai/insightEngine.ts'), 'utf8')
 const model = readFileSync(join(ROOT, 'src/features/ai/insightModel.ts'), 'utf8')
+const adapter = readFileSync(join(ROOT, 'src/features/ai/providerAdapter.ts'), 'utf8')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>
   devDependencies: Record<string, string>
@@ -12,7 +13,8 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
 
 describe('Gate 29 Moneiro AI boundary', () => {
   it('contains no network, provider, Supabase, environment, or mutation primitive', () => {
-    const source = `${engine}\n${model}`
+    // Gate 52 extends the scan to the provider-neutral adapter contract.
+    const source = `${engine}\n${model}\n${adapter}`
     expect(source).not.toMatch(
       /\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/,
     )

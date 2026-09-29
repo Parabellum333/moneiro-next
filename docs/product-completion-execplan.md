@@ -1033,6 +1033,35 @@ authority.
   `AWAITING_OWNER_LEGAL`. Next: checkpoint `C-3` (OWNER ACTION:
   fiscal-counsel budget decision; Tax stays draft-safe without it).
 
+## Checkpoint C-3 — OWNER ACTION (2026-09-30)
+
+- Phase 3 evidence (Gates 47–51) accepted locally; all verdicts
+  `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+- `W-3` recorded as OWNER ACTION (deferred, not skipped): the
+  fiscal-counsel budget decision that would unblock jurisdictional
+  content is an owner decision with no owner session in this
+  environment. Tax stays draft-safe without it.
+- Phase 4 (Gates 52–58, provider-neutral AI) is open. `PC-04`
+  (paid/provider deferred) stands.
+
+## Gate 52 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): add provider-neutral adapters`).
+- Dependency satisfied: Gate 30 (insight engine + boundary).
+- Adapter contract (`providerAdapter.ts`, pure): `AiProviderAdapter`
+  interface (id, timeout, caps, `buildContext`), one registered adapter
+  (`local`), unknown IDs fail closed to local, bounded context (source
+  IDs deduped, 25 items / 32 KiB caps, truncation flag, 8 s timeout).
+  Gate 29 boundary scan extended to the adapter file. No provider name,
+  SDK, secret, env read, network call, or new dependency.
+- Proof: full Vitest 4,350 + 3 skips (5 new adapter tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.48 KiB unchanged). No DB surface, no route change.
+- Deferred: remote-provider selection stays deferred until a funded
+  owner gate. Full-suite re-proof due at C-4.
+- Next: Gate 53, AI consent, privacy, and redaction.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
