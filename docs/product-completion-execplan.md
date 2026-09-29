@@ -888,7 +888,7 @@ authority.
 
 ## Gate 47 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `31f2106`,
   `feat(tax): establish organizer framework`).
 - Dependency satisfied: C-2 GREEN (`bfe0240`).
 - Framework (migration 52 via CLI, `tax_organizer_framework`): global
@@ -914,6 +914,35 @@ authority.
 - Deferred: full-suite re-proof happens again at C-3. Jurisdictional
   content remains `AWAITING_OWNER_LEGAL` (STOP respected throughout).
 - Next: Gate 48, Moldova/Romania draft packs.
+
+## Gate 48 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(tax): add draft jurisdiction packs`).
+- Dependency satisfied: Gate 47 (`31f2106`).
+- Packs (migration 53 via CLI, `tax_draft_packs`): global `tax_packs`
+  (jurisdiction + year, unique, draft default, authenticated SELECT-only,
+  revoke-all-first then `GRANT SELECT`). Seeds are calendar facts only:
+  MD/RO × 2024–2026, all draft. Bibliographic seeds on `tax_sources`
+  (title/publisher/url/accessed_on) name official sources without asserting
+  what they say. Missing-source state is an explicit empty read, proven
+  with a rolled-back `XX` fixture. Zero rates, thresholds, formulas,
+  filing claims, or effective rows. `service_role` has no grant.
+- pgTAP 35 files / 1,331 assertions (19 new). Boundary scan extended to
+  tax SQL (comments and string literals stripped): no filing/deduct/advice
+  tokens in executable SQL. Deterministic corrections, no retries: the
+  shared comment stripper does not remove SQL `--` lines, so the SQL scan
+  strips string literals then `--` comments before the shared stripper.
+- Rollback rehearsal: reset to migration 52 left `tax_jurisdictions` and
+  `tax_sources` only; full reset restored 6 packs. Types regenerated
+  deterministically.
+- Proof: full Vitest 4,332 + 3 skips; scripts 321; audit-baseline exit 0;
+  a11y 33; build+bundle (all fail PASS, 670.31 KiB unchanged); full
+  Playwright 4,280/1,018 skips/0 failed; CAPTCHA 5/5 with restore.
+  Stack stopped, zero containers, tree clean except protected `.claude/`.
+- Deferred: full-suite re-proof at C-3. Jurisdictional content remains
+  `AWAITING_OWNER_LEGAL`.
+- Next: Gate 49, classification review workflow.
 
 ## Production and remote deferrals
 

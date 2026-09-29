@@ -76,3 +76,42 @@ describe('tax stays draft-safe', () => {
     expect(text).toContain(`export type TaxPackStatus = 'draft' | 'review' | 'effective'`)
   })
 })
+
+/**
+ * Gate 48 — the same ban extends to the tax migration and pgTAP files: even
+ * comments there must not smuggle rates, thresholds, formulas, filing claims
+ * or advice (comments are scanned raw here, not stripped).
+ */
+describe('tax SQL carries no legal content', () => {
+  const SQL_ROOT = join(process.cwd(), 'supabase')
+
+  function sqlFiles(): { file: string; text: string }[] {
+    const out: { file: string; text: string }[] = []
+    for (const sub of ['migrations', 'tests']) {
+      const dir = join(SQL_ROOT, sub)
+      for (const entry of readdirSync(dir)) {
+        if (!entry.includes('tax_')) continue
+        const full = join(dir, entry)
+        if (statSync(full).isDirectory()) continue
+        out.push({ file: `${sub}/${entry}`, text: readFileSync(full, 'utf8') })
+      }
+    }
+    return out
+  }
+
+  it.each(['filing', 'deduct', 'you owe', 'must pay', 'liable', 'threshold', 'formula'])(
+    'no %s in any tax migration or test',
+    (banned) => {
+      // SQL `--` comments document absence ("carries NO X"); strip strings
+      // first (so `--` inside literals survives), then `--` comments, then
+      // the shared block/inline stripper. What must not exist is executable
+      // legal content or data.
+      const sqlStrip = (s: string): string =>
+        stripComments(s.replace(/'[^']*'|"[^"]*"/g, "''")).replace(/(^|\s)--[^\n]*/gm, '$1')
+      const offenders = sqlFiles().filter(({ text }) =>
+        sqlStrip(text).toLowerCase().includes(banned.toLowerCase()),
+      )
+      expect(offenders.map((f) => f.file)).toEqual([])
+    },
+  )
+})

@@ -27,3 +27,12 @@ export interface TaxSource {
   version: number
   status: TaxPackStatus
 }
+
+/** Gate 48 — a per-jurisdiction-year organizer. Structural rows only. */
+export interface TaxPack {
+  id: string
+  jurisdictionCode: string
+  taxYear: number
+  status: TaxPackStatus
+  version: number
+}

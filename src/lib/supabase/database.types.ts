@@ -2779,6 +2779,41 @@ export type Database = {
         }
         Relationships: []
       }
+      tax_packs: {
+        Row: {
+          created_at: string
+          id: string
+          jurisdiction_code: string
+          status: string
+          tax_year: number
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          jurisdiction_code: string
+          status?: string
+          tax_year: number
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          jurisdiction_code?: string
+          status?: string
+          tax_year?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_packs_jurisdiction_code_fkey"
+            columns: ["jurisdiction_code"]
+            isOneToOne: false
+            referencedRelation: "tax_jurisdictions"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       tax_sources: {
         Row: {
           accessed_on: string | null
