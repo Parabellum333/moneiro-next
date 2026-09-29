@@ -43,3 +43,13 @@ export type TaxReviewState = 'unknown' | 'reviewed' | 'overridden'
 export function storedReviewState(stored: TaxReviewState | null): TaxReviewState {
   return stored ?? 'unknown'
 }
+
+/** Gate 50 — versioned snapshot header. Content hash makes rebuilds comparable. */
+export interface TaxExportManifest {
+  id: string
+  householdId: string
+  packId: string
+  version: number
+  contentSha256: string
+  itemCount: number
+}

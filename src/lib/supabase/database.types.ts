@@ -2854,6 +2854,111 @@ export type Database = {
           },
         ]
       }
+      tax_export_items: {
+        Row: {
+          amount_text: string
+          created_at: string
+          currency: string
+          household_id: string
+          id: string
+          manifest_id: string
+          occurred_on: string
+          review_label: string | null
+          review_state: string
+          transaction_id: string
+        }
+        Insert: {
+          amount_text: string
+          created_at?: string
+          currency: string
+          household_id: string
+          id?: string
+          manifest_id: string
+          occurred_on: string
+          review_label?: string | null
+          review_state: string
+          transaction_id: string
+        }
+        Update: {
+          amount_text?: string
+          created_at?: string
+          currency?: string
+          household_id?: string
+          id?: string
+          manifest_id?: string
+          occurred_on?: string
+          review_label?: string | null
+          review_state?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_export_items_manifest_household_fk"
+            columns: ["manifest_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "tax_export_manifests"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "tax_export_items_txn_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      tax_export_manifests: {
+        Row: {
+          content_sha256: string
+          created_at: string
+          created_by: string
+          household_id: string
+          id: string
+          item_count: number
+          pack_id: string
+          pack_version: number
+          version: number
+        }
+        Insert: {
+          content_sha256: string
+          created_at?: string
+          created_by: string
+          household_id: string
+          id?: string
+          item_count: number
+          pack_id: string
+          pack_version: number
+          version: number
+        }
+        Update: {
+          content_sha256?: string
+          created_at?: string
+          created_by?: string
+          household_id?: string
+          id?: string
+          item_count?: number
+          pack_id?: string
+          pack_version?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_export_manifests_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_export_manifests_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "tax_packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tax_jurisdictions: {
         Row: {
           code: string
@@ -3542,6 +3647,10 @@ export type Database = {
           p_reason: string
           p_reconciliation_id: string
         }
+        Returns: string
+      }
+      create_tax_export_manifest: {
+        Args: { p_household_id: string; p_pack_id: string }
         Returns: string
       }
       create_transaction_from_statement_line: {

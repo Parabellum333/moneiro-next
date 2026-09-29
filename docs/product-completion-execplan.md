@@ -946,7 +946,7 @@ authority.
 
 ## Gate 49 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `d841205`,
   `feat(tax): add classification review`).
 - Dependency satisfied: Gates 47–48 (`a629a1a`).
 - Workflow (migration 54 via CLI, `tax_classification_review`):
@@ -975,6 +975,36 @@ authority.
 - Deferred: full-suite re-proof at C-3. Jurisdictional content remains
   `AWAITING_OWNER_LEGAL`; the workflow classifies nothing by itself.
 - Next: Gate 50, accountant export manifest and audit trail.
+
+## Gate 50 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(tax): add accountant export trail`).
+- Dependency satisfied: Gate 49 (`d841205`).
+- Manifest (migration 55 via CLI, `tax_export_manifest`): household-scoped
+  `tax_export_manifests` (per pack versioning, sha256 content hash, pack
+  version recorded) + `tax_export_items` (stored review state/label,
+  exact-decimal `amount_text`, currency, date). The RPC snapshots in-year,
+  non-archived transactions ordered by id; unchanged inputs reproduce the
+  identical hash, changed inputs change it. Export rows are RPC-only and
+  immutable (RLS denies writes first; triggers are defense in depth). RLS
+  owner/admin/member build, viewer read, anon denied, cross-household
+  invisible. The manifest never leaves the database here. App type
+  `TaxExportManifest` stays structural.
+- pgTAP 37 files / 1,376 assertions (23 new). Deterministic corrections,
+  no retries: `pgcrypto.digest` needs `convert_to` bytea input and the
+  `extensions.` qualifier under the repo's empty-search_path convention;
+  archived fixtures go through the transaction lifecycle RPC; immutability
+  is proven at the RLS layer (42501), which denies before triggers fire.
+- Rollback rehearsal: reset to migration 54 left 0 export tables; full
+  reset restored both (empty). Types regenerated deterministically.
+- Proof: full Vitest 4,333 + 3 skips; scripts 321; audit-baseline exit 0;
+  a11y 33; build+bundle (all fail PASS, 670.31 KiB unchanged); full
+  Playwright 4,280/1,018 skips/0 failed; CAPTCHA 5/5 with restore.
+  Stack stopped, zero containers, tree clean except protected `.claude/`.
+- Deferred: full-suite re-proof at C-3. Jurisdictional content remains
+  `AWAITING_OWNER_LEGAL`.
+- Next: Gate 51, tax safety and local closure.
 
 ## Production and remote deferrals
 
