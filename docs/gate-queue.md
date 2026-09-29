@@ -202,7 +202,7 @@ record (no history rewrite); all verdicts going forward use
 | `W-1…W-5` | `PLANNED` | Read-only Gate 15-b precondition re-verification at each checkpoint; any drift is YELLOW |
 | `C-1` | `GREEN` | End of Phase 1 (Gate 43): full-profile proof reviewed and accepted 2026-09-29 (OD-023); analytics → new gate `AN-1`; `CURRENCY_BY_LANGUAGE` kept, audited by Gate 44. Phase 2 open. |
 | `AN-1` | `AUTHORIZED_AUTO` | Privacy-safe product analytics in Phase 2 (after Gate 46): audit options, owner picks the approach inside the gate, implement, prove no PII exfiltration and no third-party tracker without a separate owner choice |
-| `C-2` | `AWAITING_OWNER` | End of Phase 2 (Gate 46): recalibration only |
+| `C-2` | `GREEN` | End of Phase 2 (Gate 46 + AN-1): accepted 2026-09-29; estimates stand; W-2 recorded as owner action (no remote session available). Phase 3 open. |
 | `C-3` | `AWAITING_OWNER` | End of Phase 3 (Gate 51): fiscal-counsel budget decision; Tax stays draft-safe without it |
 | `C-4` | `AWAITING_OWNER` | End of Phase 4 (Gate 58): recalibration only |
 | `C-5` | `AWAITING_OWNER` | End of Phase 7 (Gate 79): funding, invite-only, Sentry path, Track B order |

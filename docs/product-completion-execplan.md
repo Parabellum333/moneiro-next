@@ -872,6 +872,20 @@ authority.
   `.claude` path. Docker up, zero containers.
 - Next: checkpoint `C-2` (recalibration + watchdog `W-2`).
 
+## Checkpoint C-2 — GREEN (2026-09-29)
+
+- Phase 2 evidence (Gates 44–46 + `AN-1`) accepted; all verdicts
+  `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+- Velocity recalibration: Phase 2 estimated P50 4 / P90 8 agent-days,
+  delivered in one working day like Phase 1. Estimates stand (conservative).
+- Watchdog `W-2` recorded as OWNER ACTION (deferred, not skipped): no
+  owner-controlled remote session exists in this environment (GitHub API
+  does not resolve the repo from CLI; Supabase remote requires an
+  owner-controlled token step), so `moneiro-prod` preconditions cannot be
+  re-verified from here. Re-verification is due before any 15-b consideration.
+- Phase 3 (Gates 47–51, Tax draft-safe) is open. `AWAITING_OWNER_LEGAL`
+  stands for all jurisdictional content.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
