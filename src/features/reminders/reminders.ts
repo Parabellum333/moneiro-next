@@ -34,18 +34,31 @@ export function dismissReminder(reminder: LocalReminder): LocalReminder {
   return { ...reminder, state: 'dismissed', snoozeUntil: null }
 }
 
+/**
+ * Epoch milliseconds for an ISO instant, or NaN when unparseable. Instants
+ * compare numerically: string order breaks across offsets (`+03:00` vs `Z`)
+ * and fractional-second precision.
+ */
+function instant(iso: string): number {
+  return Date.parse(iso)
+}
+
+/** Snooze only moves forward: past the due time and past any earlier snooze. */
 export function snoozeReminder(reminder: LocalReminder, until: string): LocalReminder {
   if (reminder.state === 'dismissed') return reminder
-  if (until <= reminder.dueAt) return reminder
+  const target = instant(until)
+  if (Number.isNaN(target) || !(target > instant(reminder.dueAt))) return reminder
+  if (reminder.snoozeUntil !== null && !(target > instant(reminder.snoozeUntil))) return reminder
   return { ...reminder, state: 'snoozed', snoozeUntil: until }
 }
 
-/** Due now: scheduled past due, or snoozed past its re-arm instant. */
+/** Due now: scheduled past due, or snoozed past its re-arm instant. Invalid instants never fire. */
 export function dueReminders(reminders: readonly LocalReminder[], now: string): LocalReminder[] {
+  const at = instant(now)
   return reminders.filter((r) => {
     if (r.state === 'dismissed') return false
-    if (r.state === 'snoozed') return r.snoozeUntil !== null && r.snoozeUntil <= now
-    return r.dueAt <= now
+    if (r.state === 'snoozed') return r.snoozeUntil !== null && instant(r.snoozeUntil) <= at
+    return instant(r.dueAt) <= at
   })
 }
 
