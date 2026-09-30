@@ -1469,6 +1469,24 @@ authority.
   build+bundle (all fail PASS, 671.74 KiB unchanged).
 - Next: Gate 74, responsive and bundle closure.
 
+## Gate 74 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `perf(app): close responsive and bundle budgets`).
+- Dependency satisfied: Gate 73 (`11140a0`).
+- Closure (`responsiveBundleClosure.test.ts`): no `.tsx`/styles from
+  the track (nothing to reflow 320–1440 or 200%); no styles/layout
+  code in the AI helpers; adapter/signal bounds positive and finite;
+  shipped app code imports none of the new pure modules (same-track
+  imports stay tree-shaken together) — bundle cannot inflate without
+  justification, and the budget script confirms 671.74 KiB (all fail
+  PASS). One deterministic correction, no retries: skip same-track
+  files in the importer scan.
+- Proof: full Vitest 4,504 + 3 skips (4 new closure tests); scripts
+  321; audit-baseline exit 0; a11y 38; lint + typecheck clean;
+  build+bundle green.
+- Next: Gate 75, lifecycle audit consolidation.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
