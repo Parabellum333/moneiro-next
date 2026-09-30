@@ -1382,6 +1382,38 @@ authority.
   funding, invite-only, Sentry path, Track B order), then Phase 7
   (Gates 70–79).
 
+## Checkpoint C-5 — OWNER ACTION (2026-09-30)
+
+- Phase 6 evidence (Gates 63–69) accepted locally; all verdicts
+  `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+- `W-5` recorded as OWNER ACTION (deferred, not skipped): funding,
+  invite-only, Sentry path, and Track B order are owner decisions with
+  no owner session in this environment. PC-05 (locale mapping) is
+  CLOSED by Gate 63; PC-06 (post-extension regression) is answered by
+  Phase 7 now opening.
+- Phase 7 (Gates 70–79, closure) is open. C-5 finaliforms at the end
+  of Phase 7, still as an owner gate.
+
+## Gate 70 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(auth): close onboarding and roles matrix`).
+- Dependency satisfied: Gate 69 (`c1fbb85`).
+- Matrix (`authRegression.test.ts`): all 14 Phase 3–6 modules carry no
+  auth primitive, session access, secret, invite mechanism, or role
+  word (comments/strings stripped — prose like "owner gate" documents
+  the person, not a decision); the canonical role check lives in
+  exactly one migration (`finance_core`). No invite-only mechanism
+  introduced. One deterministic correction, no retries: strip before
+  scanning, as every other boundary does.
+- Proof: pgTAP 37 files / 1,376 assertions; wire 772; types
+  deterministic; full Vitest 4,477 + 3 skips (13 new regression
+  tests); scripts 321; audit-baseline exit 0; a11y 33; build+bundle
+  (all fail PASS, 671.74 KiB unchanged); full Playwright 4,280/1,018
+  skips/0 failed; CAPTCHA 5/5 with restore. Stack stopped, zero
+  containers, tree clean except protected `.claude/`.
+- Next: Gate 71, modes and test-billing matrix.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
