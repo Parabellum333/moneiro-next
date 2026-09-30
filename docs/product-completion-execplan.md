@@ -1549,6 +1549,22 @@ authority.
   unchanged.
 - Next: Gate 78, remediate Gate 77 findings (none open — re-proof).
 
+## Gate 78 checkpoint (Tiered B — OD-022/OD-023; gate-specific + V-DB)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(release): resolve local rc findings`).
+- Dependency satisfied: Gate 77 (`920e1ce`).
+- Remediation: the Gate 77 inventory lists zero open local findings,
+  so no code change was required or made — this gate repeats the full
+  proof on a fresh rebuild to confirm stability: pgTAP 37 files /
+  1,376 assertions; wire 772; types deterministic; full Vitest 4,512
+  + 3 skips; scripts 321; audit-baseline exit 0; a11y 38; lint +
+  typecheck clean; build+bundle (all fail PASS, 671.74 KiB); full
+  Playwright 4,288/1,028 skips/0 failed; CAPTCHA 5/5 with restore.
+  Stack stopped afterwards, zero containers, tree clean except
+  protected `.claude/`. No new owner/legal/provider decision taken.
+- Next: Gate 79, final local acceptance.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
