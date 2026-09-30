@@ -43,6 +43,7 @@ export default {
   categoryLess: 'Cu {{amount}} mai puțin decât în perioada anterioară',
   watchCategory: 'Urmărește {{name}} pe pagina Azi',
   unwatchCategory: 'Nu mai urmări {{name}}',
+  netWorthChange: '{{amount}} față de {{date}}',
   uncategorized: 'Fără categorie',
   currentPeriod: 'Perioada curentă',
   previousPeriod: 'Perioada precedentă',

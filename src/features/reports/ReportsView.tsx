@@ -16,6 +16,8 @@ import {
 import { formatDecimalString, toMinorUnits } from '@/features/finance/money'
 import { formatIsoDate } from '@/i18n/format'
 import { categoryDeltas, categoryIdentity } from './categoryComparison'
+import { netWorthHistory, sparklinePoints } from './netWorthHistory'
+import type { NetWorthHistory } from './netWorthHistory'
 import type { CategoryDelta } from './categoryComparison'
 import type {
   CashFlowSummary,
@@ -185,14 +187,50 @@ function CashFlowCard({
   )
 }
 
-function NetWorthCard({ row, language }: { row: NetWorthDailyRow; language: string }) {
+function NetWorthCard({
+  row,
+  language,
+  history,
+}: {
+  row: NetWorthDailyRow
+  language: string
+  history?: NetWorthHistory
+}) {
   const { t } = useTranslation('reports')
+  // Track C, CI-A9 — the period as a line, with the change stated in words.
+  const showTrend = history !== undefined && history.points.length > 1
   return (
     <Card elevation="plain" className="min-w-0 p-4" data-report-net-worth={row.currency}>
       <p className="text-sm font-medium text-ink-muted">{row.currency}</p>
       <p className="mt-1 break-all text-xl font-semibold text-ink">
         {money(row.netWorth, row.currency, language)}
       </p>
+      {showTrend && (
+        <>
+          <svg
+            viewBox="0 0 200 48"
+            className="mt-2 h-12 w-full"
+            aria-hidden="true"
+            focusable="false"
+            preserveAspectRatio="none"
+          >
+            <polyline
+              points={sparklinePoints(history, 200, 48, 3)}
+              fill="none"
+              className={history.change.startsWith('-') ? 'stroke-danger' : 'stroke-positive'}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <p className="mt-1 text-xs text-ink-muted" data-net-worth-change>
+            {t('netWorthChange', {
+              amount: `${history.change.startsWith('-') ? '' : '+'}${money(history.change, row.currency, language)}`,
+              date: formatDate(history.startDate, language),
+            })}
+          </p>
+        </>
+      )}
       <p className="mt-2 text-xs text-ink-subtle">
         {formatDate(row.reportDate, language)} · {t('workbook.accountsCount')}: {row.accountCount}
       </p>
@@ -292,6 +330,7 @@ export function ReportsView({
       : [],
   )
   const netWorth = current ? endingNetWorth(current.netWorth) : []
+  const netWorthTrend = current ? netWorthHistory(current.netWorth) : new Map<string, NetWorthHistory>()
   const spending = current ? categorySummary(current.spending, applied.status) : []
   const deltas =
     comparisonEnabled && previous
@@ -494,7 +533,14 @@ export function ReportsView({
               </h2>
               <p className="mt-1 text-sm text-ink-muted">{t('reports:netWorthDescription')}</p>
               <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {netWorth.map((row) => <NetWorthCard key={row.currency} row={row} language={language} />)}
+                {netWorth.map((row) => (
+                  <NetWorthCard
+                    key={row.currency}
+                    row={row}
+                    language={language}
+                    history={netWorthTrend.get(row.currency)}
+                  />
+                ))}
               </div>
               <p className="mt-3 text-xs text-ink-subtle">{t('reports:netWorthNote')}</p>
             </section>

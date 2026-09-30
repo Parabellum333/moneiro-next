@@ -59,8 +59,10 @@ describe('ReportsView — Gate 28 product surface', () => {
     expect(screen.getByText('Advanced filters')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Export spreadsheet' })).toBeEnabled()
     // Gate 34 — stored ISO days render localized (period line + ending net-worth cards), never raw.
-    // endingNetWorth keeps only the latest day per dataset, hence 1x Jul 26 (period start) and 3x Aug 24.
-    expect(screen.getAllByText(/Jul 26, 2026/)).toHaveLength(1)
+    // endingNetWorth keeps only the latest day per dataset, hence 3x Aug 24. Jul 26 is the
+    // period start, plus (Track C, CI-A9) each currency's "change since" line.
+    expect(screen.getAllByText(/Jul 26, 2026/)).toHaveLength(3)
+    expect(container.querySelectorAll('[data-net-worth-change]')).toHaveLength(2)
     expect(screen.getAllByText(/Aug 24, 2026/)).toHaveLength(3)
     expect(container.textContent ?? '').not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/)
   })

@@ -43,6 +43,7 @@ export default {
   categoryLess: '{{amount}} less than in the previous period',
   watchCategory: 'Watch {{name}} on Today',
   unwatchCategory: 'Stop watching {{name}}',
+  netWorthChange: '{{amount}} since {{date}}',
   uncategorized: 'Uncategorized',
   currentPeriod: 'Current period',
   previousPeriod: 'Previous period',

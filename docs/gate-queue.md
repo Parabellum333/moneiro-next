@@ -343,7 +343,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A5` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Month-over-month comparison + category watchlist | `V-FE`/`V-DB` | New summary formula |
 | `CI-A7` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Low-balance and budget-threshold in-app alerts | `V-FE` | Push/e-mail channel |
 | `CI-A8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
-| `CI-A9` | `AUTHORIZED_AUTO` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
+| `CI-A9` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
 | `CI-B*`…`CI-E*` | `PLANNED` | See plan | – | Owner decision per plan table |
 
 ### Track B remains unchanged
