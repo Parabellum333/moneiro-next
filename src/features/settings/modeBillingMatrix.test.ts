@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { closureTrackSources } from '../../test/closureTrackModules'
 
 /**
  * Gate 71 — settings/mode/entitlement/billing Test Mode matrix.
@@ -15,32 +16,6 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
 
-const NEW_MODULES = [
-  'src/features/tax/taxFramework.ts',
-  'src/features/tax/taxSafety.ts',
-  'src/features/ai/providerAdapter.ts',
-  'src/features/ai/aiConsent.ts',
-  'src/features/ai/groundedExplanation.ts',
-  'src/features/ai/unusualSpend.ts',
-  'src/features/ai/planNarrative.ts',
-  'src/features/ai/aiOrchestration.ts',
-  'src/features/ai/aiGoldenEvals.ts',
-  'src/features/voice/voiceCapture.ts',
-  'src/features/voice/voiceConfirmation.ts',
-  'src/features/reminders/reminders.ts',
-  'src/features/automation/automationRules.ts',
-  'src/i18n/localeContract.ts',
-]
-
-function sources(): { file: string; text: string }[] {
-  const strip = (s: string): string =>
-    s
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/'[^']*'|"[^"]*"|`[^`]*`/g, "''")
-      .replace(/(^|[^:])\/\/.*$/gm, '$1')
-  return NEW_MODULES.map((file) => ({ file, text: strip(readFileSync(join(ROOT, file), 'utf8')) }))
-}
-
 describe('new surfaces stay out of modes and billing (Gate 71)', () => {
   it.each([
     'entitlement',
@@ -54,7 +29,7 @@ describe('new surfaces stay out of modes and billing (Gate 71)', () => {
     'advancedMode',
     'simpleMode',
   ])('no %s in any new module', (banned) => {
-    const offenders = sources().filter(({ text }) =>
+    const offenders = closureTrackSources().filter(({ text }) =>
       text.toLowerCase().includes(banned.toLowerCase()),
     )
     expect(offenders.map((f) => f.file)).toEqual([])

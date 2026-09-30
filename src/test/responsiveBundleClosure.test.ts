@@ -10,6 +10,7 @@ import {
   UNUSUAL_SPEND_MAX_ROWS,
   UNUSUAL_SPEND_MIN_HISTORY,
 } from '../features/ai/unusualSpend'
+import { CLOSURE_TRACK_MODULES } from './closureTrackModules'
 
 /**
  * Gate 74 — responsive, pagination, performance, and bundle closure.
@@ -23,23 +24,6 @@ import {
  */
 
 const ROOT = process.cwd()
-
-const NEW_MODULES = [
-  'src/features/tax/taxFramework.ts',
-  'src/features/tax/taxSafety.ts',
-  'src/features/ai/providerAdapter.ts',
-  'src/features/ai/aiConsent.ts',
-  'src/features/ai/groundedExplanation.ts',
-  'src/features/ai/unusualSpend.ts',
-  'src/features/ai/planNarrative.ts',
-  'src/features/ai/aiOrchestration.ts',
-  'src/features/ai/aiGoldenEvals.ts',
-  'src/features/voice/voiceCapture.ts',
-  'src/features/voice/voiceConfirmation.ts',
-  'src/features/reminders/reminders.ts',
-  'src/features/automation/automationRules.ts',
-  'src/i18n/localeContract.ts',
-]
 
 function allSources(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -65,7 +49,7 @@ describe('no new UI to reflow (Gate 74)', () => {
   })
 
   it('the new AI helpers add no styles or layout code either', () => {
-    for (const file of NEW_MODULES.filter((f) => f.startsWith('src/features/ai/'))) {
+    for (const file of CLOSURE_TRACK_MODULES.filter((f) => f.startsWith('src/features/ai/'))) {
       const text = readFileSync(join(ROOT, file), 'utf8')
       expect(text).not.toMatch(/\.css|style=|className/)
     }
@@ -88,7 +72,7 @@ describe('bounded histories and finite caps (Gate 74)', () => {
 
 describe('no bundle inflation without importers (Gate 74)', () => {
   it('shipped app code imports none of the new pure modules', () => {
-    const own = new Set(NEW_MODULES.map((m) => join(ROOT, m)))
+    const own = new Set(CLOSURE_TRACK_MODULES.map((m) => join(ROOT, m)))
     const importers: string[] = []
     for (const file of allSources(join(ROOT, 'src'))) {
       if (own.has(file)) continue // same-track imports stay tree-shaken together

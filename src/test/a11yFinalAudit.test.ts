@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { PSEUDO_LTR, PSEUDO_RTL, pseudoBundle } from '../i18n/pseudo'
 import enTax from '../i18n/locales/en/tax'
 import baseline from './a11yBaseline.json'
+import { CLOSURE_TRACK_MODULES } from './closureTrackModules'
 
 /**
  * Gate 73 — keyboard/focus/screen-reader/RTL/200% closure.
@@ -20,26 +21,9 @@ import baseline from './a11yBaseline.json'
 
 const ROOT = process.cwd()
 
-const NEW_MODULES = [
-  'src/features/tax/taxFramework.ts',
-  'src/features/tax/taxSafety.ts',
-  'src/features/ai/providerAdapter.ts',
-  'src/features/ai/aiConsent.ts',
-  'src/features/ai/groundedExplanation.ts',
-  'src/features/ai/unusualSpend.ts',
-  'src/features/ai/planNarrative.ts',
-  'src/features/ai/aiOrchestration.ts',
-  'src/features/ai/aiGoldenEvals.ts',
-  'src/features/voice/voiceCapture.ts',
-  'src/features/voice/voiceConfirmation.ts',
-  'src/features/reminders/reminders.ts',
-  'src/features/automation/automationRules.ts',
-  'src/i18n/localeContract.ts',
-]
-
 describe('new modules expose no keyboard/focus surface (Gate 73)', () => {
   it('every new module is a pure .ts file with no rendered elements', () => {
-    for (const file of NEW_MODULES) {
+    for (const file of CLOSURE_TRACK_MODULES) {
       expect(file.endsWith('.ts') && !file.endsWith('.tsx')).toBe(true)
       const text = readFileSync(join(ROOT, file), 'utf8')
       // Generics (`Record<string, …>`) are fine; rendered JSX is not:
@@ -51,7 +35,7 @@ describe('new modules expose no keyboard/focus surface (Gate 73)', () => {
   })
 
   it('no new module hides content from assistive technology', () => {
-    for (const file of NEW_MODULES) {
+    for (const file of CLOSURE_TRACK_MODULES) {
       const text = readFileSync(join(ROOT, file), 'utf8').toLowerCase()
       expect(text, `${file} touches aria-hidden`).not.toContain('aria-hidden')
       expect(text, `${file} touches tabIndex`).not.toContain('tabindex')
