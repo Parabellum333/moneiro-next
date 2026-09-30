@@ -18,6 +18,8 @@ import {
 import type { TransactionFilterState } from '../transactionFilters'
 import type { TransactionsPagination } from '../useTransactionsPage'
 import { TransactionFilterBar } from './TransactionFilterBar'
+import { SavedViewsBar } from './SavedViewsBar'
+import { useSavedViews } from '../useSavedViews'
 
 /**
  * Premium 1.0 Gate 9a — Money's real Transactions tab.
@@ -68,6 +70,8 @@ export function TransactionsTab({
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const [expanded, setExpanded] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  // Track C, CI-C9 — saved filter sets of this browser.
+  const savedViews = useSavedViews()
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts])
   // Not narrowed, not re-sorted, not de-duplicated: these rows are exactly what
@@ -231,6 +235,15 @@ export function TransactionsTab({
               types={TRANSACTION_TYPE_OPTIONS}
               expanded={expanded}
               onToggleExpanded={() => setExpanded((v) => !v)}
+            />
+          )}
+
+          {!showArchived && (
+            <SavedViewsBar
+              filters={filters}
+              onApply={onFiltersChange}
+              views={savedViews.views}
+              onSave={savedViews.save}
             />
           )}
 

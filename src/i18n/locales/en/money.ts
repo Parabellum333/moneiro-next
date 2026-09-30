@@ -1,6 +1,48 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  presets: {
+    title: 'Category sets',
+    intro: 'Start faster with a set that fits your life. Only the categories you do not have yet are added, and you can archive them any time.',
+    add_one: 'Add {{count}} category',
+    add_few: 'Add {{count}} categories',
+    add_other: 'Add {{count}} categories',
+    allThere: 'You already have them all',
+    added_one: 'Added {{count}} category',
+    added_few: 'Added {{count}} categories',
+    added_other: 'Added {{count}} categories',
+    sets: {
+      student: 'Student',
+      family: 'Family with kids',
+      freelancer: 'Freelancer',
+    },
+    names: {
+      dorm: 'Dorm or rent',
+      studyBooks: 'Books and courses',
+      publicTransport: 'Public transport',
+      goingOut: 'Going out with friends',
+      scholarship: 'Scholarship',
+      familySupport: 'Money from family',
+      childcare: 'Childcare and school',
+      kidsClothes: 'Kids’ clothes',
+      kidsActivities: 'Kids’ activities',
+      gifts: 'Gifts',
+      childAllowance: 'Child allowance',
+      equipment: 'Equipment and software',
+      taxesContributions: 'Taxes and contributions',
+      accounting: 'Accounting',
+      coworking: 'Coworking',
+      clientFees: 'Client payments',
+    },
+  },
+  savedViews: {
+    label: 'Saved views:',
+    save: 'Save this view',
+    name: 'View name',
+    confirm: 'Save',
+    remove: 'Delete the view “{{name}}”',
+    invalid: 'Enter a new name. The name and the filters must differ from a saved view, and the list holds at most 12 views.',
+  },
   review: {
     entry_one: 'To review · {{count}}',
     entry_few: 'To review · {{count}}',

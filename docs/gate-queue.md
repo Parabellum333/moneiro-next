@@ -351,7 +351,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-C6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction templates | `V-FE`/`V-DB` | – |
 | `CI-C7` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Travel mode (temporary currency + event tag; per-browser, reuses C2 tags, no FX conversion) | `V-FE`/`V-DB` | FX conversion without an approved rate source |
 | `CI-C8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Hide unused Plans tabs (global navigation stays locked by OD-001) | `V-FE` | Hiding data or disabling a financial calculation |
-| `CI-C9` | `AUTHORIZED_AUTO` | Category templates at onboarding + saved views | `V-FE`/`V-DB` | – |
+| `CI-C9` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Category templates at onboarding + saved views (student, family and freelancer sets on Categories add only missing categories; saved Transactions views are per-browser) | `V-FE`/`V-DB` | – |
 | `CI-C10` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Category icons and colours | `V-DB` | Colour-only meaning |
 | `CI-C13` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Adaptive ordering of most-used categories (form and quick add) | `V-FE` | Hidden telemetry |
 | `CI-C4`, `CI-C11`, `CI-C12` | `PLANNED` | Receipt QR research, location, statement photo / chat parsing | – | Owner decision per plan |

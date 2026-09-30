@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CategorizationRulesSection } from './components/CategorizationRulesSection'
 import { CategoryAppearanceSection } from './components/CategoryAppearanceSection'
+import { CategoryPresetsSection } from './components/CategoryPresetsSection'
 import { Plus } from 'lucide-react'
 import {
   Alert,
@@ -195,6 +196,9 @@ export function CategoriesPage() {
           </Button>
         </div>
       </Card>
+
+      {/* Track C, CI-C9 — ready-made sets; only missing categories are added. */}
+      <CategoryPresetsSection categories={all} />
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

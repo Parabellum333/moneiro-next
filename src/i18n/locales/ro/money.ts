@@ -1,6 +1,48 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  presets: {
+    title: 'Seturi de categorii',
+    intro: 'Pornește mai repede cu un set potrivit vieții tale. Se adaugă doar categoriile pe care nu le ai deja și le poți arhiva oricând.',
+    add_one: 'Adaugă {{count}} categorie',
+    add_few: 'Adaugă {{count}} categorii',
+    add_other: 'Adaugă {{count}} de categorii',
+    allThere: 'Le ai deja pe toate',
+    added_one: 'Am adăugat {{count}} categorie',
+    added_few: 'Am adăugat {{count}} categorii',
+    added_other: 'Am adăugat {{count}} de categorii',
+    sets: {
+      student: 'Student',
+      family: 'Familie cu copii',
+      freelancer: 'Freelancer',
+    },
+    names: {
+      dorm: 'Cămin sau chirie',
+      studyBooks: 'Cărți și cursuri',
+      publicTransport: 'Transport public',
+      goingOut: 'Ieșiri cu prietenii',
+      scholarship: 'Bursă',
+      familySupport: 'Bani de la familie',
+      childcare: 'Grădiniță și școală',
+      kidsClothes: 'Haine pentru copii',
+      kidsActivities: 'Activități pentru copii',
+      gifts: 'Cadouri',
+      childAllowance: 'Alocație pentru copil',
+      equipment: 'Echipament și programe',
+      taxesContributions: 'Impozite și contribuții',
+      accounting: 'Contabilitate',
+      coworking: 'Coworking',
+      clientFees: 'Plăți de la clienți',
+    },
+  },
+  savedViews: {
+    label: 'Vederi salvate:',
+    save: 'Salvează vederea',
+    name: 'Numele vederii',
+    confirm: 'Salvează',
+    remove: 'Șterge vederea „{{name}}”',
+    invalid: 'Scrie un nume nou. Numele și filtrele trebuie să fie diferite de o vedere salvată, iar lista are cel mult 12 vederi.',
+  },
   review: {
     entry_one: 'De revizuit · {{count}}',
     entry_few: 'De revizuit · {{count}}',
