@@ -112,6 +112,38 @@ describe('ReportsView — Gate 28 product surface', () => {
     expect(screen.getByText('2,350 EUR')).toBeVisible()
   })
 
+  it('shows each category change versus the comparison period (Track C, CI-A5)', () => {
+    const { container } = render(<ReportsView {...props({
+      comparisonEnabled: true,
+      previous: {
+        ...reportFixturePrevious,
+        spending: [
+          { categoryId: 'groceries', categoryKey: 'groceries', categoryName: null, currency: 'RON', status: 'cleared', expenseAmount: '800.0000', transactionCount: 5, firstOccurredAt: '2026-07-01', lastOccurredAt: '2026-07-20' },
+        ],
+      },
+    })} />)
+    expect(container.querySelectorAll('[data-category-delta="down"]')).toHaveLength(1)
+    expect(screen.getByText(/less than in the previous period/)).toBeInTheDocument()
+    // Housing and travel were absent before: their whole amount is the change.
+    expect(container.querySelectorAll('[data-category-delta="up"]')).toHaveLength(2)
+  })
+
+  it('hides category changes without a comparison period', () => {
+    const { container } = render(<ReportsView {...props()} />)
+    expect(container.querySelector('[data-category-delta]')).toBeNull()
+  })
+
+  it('lets the user watch a category for Today, never the uncategorized row', async () => {
+    const user = userEvent.setup()
+    const onToggleWatch = vi.fn()
+    render(<ReportsView {...props({ watchedCategories: new Set(['housing']), onToggleWatch })} />)
+    const stars = screen.getAllByRole('button', { name: /watch/i })
+    expect(stars).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /Stop watching/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: /^Watch groceries/i }))
+    expect(onToggleWatch).toHaveBeenCalledWith('groceries')
+  })
+
   it('fails export closed for a viewer while keeping every report value visible', () => {
     render(<ReportsView {...props({ canExport: false })} />)
     expect(screen.queryByRole('button', { name: 'Export spreadsheet' })).not.toBeInTheDocument()

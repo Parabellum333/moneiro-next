@@ -1,4 +1,4 @@
-import { BarChart3, Download, SlidersHorizontal } from 'lucide-react'
+import { BarChart3, Download, SlidersHorizontal, Star } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
@@ -7,6 +7,7 @@ import {
   Checkbox,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
   LoadingState,
   PageHeader,
@@ -14,6 +15,8 @@ import {
 } from '@/components/ui'
 import { formatDecimalString, toMinorUnits } from '@/features/finance/money'
 import { formatIsoDate } from '@/i18n/format'
+import { categoryDeltas, categoryIdentity } from './categoryComparison'
+import type { CategoryDelta } from './categoryComparison'
 import type {
   CashFlowSummary,
   CategorySummary,
@@ -62,6 +65,9 @@ export interface ReportsViewProps {
   onRetryFilterData?: () => void
   onRetryAccessData?: () => void
   onExport: () => void
+  /** Track C, CI-A5 — category ids highlighted on Today; omitted in previews. */
+  watchedCategories?: Set<string>
+  onToggleWatch?: (categoryId: string) => void
 }
 
 /**
@@ -194,13 +200,50 @@ function NetWorthCard({ row, language }: { row: NetWorthDailyRow; language: stri
   )
 }
 
-function CategoryRow({ row, language, label }: { row: CategorySummary; language: string; label: string }) {
+function CategoryRow({
+  row,
+  language,
+  label,
+  delta,
+  watched,
+  onToggleWatch,
+}: {
+  row: CategorySummary
+  language: string
+  label: string
+  delta?: CategoryDelta
+  watched?: boolean
+  onToggleWatch?: () => void
+}) {
   const { t } = useTranslation('reports')
+  const change = delta?.delta
   return (
     <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border py-3 last:border-0">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-ink">{label}</p>
-        <p className="text-xs text-ink-subtle">{t('transactions', { count: row.transactionCount })}</p>
+      <div className="flex min-w-0 items-center gap-1">
+        {onToggleWatch && (
+          <IconButton
+            label={t(watched ? 'unwatchCategory' : 'watchCategory', { name: label })}
+            aria-pressed={watched}
+            icon={
+              <Star
+                className={watched ? 'h-4 w-4 fill-warning text-warning' : 'h-4 w-4 text-ink-subtle'}
+                aria-hidden="true"
+              />
+            }
+            onClick={onToggleWatch}
+          />
+        )}
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-ink">{label}</p>
+          <p className="text-xs text-ink-subtle">{t('transactions', { count: row.transactionCount })}</p>
+          {change !== undefined && change !== '0.0000' && (
+            <p className="text-xs text-ink-muted" data-category-delta={change.startsWith('-') ? 'down' : 'up'}>
+              {change.startsWith('-')
+                ? t('categoryLess', { amount: money(change.slice(1), row.currency, language) })
+                : t('categoryMore', { amount: money(change, row.currency, language) })}
+            </p>
+          )}
+        </div>
       </div>
       <span className="break-all text-sm font-semibold text-ink">
         {money(row.expenseAmount, row.currency, language)}
@@ -237,6 +280,8 @@ export function ReportsView({
   onRetryFilterData,
   onRetryAccessData,
   onExport,
+  watchedCategories,
+  onToggleWatch,
 }: ReportsViewProps) {
   const { t } = useTranslation(['common', 'reports'])
   const rangeError = reportRangeError(draft.dateFrom, draft.dateTo)
@@ -248,6 +293,10 @@ export function ReportsView({
   )
   const netWorth = current ? endingNetWorth(current.netWorth) : []
   const spending = current ? categorySummary(current.spending, applied.status) : []
+  const deltas =
+    comparisonEnabled && previous
+      ? categoryDeltas(spending, categorySummary(previous.spending, applied.status))
+      : null
   const hasData = summaries.length > 0 || netWorth.length > 0 || spending.length > 0
   const priorSelection = previousReportSelection(applied)
   const statusNote = applied.status === 'cleared'
@@ -468,6 +517,13 @@ export function ReportsView({
                           row={row}
                           language={language}
                           label={categoryLabel(row) || t('reports:uncategorized')}
+                          delta={deltas?.get(categoryIdentity(row))}
+                          watched={row.categoryId ? watchedCategories?.has(row.categoryId) : false}
+                          onToggleWatch={
+                            row.categoryId && onToggleWatch
+                              ? () => onToggleWatch(row.categoryId!)
+                              : undefined
+                          }
                         />
                       ))}
                     </ul>

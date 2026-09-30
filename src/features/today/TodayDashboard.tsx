@@ -85,6 +85,8 @@ export interface TodayDashboardProps {
    * dev harness can omit it or supply fixtures.
    */
   pace?: ReactNode
+  /** Track C, CI-A5 — the watched-categories card, when the user has one. */
+  watched?: ReactNode
 }
 
 /**
@@ -127,6 +129,7 @@ export function TodayDashboard({
   budgetOverCount,
   budgetNearCount,
   pace,
+  watched,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -208,6 +211,8 @@ export function TodayDashboard({
       <TodayAlertList alerts={alerts} language={language} />
 
       {pace}
+
+      {watched}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <NetWorthCard

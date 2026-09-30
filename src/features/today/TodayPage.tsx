@@ -20,6 +20,10 @@ import { useCashflowForecast } from '@/features/planning/useCashflowForecast'
 import { useCurrentBudget } from '@/features/planning/useCurrentBudget'
 import { budgetThresholds } from '@/features/planning/budgetThresholds'
 import { SpendingPaceCard } from './components/SpendingPaceCard'
+import { WatchedCategoriesCard } from './components/WatchedCategoriesCard'
+import { useWatchedCategories } from './useWatchedCategories'
+import { categoryLabel } from '@/features/finance/model'
+import { tk } from '@/i18n/tk'
 import { TodayDashboard } from './TodayDashboard'
 import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useTodayTransactions } from './useTodayTransactions'
@@ -62,6 +66,7 @@ export function TodayPage() {
   const spendingPace = useSpendingPace()
   const forecast = useCashflowForecast()
   const currentBudget = useCurrentBudget()
+  const watchedCategories = useWatchedCategories()
   const thresholds = budgetThresholds(currentBudget.isError ? [] : currentBudget.rows)
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
@@ -125,6 +130,22 @@ export function TodayPage() {
       shortfall={forecast.isError ? null : forecast.shortfall}
       budgetOverCount={thresholds.over.length}
       budgetNearCount={thresholds.near.length}
+      watched={
+        watchedCategories.hasWatchlist ? (
+          <WatchedCategoriesCard
+            watchedIds={watchedCategories.watchedIds}
+            rows={watchedCategories.rows}
+            labelFor={(id) => {
+              const category = (categoriesQuery.data ?? []).find((c) => c.id === id)
+              return category ? categoryLabel(category, (k) => tk(t, k)) : ''
+            }}
+            language={i18n.language}
+            isLoading={watchedCategories.isLoading}
+            isError={watchedCategories.isError}
+            onRetry={watchedCategories.retry}
+          />
+        ) : undefined
+      }
       pace={
         <SpendingPaceCard
           pace={spendingPace.pace}

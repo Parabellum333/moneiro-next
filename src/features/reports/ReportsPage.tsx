@@ -25,6 +25,7 @@ import {
 import type { ReportWorkbookCopy } from './reportWorkbook'
 import { ReportsView } from './ReportsView'
 import { useReportDataset } from './useReports'
+import { useCategoryWatchlist } from './useCategoryWatchlist'
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation([
@@ -36,6 +37,7 @@ export function ReportsPage() {
   const accountsQuery = useAccounts()
   const categoriesQuery = useCategories()
   const role = useHouseholdRole()
+  const watchlist = useCategoryWatchlist()
   const [draft, setDraft] = useState<ReportSelection>(() => defaultReportSelection(today))
   const [applied, setApplied] = useState<ReportSelection>(() => defaultReportSelection(today))
   const [comparisonEnabled, setComparisonEnabled] = useState(false)
@@ -207,6 +209,8 @@ export function ReportsPage() {
         void role.refetch()
       }}
       onExport={() => void exportWorkbook()}
+      watchedCategories={watchlist.watched}
+      onToggleWatch={watchlist.toggle}
     />
   )
 }

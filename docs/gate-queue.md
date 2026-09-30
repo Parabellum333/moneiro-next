@@ -340,7 +340,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A2` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Recurring/subscription detection proposals (confirm to create rule) | `V-FE`/`V-DB` | Silent rule creation |
 | `CI-A3` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Day-by-day cash-flow forecast per currency | `V-FE` | FX conversion or advice |
 | `CI-A4` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Daily allowance mode over safe-to-spend | `V-FE` | Change to safe-to-spend formula |
-| `CI-A5` | `AUTHORIZED_AUTO` | Month-over-month comparison + category watchlist | `V-FE`/`V-DB` | New summary formula |
+| `CI-A5` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Month-over-month comparison + category watchlist | `V-FE`/`V-DB` | New summary formula |
 | `CI-A7` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Low-balance and budget-threshold in-app alerts | `V-FE` | Push/e-mail channel |
 | `CI-A8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
 | `CI-A9` | `AUTHORIZED_AUTO` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
