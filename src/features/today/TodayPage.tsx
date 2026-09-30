@@ -15,6 +15,8 @@ import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
 import { useBillCalendar } from '@/features/planning/useBillCalendar'
+import { useSpendingPace } from '@/features/planning/useSpendingPace'
+import { SpendingPaceCard } from './components/SpendingPaceCard'
 import { TodayDashboard } from './TodayDashboard'
 import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useTodayTransactions } from './useTodayTransactions'
@@ -54,6 +56,7 @@ export function TodayPage() {
   const categoriesQuery = useCategories()
   const safeToSpend = useSafeToSpend()
   const billCalendar = useBillCalendar()
+  const spendingPace = useSpendingPace()
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
   // nothing on this page can disagree about what day it is.
@@ -113,6 +116,15 @@ export function TodayPage() {
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
       dueSoonCount={billCalendar.isError ? 0 : billCalendar.dueSoon.length}
+      pace={
+        <SpendingPaceCard
+          pace={spendingPace.pace}
+          language={i18n.language}
+          isLoading={spendingPace.isLoading}
+          isError={spendingPace.isError}
+          onRetry={spendingPace.retry}
+        />
+      }
     />
   )
 }

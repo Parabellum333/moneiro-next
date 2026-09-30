@@ -1,3 +1,4 @@
+import { computeSpendingPace } from '@/features/planning/spendingPace'
 import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
 import type { SavingsGoalView } from '@/features/planning/model'
 import { computeGoalProgress } from '@/features/planning/domain/goalProgress'
@@ -452,3 +453,26 @@ export function todayFixtureFor(scenario: TodayScenario, language: string): Toda
       return withLanguage(base())
   }
 }
+
+/**
+ * Track C, CI-A6 — the spending-pace card fixture: the real
+ * `computeSpendingPace()` over synthetic daily expense rows (July for the
+ * comparison month, August through the fixture day), with a budget line.
+ */
+export const FIXTURE_PACE = computeSpendingPace({
+  today: TODAY,
+  currency: BASE,
+  budgetPlanned: '6000.0000',
+  rows: [
+    { reportDate: '2026-07-02', currency: BASE, expenseAmount: '850.0000' },
+    { reportDate: '2026-07-09', currency: BASE, expenseAmount: '1200.0000' },
+    { reportDate: '2026-07-15', currency: BASE, expenseAmount: '640.0000' },
+    { reportDate: '2026-07-24', currency: BASE, expenseAmount: '1500.0000' },
+    { reportDate: '2026-07-30', currency: BASE, expenseAmount: '900.0000' },
+    { reportDate: '2026-08-01', currency: BASE, expenseAmount: '1100.0000' },
+    { reportDate: '2026-08-05', currency: BASE, expenseAmount: '720.0000' },
+    { reportDate: '2026-08-09', currency: BASE, expenseAmount: '1350.0000' },
+    { reportDate: '2026-08-14', currency: BASE, expenseAmount: '560.0000' },
+    { reportDate: '2026-08-17', currency: BASE, expenseAmount: '430.0000' },
+  ],
+})

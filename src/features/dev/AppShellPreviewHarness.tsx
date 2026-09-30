@@ -10,10 +10,12 @@ import { ActivePathOverrideProvider } from '@/components/layout/NavItemLink'
 import { GoalsTodayView } from '@/features/planning/components/GoalsTodayCard'
 import { TodayDashboard } from '@/features/today/TodayDashboard'
 import { TodayFirstRun } from '@/features/today/TodayPage'
+import { SpendingPaceCard } from '@/features/today/components/SpendingPaceCard'
 import {
   FIXTURE_DEPOSIT,
   FIXTURE_GOAL_PRIMARY,
   FIXTURE_GOAL_PROGRESS,
+  FIXTURE_PACE,
   isTodayScenario,
   TODAY_SCENARIOS,
   TODAY_SCENARIO_LABEL,
@@ -252,6 +254,16 @@ function TodayPreview({ scenario, clean }: { scenario: TodayScenario; clean: boo
       ) : (
         <TodayDashboard
           {...props}
+          pace={
+            scenario === 'today-empty' ? undefined : (
+              <SpendingPaceCard
+                pace={scenario === 'today-loading' ? undefined : FIXTURE_PACE}
+                language={i18n.language}
+                isLoading={scenario === 'today-loading'}
+                isError={false}
+              />
+            )
+          }
           goals={
             goalsFixture === 'hidden' ? null : (
               <GoalsTodayView

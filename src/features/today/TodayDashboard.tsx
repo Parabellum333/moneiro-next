@@ -74,6 +74,11 @@ export interface TodayDashboardProps {
    * bill calendar. Optional: the dev harness may omit it.
    */
   dueSoonCount?: number
+  /**
+   * Track C, CI-A6 — the spending-pace card, passed in like `goals` so the
+   * dev harness can omit it or supply fixtures.
+   */
+  pace?: ReactNode
 }
 
 /**
@@ -112,6 +117,7 @@ export function TodayDashboard({
   showAdvancedTools,
   goals,
   dueSoonCount,
+  pace,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -187,6 +193,8 @@ export function TodayDashboard({
       />
 
       <TodayAlertList alerts={alerts} language={language} />
+
+      {pace}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <NetWorthCard
