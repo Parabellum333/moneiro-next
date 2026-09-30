@@ -1238,6 +1238,26 @@ authority.
   needed.
 - Next: Gate 62, reviewable local automations.
 
+## Gate 62 checkpoint (Tiered B — OD-022/OD-023; V-DB with no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(automation): add reviewable local rules`).
+- Dependency satisfied: Gate 61 (`c91b12d`).
+- Rules (`automationRules.ts`, pure): enabled rules propose
+  notify/suggest_review actions via dry-run only; idempotency keys skip
+  repeats; same-trigger/same-action conflicts report for caller
+  resolution; explicit enable/disable; frozen append-only audit trail
+  the caller persists. No timers, network, remote, or write primitive
+  (boundary-banned). No migration: rules never execute mutations
+  unattended (the stop condition), so persisting executable rules
+  server-side would widen the forbidden blast radius — like Gate 55,
+  the V-DB profile applies minus migration/pgTAP-delta/rollback.
+- Proof: full Vitest 4,411 + 3 skips (7 new rule tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.55 KiB unchanged). No corrections needed.
+- Phase 5 complete locally (no separate checkpoint). Next: Phase 6,
+  Gate 63, locale bundle contract.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
