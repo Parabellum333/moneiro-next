@@ -317,8 +317,8 @@ export function useCreateCategory() {
   const household = useHousehold()
   const invalidate = useInvalidateFinance()
   return useMutation({
-    mutationFn: ({ name, kind }: { name: string; kind: CategoryKind }) =>
-      createCategory(household.data!, name, kind),
+    mutationFn: ({ name, kind, parentId }: { name: string; kind: CategoryKind; parentId?: string | null }) =>
+      createCategory(household.data!, name, kind, parentId ?? null),
     onSuccess: invalidate,
   })
 }

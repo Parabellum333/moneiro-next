@@ -4,7 +4,7 @@ import type { CategoryKind, CategoryView } from './model'
 export async function listCategories(householdId: string): Promise<CategoryView[]> {
   const { data, error } = await getSupabaseClient()
     .from('categories')
-    .select('id, key, name, kind, is_default, is_essential, is_archived, icon, color')
+    .select('id, key, name, kind, is_default, is_essential, is_archived, icon, color, parent_id')
     .eq('household_id', householdId)
     .order('is_default', { ascending: false })
     .order('key', { ascending: true })
@@ -24,12 +24,19 @@ export async function createCategory(
   householdId: string,
   name: string,
   kind: CategoryKind,
+  parentId: string | null = null,
 ): Promise<void> {
   const trimmed = name.trim()
   if (trimmed === '') throw new Error('category name is required')
   const { error } = await getSupabaseClient()
     .from('categories')
-    .insert({ household_id: householdId, name: trimmed, kind, is_default: false })
+    .insert({
+      household_id: householdId,
+      name: trimmed,
+      kind,
+      is_default: false,
+      ...(parentId ? { parent_id: parentId } : {}),
+    })
   if (error) throw error
 }
 

@@ -5,18 +5,28 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Modal, Select, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
-import { FxRateSelector, type FxRateChoice } from '@/features/fx/components/FxRateSelector'
+import {
+  FxRateSelector,
+  type FxRateChoice,
+} from '@/features/fx/components/FxRateSelector'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { positiveAmountSchema, signedNonZeroAmountSchema } from '../money'
 import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
-import { useCreateIncomeExpense, useUpdateAdjustment, useUpdateIncomeExpense } from '../useFinance'
+import {
+  useCreateIncomeExpense,
+  useUpdateAdjustment,
+  useUpdateIncomeExpense,
+} from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
 import { matchRule } from '../categorizationRules'
 import { useCategorizationRules } from '../useCategorizationRules'
 import { useCategoryUsage } from '../useCategoryUsage'
 import { orderByUsage } from '../categoryUsage'
+import { categoryPathLabel, groupByParent } from '../tags'
+import { useSaveTransactionTags, useTransactionTags } from '../useTransactionTags'
+import { TagInput } from './TagInput'
 
 const schema = z.object({
   amount: positiveAmountSchema,
@@ -51,8 +61,20 @@ interface Props {
  * accounts in the transaction's own currency, and every derived value
  * (base amount, effective rate) is recomputed by the database.
  */
-export function TransactionFormModal({ open, onClose, accounts, categories, txn = null }: Props) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
+export function TransactionFormModal({
+  open,
+  onClose,
+  accounts,
+  categories,
+  txn = null,
+}: Props) {
+  const { t } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'money',
+  ])
   const { toast } = useToast()
   const createTxn = useCreateIncomeExpense()
   const updateTxn = useUpdateIncomeExpense()
@@ -114,17 +136,26 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
   const categoryOptions = useMemo(
     () => [
       { value: '', label: t('money:txn.noCategory') },
-      ...orderByUsage(categories, usage.data)
+      ...groupByParent(orderByUsage(categories, usage.data))
         // An archived category stays on the transactions that already use it,
         // but is never offered again.
-        .filter((c) => c.kind === kind && (!c.is_archived || c.id === txn?.category_id))
-        .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
+        .filter(
+          (c) => c.kind === kind && (!c.is_archived || c.id === txn?.category_id),
+        )
+        .map((c) => ({
+          value: c.id,
+          label: categoryPathLabel(c, categories, (x) =>
+            categoryLabel(x, (k) => tk(t, k)),
+          ),
+        })),
     ],
     [categories, usage.data, kind, t, txn?.category_id],
   )
 
   // In edit mode only same-currency accounts are offered (see the note above).
-  const selectableAccounts = editing ? accounts.filter((a) => a.currency === txn.currency) : accounts
+  const selectableAccounts = editing
+    ? accounts.filter((a) => a.currency === txn.currency)
+    : accounts
   const accountOptions = selectableAccounts.map((a) => ({
     value: a.id,
     label: `${a.name} · ${a.currency}`,
@@ -139,14 +170,23 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
   const categoryValue = watch('categoryId')
   // The category the last suggestion set; any other non-empty value is the
   // user's own choice and is never overwritten.
-  const [suggestion, setSuggestion] = useState<{ categoryId: string; pattern: string } | null>(null)
-  const userChoseCategory = categoryValue !== '' && categoryValue !== suggestion?.categoryId
+  const [suggestion, setSuggestion] = useState<{
+    categoryId: string
+    pattern: string
+  } | null>(null)
+  const userChoseCategory =
+    categoryValue !== '' && categoryValue !== suggestion?.categoryId
   useEffect(() => {
     if (editing || isAdjustment || userChoseCategory) return
     const eligible = (rules.data ?? []).filter((r) =>
-      categories.some((c) => c.id === r.category_id && c.kind === kind && !c.is_archived),
+      categories.some(
+        (c) => c.id === r.category_id && c.kind === kind && !c.is_archived,
+      ),
     )
-    const hit = matchRule(eligible, { merchant: merchantValue, description: descriptionValue })
+    const hit = matchRule(eligible, {
+      merchant: merchantValue,
+      description: descriptionValue,
+    })
     if (hit) {
       if (categoryValue !== hit.category_id) setValue('categoryId', hit.category_id)
       setSuggestion({ categoryId: hit.category_id, pattern: hit.pattern })
@@ -155,9 +195,26 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
       setSuggestion(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [merchantValue, descriptionValue, kind, rules.data, editing, userChoseCategory])
+  }, [
+    merchantValue,
+    descriptionValue,
+    kind,
+    rules.data,
+    editing,
+    userChoseCategory,
+  ])
   const suggestedBy =
-    suggestion !== null && categoryValue === suggestion.categoryId ? suggestion.pattern : null
+    suggestion !== null && categoryValue === suggestion.categoryId
+      ? suggestion.pattern
+      : null
+  // Track C, CI-C2 — tags. An edit starts from the stored tags; saving
+  // writes only the difference, after the transaction itself succeeded.
+  const storedTags = useTransactionTags(editing ? [txn.id] : [])
+  const saveTags = useSaveTransactionTags()
+  const initialTags = editing ? (storedTags.data?.get(txn.id) ?? []) : []
+  const [tags, setTags] = useState<string[] | null>(null)
+  const currentTags = tags ?? initialTags
+
   const selectedAccountId = watch('accountId')
   const occurredAt = watch('occurredAt')
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
@@ -165,7 +222,10 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
   // base_amount; same currency (or unknown base) stays 1:1 in the DB trigger.
   // On edit the stored provenance is kept untouched, so no selector is shown.
   const foreignCurrency =
-    !editing && !!selectedAccount && !!baseCurrency && selectedAccount.currency !== baseCurrency
+    !editing &&
+    !!selectedAccount &&
+    !!baseCurrency &&
+    selectedAccount.currency !== baseCurrency
 
   const onSubmit = handleSubmit(async (values) => {
     setFailure(null)
@@ -200,22 +260,35 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
               occurredAt: parsed.occurredAt,
             },
           })
+          if (tags !== null) {
+            await saveTags.mutateAsync({
+              transactionId: txn.id,
+              before: initialTags,
+              after: tags,
+            })
+          }
         } else {
           // Record WHERE the base-conversion rate came from, when the user chose one.
           const isProvider =
-            fxChoice?.origin === 'NBM' || fxChoice?.origin === 'ECB' || fxChoice?.origin === 'FRANKFURTER_BLEND'
+            fxChoice?.origin === 'NBM' ||
+            fxChoice?.origin === 'ECB' ||
+            fxChoice?.origin === 'FRANKFURTER_BLEND'
           const provenance =
             foreignCurrency && fxChoice
               ? {
                   fxRateId: isProvider ? (fxChoice.fxRateId ?? null) : null,
                   exchangeRate: fxChoice.rate,
                   exchangeRateOrigin: fxChoice.origin,
-                  exchangeRateDate: (isProvider ? fxChoice.effectiveDate : undefined) ?? parsed.occurredAt,
-                  exchangeRateProvider: isProvider ? (fxChoice.provider ?? null) : null,
+                  exchangeRateDate:
+                    (isProvider ? fxChoice.effectiveDate : undefined) ??
+                    parsed.occurredAt,
+                  exchangeRateProvider: isProvider
+                    ? (fxChoice.provider ?? null)
+                    : null,
                 }
               : {}
 
-          await createTxn.mutateAsync({
+          const newId = await createTxn.mutateAsync({
             type: kind,
             accountId: account.id,
             currency: account.currency,
@@ -227,6 +300,13 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
             status: 'cleared',
             ...provenance,
           })
+          if (newId && tags !== null && tags.length > 0) {
+            await saveTags.mutateAsync({
+              transactionId: newId,
+              before: [],
+              after: tags,
+            })
+          }
         }
       }
     } catch (e) {
@@ -241,13 +321,19 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
     }
     reset()
     setFxChoice(null)
+    setTags(null)
     onClose()
   })
 
   const disabled = accounts.length === 0
   const pending =
-    isSubmitting || createTxn.isPending || updateTxn.isPending || updateAdjustmentTxn.isPending
-  const adjustmentAccount = isAdjustment ? accounts.find((a) => a.id === txn.account_id) : undefined
+    isSubmitting ||
+    createTxn.isPending ||
+    updateTxn.isPending ||
+    updateAdjustmentTxn.isPending
+  const adjustmentAccount = isAdjustment
+    ? accounts.find((a) => a.id === txn.account_id)
+    : undefined
 
   return (
     <Modal
@@ -268,7 +354,11 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
           <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('common:cancel')}
           </Button>
-          <Button onClick={onSubmit} loading={pending} disabled={disabled || pending}>
+          <Button
+            onClick={onSubmit}
+            loading={pending}
+            disabled={disabled || pending}
+          >
             {t('common:save')}
           </Button>
         </>
@@ -279,9 +369,12 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {failure && <Alert tone="danger">{tk(t, failure)}</Alert>}
-          {!failure && (createTxn.isError || updateTxn.isError || updateAdjustmentTxn.isError) && (
-            <Alert tone="danger">{t('common:saveError')}</Alert>
-          )}
+          {!failure &&
+            (createTxn.isError ||
+              updateTxn.isError ||
+              updateAdjustmentTxn.isError) && (
+              <Alert tone="danger">{t('common:saveError')}</Alert>
+            )}
 
           {!isAdjustment && (
             <div
@@ -320,9 +413,13 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
             // The account (and its currency) never move on an adjustment edit —
             // shown for context only, not as an editable control (F-01).
             <div>
-              <p className="text-sm font-medium text-ink">{t('money:txn.adjustmentAccountLabel')}</p>
+              <p className="text-sm font-medium text-ink">
+                {t('money:txn.adjustmentAccountLabel')}
+              </p>
               <p className="text-sm text-ink-muted">
-                {adjustmentAccount ? `${adjustmentAccount.name} · ${adjustmentAccount.currency}` : txn.currency}
+                {adjustmentAccount
+                  ? `${adjustmentAccount.name} · ${adjustmentAccount.currency}`
+                  : txn.currency}
               </p>
             </div>
           ) : (
@@ -330,7 +427,11 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
               <Select
                 label={t('money:txn.account')}
                 options={accountOptions}
-                error={errors.accountId ? tk(t, errors.accountId.message ?? '') : undefined}
+                error={
+                  errors.accountId
+                    ? tk(t, errors.accountId.message ?? '')
+                    : undefined
+                }
                 {...register('accountId')}
               />
               {editing && (
@@ -352,6 +453,7 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
             </>
           )}
           <Input label={t('money:txn.description')} {...register('description')} />
+          {!isAdjustment && <TagInput tags={currentTags} onChange={setTags} />}
           <Input
             label={t('money:txn.date')}
             type="date"

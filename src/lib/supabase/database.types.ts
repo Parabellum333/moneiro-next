@@ -693,6 +693,7 @@ export type Database = {
           key: string | null
           kind: string
           name: string | null
+          parent_id: string | null
           updated_at: string
         }
         Insert: {
@@ -707,6 +708,7 @@ export type Database = {
           key?: string | null
           kind: string
           name?: string | null
+          parent_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -721,6 +723,7 @@ export type Database = {
           key?: string | null
           kind?: string
           name?: string | null
+          parent_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -730,6 +733,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "households"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categories_parent_household_fk"
+            columns: ["parent_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
           },
         ]
       }
@@ -3161,6 +3171,45 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "transactions"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      transaction_tags: {
+        Row: {
+          created_at: string
+          household_id: string
+          id: string
+          tag: string
+          transaction_id: string
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          id?: string
+          tag: string
+          transaction_id: string
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          id?: string
+          tag?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_tags_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_transaction_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
           },
         ]
       }

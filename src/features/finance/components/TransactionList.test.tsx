@@ -8,6 +8,11 @@ import type { AccountView, CategoryView, TransactionView } from '../model'
 // t returns its key so assertions are language-independent.
 // Track C, CI-C1 — no categorization rules in this surface.
 // Track C, CI-C13 — no usage data here: categories keep their given order.
+// Track C, CI-C2 — no tags in this surface.
+vi.mock('@/features/finance/useTransactionTags', () => ({
+  useTransactionTags: () => ({ data: undefined }),
+  useSaveTransactionTags: () => ({ mutateAsync: async () => {} }),
+}))
 vi.mock('@/features/finance/useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('@/features/finance/useCategorizationRules', () => ({
   useCategorizationRules: () => ({ data: [] }),

@@ -15,7 +15,11 @@ vi.mock('@/lib/supabase/client', () => ({
     from: (table: string) => ({
       insert: (payload: Record<string, unknown>) => {
         captured.inserts.push({ table, payload })
-        return Promise.resolve({ error: null })
+        // Thenable for plain inserts; `.select().single()` for inserts that return the id.
+        const done = Promise.resolve({ error: null })
+        return Object.assign(done, {
+          select: () => ({ single: () => Promise.resolve({ data: { id: 'new-id' }, error: null }) }),
+        })
       },
       update: (payload: Record<string, unknown>) => ({
         eq: () => {

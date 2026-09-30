@@ -62,6 +62,8 @@ export function CategoriesPage() {
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CategoryKind>('expense')
+  // Track C, CI-C2 — optional parent (top-level category of the same kind).
+  const [parentId, setParentId] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [archiving, setArchiving] = useState<CategoryView | null>(null)
@@ -93,10 +95,11 @@ export function CategoriesPage() {
     }
     setFormError(null)
     create.mutate(
-      { name: trimmed, kind },
+      parentId ? { name: trimmed, kind, parentId } : { name: trimmed, kind },
       {
         onSuccess: () => {
           setName('')
+          setParentId('')
           toast({ message: t('money:categoryManager.created'), tone: 'positive' })
         },
         onError: (e) =>
@@ -148,7 +151,7 @@ export function CategoriesPage() {
       <Card className="flex flex-col gap-4">
         <CardHeader title={t('money:categoryManager.add')} />
         {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
           <Input
             label={t('money:categoryManager.name')}
             value={name}
@@ -159,12 +162,27 @@ export function CategoriesPage() {
           <Select
             label={t('money:categoryManager.kind')}
             value={kind}
-            onChange={(e) => setKind(e.target.value as CategoryKind)}
+            onChange={(e) => {
+              setKind(e.target.value as CategoryKind)
+              setParentId('')
+            }}
             options={[
               { value: 'expense', label: t('money:txn.expense') },
               { value: 'income', label: t('money:txn.income') },
             ]}
             data-testid="category-kind"
+          />
+          <Select
+            label={t('money:categoryManager.parent')}
+            value={parentId}
+            onChange={(e) => setParentId(e.target.value)}
+            options={[
+              { value: '', label: t('money:categoryManager.noParent') },
+              ...all
+                .filter((c) => c.kind === kind && !c.is_archived && !c.parent_id)
+                .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
+            ]}
+            data-testid="category-parent"
           />
           <Button
             leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}

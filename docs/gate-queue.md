@@ -345,7 +345,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
 | `CI-A9` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
 | `CI-C1` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Categorization rules: table + RLS + pgTAP, management UI, suggestions on entry | `V-DB` | Silent recategorization of existing rows |
-| `CI-C2` | `AUTHORIZED_AUTO` | Tags, subcategories, receipt/photo link on transactions | `V-DB` | Double counting in reports |
+| `CI-C2` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Tags and subcategories on transactions (receipt/photo link on existing transactions deferred: needs storage upload scope) | `V-DB` | Double counting in reports |
 | `CI-C3` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | One-tap entry: calculator-style quick add with last-used defaults. Manifest shortcuts deferred: docs/pwa-architecture.md forbids them until an owner-approved contract amendment | `V-FE` | Native widget or new permission |
 | `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |
 | `CI-C6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction templates | `V-FE`/`V-DB` | – |

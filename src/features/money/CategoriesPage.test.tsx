@@ -245,7 +245,8 @@ describe('CategoriesPage — archiving a category', () => {
     renderPage([seededKeyed, coffee, oldGym])
 
     expect(screen.queryByText('Old gym')).toBeNull()
-    expect(screen.getByText('Coffee')).toBeInTheDocument()
+    // The parent picker also lists it as an option; the list row is what counts here.
+    expect(screen.getAllByText('Coffee').some((el) => el.tagName !== 'OPTION')).toBe(true)
 
     await userEvent.click(
       screen.getByRole('button', { name: 'money:categoryManager.showArchived' }),
@@ -286,7 +287,8 @@ describe('CategoriesPage — Gate 35 archive management visibility', () => {
 
     // Add form and the active list stay fully usable.
     expect(createButton()).toBeInTheDocument()
-    expect(screen.getByText('Coffee')).toBeInTheDocument()
+    // The parent picker also lists it as an option; the list row is what counts here.
+    expect(screen.getAllByText('Coffee').some((el) => el.tagName !== 'OPTION')).toBe(true)
     // Archived data is hidden with no management UI: no toggle, no per-item
     // archive control, no restore control. Switching to Advanced reveals it.
     expect(screen.queryByText('Old gym')).toBeNull()

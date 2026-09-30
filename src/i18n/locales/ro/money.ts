@@ -1,6 +1,11 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  tags: {
+    label: 'Taguri',
+    hint: 'Scrie un tag și apasă Enter sau virgulă. Maximum {{max}}.',
+    remove: 'Scoate tagul {{tag}}',
+  },
   templates: {
     title: 'Șabloanele tale',
     manage: 'Gestionează',
@@ -676,6 +681,8 @@ export default {
   // Administrarea categoriilor (Micro-etapa 5B.1). Separat de `categories`, care
   // conține cheile traduse ale categoriilor predefinite.
   categoryManager: {
+    parent: 'Subcategorie a',
+    noParent: 'Nicio categorie părinte',
     title: 'Categorii',
     subtitle:
       'Categoriile Moneiro sunt mereu disponibile. Adaugă-le pe ale tale pentru ce lipsește.',

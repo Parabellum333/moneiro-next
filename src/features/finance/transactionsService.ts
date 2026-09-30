@@ -78,7 +78,7 @@ export async function listTransactions(
 export async function createIncomeOrExpense(
   householdId: string,
   input: IncomeExpenseInput,
-): Promise<void> {
+): Promise<string | undefined> {
   // The base-currency snapshot (base_currency / exchange_rate / base_amount) is
   // set by the database trigger from the household's base currency — never
   // invented client-side. When the user recorded a base-conversion rate for a
@@ -94,7 +94,7 @@ export async function createIncomeOrExpense(
           exchange_rate_provider: input.exchangeRateProvider ?? null,
         }
       : {}
-  const { error } = await getSupabaseClient()
+  const { data, error } = await getSupabaseClient()
     .from('transactions')
     .insert(
       asInsert({
@@ -112,7 +112,11 @@ export async function createIncomeOrExpense(
         ...fx,
       }),
     )
+    // Track C, CI-C2 — the new id lets the caller attach tags right away.
+    .select('id')
+    .single()
   if (error) throw error
+  return data?.id
 }
 
 /**

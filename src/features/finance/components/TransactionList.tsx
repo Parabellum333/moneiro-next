@@ -8,6 +8,7 @@ import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '../money'
 import { categoryLabel } from '../model'
 import { CategoryIcon } from './CategoryIcon'
+import { categoryPathLabel } from '../tags'
 import type { AccountView, CategoryView, TransactionView } from '../model'
 import { useArchiveTransaction, useRestoreTransaction } from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
@@ -28,6 +29,8 @@ interface Props {
   accounts: AccountView[]
   categories: CategoryView[]
   language: string
+  /** Track C, CI-C2 — tags per transaction id, when the container loaded them. */
+  tagsById?: ReadonlyMap<string, string[]>
 }
 
 export function TransactionList({
@@ -35,6 +38,7 @@ export function TransactionList({
   accounts,
   categories,
   language,
+  tagsById,
 }: Props) {
   const { t } = useTranslation([
     'common',
@@ -107,10 +111,25 @@ export function TransactionList({
                       data-testid={`txn-meta-${txn.id}`}
                     >
                       {category
-                        ? `${categoryLabel(category, (k) => tk(t, k))} · `
+                        ? `${categoryPathLabel(category, categories, (c) => categoryLabel(c, (k) => tk(t, k)))} · `
                         : ''}
                       {formatIsoDate(txn.occurred_at, language)}
                     </span>
+                    {(tagsById?.get(txn.id) ?? []).length > 0 && (
+                      <span
+                        className="flex flex-wrap gap-1"
+                        data-testid={`txn-tags-${txn.id}`}
+                      >
+                        {tagsById!.get(txn.id)!.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full bg-surface-muted px-2 text-xs text-ink-muted"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {/* Phones stack the amount above the row actions (so neither

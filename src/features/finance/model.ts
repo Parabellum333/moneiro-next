@@ -111,6 +111,8 @@ export interface CategoryView {
   /** Track C, CI-C10 — optional icon/colour keys; null uses the app default. */
   icon?: string | null
   color?: string | null
+  /** Track C, CI-C2 — parent category for a subcategory (one level deep). */
+  parent_id?: string | null
 }
 
 export interface TransactionView {

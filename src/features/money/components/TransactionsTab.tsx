@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, ReceiptText, SearchX } from 'lucide-react'
 import { Alert, Button, EmptyState, ErrorState, Skeleton } from '@/components/ui'
 import { TransactionList } from '@/features/finance/components/TransactionList'
+import { useTransactionTags } from '@/features/finance/useTransactionTags'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import { DESKTOP_ADD_BUTTON_CLASS } from '../moneyContract'
@@ -71,6 +72,8 @@ export function TransactionsTab({
   // Not narrowed, not re-sorted, not de-duplicated: these rows are exactly what
   // the database matched, in the order it matched them.
   const rows = pagination.rows
+  // Track C, CI-C2 — tags for the rows on screen only.
+  const tags = useTransactionTags(rows.map((r) => r.id))
 
   const structural = hasStructuralFilters(filters)
   const textActive = hasTextFilter(filters)
@@ -286,6 +289,7 @@ export function TransactionsTab({
               accounts={accounts}
               categories={categories}
               language={language}
+              tagsById={tags.data}
             />
           )}
 

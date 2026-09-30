@@ -1,6 +1,11 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  tags: {
+    label: 'Tags',
+    hint: 'Type a tag and press Enter or comma. At most {{max}}.',
+    remove: 'Remove tag {{tag}}',
+  },
   templates: {
     title: 'Your templates',
     manage: 'Manage',
@@ -680,6 +685,8 @@ export default {
   // Category manager (Micro-etapa 5B.1). Kept apart from `categories`, which
   // holds the translated keys of the seeded categories.
   categoryManager: {
+    parent: 'Subcategory of',
+    noParent: 'No parent category',
     title: 'Categories',
     subtitle:
       'Moneiro’s categories are always available. Add your own for anything that is missing.',

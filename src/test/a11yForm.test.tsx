@@ -12,6 +12,11 @@ import { expectNoA11yViolations } from './a11y'
  */
 
 // Track C, CI-C13 — no usage data here: categories keep their given order.
+// Track C, CI-C2 — no tags in this surface.
+vi.mock('@/features/finance/useTransactionTags', () => ({
+  useTransactionTags: () => ({ data: undefined }),
+  useSaveTransactionTags: () => ({ mutateAsync: async () => {} }),
+}))
 vi.mock('@/features/finance/useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),

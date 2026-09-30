@@ -5,6 +5,15 @@ import { renderWithProviders } from '@/test/render'
 
 // t returns its key so assertions are language-independent.
 // Track C, CI-C13 — no usage data here: categories keep their given order.
+// Track C, CI-C2 — no tags in this surface.
+const tagState = vi.hoisted(() => ({
+  stored: undefined as Map<string, string[]> | undefined,
+  save: vi.fn(async () => {}),
+}))
+vi.mock('../useTransactionTags', () => ({
+  useTransactionTags: () => ({ data: tagState.stored }),
+  useSaveTransactionTags: () => ({ mutateAsync: tagState.save }),
+}))
 vi.mock('../useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
@@ -432,6 +441,33 @@ describe('TransactionFormModal — categorization rule suggestions (Track C, CI-
     await userEvent.clear(merchantField())
     await waitFor(() => expect(categoryField()).toHaveValue(''))
     ruleState.data = []
+  })
+})
+
+describe('TransactionFormModal — tags (Track C, CI-C2)', () => {
+  beforeEach(() => {
+    tagState.stored = undefined
+    tagState.save.mockClear()
+  })
+
+  it('saves tags for a new transaction after it is created', async () => {
+    createTxn.mutateAsync = vi.fn<WriteFn>(async () => 'new-txn' as unknown as void)
+    renderModal(null)
+    await userEvent.type(amountField(), '12')
+    const tagsField = screen.getByLabelText('money:tags.label')
+    await userEvent.type(tagsField, 'trip{Enter}')
+    await userEvent.click(saveButton())
+    await waitFor(() =>
+      expect(tagState.save).toHaveBeenCalledWith({ transactionId: 'new-txn', before: [], after: ['trip'] }),
+    )
+  })
+
+  it('writes nothing extra when tags were not touched', async () => {
+    renderModal(null)
+    await userEvent.type(amountField(), '12')
+    await userEvent.click(saveButton())
+    await waitFor(() => expect(createTxn.mutateAsync).toHaveBeenCalled())
+    expect(tagState.save).not.toHaveBeenCalled()
   })
 })
 
