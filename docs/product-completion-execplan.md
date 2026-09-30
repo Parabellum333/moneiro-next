@@ -1487,6 +1487,27 @@ authority.
   build+bundle green.
 - Next: Gate 75, lifecycle audit consolidation.
 
+## Gate 75 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(security): close local lifecycle audit`).
+- Dependency satisfied: Gate 74 (`909c971`).
+- Consolidation (`lifecycleConsolidation.test.ts`): new modules carry
+  no purge/retain/wipe/erase/delete/archive/restore primitive; the
+  database surface is frozen at 55 migrations (none added by the
+  closure track); lifecycle suites (account deletion, household
+  export, edit/archive, receipt bounds) exist and run green. No
+  retention choice, no Production touch. One deterministic correction,
+  no retries: `export` is TypeScript's module keyword — data-export
+  stays covered by the household-export suite.
+- Proof: pgTAP 37 files / 1,376 assertions; wire 772; types
+  deterministic; full Vitest 4,512 + 3 skips (8 new consolidation
+  tests); scripts 321; audit-baseline exit 0; a11y 38; build+bundle
+  (all fail PASS, 671.74 KiB unchanged); full Playwright 4,280/1,018
+  skips/0 failed; CAPTCHA 5/5 with restore. Stack stopped, zero
+  containers, tree clean except protected `.claude/`.
+- Next: Gate 76, integrated product journeys.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
