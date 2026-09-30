@@ -28,6 +28,13 @@ export interface AutomationRule {
 export interface AutomationContext {
   readonly dueReminderIds: readonly string[]
   readonly flaggedTransactionIds: readonly string[]
+  /**
+   * Occurrence marker per trigger target id (e.g. a recurring reminder's
+   * due instant). It joins the idempotency key, so the next occurrence of
+   * the same reminder is proposed again while a repeat of the same
+   * occurrence stays skipped.
+   */
+  readonly occurrences?: Readonly<Record<string, string>>
 }
 
 export interface ProposedAction {
@@ -72,7 +79,9 @@ export function dryRun(
   for (const rule of rules) {
     if (!rule.enabled) continue
     if (!triggerFires(rule.trigger, context)) continue
-    const idempotencyKey = `${rule.id}:${rule.trigger.kind}:${rule.trigger.kind === 'reminder_due' ? rule.trigger.reminderId : rule.trigger.transactionId}`
+    const target = rule.trigger.kind === 'reminder_due' ? rule.trigger.reminderId : rule.trigger.transactionId
+    const occurrence = context.occurrences?.[target]
+    const idempotencyKey = `${rule.id}:${rule.trigger.kind}:${target}${occurrence ? `@${occurrence}` : ''}`
     if (seenKeys.has(idempotencyKey)) continue
     proposed.push({ ruleId: rule.id, action: rule.action, message: rule.message, idempotencyKey })
   }

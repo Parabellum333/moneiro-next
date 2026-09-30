@@ -41,6 +41,17 @@ describe('automation rules', () => {
     expect(second).toEqual([])
   })
 
+  it('a recurring reminder fires again on its next occurrence', () => {
+    const september = { ...context, occurrences: { r1: '2026-09-01T08:00:00Z' } }
+    const october = { ...context, occurrences: { r1: '2026-10-01T08:00:00Z' } }
+    const first = dryRun([rule({ id: 'a' })], september, new Set())
+    expect(first[0]!.idempotencyKey).toBe('a:reminder_due:r1@2026-09-01T08:00:00Z')
+    const seen = new Set(first.map((p) => p.idempotencyKey))
+    // Same occurrence stays idempotent; the next one is proposed once more.
+    expect(dryRun([rule({ id: 'a' })], september, seen)).toEqual([])
+    expect(dryRun([rule({ id: 'a' })], october, seen)).toHaveLength(1)
+  })
+
   it('fires spend triggers against flagged transactions', () => {
     const proposed = dryRun(
       [rule({ id: 's', trigger: { kind: 'spend_flagged', transactionId: 't1' }, action: 'suggest_review', message: 'Review this' })],
