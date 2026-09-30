@@ -52,6 +52,16 @@ the accepted npm-audit baseline update (`61ebaa8`). Track A
 may use only local/throwaway Supabase and synthetic data and does not relax any
 Production prohibition below.
 
+Update 2026-09-30: `C-1` and `C-2` are GREEN. Gates `44`–`79` and `AN-1` are
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`, one commit each on
+`product/local-completion` (Gate 79 at `16fc980`); per-gate SHAs and proof are
+in `product-completion-execplan.md`. The Phase 3–6 modules (Tax, provider-
+neutral AI, Voice, Reminders, Automations, locale contract) are pure `.ts`
+libraries exercised only by tests: no shipped route or component imports them
+yet. `C-3`/`C-4`/`C-5` remain owner actions, and `FINAL-REMOTE-VALIDATION`
+remains deferred until owner funding; there is no further local gate in the
+queue.
+
 The 2026-08-24 read-only remaining-work audit found these concrete Track A
 classes:
 
