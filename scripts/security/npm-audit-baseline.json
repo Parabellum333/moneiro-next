@@ -1,5 +1,5 @@
 {
-  "_comment": "Etapa 10B — checked-in npm audit baseline. Etapa 10B.1 reconciled the exact counts: `npm audit`'s own metadata reports 4 PACKAGES flagged (brace-expansion, postcss, react-router, react-router-dom — the last inherits its flag from depending on react-router, contributing no advisory of its own) and 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — see docs/security.md § 5S.15.1). npm's own audit JSON additionally splits the first two brace-expansion advisories into 2 npm-internal `source` ids each (one per affected semver range), which is why this file — keyed at (package, source) granularity for maximum stability, see scripts/security/auditBaselineDiff.mjs's own doc comment — has 6 entries, not 4. All pre-existing, already-triaged, unrelated to this project's own code (GHSA-qwww-vcr4-c8h2 specifically already has its own dedicated re-evaluation entry, docs/launch-roadmap.md's Etapa 11 scope). A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted. Triage 2026-09-28 (owner-accepted, Gate 33 resume): 7 added entries are pure time-decay, all dev/build-time only — js-yaml via eslint (lint), fast-uri x4 via workbox-build/ajv (PWA build), vitest/@vitest/mocker x2 (test runner); none ships in the production bundle; no package.json/lock change. react-router 1124282 no longer present upstream (fixed) but kept as informational per checker semantics. Triage 2026-09-29 (owner-accepted, Gate 43): 1 added entry, same class — fast-uri 1239943 via workbox-build/ajv (PWA build-time only), published after the morning triage; none ships in the production bundle; no package.json/lock change.",
+  "_comment": "Etapa 10B — checked-in npm audit baseline. Etapa 10B.1 reconciled the exact counts: `npm audit`'s own metadata reports 4 PACKAGES flagged (brace-expansion, postcss, react-router, react-router-dom — the last inherits its flag from depending on react-router, contributing no advisory of its own) and 4 DISTINCT REAL advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-fxqj-rqcc-2cmp, GHSA-qwww-vcr4-c8h2 — see docs/security.md § 5S.15.1). npm's own audit JSON additionally splits the first two brace-expansion advisories into 2 npm-internal `source` ids each (one per affected semver range), which is why this file — keyed at (package, source) granularity for maximum stability, see scripts/security/auditBaselineDiff.mjs's own doc comment — has 6 entries, not 4. All pre-existing, already-triaged, unrelated to this project's own code (GHSA-qwww-vcr4-c8h2 specifically already has its own dedicated re-evaluation entry, docs/launch-roadmap.md's Etapa 11 scope). A finding NOT in this list failing scripts/security/checkNpmAuditBaseline.mjs is expected and correct — triage it manually, never `npm audit fix` in CI, and only add it here in its own reviewed commit if genuinely accepted. Triage 2026-09-28 (owner-accepted, Gate 33 resume): 7 added entries are pure time-decay, all dev/build-time only — js-yaml via eslint (lint), fast-uri x4 via workbox-build/ajv (PWA build), vitest/@vitest/mocker x2 (test runner); none ships in the production bundle; no package.json/lock change. react-router 1124282 no longer present upstream (fixed) but kept as informational per checker semantics. Triage 2026-09-29 (owner-accepted, Gate 43): 1 added entry, same class — fast-uri 1239943 via workbox-build/ajv (PWA build-time only), published after the morning triage; none ships in the production bundle; no package.json/lock change. Triage 2026-09-30 (owner-accepted, Gate 79 YELLOW resolution): 10 added entries, same class — brace-expansion x9 via typescript-eslint/eslint minimatch (lint-time only; patterns come from repo config, never user input) and fast-uri x1 via workbox-build/ajv (PWA build-time only); `npm ls --omit=dev` proves neither ships in the production tree; no package.json/lock change in the entire track.",
   "findings": [
     {
       "package": "brace-expansion",
@@ -98,6 +98,76 @@
       "severity": "high",
       "title": "fast-uri vulnerable to authority injection via an unvalidated port in serialize",
       "advisory": "https://github.com/advisories/GHSA-qw65-cvwx-89v3"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240100,
+      "severity": "moderate",
+      "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+      "advisory": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240101,
+      "severity": "moderate",
+      "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+      "advisory": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240103,
+      "severity": "moderate",
+      "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+      "advisory": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240104,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-qhr7-859c-m2p7"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240105,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-qhr7-859c-m2p7"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240107,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-qhr7-859c-m2p7"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240108,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240109,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p"
+    },
+    {
+      "package": "brace-expansion",
+      "source": 1240111,
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+      "advisory": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p"
+    },
+    {
+      "package": "fast-uri",
+      "source": 1240091,
+      "severity": "moderate",
+      "title": "fast-uri vulnerable to inconsistent host case normalization via percent-encoded octets",
+      "advisory": "https://github.com/advisories/GHSA-hrr3-gc8f-f4qj"
     }
   ]
 }
