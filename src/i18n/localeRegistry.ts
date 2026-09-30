@@ -65,6 +65,8 @@ const ENTRIES: readonly Omit<LocaleEntry, 'ocr'>[] = [
   { tag: 'pt-PT', nativeName: 'Português (Portugal)', englishName: 'Portuguese (Portugal)', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'pt-PT', regions: ['PT'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'pt-BR', nativeName: 'Português (Brasil)', englishName: 'Portuguese (Brazil)', dir: 'ltr', fallback: 'pt-PT', script: 'latin', intlLocale: 'pt-BR', regions: ['BR'], currencies: ['BRL'], firstDay: 0, enabled: false },
   { tag: 'sv', nativeName: 'Svenska', englishName: 'Swedish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'sv-SE', regions: ['SE'], currencies: ['SEK'], firstDay: 1, enabled: false },
+  { tag: 'da', nativeName: 'Dansk', englishName: 'Danish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'da-DK', regions: ['DK'], currencies: ['DKK'], firstDay: 1, enabled: false },
+  { tag: 'nl', nativeName: 'Nederlands', englishName: 'Dutch', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'nl-NL', regions: ['NL', 'BE'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'nb', nativeName: 'Norsk (bokmål)', englishName: 'Norwegian Bokmål', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'nb-NO', regions: ['NO'], currencies: ['NOK'], firstDay: 1, enabled: false },
   { tag: 'fi', nativeName: 'Suomi', englishName: 'Finnish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'fi-FI', regions: ['FI'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'tr', nativeName: 'Türkçe', englishName: 'Turkish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'tr-TR', regions: ['TR'], currencies: ['TRY'], firstDay: 1, enabled: false },

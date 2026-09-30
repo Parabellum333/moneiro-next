@@ -1276,6 +1276,22 @@ authority.
   registry, so the contract adds the documented LatAm prefix rule.
 - Next: Gate 64, western and nordic locale bundles.
 
+## Gate 64 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(i18n): add western and nordic locales`).
+- Dependency satisfied: Gate 63 (`c23c686`).
+- Mapping: `nl` + `da` registry entries added (disabled, `en`
+  fallback, correct intl locales); contract test proves DE/FR/IT/NL/
+  DA/FI/SV/NO resolution, English-ending chains, ltr direction, and
+  deterministic Intl number/currency/date formatting. Every Gate 64
+  locale stays disabled with zero dictionary files — no translations
+  invented, no legal wording touched.
+- Proof: full Vitest 4,428 + 3 skips (11 new mapping tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.66 KiB, +0.11 — registry only).
+- Next: Gate 65, portuguese and spanish variants.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
