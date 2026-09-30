@@ -1527,6 +1527,28 @@ authority.
   `.claude/`. No corrections needed.
 - Next: Gate 77, release-candidate audit.
 
+## Gate 77 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `chore(release): audit local release candidate`).
+- Dependency satisfied: Gate 76 (`9a852b9`).
+- Fresh audit (clean preflight: branch `product/local-completion` at
+  `9a852b9`, tree clean except protected `.claude/`, zero containers;
+  stack rebuilt from the 55 repository migrations only): pgTAP 37
+  files / 1,376 assertions; wire 772; types deterministic; full Vitest
+  4,512 + 3 skips; scripts 321; audit-baseline exit 0; a11y 38; lint +
+  typecheck clean; build+bundle (all fail PASS, 671.74 KiB); full
+  Playwright 4,288/1,028 skips/0 failed; CAPTCHA 5/5 with restore.
+  Stack stopped afterwards, zero containers.
+- Finding inventory (2026-09-30): zero open local findings. Known
+  non-blocking pre-existing signals: bundle WARN under fail threshold;
+  3 Vitest skips; ~1,028 Playwright matrix skips; 5 pre-existing
+  db-lint warnings on older functions. Deferred (not findings):
+  PC-03 `AWAITING_OWNER_LEGAL`, PC-04/PC-07 deferred funding, C-3/C-4/
+  C-5 owner actions, FINAL-REMOTE-VALIDATION deferred, Track B
+  unchanged.
+- Next: Gate 78, remediate Gate 77 findings (none open — re-proof).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
