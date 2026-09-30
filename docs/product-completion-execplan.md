@@ -1447,8 +1447,8 @@ authority.
 - Proof: full Vitest 4,495 + 3 skips (7 new audit tests); scripts 321;
   audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
   (all fail PASS, 671.74 KiB unchanged). No corrections needed.
-- Next: Gate 73, final accessibility closure (queue-canonical; the
-  extended map's row-73 label is superseded by gate-queue.md).
+- Next: Gate 73, final accessibility closure (queue-canonical; verified
+  identical to the extended map's row 73, "Accessibility final closure").
 
 ## Gate 73 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
