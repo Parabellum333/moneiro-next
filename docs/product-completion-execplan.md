@@ -1140,6 +1140,24 @@ authority.
   Full-suite re-proof due at C-4.
 - Next: Gate 57, provider-neutral AI/Documents/OCR/Tax orchestration.
 
+## Gate 57 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): integrate documents and tax context`).
+- Dependency satisfied: Gates 51–56 (`3aeeaac`).
+- Orchestration (`aiOrchestration.ts`, pure): ordered plans over
+  `documents` (manual ingest → local explain) and `tax_context`
+  (review gate → local explain), each step carrying adapter id,
+  provenance source IDs, and consent state. Steps without consent or
+  without a selected pack block with reasons; unknown surfaces drop;
+  `isolateFailures` degrades named ready steps without taking the plan
+  down. Ingestion is manual-only — no OCR, provider, or interpretation.
+- Proof: full Vitest 4,382 + 3 skips (6 new orchestration tests);
+  scripts 321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB unchanged). Full-suite
+  re-proof due at C-4.
+- Next: Gate 58, AI evaluation and safety closure.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
