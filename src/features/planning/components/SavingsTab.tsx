@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PiggyBank, Plus, Calculator, ArrowLeftRight, Settings2, TrendingUp, Archive } from 'lucide-react'
-import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Skeleton, useToast } from '@/components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { useAccounts, useArchiveSavings, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import type { AccountView, SavingsDetailView } from '@/features/finance/model'
 import {
   useArchiveSavingsInterest,
+  useRestoreSavingsInterest,
 } from '../usePlanning'
 import {
   useSavingsInterestEventsPage,
@@ -31,6 +33,7 @@ export function SavingsTab() {
   const interestTotals = useSavingsInterestTotals()
   const role = useHouseholdRole()
   const archive = useArchiveSavingsInterest()
+  const restoreInterest = useRestoreSavingsInterest()
 
   const [interestFor, setInterestFor] = useState<AccountView | null>(null)
   const [toolsFor, setToolsFor] = useState<{ account: AccountView; detail: SavingsDetailView | null } | null>(null)
@@ -49,6 +52,7 @@ export function SavingsTab() {
 
   const canWrite = role.data != null && role.data !== 'viewer'
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   const savingsAccounts = (accounts.data ?? []).filter((a) => a.type === 'savings' && !a.is_archived)
   const detailByAccount = useMemo(
@@ -60,13 +64,33 @@ export function SavingsTab() {
     [interestTotals.data],
   )
 
-  if (accounts.isLoading || savings.isLoading || interestTotals.isLoading) {
+  if (accounts.isLoading || savings.isLoading || interestTotals.isLoading || role.isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>
   }
-  if (interestTotals.isError) return <Alert tone="danger">{t('common:loadError')}</Alert>
+  if (accounts.isError || savings.isError || interestTotals.isError || role.isError) {
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            accounts.refetch(),
+            savings.refetch(),
+            interestTotals.refetch(),
+            role.refetch(),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
+      {(archive.isError || restoreInterest.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-ink">{t('savings:savings.title')}</h2>
         {canWrite && (
@@ -109,7 +133,7 @@ export function SavingsTab() {
                         {detail && <Badge tone="neutral">{detail.apy}% {detail.rate_kind}</Badge>}
                         {detail && <Badge tone="neutral">{tk(t, `debts:contract.rate.${detail.rate_type}`)}</Badge>}
                         {detail && <Badge tone="neutral">{t(`savings:savings.${detail.interest_method}`)}</Badge>}
-                        {detail?.maturity_date && <Badge tone="warning">{t('savings:savings.maturity')}: {detail.maturity_date}</Badge>}
+                        {detail?.maturity_date && <Badge tone="warning">{t('savings:savings.maturity')}: {day(detail.maturity_date)}</Badge>}
                         {detail?.auto_renewal && <Badge tone="neutral">{t('savings:savings.autoRenew')}</Badge>}
                         {detail?.contract_status === 'incomplete' && <Badge tone="warning">{t('savings:savings.incomplete')}</Badge>}
                       </div>
@@ -232,11 +256,15 @@ export function SavingsTab() {
                       <span>{t('savings:interest.withholding')}: {money(e.withholding_amount, e.currency)}</span>
                       <span>{t('savings:interest.fee')}: {money(e.fee_amount, e.currency)}</span>
                     </div>
-                    {canWrite && (
+                    {canWrite && (e.is_archived ? (
+                      <button type="button" onClick={() => restoreInterest.mutate(e.id)} className="min-h-touch self-start text-xs font-medium text-primary hover:underline">
+                        {t('savings:goal.restore')}
+                      </button>
+                    ) : (
                       <button type="button" onClick={() => setArchiveId(e.id)} className="min-h-touch self-start text-xs font-medium text-danger hover:underline">
                         {t('savings:savings.archiveInterest')}
                       </button>
-                    )}
+                    ))}
                   </li>
                 ))}
               </ul>

@@ -105,11 +105,11 @@ exist in this codebase today).
 | `/app/plans` (`?tab=overview\|recurring\|budget\|debts\|goals\|savings`) | `PlansPage.tsx` + 6 tab components | Overview, recurring rules, budgets, **debts** (payoff strategy/payments/contracts over liability accounts), **goals**, **savings** (deposit products over savings accounts) | COMPLETE | — | Free & Pro (budgets/recurring/goals count gated) |
 | `/app/plans/debt/:accountId` | `DebtContractPage.tsx` | Full debt-contract wizard/edit | COMPLETE | — | Free & Pro |
 | `/app/plans/goals/:goalId` | `GoalDetailPage.tsx` | Goal detail, contributions, projections | COMPLETE | — | Free & Pro (goal count gated) |
-| `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` when enabled | Saved-receipts list, opens `ReceiptDetailModal`; receipt scan/OCR reached via the global Add flow | FLAG-GATED (`receiptScanEnabled`, `VITE_RECEIPT_SCAN_ENABLED`, **default off**) — real feature, not a fake placeholder, when the flag is on; renders `PagePlaceholder` when off | `receiptScanEnabled` | Free & Pro (OCR/month gated) |
-| `/app/reports` | `ReportsPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero report logic anywhere in `src/features/reports/` | `showPlaceholderPages` (nav+route hidden/redirected in production; visible in dev/test) | undecided (§ 14) |
-| `/app/ai` | `AiPage.tsx` | — | **PLACEHOLDER** — literal `<PagePlaceholder>`, zero AI logic anywhere in `src/features/ai/` | `showPlaceholderPages` (same as Reports) | undecided (§ 14) |
-| `/app/settings` | `SettingsPage.tsx` | Account/profile/region/language/currency/timezone, Simple Mode toggle (inert today, see § 6), Plan section, Export, Delete account, Install App | COMPLETE, minus a Money-style organization pass (§ 5) | — | Free & Pro |
-| `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note | COMPLETE, but **PARTIAL reachability** — reachable only via the mobile header menu sheet (`MOBILE_MENU`, `navigation.ts:98-103`); **no desktop entry point exists at all** (absent from `Sidebar.tsx`'s `NAV_ITEMS` loop and from `SettingsPage.tsx`) | — | Free & Pro |
+| `/app/documents` | `DocumentsPage.tsx` → `ReceiptsListPage.tsx` | Production Documents IA with an explicit Capture → Review → Save explanation, privacy contract, role-aware scan CTA, saved-receipts list and `ReceiptDetailModal`; the same local flow remains reachable from global Add | COMPLETE (Gate 26); built-in and unflagged | — | Free & Pro (successful saves/month gated) |
+| `/app/reports` | `ReportsPage.tsx`; `ReportsView.tsx`; `reportModel.ts`; `reportService.ts`; `reportWorkbook.ts` | Bounded per-currency overview in both modes; Advanced filters, equal-period comparison and owner-only explicit workbook export | COMPLETE (Gate 28); built-in and unflagged | — | Free & Pro; display mode changes presentation, not entitlement (§ 14) |
+| `/app/ai` | `AiPage.tsx`; `AiView.tsx`; `insightModel.ts`; `insightEngine.ts` | Provider-free read-only experience with five preset questions over existing Safe-to-Spend, overdue, per-currency cash-flow, budget-progress and debt-schedule outputs; explicit source and unavailable states | COMPLETE (Gate 30); built-in and unflagged | — | Free & Pro; no provider quota or entitlement distinction |
+| `/app/settings` | `SettingsPage.tsx`; `SettingsExperience.tsx` | Exact seven-group account experience: Profile; Region & language; Simple/Advanced Mode; Plan & billing; Privacy & security; Help & support; Legal & about | COMPLETE (Gate 31); existing controls/permissions unchanged, generic profile error/retry added | — | Free & Pro; Settings is never mode-gated |
+| `/app/help` | `HelpPage.tsx` | 3-step getting-started guide, language note, verified support channel and factual accessibility guidance | COMPLETE (Gate 31); reachable from desktop Sidebar, mobile More and Settings | — | Free & Pro |
 | `/dev/*`, `/dev/ui` (13+ harness routes) | Various `*Harness.tsx` | Isolated component/flow harnesses for local dev and Playwright | INTERNAL | `import.meta.env.DEV` / `VITE_E2E` | n/a |
 | `*` | `NotFoundPage.tsx` | 404 fallback | COMPLETE | — | public |
 
@@ -284,13 +284,13 @@ existing Plans tabs and stay exactly where they are (§ 3, § 5 Money).
 
 ### Documents
 
-- **Receipts**: real today, behind `receiptScanEnabled` (default off) — the
-  saved-receipts list (`ReceiptsListPage.tsx`), each opening a detail modal
-  linked to its transaction.
-- **OCR**: entry point is the global Add flow (`AddFlow.tsx`), not a button
-  on the Documents page itself today — worth revisiting for discoverability
-  in Gates 5+, since "Documents" is where a user would intuitively look for
-  "scan a receipt."
+- **Receipts**: always-real core destination — the bounded saved-receipts list
+  (`ReceiptsListPage.tsx`), each opening a detail modal linked to its
+  transaction.
+- **OCR**: the role-aware entry point is explicit on Documents and remains in
+  the global Add flow. Both lazily mount the same `ReceiptFlow.tsx`
+  Capture → on-device OCR → Review → Save sequence; no duplicate workflow or
+  provider path exists.
 - **Review**: `ReceiptReviewModal.tsx` — merchant/date/total/account/category
   confirmation before saving, with duplicate detection.
 - **Privacy**: the receipt photo is **never persisted** — confirmed
@@ -330,70 +330,77 @@ Structure only — no library choice here (explicitly out of scope).
   existing `dataExport` feature's own discipline (owner-scoped, explicit
   field allowlist, no silent background job) rather than a new,
   independently-designed export path.
-- **Not decided here**: charting library, exact report catalog, Excel
-  generation library — all Gates 5+ decisions once this contract is
-  approved.
+- **Implemented catalog**: Cash Flow, Spending by Category and Net Worth,
+  plus per-currency summary and an owner-only workbook with Summary, Cash Flow,
+  Categories and Net Worth sheets. No charting library is used.
 
-### Ask Moneiro
+Gate 27 now makes the minimum data families concrete without widening this UI
+contract: three authenticated, RLS-authoritative, read-only summaries provide
+daily income/expense, spending by category, and daily net worth for an inclusive
+maximum 366-day interval. Monetary values remain exact decimal strings;
+pending/cleared rows and source counts stay explicit; original currencies are
+never combined or converted; net worth uses the same signed effects as
+`account_balances`. Gate 28 renders this contract in both display modes. Simple
+shows the overview; Advanced adds date/account/category/currency/status filters,
+an equal-length previous-period comparison and owner-only explicit workbook
+export. Exact money remains text in the workbook, Reports is unflagged, and no
+new formula, FX aggregate, entitlement or pricing distinction was introduced.
+
+### Moneiro AI
 
 - **Poziționarea în navigație**: the 6th of the seven primary destinations
   (already reserved: `id: 'ai'`, `navigation.ts:34-40`).
-- **Ce întrebări poate primi**: questions about the user's own already-loaded
-  financial data — "why is my Safe-to-Spend lower this month," "which bills
-  are overdue," "explain this interest calculation" — grounded in real,
-  already-computed numbers, never invented figures.
+- **Catalogul determinist Gate 29**: Safe-to-Spend breakdown, overdue
+  obligations, cash flow, budget progress and debt interest. The engine receives
+  typed, already-computed product outputs and never invents or recomputes a
+  figure.
 - **Ce nu poate face**: create, edit, archive, or delete anything; move
   money; change settings; access another household's data. Read-only,
   explicitly, in Premium 1.0 (§ 16).
-- **Relația cu insight-urile deterministe**: Ask Moneiro should surface and
-  explain the *same* deterministic calculations Today/Reports already show
+- **Relația cu insight-urile deterministe**: Moneiro AI surfaces and explains
+  the *same* deterministic calculations Today/Reports/Plans already show
   (Safe-to-Spend's own breakdown, budget progress, overdue bills) — it is a
   conversational lens onto existing, auditable math, never a second,
   independent source of truth.
-- **Stări quota/offline/unavailable**: needs its own explicit states — no
-  quota/rate-limit infrastructure for an AI provider exists anywhere in this
-  codebase today (confirmed: no AI SDK dependency in `package.json`, no
-  `src/features/ai/*` logic beyond the placeholder). This is new
-  infrastructure for a future gate, not something to assume already exists.
+- **Suprafața Gate 30**: exact five preset questions, no text box/free-form
+  prompt, no provider selection and no write control. Each answer renders the
+  copied facts, explicit uncertainties and a link to its authoritative source.
+- **Stări offline/unavailable**: missing, loading, error, offline or incomplete
+  sources render explicitly and emit no fallback facts. Safe-to-Spend and
+  overdue disable occurrence generation and fail closed unless their shared
+  horizon is already complete. There is no quota state because the local engine
+  has no provider and makes no network request.
 - **Read-only în Premium 1.0**: explicit, mandatory — see § 16.
 - **Provider**: not chosen here (explicitly out of scope) — cost/architecture
   evaluation is its own future gate per `docs/launch-roadmap.md` § 9 item 3.
+- **Output boundary**: source attribution and uncertainties are explicit;
+  suggestions and actions are empty, and provider/network/writes/new financial
+  calculations are declared absent and structurally tested.
 
 ### Settings
 
-Confirmed current sections (`SettingsPage.tsx`): Account (email, sign-out),
-Plan, Export, Profile (display name), Region (country/fiscal/language/
-currency/timezone), Preferences (Simple Mode), Install App, Delete account.
+Gate 31 implements the owner-approved structure exactly, organizing existing
+controls rather than inventing settings:
 
-Recommended grouping for Gates 5+ (organizing what already exists, not
-inventing new settings):
+1. **Profile** — account email plus display name.
+2. **Region & language** — country, fiscal residence, UI language, currency
+   and timezone, with the existing profile update behavior.
+3. **Simple/Advanced Mode** — the existing peer selector and permanent
+   reassurance that changing mode never deletes or stops data (§ 6).
+4. **Plan & billing** — the existing `PlanSection`, with no entitlement,
+   pricing or payment-behavior change.
+5. **Privacy & security** — existing session sign-out, `ExportSection` and
+   `DeleteAccountSection`; no new privacy/security control.
+6. **Help & support** — link to `/app/help` and the verified canonical support
+   email from `legalConfig`; no second channel or secret-handling flow.
+7. **Legal & about** — links to the existing public Terms, Privacy and Refund
+   routes plus the existing Install App option; no duplicated legal copy,
+   version claim or publication/effectiveness assertion.
 
-1. **Profile** — display name.
-2. **Region & language** — country, fiscal residence, UI language, currency,
-   timezone (already grouped together today).
-3. **Simple/Advanced** — the mode switch, with an explicit explanation of
-   what changes (§ 6) — currently a bare `Switch` with a one-line hint and
-   no functional effect anywhere else in the app (confirmed: `simple_mode`
-   is read/written only by `SettingsPage.tsx` and `OnboardingPage.tsx`, and
-   has zero conditional rendering anywhere else in `src/`).
-4. **Plan/billing** — current Plan section, unchanged scope.
-5. **Privacy/security** — does not exist as a named section today; Export
-   and Delete account already exist but are not grouped under this heading
-   visually. Recommend grouping them here explicitly rather than inventing
-   new privacy controls.
-6. **Export/delete** — existing `ExportSection`/`DeleteAccountSection`,
-   regrouped under Privacy/security per the above, not duplicated.
-7. **Accessibility/preferences** — no dedicated accessibility settings exist
-   today (no font-size, motion, or contrast toggle in the app itself — only
-   the OS-level `prefers-reduced-motion` media query, `global.css:68-77`).
-   Do not invent a new preferences UI here without a Gates 5+ decision and
-   real infrastructure — flagged, not assumed.
-8. **Help/support** — `/app/help` exists but has no link from Settings today
-   (§ 3's confirmed desktop-reachability gap) — Settings should link to it.
-9. **Legal/about** — no in-app "About"/legal-links section exists in
-   Settings today (Privacy/Terms/Refund only exist as public routes,
-   `/privacy` etc.) — a future Settings "About" section linking to those
-   public pages is a reasonable, low-risk addition, not yet built.
+A failed profile query now renders a generic retryable error instead of a
+permanent loader, while genuine pending/no-data states retain the loader. The
+underlying failure is never printed. Settings remains identical in Simple and
+Advanced access, and no account permission or write contract changed.
 
 ## 6. Simple versus Advanced
 
@@ -542,26 +549,18 @@ as equivalent to "is not allowed to." The distinction from entitlements:
 ## 9. Navigația mobilă
 
 Confirmed current implementation (`MobileNavigation.tsx`): bottom bar with
-Today, Money, a raised central Add FAB, Plans, and a 5th slot (AI, when
-`showPlaceholderPages` is true — absent in a real production build today,
-since AI is still a placeholder) — a **hybrid** of "bottom nav (≤5 items)"
-and "header menu/drawer for the rest" already, not a choice still to make
-structurally, but a real usability gap exists in what fills those five slots.
+Today, Money, a raised central Add FAB, Plans and Settings — exactly four
+persistent destinations plus Add. Documents, Reports, Moneiro AI and Help are
+unconditionally reachable from the header menu. This remains the approved
+**hybrid** of "bottom nav (≤5 items)" and "header menu/drawer for the rest".
 
-- **Destinațiile primare** (bottom bar): recommend **Today, Money, [Add],
-  Plans, Settings** — replacing today's AI slot. Rationale: Settings is
-  needed far more often, and by a wider range of users (including the
-  least tech-confident, per § 1's "10 to 80" requirement) than a read-only
-  AI assistant that can wait one tap away in More; AI is not even shown in
-  a real production build today anyway (`showPlaceholderPages` is false in
-  `PROD`), so the current 5th slot is effectively unused in production as
-  it stands.
+- **Destinațiile primare** (bottom bar): **Today, Money, [Add], Plans,
+  Settings**, implemented in the approved order.
 - **Conținutul "More"** (the existing header menu `BottomSheet`): Documents,
-  Reports (once real), Ask Moneiro, Help — plus Settings stays reachable
-  from both places is unnecessary; move it fully to the primary bar per
-  above, and drop it from the sheet.
-- **Accesul la Settings**: fixed by the above — a primary bottom-bar slot
-  instead of buried in a sheet.
+  Reports, Moneiro AI and Help. All four are real destinations; none is a
+  placeholder or build-flag promise.
+- **Accesul la Settings**: a primary bottom-bar slot instead of a destination
+  buried in the sheet.
 - **Preserved route state**: not implemented today (no scroll-position or
   form-state restoration on tab switch) — acceptable for Premium 1.0, not a
   blocker; flagged only.
@@ -647,15 +646,16 @@ reused, not reinvented.
 
 | Suprafață | Loading | Empty | Error | Offline | Limit reached | Read-only | Success |
 |---|---|---|---|---|---|---|---|
-| Today | `Skeleton` ✓ | dedicated onboarding empty state ✓ | not distinctly handled (gap) | global `OfflineBanner` ✓ | n/a | n/a | implicit (data renders) |
-| Money (accounts) | `Skeleton` ✓ | `EmptyState` + CTA ✓ | not distinctly handled (gap — query errors aren't surfaced on this page today) | global `OfflineBanner` ✓ | `PlanLimitDialog` on create ✓ | n/a | toast on save (existing pattern) |
-| Money — Transactions (new, § 5) | needed | needed | needed | global banner applies | n/a (no transaction-count limit exists) | n/a | needed |
-| Plans (each tab) | `Skeleton` ✓ | `EmptyState` ✓ | `Alert tone="danger"` ✓ | global banner applies | `PlanLimitDialog` ✓ | n/a | toast ✓ |
-| Documents | not distinctly handled per-row (gap) | dashed-border empty block ✓ | `Alert tone="danger"` ✓ | global banner applies | `PlanLimitDialog` (OCR) ✓ | n/a | implicit |
-| Reports (future) | needed | needed | needed | needed | n/a | n/a | needed |
-| Ask Moneiro (future) | needed | needed (no conversation yet) | needed | needed — must degrade to "unavailable," never a hang | needed (message quota) | ✓ always read-only (§ 16) | needed |
+| Today | Page and per-section `Skeleton` ✓ | first-run plus honest per-section `EmptyState` ✓ | generic per-section `ErrorState` + real retry ✓; cached accounts/transactions stay visible with a warning on background failure | global `OfflineBanner` ✓ | n/a | n/a | implicit (data renders) |
+| Money (accounts) | `Skeleton` ✓ | `EmptyState` + CTA ✓ | generic `ErrorState` + real retry ✓; cached account data survives background failure | global `OfflineBanner` ✓ | `PlanLimitDialog` on create ✓ | n/a | toast on save (existing pattern) |
+| Money — Transactions (§ 5) | initial and next-page loading ✓ | zero-transactions and filtered-empty are distinct ✓ | initial and next-page errors are retryable ✓; already loaded pages survive a next-page failure | global banner applies | n/a (no transaction-count limit exists) | n/a | toast on save (existing pattern) |
+| Plans (each tab) | dependency-aware `Skeleton` ✓ | `EmptyState` ✓ | every required query failure is generic and retryable ✓; no failed dependency collapses into empty/partial truth | global banner applies | `PlanLimitDialog` ✓ | viewer controls remain read-only ✓ | toast ✓ |
+| Documents | context/detail loading is explicit ✓ | receipt list and detail empties ✓ | retryable context/detail errors ✓; a receipt list remains visible when only a supporting query fails | global banner applies | `PlanLimitDialog` (OCR) ✓ | role and prerequisite states ✓ | implicit |
+| Reports | page loading ✓ | zero-data result ✓ | fatal and partial/filter failures are retryable ✓; cached report output remains visible during background failure | global banner applies | n/a | export remains owner-only ✓ | explicit generated result/export |
+| Moneiro AI | source loading is explicit ✓ | fail-closed unavailable state ✓ | source failure is retryable ✓; missing/loading/error/offline/incomplete inputs never fabricate facts | explicit unavailable/offline state ✓ | n/a (provider-free surface) | ✓ always read-only (§ 16) | deterministic attributed answer |
 | Settings | `FullScreenLoader` ✓ | n/a | `ProfileGate`'s retryable `Alert` ✓ | global banner applies | n/a | n/a | toast ✓ |
 | Global app shell | `FullScreenLoader`/`HouseholdGate` skeleton ✓ | n/a | `HouseholdGate`'s retryable `Alert` ✓, `RouteErrorBoundary` ✓ | `OfflineBanner` (native online/offline events) ✓ | n/a | n/a | n/a |
+| Unknown route / unavailable detail | n/a | global `*` route uses `NotFoundPage`; detail pages distinguish successful-empty/not-found from failed reads ✓ | failed reads never claim not-found ✓ | global banner applies | n/a | preserves the existing indistinguishable inaccessible/missing contract ✓ | recovery action returns to a real route ✓ |
 
 Every state, per the prompt's own requirement:
 
@@ -697,11 +697,11 @@ the real key contract where a real key already exists:
 | Document | `documents:*` | — |
 | Receipt | `receipts:*` | — |
 | Report | `reports:title` only today (placeholder) | full vocabulary doesn't exist yet |
-| Ask Moneiro | currently `navigation:ai` = **"Moneiro AI"** | **naming not yet aligned — see § 17 decision #7** |
+| Moneiro AI | `navigation:ai` and `ai:title` = **"Moneiro AI"** | aligned by the owner decision and shipped consistently in Gate 30 |
 | Simple Mode | `onboarding:preferences.simpleMode` | — |
 | Advanced Mode | no existing key (Advanced doesn't exist as a concept in code yet) | new term for Gates 5+ |
 | Archive | `money:account.archive`, `planning:recurring.*` reuse the same verb | consistent already |
-| Restore | `planning:recurring.restore` exists for occurrences only | **not universal — see § 16/§ 11 gap below** |
+| Restore | Accounts, custom categories, generic transactions, goals, reserve/interest events, recurring rules, budget periods and import profiles have checked paired verbs | Parent-owned rows restore only through their parent lifecycle; destructive delete remains out of scope |
 | Pause | `planning:recurring.suspend` uses "suspend," not "pause" | **terminology mismatch — flagged below** |
 | Complete | goal completion exists conceptually, no single canonical "Complete" label confirmed across domains | needs a consistent term in Gates 5+ |
 
@@ -719,10 +719,11 @@ the real key contract where a real key already exists:
    on "Pause" going forward (friendlier, more common consumer-app term) —
    a copy-only change for a future gate, not made here.
 3. **"Restore"** was originally limited to a skipped recurring occurrence.
-   Gate 22 closes the account/custom-category portion of that historical
-   asymmetry with paired, checked lifecycle verbs. Debt, savings and the other
-   deferred lifecycle domains remain assigned to their later Track A gates;
-   this Gate 3 note is retained as provenance, not current-state evidence.
+   Gates 22 and 23 added paired checked verbs for accounts/custom categories and
+   generic transactions. Gate 24 completes goals, reserve/interest events,
+   recurring rules, budget periods and import profiles while preserving exact
+   prior statuses and parent ownership. This Gate 3 note is retained as
+   provenance; the current product no longer has that restore asymmetry.
 
 **Nu se rescriu traducerile existente** — this section documents, it does
 not change, any `.ts` locale file.
@@ -812,11 +813,14 @@ Confirmed inventory, `src/lib/env.ts`:
 
 | Feature flag | Valoare implicită | Suprafața | Motivul | Criteriul de eliminare |
 |---|---|---|---|---|
-| `showPlaceholderPages` | `!isProduction` (true in dev/test, false in any real build) | Reports and AI nav entries + routes | Both are still `PagePlaceholder` stubs; must never appear as a clickable promise in production | Remove once Reports and AI both have real implementations — then always show them, unconditionally |
-| `receiptScanEnabled` (`VITE_RECEIPT_SCAN_ENABLED`) | `false` | Documents nav entry + route content | Receipt OCR is real but deliberately opt-in until Documents' Premium IA (this gate's § 5) ships | Default to `true` (or remove the flag) once Documents' redesign lands and OCR is judged production-ready for every user |
 | `captchaEnabled` (`VITE_CAPTCHA_ENABLED`) | `false` | Sign-in/sign-up CAPTCHA challenge | Opt-in until Turnstile is provisioned for the target environment | Remove once Turnstile (or a replacement) is permanently active everywhere it's needed |
 | `sentryEnabled` (`VITE_SENTRY_ENABLED`) | `false` | Global error monitoring | Opt-in until a DSN is wired for the target environment (`docs/launch-roadmap.md` § 9 decision log #7) | Becomes an environment-only toggle once Sentry is permanently live in production — not a product decision at that point |
 | `isSupabaseConfigured` (derived, not a manual flag) | computed from env vars | `ConfigGate` — blocks the entire app | Hard requirement, not a product toggle | n/a — always required |
+
+Gate 33 reconfirmed that the former AI placeholder flag and the former
+Documents shortcut prop are absent from `src/`: Documents, Reports and
+Moneiro AI are real, unconditional product routes. The remaining entries above
+are environment/security configuration, not product-surface placeholders.
 
 **Not a code-level flag today**: "maintenance mode" and "invite-only" are
 referenced in Gate 3's own brief as current operational states, but an
@@ -828,11 +832,9 @@ signup-gating decisions are recorded in
 invite-session finding), not a `src/lib/env.ts` flag this document can
 inventory as one. Not touched, not implemented, by this gate.
 
-**Placeholder-uri reale care trebuie înlocuite în Premium**: exactly two —
-**Reports** (`ReportsPage.tsx`, zero logic) and **Ask Moneiro**
-(`AiPage.tsx`, zero logic). Documents is *not* a placeholder in this sense —
-it is a real, working feature that is off by default; do not conflate the
-two categories in Gates 5+ planning.
+**Placeholder-uri reale care trebuie înlocuite în Premium**: none. Gate 26
+made Documents a real built-in feature, Gate 28 completed Reports and Gate 30
+completed the provider-free read-only Moneiro AI surface.
 
 ## 16. Non-goals pentru Premium 1.0
 
@@ -1091,6 +1093,14 @@ de mai sus care nu există încă în cod (contact/support, app/version/about)
 rămâne exact ce este: un loc rezervat în organizare, nu o funcție nouă
 aprobată implicit.
 
+**GATE 31 IMPLEMENTED — 2026-08-25**: gruparea exactă a fost livrată. Între
+timp, registrul juridic canonic a stabilit adresa verificată
+`moneiro@moneiro.app`, astfel că Help & support o linkuiește din
+`legalConfig`; aceasta nu inventează un al doilea canal. Terms, Privacy și
+Refund sunt numai linkuri către paginile publice existente. App/version/about
+rămâne neimplementat, iar nicio setare, permisiune sau afirmație juridică nouă
+nu a fost adăugată.
+
 ### 7. Numele final afișat: `Ask Moneiro` versus `Moneiro AI`
 **Întrebarea**: which name ships in Premium 1.0?
 **Opțiuni**: (A) `Ask Moneiro` (this gate's brief's own working title) ·
@@ -1126,10 +1136,11 @@ destinației este **`Moneiro AI`**. Reguli obligatorii pentru Gates 5+:
 - furnizorul AI **rămâne neselectat** — nu este parte din această decizie;
 - Moneiro AI **rămâne read-only** în Premium 1.0 (§ 5, § 16) — nicio
   acțiune financiară executabilă prin AI;
-- **implementarea rămâne blocată** până la gate-urile proprii de
-  securitate, cost și evaluare a furnizorului (`docs/launch-roadmap.md` § 9
-  item 3) — această decizie aprobă doar numele, nu declanșează construirea
-  funcției.
+- la Gate 3a, **implementarea rămânea blocată** până la gate-urile proprii.
+  Deciziile ulterioare `OD-019`/`OD-021` au autorizat explicit varianta locală,
+  fără provider: Gate 29 livrează motorul determinist, iar Gate 30 livrează
+  suprafața UI read-only cu întrebări presetate. Selectarea sau folosirea unui
+  provider rămâne blocată.
 
 ---
 
@@ -1141,10 +1152,12 @@ niciunul nu este rezolvat de acest gate:
 - `/app/money` nu are încă lista completă Transactions (§ 3, § 5, decizia 5).
 - `/app/help` nu are un punct de acces desktop clar (§ 3) — decizia 6
   adaugă un link din Settings ca remediu propus, neconstruit încă.
-- `/app/reports` este placeholder (§ 3, § 15).
-- `/app/ai` (Moneiro AI) este placeholder (§ 3, § 15, decizia 7).
-- `/app/documents` este feature-flagged, real doar când flag-ul e activ
-  (§ 3, § 15).
+- `/app/reports` era placeholder la Gate 3a; Gate 28 îl înlocuiește cu
+  suprafața completă, built-in și neflagată descrisă în § 3.
+- `/app/ai` (Moneiro AI) era placeholder la Gate 3a; Gate 30 îl înlocuiește cu
+  suprafața read-only, provider-free, bazată pe cinci întrebări presetate.
+- `/app/documents` era feature-flagged la Gate 3a; Gate 26 îl înlocuiește cu
+  suprafața built-in și neflagată descrisă în § 3.
 - Today și Money nu au astăzi toate stările obligatorii distincte (lipsește
   o stare de eroare dedicată pe fiecare — § 11).
 

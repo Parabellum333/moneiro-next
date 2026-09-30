@@ -5504,3 +5504,430 @@ commitul distinct
 `feat(money): complete account and category lifecycle`, push normal și CI/E2E
 `success` pe SHA-ul exact. Gate `23` poate începe numai după această dovadă;
 toate interdicțiile Track B rămân neschimbate.
+
+## Owner override — local completion before final funding (2026-08-24)
+
+După push-ul Gate `22` la SHA-ul `62da4e7`, GitHub a refuzat CI și toate cele
+patru joburi E2E înainte de primul pas și fără alocarea unui runner. Annotation-ul
+GitHub identifică exclusiv plăți recente eșuate sau limita de spending; zero
+teste remote au rulat. Validarea locală Gate `22` rămâne integral green, dar nu
+este reclasificată drept remote-green. Starea canonică devine
+`LOCAL_COMPLETE_REMOTE_VALIDATION_DEFERRED`.
+
+Proprietarul nu finanțează acum GitHub Actions, Supabase Pro sau alte servicii
+de lansare. Produsul se finalizează mai întâi local pe ramura
+`product/local-completion`, pornită exact din `62da4e7`, cu un commit distinct și
+profil local complet pentru fiecare gate. CI/E2E GitHub se acumulează pentru
+checkpoint-ul nou `FINAL-REMOTE-VALIDATION`, rămas
+`DEFERRED_UNTIL_OWNER_FUNDING`. Niciun run Gate `22` nu este relansat, nu se
+folosește `workflow_dispatch`, iar `master` nu este modificat, merged, rebased
+sau force-pushed în această perioadă.
+
+Gate `23` și restul gate-urilor Track A `AUTHORIZED_AUTO` sunt deblocate și pot
+primi numai verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Track B rămâne
+integral blocat: fără plăți, SQL/migrări remote, Supabase Pro/backups/LPP,
+secrete/Auth/Edge, Cloudflare/DNS, Sentry, Lemon Squeezy Live, utilizatori/date
+Production ori deploy. La checkpoint-ul final finanțat se vor rezolva GitHub
+Actions billing, integrarea controlată în `master`, CI/E2E exact-SHA și apoi,
+numai prin gate-urile owner existente, condițiile Production și lansarea.
+
+## Gate 23 — transaction lifecycle consistency (2026-08-24)
+
+Gate `23` completează local perechea Archive/Restore pentru tranzacțiile
+generice. Tranzițiile trec exclusiv prin RPC-uri autentificate `SECURITY
+INVOKER`, iar triggerul target-scoped refuză modificarea directă a stării de
+arhivare. Tranzacțiile deținute de receipt, savings-interest, recurring sau alt
+lifecycle părinte rămân controlate de acel părinte. Restaurarea refuză un cont
+sursă ori destinație arhivat, un transfer rămâne un singur rând, iar efectele,
+soldurile, valorile money/currency, formulele, rolurile, entitlements și rutele
+nu se schimbă.
+
+Money oferă acum un mod separat și bounded pentru istoricul arhivat. Rândurile
+active păstrează Edit/Archive, cele arhivate oferă exclusiv Restore, iar starea
+goală arhivată este distinctă. Migrarea
+`20260824131506_transaction_lifecycle` este a 48-a din repository și adaugă
+indexul keyset dedicat. Stack-ul fresh a trecut 30 fișiere pgTAP / 1.143
+aserțiuni, dintre care 60 focalizate, și 628 aserțiuni PostgREST. `EXPLAIN` a
+folosit indexul arhivat exact; rollback-ul la migrarea 47 a eliminat obiectele
+Gate 23, iar resetul complet a restaurat toate cele 48 de migrări și tipurile
+generate byte-deterministic.
+
+Validarea aplicației este green: lint și typecheck; 282 fișiere Vitest, 4.075
+teste trecute și 3 skip-uri contractuale; 320 teste de script; audit-baseline;
+33 teste a11y cu exact cele trei constatări Onboarding `region` păstrate; build
+și toate bugetele bundle; 3.936 teste Playwright complete cu 720 skip-uri
+contractuale; 28 teste CAPTCHA. Capturile temporare revizuite la 320 și 1440
+arată istoricul arhivat și rândurile Restore-only fără overflow. Supabase local
+a fost oprit înainte de Playwright; niciun serviciu remote nu a fost contactat,
+nu s-a făcut deploy și `master` rămâne neatins. Gate `23` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `24` este următorul gate local.
+
+## Gate 24 — planning lifecycle consistency (2026-08-24)
+
+Gate `24` completează local lifecycle-ul pentru obiectele Planning și
+profilurile de import. Goals și recurring rules păstrează exact statusul activ
+anterior arhivării; budget periods, goal reserve events, savings-interest
+events și statement import profiles primesc perechi Archive/Restore
+autentificate `SECURITY INVOKER`. Guard-urile refuză scrierea directă a stării
+și mutațiile copiilor unui părinte arhivat. Restaurarea rezervelor revalidează
+soldul și rezerva fără valori negative, restaurarea dobânzii păstrează toate
+leg-urile tranzacției într-o singură stare, iar profilurile refuză conturi
+arhivate și nume active duplicate. Rolurile, entitlements, formulele, valorile
+money/currency și rutele rămân neschimbate.
+
+UI-ul păstrează obiectele arhivate read-only și oferă exclusiv Restore acolo
+unde contractul permite. Migrarea
+`20260824140550_planning_lifecycle_consistency` este a 49-a din repository.
+Stack-ul fresh a trecut 31 fișiere pgTAP / 1.238 aserțiuni, dintre care 95
+focalizate, și 628 aserțiuni PostgREST. Planurile `EXPLAIN` au folosit
+indexurile țintă, rollback-ul la migrarea 48 a eliminat coloanele și funcțiile
+Gate 24, iar resetul complet a restaurat toate cele 49 de migrări. Tipurile au
+fost generate de două ori byte-identic. Supabase local a fost oprit înainte de
+Playwright și niciun proiect remote nu a fost contactat.
+
+Validarea aplicației este green: lint și typecheck; 283 fișiere Vitest trecute
+și unul skipped, cu 4.106 teste trecute și 3 skip-uri contractuale; 320 teste de
+script; audit-baseline; 33 teste a11y cu exact cele trei constatări Onboarding
+`region` păstrate; build și toate bugetele bundle; 3.936 teste Playwright
+complete cu 720 skip-uri contractuale; 28 teste CAPTCHA. Scenariul real pentru
+recurring rules arhivate a fost verificat la 320 și 1440: un singur Restore,
+fără Edit/Archive, overflow sau erori de browser. Capturile și harness-ul de
+verificare sunt artefacte temporare în afara repository-ului.
+
+Nu s-a făcut deploy și `master` rămâne neatins. Gate `24` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada GitHub exact-SHA se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `25` este următorul gate local.
+
+## Owner authorization — local completion extended through Gate 79 (2026-08-24)
+
+Proprietarul a extins obiectivul autonom de Product Completion până la Gate
+`79`, fără a înlocui contractele istorice. Gates `23`–`43` își păstrează
+numerele, sensul, dependențele și commiturile; capacitățile suplimentare sunt
+redistribuite collision-free în Gates `44`–`79` și urmărite durabil în
+`docs/product-completion-execplan.md`. Gate `43` rămâne checkpoint-ul istoric,
+nu verdictul final al mandatului extins.
+
+Autorizarea este exclusiv repository-locală pe
+`product/local-completion`, cu un commit local-green per gate și fără
+reclasificare drept remote-green. GitHub Actions billing, integrarea în
+`master`, CI/E2E exact-SHA, Supabase Pro, migrările Production, providerii
+plătiți, deploy-ul, Live billing, utilizatorii/datele reale și toate mutațiile
+remote rămân la `FINAL-REMOTE-VALIDATION` ori la gate-urile owner dedicate.
+Framework-ul Tax Organizer poate avansa numai draft-safe; formulele, afirmațiile
+și conținutul juridic jurisdicțional rămân `AWAITING_OWNER_LEGAL`.
+
+## Gate 25 — bounded Documents data access (2026-08-24)
+
+Gate `25` elimină citirile neplafonate din lista de bonuri și istoricul unui
+bon. Două RPC-uri autentificate `SECURITY INVOKER` aplică membership-ul și RLS,
+validează cursoare keyset complete, plafonează limita la 100 și folosesc un
+singur rând sentinel. Trei indexuri dedicate susțin lista activă, lista completă
+și auditul. Execuția anonymous/public este refuzată. Nu se persistă imaginea
+bonului sau OCR brut, nu se lărgesc rolurile și nu se activează niciun provider
+OCR.
+
+Lista folosește pagini de 100 și un plafon client de 200, iar auditul din
+detaliu pagini de 50. Erorile primei pagini și paginii următoare sunt distincte;
+rândurile deja încărcate sunt păstrate la un eșec ulterior; duplicatele sunt
+eliminate. Lista și detaliul disting explicit loading, error, retry, empty și
+not-found, iar items/audit au propriile stări. Owner/admin/member păstrează
+controalele existente, viewer rămâne read-only, iar datele bonului și auditului
+sunt afișate localizat.
+
+Migrarea `20260824150716_receipt_bounded_data_access` este a 50-a din
+repository. Stack-ul fresh a trecut 32 fișiere pgTAP / 1.259 aserțiuni, dintre
+care 21 focalizate, și 667 aserțiuni PostgREST. `EXPLAIN` a folosit exact
+indexurile active/all/audit. Rollback-ul la migrarea 49 a eliminat toate
+funcțiile și indexurile Gate `25`, resetul a restaurat toate cele 50 de migrări,
+iar tipurile generate de două ori au fost byte-identice. DB lint a rămas la
+avertismentele preexistente.
+
+Validarea aplicației este green: 23 teste focalizate; lint și typecheck; 286
+fișiere Vitest trecute plus unul skipped, cu 4.123 teste trecute și trei
+skip-uri contractuale; 320 teste de script; audit-baseline; 33 teste a11y cu
+exact cele trei constatări Onboarding `region` păstrate; build și toate bugetele
+bundle; 3.936 teste Playwright complete cu 720 skip-uri contractuale; 28 teste
+CAPTCHA. Supabase local a fost oprit înainte de Playwright. Niciun proiect
+remote, provider, secret, deploy, date Production, `master` sau calea protejată
+`.claude` nu a fost atinsă.
+
+Gate `25` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `26` — experiența Documents
+production-grade, fără OCR plătit — este următorul gate local autorizat.
+
+## Gate 26 — production-grade Documents experience (2026-08-24)
+
+Gate `26` elimină placeholder-ul și flag-ul temporar Documents. Documents este
+acum permanent una dintre cele șapte destinații aprobate, cu o arhitectură
+Capture -> Review -> Save, explicație explicită de confidențialitate și lista
+bounded de bonuri salvate sub flux. Intrarea din Documents și acțiunea globală
+Add folosesc aceeași componentă lazy-loaded; nu există două implementări
+divergente.
+
+Procesarea imaginii și OCR-ul rămân integral on-device. Fotografia și OCR-ul
+brut trăiesc numai în memoria componentei și sunt eliminate la închidere sau
+salvare. Nu s-a adăugat provider, SDK, secret, upload, persistență raw ori
+serviciu plătit. Writerii owner/admin/member pot porni scanarea numai cu un cont
+activ; viewer-ul este read-only, iar lipsa contului și eroarea de context au
+stări explicite cu acțiune sau Retry. Navigația, formulele financiare, rolurile,
+entitlements, RLS și baza de date nu au fost schimbate.
+
+Validarea focalizată a trecut 55 teste și 258 verificări RO/EN/pseudo-LTR/
+pseudo-RTL la 320–1440, plus scanarea Chromium a paginii Documents. Capturile
+temporare revizuite la 320 și 1440 nu au clipping sau overflow. Validarea
+completă este green: lint, typecheck, 287 fișiere Vitest trecute plus unul
+skipped (4.129 teste trecute și trei skip-uri contractuale), 320 teste de
+script, audit-baseline, build și toate bugetele bundle, 3.962 teste Playwright
+trecute cu 724 skip-uri contractuale și 28 teste CAPTCHA.
+
+Niciun Supabase local/remote, provider, secret, deploy, date Production,
+`master` sau calea protejată `.claude` nu a fost atinsă. Gate `26` primește
+verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; dovada remote se acumulează
+pentru `FINAL-REMOTE-VALIDATION`, iar Gate `27` — contractele de date Reports
+auditabile, construite exclusiv peste adevărul financiar existent — este
+următorul gate local autorizat.
+
+## Gate 27 — auditable Reports data contracts (2026-08-24)
+
+Gate `27` adaugă exclusiv stratul de date Reports. Trei RPC-uri autentificate
+`SECURITY INVOKER` furnizează cash flow zilnic, cheltuieli pe categorie și net
+worth zilnic, fiecare pe un interval inclusiv plafonat la 366 zile. Valorile
+monetare rămân `numeric` în PostgreSQL și traversează PostgREST ca text exact;
+valuta originală nu este convertită sau însumată cu alta, iar statusul
+pending/cleared, count-urile și datele-sursă păstrează proveniența. Net worth
+reutilizează exact efectele semnate din `account_balances`, inclusiv ambele
+picioare ale transferurilor și numai conturile active incluse în net worth.
+RLS rămâne autoritatea, iar execuția anonymous/public este refuzată.
+
+Migrarea `20260824180700_report_summary_contracts` este a 51-a din repository și
+adaugă două indexuri partial covering. Stack-ul fresh a trecut 33 fișiere pgTAP
+/ 1.289 aserțiuni, dintre care 30 focalizate, și 772 aserțiuni PostgREST.
+`EXPLAIN` a folosit exact cele două indexuri Reports. Rollback-ul la migrarea 50
+a eliminat cele trei funcții și ambele indexuri; resetul a restaurat toate cele
+51 de migrări; tipurile generate de două ori au fost byte-identice. DB lint a
+rămas la cele cinci avertismente preexistente.
+
+În timpul construirii testelor au fost corectate trei defecte deterministe ale
+harness-ului: fixture-ul inițial depășea limita Free de conturi, așteptările
+pgTAP nu includeau scala exactă `numeric(20,4)`, iar prima extensie wire nu
+propaga un ID de cont în scope. Niciunul nu a fost flaky sau defect de produs;
+fiecare a fost corectat în fixture/test înaintea rulărilor finale, fără retry
+ascuns și fără relaxarea unei aserțiuni.
+
+Validarea finală este green: 13 teste focalizate, lint, typecheck, 289 fișiere
+Vitest trecute plus unul skipped (4.142 teste trecute și trei skip-uri
+contractuale), 320 teste de script, audit-baseline, build și toate bugetele
+bundle, 3.962 teste Playwright trecute cu 724 skip-uri contractuale și 28 teste
+CAPTCHA. Supabase local a fost oprit înainte de Playwright și a rămas oprit.
+
+Nu s-a adăugat UI, chart, export, formulă financiară, conversie FX, entitlement,
+provider, secret, deploy sau mutație remote; `master` și calea protejată
+`.claude` sunt neatinse. Gate `27` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `28` — experiența Reports — este următorul
+gate local autorizat.
+
+## Gate 28 — complete Reports experience (2026-08-24)
+
+Gate `28` înlocuiește placeholder-ul Reports cu o suprafață reală și elimină
+flag-ul Reports din producție. Simple și Advanced consumă același dataset
+bounded din Gate `27`: Simple afișează overview-ul, iar Advanced adaugă filtre
+de perioadă, cont, categorie, valută și status, comparația cu perioada
+precedentă de aceeași lungime și exportul explicit. Loading, error/retry, empty,
+partial-data și viewer sunt stări distincte și adevărate.
+
+Toate sumele rămân separate pe valuta originală. Agregarea decimalelor folosește
+aritmetică exactă, fără conversie FX, total multi-valută sau formulă nouă. Net
+worth nu este alterat de filtrul de categorie/status, conform contractului său
+de sursă. Exportul este disponibil exclusiv owner-ului și pornește numai la
+click; workbook-ul conține exact foile Summary, Cash Flow, Categories și Net
+Worth, cu date/count-uri tipizate, bani ca text exact și headere stilizate și
+înghețate. `write-excel-file@4.1.1` este pinned și încărcat dinamic numai pe
+calea de export. Fixture-ul XLSX real confirmă catalogul foilor și păstrarea
+exactă a unei valori peste limita sigură JavaScript.
+
+În timpul construirii probei au fost corectate două probleme deterministe de
+test, fără retry ascuns: fixture-ul comun workbook a fost mutat în afara unui
+fișier `.test.ts` pentru a preveni înregistrarea duplicată prin import, iar o
+așteptare vizuală care presupunea o singură apariție a valorii `42 EUR` a fost
+aliniată la cele două secțiuni corecte care o afișează. Ulterior, un proces Vite
+preview rămas dintr-o rulare anterioară a fost identificat exact și oprit înainte
+de proba pseudo-RTL fresh. Testul istoric de contract pentru paginarea
+tranzacțiilor a fost ancorat la commitul său Gate imuabil; astfel, dependența
+explicit autorizată de Gate `28` nu mai invalidează artificial o dovadă veche,
+iar restul protecțiilor curente ale modulului financiar au rămas intacte.
+
+Capturile temporare revizuite la 320 RO, 1440 EN și 390 pseudo-RTL arată layout
+responsive, ordine RTL corectă și zero clipping/overflow. Validarea finală este
+green: 294 fișiere Vitest trecute plus unul skipped, 4.163 teste trecute și trei
+skip-uri contractuale; 320 teste de script; lint; typecheck; audit-baseline;
+build; 3.980 teste Playwright trecute cu 778 skip-uri contractuale; 28 teste
+CAPTCHA. Toate pragurile bundle de eșec trec. Totalul JavaScript absolut este
+654,01 KiB — warning peste pragul de 650 KiB, sub pragul de eșec de 750 KiB —
+în timp ce bugetul chunk-ului inițial, creșterea relativă, CSS, OCR și cel mai
+mare chunk dinamic trec. Workbook-ul rămâne în afara closure-ului inițial.
+
+Nu s-a pornit Supabase, nu s-a contactat niciun serviciu remote și nu s-au
+adăugat entitlement, preț, provider, secret, deploy, date Production sau mutații
+de bază de date. `master` și calea protejată `.claude` rămân neatinse. Gate `28`
+primește verdictul `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se
+acumulează pentru `FINAL-REMOTE-VALIDATION`, iar Gate `29` — motorul Moneiro AI
+determinist, read-only și fără provider — este următorul gate local autorizat.
+
+## Gate 29 — deterministic Moneiro AI insight engine (2026-08-24)
+
+Gate `29` adaugă stratul local de explicație Moneiro AI, fără a construi încă
+suprafața `/app/ai`. Catalogul închis acoperă Safe-to-Spend, obligațiile deja
+clasificate overdue, cash flow, progresul bugetelor și dobânda din graficul de
+rambursare. Fiecare rezultat copiază output-ul tipat existent, păstrează sumele
+decimal exact ca text, indică ruta-sursă și separă incertitudinile; nu calculează,
+nu convertește și nu combină valute.
+
+Sursele missing/loading/error/offline/incomplete eșuează închis, fără facts
+inventate. Motorul declară explicit provider, network, writes, financial
+calculations și suggestions ca `none`, iar actions rămâne mereu gol. Testele
+structurale confirmă lipsa SDK-urilor/dependențelor AI, a env/secrets, a apelurilor
+network/Supabase, a primitivelor mutation și a unui motor financiar alternativ.
+Nu există provider selectat, prompt liber, advice claim, telemetrie sau fallback
+remote.
+
+Validarea locală este green: 16 teste țintite; lint; typecheck; 296 fișiere
+Vitest trecute plus unul skipped, 4.179 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.588 module; 3.980 teste
+Playwright trecute cu 778 skip-uri contractuale; 28 teste CAPTCHA. Toate pragurile
+bundle de eșec trec; warning-ul absolut existent rămâne 654,01 KiB.
+
+Nu s-au modificat UI, i18n, rute, navigație, flag-uri, baze de date sau sisteme
+remote și nu s-au adăugat provider, secret, utilizator ori date Production.
+`/app/ai` rămâne placeholder până la Gate `30`; `master` și calea protejată
+`.claude` rămân neatinse. Gate `29` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `30` — suprafața Moneiro AI read-only cu
+întrebări presetate și stări explicite — este următorul gate local autorizat.
+
+## Gate 30 — read-only Moneiro AI experience (2026-08-25)
+
+Gate `30` înlocuiește placeholder-ul `/app/ai` cu suprafața neflagată
+`Moneiro AI`, păstrând integral limita deterministă din Gate `29`. Catalogul
+este închis la cinci întrebări presetate: Safe-to-Spend, obligații restante,
+cash flow, progresul bugetelor și dobânda datoriei. Nu există prompt liber,
+provider sau selecție de provider, advice claim, acțiune executabilă ori control
+de scriere financiară.
+
+Fiecare răspuns copiază output-ul existent, numește și leagă sursa autoritativă,
+păstrează valorile exacte și valutele separat și prezintă explicit
+incertitudinile. Stările missing/loading/error/offline/incomplete rămân fără
+facts de rezervă. Adaptoarele Safe-to-Spend și overdue folosesc explicit
+`generateOccurrences: false`: pot citi numai un orizont deja pregătit și
+eșuează închis dacă acesta este incomplet. Cash flow nu produce total
+multi-valută, iar dobânda folosește exclusiv istoricul bounded și graficul
+contractual existent.
+
+Ruta și intrările desktop/mobile aprobate sunt acum necondiționate; vechiul
+helper de placeholder și flag-ul său au fost eliminate fără schimbarea ordinii
+celor șapte destinații desktop sau a structurii mobile. UI-ul RO/EN și
+pseudo-RTL are stări explicite și surse navigabile. Capturile temporare revizuite
+la 320, 390, 768, 1024 și 1440 au identificat o coliziune reală în grila cu
+cinci coloane; grila a fost limitată la maximum trei coloane și apoi recapturată
+fără clipping, overlap sau overflow. Artefactele temporare au rămas în afara
+repository-ului.
+
+Validarea locală finală este green: 39 teste țintite; lint; typecheck; 298
+fișiere Vitest trecute plus unul skipped, 4.177 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.590 module; 3.994 teste
+Playwright trecute cu 818 skip-uri contractuale; cinci teste CAPTCHA reale pe
+stack-ul local temporar. Configurația CAPTCHA locală a fost restaurată, iar
+stack-ul local a fost oprit după probă. Toate pragurile bundle de eșec trec;
+totalul JavaScript al aplicației este 664,33 KiB și rămâne warning-tier, sub
+pragul de eșec de 750 KiB.
+
+Nu s-au modificat migrații, schemă, provider, secret, date Production sau
+sisteme remote și nu s-a făcut deploy. `master` și calea protejată `.claude`
+rămân neatinse. Gate `30` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `31` — gruparea Settings în cele șapte
+grupuri aprobate și reachability Help — este următorul gate local autorizat.
+
+## Gate 31 — complete account settings experience (2026-08-25)
+
+Gate `31` livrează structura Settings aprobată de owner în exact șapte grupuri,
+în ordinea canonică: Profile; Region & language; Simple/Advanced Mode; Plan &
+billing; Privacy & security; Help & support; Legal & about. Controalele
+existente de profil, regiune, mod, plan, sesiune, export, ștergere și instalare
+sunt numai reorganizate; permisiunile, serviciile, entitlement-urile și
+comportamentul de plată nu se schimbă și nu s-a inventat nicio setare.
+
+Settings leagă ruta reală `/app/help`, adresa verificată din `legalConfig` și
+paginile publice Terms, Privacy și Refund. Nu duplică text juridic, nu afirmă
+efect juridic sau publicare și nu adaugă app/version/about. Help include acum
+instrucțiuni factuale de suport sigur și accesibilitate. Eroarea de încărcare a
+profilului nu mai rămâne într-un loader permanent: afișează o eroare generică,
+fără detalii brute, și o acțiune Retry; loader-ul rămâne numai pentru pending
+sau lipsa temporară a datelor.
+
+Capturile temporare RO/EN/pseudo-RTL la 320, 390, 768, 1024 și 1440 au fost
+revizuite fără clipping sau overflow. Prima rulare browser focalizată a găsit
+determinist lipsa `h1` din fixture-ul profile-error; header-ul comun a fost
+adăugat, apoi cele șase teste afectate și matricea browser au trecut. Nu a fost
+flaky și nu s-a folosit retry ascuns; spec-ul temporar de captură a fost șters.
+
+Validarea locală finală este green: 31 teste focalizate; lint; typecheck; 301
+fișiere Vitest trecute plus unul skipped, 4.185 teste trecute plus trei
+skip-uri contractuale; 320 teste de script; 33 teste a11y cu exact cele trei
+finding-uri Onboarding cunoscute; audit-baseline; build cu 2.592 module; 4.005
+teste Playwright trecute cu 843 skip-uri contractuale; cinci teste CAPTCHA
+reale. Configurația CAPTCHA locală a fost restaurată și Supabase local a fost
+oprit. Toate pragurile bundle de eșec trec; totalul JavaScript este 667,88 KiB,
+iar rezultatul relativ +15,6% rămâne warning-tier, sub pragurile de eșec.
+
+Nu s-au modificat migrații, schema bazei de date, provider, secret, Production,
+plăți sau sisteme remote și nu s-a făcut deploy. `master` și calea protejată
+`.claude` rămân neatinse. Gate `31` primește verdictul
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`; proba remote se acumulează pentru
+`FINAL-REMOTE-VALIDATION`, iar Gate `32` — matricea app-wide pentru loading,
+error/retry, empty și not-found — este următorul gate local autorizat.
+
+## Gate 32 — App-wide truthful state matrix (2026-08-26)
+
+Gate `32` este `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`. Today, Money, toate
+taburile Plans, Reports și Moneiro AI separă acum loading, empty reușit și
+failure, cu Retry real pentru sursele recuperabile. Documents a fost auditat și
+avea deja erori de context retryable, păstrând lista de receipts. Datele cache
+cunoscute nu dispar la un background/next-page failure: conturile și tranzacțiile
+Today, conturile/paginile Money și rezultatul Reports rămân vizibile lângă un
+warning retryable. Nicio dependență eșuată nu mai devine zero, empty sau
+not-found fals.
+
+AI rămâne provider-free, determinist și read-only; retry-ul său nu activează
+generarea occurrence-urilor, iar sursele missing/loading/error/offline/
+incomplete nu produc facts. Fallback-ul global `*` și ramurile not-found ale
+detaliilor au fost auditate fără schimbarea contractului de disclosure sau a
+topologiei de rute. Matricea completă deep-link/refresh/back/404 rămâne Gate
+`33` și nu a început.
+
+Validarea locală finală este green: 211 teste focalizate; lint; typecheck; 302
+fișiere Vitest trecute plus unul skipped, 4.200 teste trecute plus trei skip-uri
+contractuale; 320 teste de script; 33 teste a11y cu exact cele trei finding-uri
+Onboarding cunoscute; audit-baseline; build cu 2.592 module; 4.005 teste
+Playwright trecute cu 843 skip-uri contractuale; cinci teste CAPTCHA reale.
+Toate pragurile bundle de eșec trec; totalul JavaScript este 668,90 KiB, iar
++15,8% rămâne warning-tier. Capturile stărilor la 320, 390, 768 și 1440 au fost
+revizuite fără clipping sau overflow.
+
+Prima suită Vitest completă a identificat determinist o aserțiune veche pentru
+forma hook-ului Today după adăugarea intenționată `hasStaleError`/`retry`; testul
+a fost reconciliat, apoi matricea focalizată și suita completă au trecut, fără
+flaky sau retry ascuns. Prima invocare CAPTCHA s-a oprit la preflight deoarece
+Docker era închis, înainte de test/stack; cu Docker pornit, suita reală a rulat
+o singură dată și a trecut. Configurația locală a fost restaurată, Supabase
+oprit și au rămas zero containere.
+
+Nu s-au modificat migrații, schema bazei de date, calcule financiare, rute,
+provideri, secrete, Production, plăți sau sisteme remote și nu s-a făcut deploy.
+`master` și `.claude` rămân neatinse. Proba GitHub rămâne acumulată pentru
+`FINAL-REMOTE-VALIDATION` conform deferral-ului de billing; Gate `33` este
+următorul gate local autorizat, dar nu este început de acest commit.

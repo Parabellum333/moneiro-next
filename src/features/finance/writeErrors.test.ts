@@ -18,6 +18,7 @@ const DB_MESSAGES: readonly (readonly [string, string])[] = [
   ['this transaction belongs to a debt payment', 'money:txn.lockedDebtPayment'],
   ['this transaction belongs to an interest event', 'money:txn.lockedInterest'],
   ['this transaction paid a scheduled bill', 'money:txn.lockedRecurring'],
+  ['restore the transaction accounts first', 'money:txn.restoreAccountsFirst'],
   ['the category does not match the transaction type', 'money:txn.categoryKindMismatch'],
   ['a reconciled transaction cannot change type, date or archived state', 'money:txn.lockedReconciled'],
   ['a reconciled transaction cannot change its amount, currency or account', 'money:txn.lockedReconciled'],

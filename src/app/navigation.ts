@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type navigationEn from '@/i18n/locales/en/navigation'
-import { receiptScanEnabled, showPlaceholderPages } from '@/lib/env'
 
 /** A key under the `navigation` i18n namespace. */
 type NavLabelKey = keyof typeof navigationEn
@@ -24,12 +23,17 @@ export interface NavItem {
   icon: LucideIcon
 }
 
-/** The seven required app sections, in order — unfiltered. */
-const ALL_NAV_ITEMS: NavItem[] = [
+/** The seven approved app sections, in their locked desktop order. */
+export const NAV_ITEMS: NavItem[] = [
   { id: 'today', path: '/app/today', labelKey: 'today', icon: CalendarDays },
   { id: 'money', path: '/app/money', labelKey: 'money', icon: Wallet },
   { id: 'plans', path: '/app/plans', labelKey: 'plans', icon: Target },
-  { id: 'documents', path: '/app/documents', labelKey: 'documents', icon: FileText },
+  {
+    id: 'documents',
+    path: '/app/documents',
+    labelKey: 'documents',
+    icon: FileText,
+  },
   { id: 'reports', path: '/app/reports', labelKey: 'reports', icon: BarChart3 },
   {
     id: 'ai',
@@ -40,31 +44,6 @@ const ALL_NAV_ITEMS: NavItem[] = [
   },
   { id: 'settings', path: '/app/settings', labelKey: 'settings', icon: Settings },
 ]
-
-/**
- * Etapa 7B.1 — no nav entry should ever promise a page that isn't real in
- * this build: Reports/AI are still `PagePlaceholder` stubs (hidden unless
- * `showPlaceholderPages`, i.e. dev server or Vitest); Documents is real only
- * behind its existing `receiptScanEnabled` flag. Pure and exported so the
- * filtering logic is directly unit-testable without env mocking — `NAV_ITEMS`
- * below is just this applied once with the real build flags.
- */
-export function filterNavItemsForBuild(
-  items: NavItem[],
-  flags: { showPlaceholderPages: boolean; receiptScanEnabled: boolean },
-): NavItem[] {
-  return items.filter((item) => {
-    if (item.id === 'documents') return flags.receiptScanEnabled
-    if (item.id === 'reports' || item.id === 'ai') return flags.showPlaceholderPages
-    return true
-  })
-}
-
-/** Full desktop navigation, in order — filtered for the current build. */
-export const NAV_ITEMS: NavItem[] = filterNavItemsForBuild(ALL_NAV_ITEMS, {
-  showPlaceholderPages,
-  receiptScanEnabled,
-})
 
 /**
  * Not part of `NAV_ITEMS` by design (the fixed 7-item desktop order,
@@ -84,18 +63,11 @@ const byId = (id: string): NavItem => {
   return item
 }
 
-/** Empty array when `id` was filtered out of `NAV_ITEMS` for this build, otherwise a single-item array — spread into place so a hidden item leaves no gap. */
-const maybeById = (id: string): NavItem[] => {
-  const item = NAV_ITEMS.find((n) => n.id === id)
-  return item ? [item] : []
-}
-
 /**
  * Mobile bottom bar — Gate 3a §17 decision 2 (OWNER APPROVED): exactly four
  * persistent destinations (Today, Money, Plans, Settings) plus the central
  * Add button — never a fifth. `Moneiro AI` no longer occupies a bottom-bar
  * slot; it remains fully reachable from `MOBILE_MENU` below. `settings` is
- * never build-flag-gated (see `filterNavItemsForBuild`), so this list is
  * always exactly four items, in every build.
  */
 export const MOBILE_PRIMARY: NavItem[] = [byId('today'), byId('money')]
@@ -108,8 +80,8 @@ export const MOBILE_SECONDARY: NavItem[] = [byId('plans'), byId('settings')]
  * here.
  */
 export const MOBILE_MENU: NavItem[] = [
-  ...maybeById('documents'),
-  ...maybeById('reports'),
-  ...maybeById('ai'),
+  byId('documents'),
+  byId('reports'),
+  byId('ai'),
   HELP_ITEM,
 ]

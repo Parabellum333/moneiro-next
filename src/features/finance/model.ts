@@ -17,28 +17,6 @@ export type TransactionStatus = 'pending' | 'cleared'
 export type TransactionSource = 'manual' | 'import' | 'receipt'
 export type CategoryKind = 'income' | 'expense'
 
-/** Default category keys — must mirror the ensure_personal_setup() seed. */
-export const DEFAULT_INCOME_CATEGORY_KEYS = [
-  'salary',
-  'business',
-  'gifts',
-  'other_income',
-] as const
-export const DEFAULT_EXPENSE_CATEGORY_KEYS = [
-  'groceries',
-  'dining',
-  'transport',
-  'housing',
-  'utilities',
-  'health',
-  'shopping',
-  'entertainment',
-  'education',
-  'travel',
-  'fees',
-  'other_expense',
-] as const
-
 export interface AccountView {
   id: string
   name: string
@@ -59,15 +37,7 @@ export interface AccountView {
   overdraft_limit: string | null
 }
 
-/** Asset/liability semantics by account type ("other" is user-chosen). */
-export const LIABILITY_TYPES: readonly AccountType[] = ['card', 'loan']
-export const ASSET_TYPES: readonly AccountType[] = [
-  'cash',
-  'checking',
-  'savings',
-  'investment',
-  'ewallet',
-]
+/** Asset/liability semantics live on AccountView.is_liability ("other" is user-chosen). */
 
 /** Account types eligible to be marked "available for spending". */
 export const SPENDABLE_TYPES: readonly AccountType[] = [
@@ -138,6 +108,11 @@ export interface CategoryView {
   is_default: boolean
   is_essential: boolean
   is_archived: boolean
+  /** Track C, CI-C10 — optional icon/colour keys; null uses the app default. */
+  icon?: string | null
+  color?: string | null
+  /** Track C, CI-C2 — parent category for a subcategory (one level deep). */
+  parent_id?: string | null
 }
 
 export interface TransactionView {

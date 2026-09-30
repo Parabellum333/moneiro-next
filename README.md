@@ -1,8 +1,9 @@
 # Moneiro
 
 The new Moneiro application — a premium, calm personal-finance app.
-This stage delivers the technical foundation, design system and responsive
-shell only. No financial logic and no backend connections yet.
+It runs on Supabase (Auth, Postgres with row-level security, Edge Functions)
+and ships Today, Money, Plans, Documents, Reports, Moneiro AI and Settings.
+Current gate status lives in [docs/gate-queue.md](./docs/gate-queue.md).
 
 > Built from scratch in `moneiro-next/`. It does not share any code, CSS or
 > assets with the previous applications in this repository.
@@ -10,9 +11,9 @@ shell only. No financial logic and no backend connections yet.
 ## Stack
 
 - **React 18 + TypeScript (strict)** with **Vite 6**
-- **React Router 6** — routing
-- **TanStack Query 5** — server-state layer (wired, not yet used)
-- **React Hook Form + Zod** — forms and validation (available for later stages)
+- **React Router 7** — routing
+- **TanStack Query 5** — server-state layer
+- **React Hook Form + Zod** — forms and validation
 - **i18next / react-i18next** — professional i18n (RO + EN, RTL-ready)
 - **lucide-react** — all icons
 - **Tailwind CSS 3** driven by CSS design tokens (`src/styles/tokens.css`)
@@ -162,11 +163,10 @@ Terms/Refund content — a complete, factually-grounded pre-launch draft,
 still pending professional legal review and a real effective date before
 publication — and [docs/ci-architecture.md](./docs/ci-architecture.md)
 for the CI/CD threat model and workflow architecture.
-`.github/workflows/` now exists (`ci.yml`/`e2e.yml`/`supabase-local.yml`)
-and every command in it has been verified locally, but this repository
-has never been pushed to GitHub — no real GitHub Actions run has ever
-executed any of it yet (see that document's own § 8 for the exact line
-between "verified locally" and "verified on GitHub").
+`.github/workflows/` holds `ci.yml`, `e2e.yml`, `supabase-local.yml` and
+`cloudflare-pages.yml`. Exact-SHA GitHub runs exist for early Track A gates;
+later local-completion commits are validated locally only until
+`FINAL-REMOTE-VALIDATION` (see [docs/gate-queue.md](./docs/gate-queue.md)).
 
 ## Testing
 

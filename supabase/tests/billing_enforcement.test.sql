@@ -211,7 +211,7 @@ select throws_ok($$
 $$, 'MN001', null, 'the 6th active budget on Free is rejected');
 
 select lives_ok($$
-  update public.budget_periods set status = 'archived' where id = '00000000-0000-0000-0000-00000b0d0e01'
+  select public.archive_budget_period('00000000-0000-0000-0000-00000b0d0e01')
 $$, 'archiving a budget is always allowed');
 select is(
   (select count(*)::int from public.budget_periods where household_id = '00000000-0000-0000-0000-0000000eb001' and status = 'active'),
@@ -221,7 +221,7 @@ select lives_ok($$
   values ('00000000-0000-0000-0000-00000b0d0e12', '00000000-0000-0000-0000-0000000eb001', '2026-07-01', 'RON')
 $$, 'a new budget refills the freed slot (back to exactly 5 active)');
 select throws_ok($$
-  update public.budget_periods set status = 'active' where id = '00000000-0000-0000-0000-00000b0d0e01'
+  select public.restore_budget_period('00000000-0000-0000-0000-00000b0d0e01')
 $$, 'MN001', null, 'reactivating an archived budget is rejected while already at the limit');
 select lives_ok($$
   update public.budget_periods set currency = currency where id = '00000000-0000-0000-0000-00000b0d0e02'
@@ -272,7 +272,7 @@ select throws_ok($$
   values ('00000000-0000-0000-0000-00000cc010e6', '00000000-0000-0000-0000-0000000ec001', 'expense', '00000000-0000-0000-0000-00000cacce01', '00000000-0000-0000-0000-00000ccade01', 10, 'RON', 'monthly', '2026-01-01', '2026-02-01')
 $$, 'MN001', null, 'the 6th active rule on Free is rejected');
 select lives_ok($$
-  update public.recurring_rules set status = 'archived' where id = '00000000-0000-0000-0000-00000cc010e1'
+  select public.archive_recurring_rule('00000000-0000-0000-0000-00000cc010e1')
 $$, 'archiving a rule is always allowed');
 select is(
   (select count(*)::int from public.recurring_rules where household_id = '00000000-0000-0000-0000-0000000ec001' and status = 'active'),
@@ -282,7 +282,7 @@ select lives_ok($$
   values ('00000000-0000-0000-0000-00000cc010e9', '00000000-0000-0000-0000-0000000ec001', 'expense', '00000000-0000-0000-0000-00000cacce01', '00000000-0000-0000-0000-00000ccade01', 10, 'RON', 'monthly', '2026-01-01', '2026-02-01')
 $$, 'a new rule refills the freed slot (back to exactly 5 active)');
 select throws_ok($$
-  update public.recurring_rules set status = 'active' where id = '00000000-0000-0000-0000-00000cc010e1'
+  select public.restore_recurring_rule('00000000-0000-0000-0000-00000cc010e1')
 $$, 'MN001', null, 'reactivating an archived rule is rejected while already at the limit');
 select lives_ok($$
   update public.recurring_rules set status = 'suspended' where id = '00000000-0000-0000-0000-00000cc010e2'

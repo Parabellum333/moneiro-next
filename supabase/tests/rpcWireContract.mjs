@@ -180,6 +180,8 @@ async function teardown() {
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.debt_details
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
+    delete from public.receipts
+      where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.transactions
       where household_id in (select id from public.households where created_by in ('${USER_A}','${USER_B}'));
     delete from public.subscriptions
@@ -295,6 +297,11 @@ async function seed() {
     insert into public.transactions
       (household_id, type, status, source, account_id, amount, currency, base_amount, base_currency, occurred_at, merchant)
     values ('${hhB}','expense','cleared','manual','${accB}', 77.7700,'RON', 77.7700,'RON', date '2026-08-01','B only');
+    insert into public.transactions
+      (household_id, type, status, source, account_id, category_id, amount,
+       currency, base_amount, base_currency, occurred_at, merchant)
+    values ('${hhA}','expense','pending','manual','${accA}','${categoryA}',
+      7.8901,'RON',7.8901,'RON',date '2026-08-08','Wire report category');
   `)
 
   // -- Debts, for list_debt_payments_page ------------------------------------
@@ -408,10 +415,33 @@ async function seed() {
             42.5000, 42.5000,'RON','fp-wire-0001','unmatched')
     returning id;`)
 
+  // -- Gate 25 bounded receipt list and audit history -------------------------
+  await sql(`
+    set role postgres;
+    select set_config('app.receipt_ctx','on',false);
+    insert into public.transactions
+      (id,household_id,type,status,source,account_id,amount,currency,base_amount,base_currency,occurred_at)
+    values ('43000000-0000-0000-0000-000000002501','${hhA}','expense','cleared','receipt',
+      '${accA}',123.4567,'RON',123.4567,'RON','2026-08-11');
+    insert into public.receipts
+      (id,household_id,transaction_id,image_sha256,content_fingerprint,merchant,
+       receipt_date,receipt_currency,receipt_total,subtotal,tax,discount,tip,
+       account_currency,account_charge_amount,client_request_id,created_by)
+    values ('43000000-0000-0000-0000-000000002502','${hhA}',
+      '43000000-0000-0000-0000-000000002501',repeat('a',64),'wire-receipt-fingerprint',
+      'Wire receipt','2026-08-11','RON',123.4567,100.0001,23.4566,0.0001,0.0001,
+      'RON',123.4567,'43000000-0000-0000-0000-000000002503','${USER_A}');
+    insert into public.receipt_audit_events
+      (id,household_id,receipt_id,event_type,actor)
+    values ('43000000-0000-0000-0000-000000002504','${hhA}',
+      '43000000-0000-0000-0000-000000002502','created','${USER_A}');
+    select set_config('app.receipt_ctx','',false);`)
+
   return {
     hhA,
     hhB,
     accA,
+    accEur,
     accB,
     accDebt,
     accDebtEur,
@@ -431,6 +461,7 @@ async function main() {
     hhA,
     hhB,
     accA,
+    accEur,
     accB,
     accDebt,
     accDebtEur,
@@ -559,6 +590,160 @@ async function main() {
       Boolean(anonCategory.error),
       'expected a refusal',
     )
+  }
+
+  // ---- Gate 23 transaction lifecycle -------------------------------------
+  // Crosses the real Data API for direct-write denial, both paired verbs,
+  // archived-history discovery and a transfer's two atomic balance effects.
+  {
+    const expense = await a
+      .from('transactions')
+      .select('id, amount::text, is_archived')
+      .eq('merchant', 'Wire plain')
+      .single()
+    check('transaction lifecycle: expense fixture is readable', !expense.error, expense.error?.message)
+    checkMoneyField('transaction lifecycle: original expense amount', expense.data?.amount)
+
+    const sourceBefore = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check('transaction lifecycle: source balance before is readable', !sourceBefore.error, sourceBefore.error?.message)
+
+    const directArchive = await a
+      .from('transactions')
+      .update({ is_archived: true })
+      .eq('id', expense.data.id)
+    check('transaction lifecycle: direct archive is refused', Boolean(directArchive.error), 'expected a refusal')
+
+    const archived = await a.rpc('archive_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('archive_transaction: succeeds', !archived.error, archived.error?.message)
+    const expenseArchived = await a
+      .from('transactions')
+      .select('is_archived')
+      .eq('id', expense.data.id)
+      .single()
+    check('archive_transaction: flag is true', expenseArchived.data?.is_archived === true)
+
+    const archivedPage = await a.rpc('list_archived_transactions_page', {
+      p_household_id: hhA,
+      p_limit: 100,
+    })
+    check('list_archived_transactions_page: succeeds', !archivedPage.error, archivedPage.error?.message)
+    const archivedExpense = archivedPage.data?.find((row) => row.id === expense.data.id)
+    check('archived history: contains the archived expense', Boolean(archivedExpense))
+    checkMoneyField('archived history: amount stays exact', archivedExpense?.amount)
+
+    const sourceWithoutExpense = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check(
+      'archive_transaction: expense effect leaves the balance',
+      sourceWithoutExpense.data?.balance !== sourceBefore.data?.balance,
+      'balance did not change',
+    )
+
+    const restored = await a.rpc('restore_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('restore_transaction: succeeds', !restored.error, restored.error?.message)
+    const sourceAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    check(
+      'transaction lifecycle: expense balance is byte-identical after round trip',
+      sourceAfter.data?.balance === sourceBefore.data?.balance,
+      `${JSON.stringify(sourceBefore.data?.balance)} -> ${JSON.stringify(sourceAfter.data?.balance)}`,
+    )
+
+    const transfer = await a
+      .from('transactions')
+      .select('id, account_id, amount::text, currency, to_account_id, to_amount::text, to_currency')
+      .eq('merchant', 'Wire transfer')
+      .single()
+    check('transaction lifecycle: transfer fixture is readable', !transfer.error, transfer.error?.message)
+    checkMoneyField('transaction lifecycle: transfer source amount', transfer.data?.amount)
+    checkMoneyField('transaction lifecycle: transfer destination amount', transfer.data?.to_amount)
+    const destinationBefore = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+
+    const transferArchived = await a.rpc('archive_transaction', {
+      p_transaction_id: transfer.data.id,
+    })
+    check('archive_transaction: transfer succeeds', !transferArchived.error, transferArchived.error?.message)
+    const sourceWithoutTransfer = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    const destinationWithoutTransfer = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+    check('transfer archive: source leg leaves', sourceWithoutTransfer.data?.balance !== sourceBefore.data?.balance)
+    check('transfer archive: destination leg leaves', destinationWithoutTransfer.data?.balance !== destinationBefore.data?.balance)
+
+    const transferRestored = await a.rpc('restore_transaction', {
+      p_transaction_id: transfer.data.id,
+    })
+    check('restore_transaction: transfer succeeds', !transferRestored.error, transferRestored.error?.message)
+    const sourceTransferAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accA)
+      .single()
+    const destinationAfter = await a
+      .from('account_balances')
+      .select('balance::text')
+      .eq('account_id', accSave)
+      .single()
+    check('transfer restore: source balance is byte-identical', sourceTransferAfter.data?.balance === sourceBefore.data?.balance)
+    check('transfer restore: destination balance is byte-identical', destinationAfter.data?.balance === destinationBefore.data?.balance)
+    const transferAfter = await a
+      .from('transactions')
+      .select('account_id, amount::text, currency, to_account_id, to_amount::text, to_currency')
+      .eq('id', transfer.data.id)
+      .single()
+    check(
+      'transfer lifecycle: both stored legs are byte-identical',
+      JSON.stringify(transferAfter.data) === JSON.stringify({
+        account_id: transfer.data.account_id,
+        amount: transfer.data.amount,
+        currency: transfer.data.currency,
+        to_account_id: transfer.data.to_account_id,
+        to_amount: transfer.data.to_amount,
+        to_currency: transfer.data.to_currency,
+      }),
+      `${JSON.stringify(transfer.data)} -> ${JSON.stringify(transferAfter.data)}`,
+    )
+
+    const foreignTransactionId = await sql(
+      `select id from public.transactions where household_id='${hhB}' and merchant='B only'`,
+    )
+    const foreign = await a.rpc('archive_transaction', {
+      p_transaction_id: foreignTransactionId,
+    })
+    check('archive_transaction: another household is refused', Boolean(foreign.error), 'expected a refusal')
+    const anonArchive = await anon.rpc('archive_transaction', {
+      p_transaction_id: expense.data.id,
+    })
+    check('archive_transaction: anon is refused', Boolean(anonArchive.error), 'expected a refusal')
+    const anonHistory = await anon.rpc('list_archived_transactions_page', {
+      p_household_id: hhA,
+      p_limit: 10,
+    })
+    check('archived history: anon is refused', Boolean(anonHistory.error), 'expected a refusal')
   }
 
   // ---- list_transactions_page ---------------------------------------------
@@ -1490,6 +1675,116 @@ async function main() {
     )
   }
 
+  // ---- Gate 25 receipts -----------------------------------------------------
+  {
+    const receipts = await a.rpc('list_receipts_page', {
+      p_household_id: hhA,
+      p_include_archived: true,
+      p_limit: 1,
+    })
+    check('list_receipts_page: succeeds', !receipts.error, receipts.error?.message)
+    check('list_receipts_page: returns the fixture', receipts.data?.length === 1)
+    const receipt = receipts.data?.[0]
+    for (const [field, nullable] of [
+      ['receipt_total', false],
+      ['subtotal', true],
+      ['tax', true],
+      ['discount', true],
+      ['tip', true],
+      ['account_charge_amount', false],
+      ['receipt_exchange_rate', true],
+    ]) {
+      checkMoneyField(`receipt page ${field}`, receipt?.[field], { nullable })
+    }
+    check(
+      'receipt page exact total is preserved',
+      receipt?.receipt_total === '123.4567',
+      `got ${receipt?.receipt_total}`,
+    )
+
+    const audit = await a.rpc('list_receipt_audit_events_page', {
+      p_household_id: hhA,
+      p_receipt_id: '43000000-0000-0000-0000-000000002502',
+      p_limit: 50,
+    })
+    check('list_receipt_audit_events_page: succeeds', !audit.error, audit.error?.message)
+    check('list_receipt_audit_events_page: returns the fixture', audit.data?.length === 1)
+  }
+
+  // ---- Gate 27 report summaries -------------------------------------------
+  {
+    const filters = {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-11',
+      p_account_ids: null,
+      p_category_ids: null,
+      p_currencies: null,
+    }
+    const cashFlow = await a.rpc('get_report_cash_flow_daily', filters)
+    check('get_report_cash_flow_daily: succeeds', !cashFlow.error, cashFlow.error?.message)
+    check('get_report_cash_flow_daily: returns rows', (cashFlow.data ?? []).length > 0)
+    for (const row of cashFlow.data ?? []) {
+      checkMoneyField('report cash flow income_amount', row.income_amount)
+      checkMoneyField('report cash flow expense_amount', row.expense_amount)
+      check(
+        'report cash flow currency stays singular',
+        row.currency === 'RON' || row.currency === 'EUR',
+        `got ${JSON.stringify(row.currency)}`,
+      )
+      check(
+        'report cash flow status stays explicit',
+        row.status === 'cleared' || row.status === 'pending',
+        `got ${JSON.stringify(row.status)}`,
+      )
+    }
+    const huge = (cashFlow.data ?? []).find(
+      (row) => row.report_date === '2026-08-03' && row.currency === 'RON',
+    )
+    check(
+      'report cash flow preserves the largest fixture exactly',
+      huge?.expense_amount === '99999999.9999',
+      `got ${JSON.stringify(huge?.expense_amount)}`,
+    )
+
+    const spending = await a.rpc('get_report_spending_by_category', {
+      ...filters,
+      p_category_ids: [categoryA],
+    })
+    check('get_report_spending_by_category: succeeds', !spending.error, spending.error?.message)
+    check('category report returns exactly its pending fixture', spending.data?.length === 1)
+    checkMoneyField('category report expense_amount', spending.data?.[0]?.expense_amount)
+    check(
+      'category report preserves tiny precision',
+      spending.data?.[0]?.expense_amount === '7.8901',
+      `got ${JSON.stringify(spending.data?.[0]?.expense_amount)}`,
+    )
+    check('category report keeps status provenance', spending.data?.[0]?.status === 'pending')
+    check('category report keeps source count', spending.data?.[0]?.transaction_count === 1)
+
+    const netWorth = await a.rpc('get_report_net_worth_daily', {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-02',
+      p_account_ids: [accA, accEur],
+      p_currencies: null,
+    })
+    check('get_report_net_worth_daily: succeeds', !netWorth.error, netWorth.error?.message)
+    check('net-worth report keeps two dates by two currencies', netWorth.data?.length === 4)
+    for (const row of netWorth.data ?? []) {
+      checkMoneyField('report net_worth', row.net_worth)
+      check('net-worth account count is explainable', row.account_count === 1)
+      check('net-worth effect count is a non-negative integer', Number.isSafeInteger(row.effect_count) && row.effect_count >= 0)
+    }
+
+    const invalidRange = await a.rpc('get_report_cash_flow_daily', {
+      ...filters,
+      p_date_from: '2025-01-01',
+      p_date_to: '2026-01-02',
+    })
+    check('report ranges beyond 366 days are refused', Boolean(invalidRange.error), 'expected a refusal')
+  }
+
   // ---- authorization -------------------------------------------------------
   {
     const crossHousehold = await a.rpc('list_transactions_page', {
@@ -1589,6 +1884,40 @@ async function main() {
       Boolean(anonPlanning.error),
       'expected a refusal',
     )
+
+    const crossReceipts = await a.rpc('list_receipts_page', {
+      p_household_id: hhB,
+      p_include_archived: true,
+      p_limit: 10,
+    })
+    check(
+      'a member receives no receipt row from another household',
+      !crossReceipts.error && crossReceipts.data?.length === 0,
+      crossReceipts.error?.message,
+    )
+    const anonReceipts = await anon.rpc('list_receipts_page', {
+      p_household_id: hhA,
+      p_include_archived: true,
+      p_limit: 10,
+    })
+    check('anon is refused on receipt pages', Boolean(anonReceipts.error), 'expected a refusal')
+
+    const crossReports = await a.rpc('get_report_cash_flow_daily', {
+      p_household_id: hhB,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-11',
+    })
+    check(
+      'a member receives no report row from another household',
+      !crossReports.error && crossReports.data?.length === 0,
+      crossReports.error?.message,
+    )
+    const anonReports = await anon.rpc('get_report_net_worth_daily', {
+      p_household_id: hhA,
+      p_date_from: '2026-08-01',
+      p_date_to: '2026-08-02',
+    })
+    check('anon is refused on report summaries', Boolean(anonReports.error), 'expected a refusal')
   }
 
   // ---- report --------------------------------------------------------------

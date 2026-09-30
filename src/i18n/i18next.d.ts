@@ -16,6 +16,7 @@ import reconciliationEn from './locales/en/reconciliation'
 import documentsEn from './locales/en/documents'
 import reportsEn from './locales/en/reports'
 import aiEn from './locales/en/ai'
+import taxEn from './locales/en/tax'
 import helpEn from './locales/en/help'
 import devEn from './locales/en/dev'
 import publicEn from './locales/en/public'
@@ -50,6 +51,7 @@ declare module 'i18next' {
       documents: typeof documentsEn
       reports: typeof reportsEn
       ai: typeof aiEn
+      tax: typeof taxEn
       help: typeof helpEn
       dev: typeof devEn
       public: typeof publicEn

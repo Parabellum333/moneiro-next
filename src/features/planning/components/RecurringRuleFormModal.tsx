@@ -10,7 +10,7 @@ import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { FREQUENCIES } from '../model'
-import type { RecurringKind, RecurringRuleView } from '../model'
+import type { Frequency, RecurringKind, RecurringRuleView } from '../model'
 import { useCreateRule, useRecurringRules, useUpdateRule } from '../usePlanning'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
@@ -35,9 +35,23 @@ interface Props {
   accounts: AccountView[]
   categories: CategoryView[]
   rule?: RecurringRuleView | null
+  /**
+   * Track C, CI-A2 — prefill for a NEW rule (a detected subscription). Ignored
+   * when `rule` is set; the user still reviews and saves through this form.
+   */
+  draft?: RecurringRuleDraft | null
 }
 
-export function RecurringRuleFormModal({ open, onClose, accounts, categories, rule }: Props) {
+export interface RecurringRuleDraft {
+  amount: string
+  accountId: string
+  categoryId: string | null
+  merchant: string
+  frequency: Frequency
+  startDate: string
+}
+
+export function RecurringRuleFormModal({ open, onClose, accounts, categories, rule, draft }: Props) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money', 'planning'])
   const createRule = useCreateRule()
   const updateRule = useUpdateRule()
@@ -64,25 +78,25 @@ export function RecurringRuleFormModal({ open, onClose, accounts, categories, ru
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
-      amount: rule?.amount ?? '',
-      accountId: rule?.account_id ?? accounts[0]?.id ?? '',
-      categoryId: rule?.category_id ?? '',
+      amount: rule?.amount ?? draft?.amount ?? '',
+      accountId: rule?.account_id ?? draft?.accountId ?? accounts[0]?.id ?? '',
+      categoryId: rule?.category_id ?? draft?.categoryId ?? '',
       toAccountId: rule?.to_account_id ?? '',
       toAmount: rule?.to_amount ?? '',
-      merchant: rule?.merchant ?? '',
+      merchant: rule?.merchant ?? draft?.merchant ?? '',
       description: rule?.description ?? '',
-      frequency: rule?.frequency ?? 'monthly',
-      startDate: rule?.start_date ?? initialToday,
+      frequency: rule?.frequency ?? draft?.frequency ?? 'monthly',
+      startDate: rule?.start_date ?? draft?.startDate ?? initialToday,
       endDate: rule?.end_date ?? '',
     },
   })
 
   useEffect(() => {
-    if (rule) return
+    if (rule || draft) return
     if (dirtyFields.startDate) return
     setValue('startDate', today, { shouldDirty: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today, rule])
+  }, [today, rule, draft])
 
   const accountOptions = accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
   const categoryOptions = useMemo(

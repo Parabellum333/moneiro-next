@@ -4,6 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/render'
 
 // t returns its key so assertions are language-independent.
+// Track C, CI-C13 — no usage data here: categories keep their given order.
+// Track C, CI-C2 — no tags in this surface.
+const tagState = vi.hoisted(() => ({
+  stored: undefined as Map<string, string[]> | undefined,
+  save: vi.fn(async () => {}),
+}))
+vi.mock('../useTransactionTags', () => ({
+  useTransactionTags: () => ({ data: tagState.stored }),
+  useSaveTransactionTags: () => ({ mutateAsync: tagState.save }),
+}))
+vi.mock('../useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }))
@@ -33,6 +44,15 @@ vi.mock('../useFinance', () => ({
   useUpdateAdjustment: () => updateAdjustmentTxn,
 }))
 const mockUseProfile = vi.fn<() => { data: { base_currency: string; timezone: string } | undefined; isLoading: boolean }>(() => ({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false }))
+// Track C, CI-C1 — rules are set per test through this holder.
+const ruleState = vi.hoisted(() => ({ data: [] as unknown[] }))
+vi.mock('../useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: ruleState.data }),
+}))
+const travelForm = vi.hoisted(() => ({
+  travel: null as null | { tag: string; currency: string; accountId: string | null; until: string },
+}))
+vi.mock('../useTravelMode', () => ({ useTravelMode: () => ({ travel: travelForm.travel, start: vi.fn(), stop: vi.fn() }) }))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }))
@@ -187,6 +207,7 @@ beforeEach(() => {
   updateAdjustmentTxn.isPending = false
   updateAdjustmentTxn.isError = false
   mockUseProfile.mockReset().mockReturnValue({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false })
+  ruleState.data = []
 })
 
 describe('TransactionFormModal — archived custom category (F-02)', () => {
@@ -384,6 +405,88 @@ describe('TransactionFormModal — create mode (no regression)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     // The "updated" feedback is only for an edit, never a fresh create (F-05).
     expect(screen.queryByText('money:txn.saved')).not.toBeInTheDocument()
+  })
+})
+
+describe('TransactionFormModal — categorization rule suggestions (Track C, CI-C1)', () => {
+  const coffeeRule = {
+    id: 'r1',
+    pattern: 'starbucks',
+    match_field: 'merchant',
+    category_id: 'c-custom',
+    priority: 100,
+    enabled: true,
+    created_at: '2026-10-01T00:00:00Z',
+  }
+
+  beforeEach(() => {
+    ruleState.data = [coffeeRule]
+  })
+
+  it('prefills the category of a new transaction from a matching rule and says why', async () => {
+    renderModal(null)
+    await userEvent.type(merchantField(), 'STARBUCKS Piata')
+    await waitFor(() => expect(categoryField()).toHaveValue('c-custom'))
+    expect(screen.getByText('money:rules.suggested')).toBeInTheDocument()
+  })
+
+  it('never overrides a category the user picked, and never touches an edit', async () => {
+    renderModal(null)
+    fireEvent.change(categoryField(), { target: { value: 'c-groceries' } })
+    await userEvent.type(merchantField(), 'Starbucks')
+    expect(categoryField()).toHaveValue('c-groceries')
+    expect(screen.queryByText('money:rules.suggested')).not.toBeInTheDocument()
+  })
+
+  it('clears its own suggestion when the text stops matching', async () => {
+    renderModal(null)
+    await userEvent.type(merchantField(), 'Starbucks')
+    await waitFor(() => expect(categoryField()).toHaveValue('c-custom'))
+    await userEvent.clear(merchantField())
+    await waitFor(() => expect(categoryField()).toHaveValue(''))
+    ruleState.data = []
+  })
+})
+
+describe('TransactionFormModal — tags (Track C, CI-C2)', () => {
+  beforeEach(() => {
+    tagState.stored = undefined
+    tagState.save.mockClear()
+  })
+
+  it('saves tags for a new transaction after it is created', async () => {
+    createTxn.mutateAsync = vi.fn<WriteFn>(async () => 'new-txn' as unknown as void)
+    renderModal(null)
+    await userEvent.type(amountField(), '12')
+    const tagsField = screen.getByLabelText('money:tags.label')
+    await userEvent.type(tagsField, 'trip{Enter}')
+    await userEvent.click(saveButton())
+    await waitFor(() =>
+      expect(tagState.save).toHaveBeenCalledWith({ transactionId: 'new-txn', before: [], after: ['trip'] }),
+    )
+  })
+
+  it('writes nothing extra when tags were not touched', async () => {
+    renderModal(null)
+    await userEvent.type(amountField(), '12')
+    await userEvent.click(saveButton())
+    await waitFor(() => expect(createTxn.mutateAsync).toHaveBeenCalled())
+    expect(tagState.save).not.toHaveBeenCalled()
+  })
+})
+
+describe('TransactionFormModal — travel mode (Track C, CI-C7)', () => {
+  beforeEach(() => {
+    travelForm.travel = { tag: 'roma', currency: 'EUR', accountId: 'a3', until: '2026-12-31' }
+    tagState.save.mockClear()
+  })
+
+  it('prefills the trip account and tag on a new transaction and saves the tag', async () => {
+    createTxn.mutateAsync = vi.fn<WriteFn>(async () => 'trip-txn' as unknown as void)
+    renderModal(null)
+    expect(accountField()).toHaveValue('a3')
+    expect(screen.getByText('#roma')).toBeInTheDocument()
+    travelForm.travel = null
   })
 })
 

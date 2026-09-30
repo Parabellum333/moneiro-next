@@ -78,7 +78,7 @@ export async function listTransactions(
 export async function createIncomeOrExpense(
   householdId: string,
   input: IncomeExpenseInput,
-): Promise<void> {
+): Promise<string | undefined> {
   // The base-currency snapshot (base_currency / exchange_rate / base_amount) is
   // set by the database trigger from the household's base currency — never
   // invented client-side. When the user recorded a base-conversion rate for a
@@ -94,7 +94,7 @@ export async function createIncomeOrExpense(
           exchange_rate_provider: input.exchangeRateProvider ?? null,
         }
       : {}
-  const { error } = await getSupabaseClient()
+  const { data, error } = await getSupabaseClient()
     .from('transactions')
     .insert(
       asInsert({
@@ -112,7 +112,11 @@ export async function createIncomeOrExpense(
         ...fx,
       }),
     )
+    // Track C, CI-C2 — the new id lets the caller attach tags right away.
+    .select('id')
+    .single()
   if (error) throw error
+  return data?.id
 }
 
 /**
@@ -259,13 +263,20 @@ export async function updateAdjustment(id: string, input: AdjustmentEdit): Promi
   if (error) throw error
 }
 
-/** Soft archive — the row is kept for audit and history; nothing is deleted.
- *  The database refuses it for a reconciled transaction or one owned by a
- *  receipt / debt payment / interest event / paid bill. */
+/** Soft archive through the checked lifecycle RPC. The row is kept for audit
+ *  and history; a transfer's two legs remain one atomic row. */
 export async function archiveTransaction(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('transactions')
-    .update({ is_archived: true })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_transaction', {
+    p_transaction_id: id,
+  })
+  if (error) throw error
+}
+
+/** Restores the exact archived row. Parent-owned transactions are deliberately
+ *  refused by the database and must be restored through their owning feature. */
+export async function restoreTransaction(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_transaction', {
+    p_transaction_id: id,
+  })
   if (error) throw error
 }

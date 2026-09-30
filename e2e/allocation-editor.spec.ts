@@ -15,6 +15,10 @@ test.describe('allocation editor', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
 
+    // Gate 34 — candidate occurred days render localized (ro runtime), never raw ISO.
+    await expect(dialog).toContainText('23 iul. 2026')
+    await expect(dialog).not.toContainText('2026-07-23')
+
     // Only compatible candidates are offered (same account, same currency, same
     // sign, not already reconciled).
     await expect(page.getByTestId('alloc-add-t60')).toBeVisible()

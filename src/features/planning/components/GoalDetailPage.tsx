@@ -6,15 +6,19 @@ import { Alert, BackLink, Badge, Button, Card, Modal, Skeleton } from '@/compone
 import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { currencyDecimals, formatMoney, toMinorUnits } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { useAccounts, useHouseholdRole, useSavings } from '@/features/finance/useFinance'
 import { TransferFormModal } from '@/features/finance/components/TransferFormModal'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
+  useArchiveGoal,
   useArchiveReserveEvent,
   useGoalReserved,
   useGoals,
   useRecurringRules,
   useSaveGoal,
+  useRestoreGoal,
+  useRestoreReserveEvent,
 } from '../usePlanning'
 import { useGoalAccountReserveTotals, useGoalReserveEventsPage } from '../usePlanningHistory'
 import type { GoalStatus } from '../model'
@@ -48,7 +52,10 @@ export function GoalDetailPage() {
   const rules = useRecurringRules()
   const role = useHouseholdRole()
   const save = useSaveGoal()
+  const archiveGoal = useArchiveGoal()
+  const restoreGoal = useRestoreGoal()
   const archiveEvent = useArchiveReserveEvent()
+  const restoreEvent = useRestoreReserveEvent()
   const planLimitGate = usePlanLimitGate()
   // Premium 1.0 Gate 1b — the household's own reporting day for the
   // target-periods projection below.
@@ -64,6 +71,7 @@ export function GoalDetailPage() {
   const canWrite = role.data != null && role.data !== 'viewer'
   const goal = (goals.data ?? []).find((g) => g.id === goalId) ?? null
   const money = (v: string, cur = goal?.currency ?? 'RON') => formatMoney(v, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   const linked = goal?.linked_account_id ? (accounts.data ?? []).find((a) => a.id === goal.linked_account_id) ?? null : null
   const reservedTotal = reservedTotals.data?.find((r) => r.goal_id === goalId)?.reserved ?? '0'
@@ -160,6 +168,9 @@ export function GoalDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {(archiveGoal.isError || restoreGoal.isError || archiveEvent.isError || restoreEvent.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <BackLink to="/app/plans?tab=goals">{t('savings:goal.backToGoals')}</BackLink>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -190,7 +201,7 @@ export function GoalDetailPage() {
         )}
         <dl className="flex flex-col gap-1 text-sm">
           <Row label={t('savings:goal.remaining')} value={money(progress.remaining)} />
-          {goal.target_date && <Row label={t('savings:goal.targetDate')} value={goal.target_date} />}
+          {goal.target_date && <Row label={t('savings:goal.targetDate')} value={day(goal.target_date)} />}
           {linked && <Row label={t('savings:goal.account')} value={linked.name} />}
           {proj.requiredPerPeriod && targetPeriods && <Row label={t('savings:goal.recommendedContribution')} value={money(proj.requiredPerPeriod)} />}
         </dl>
@@ -244,13 +255,16 @@ export function GoalDetailPage() {
                 {events.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
                     <div className="flex min-w-0 flex-col">
-                      <span className="text-ink">{e.occurred_at} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
+                      <span className="text-ink">{day(e.occurred_at)} · {tk(t, `savings:goal.event_${e.event_type}`)}</span>
                       {e.note && <span className="truncate text-xs text-ink-muted">{e.note}</span>}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={e.is_archived ? 'text-ink-subtle line-through' : 'font-medium text-ink'}>{money(e.amount, e.currency)}</span>
                       {e.is_archived ? (
-                        <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
+                        <>
+                          <Badge tone="neutral">{t('savings:goal.archivedEvent')}</Badge>
+                          {canWrite && <button type="button" onClick={() => restoreEvent.mutate(e.id)} className="min-h-touch text-xs font-medium text-primary hover:underline">{t('savings:goal.restore')}</button>}
+                        </>
                       ) : canWrite ? (
                         <button type="button" onClick={() => setArchiveEventId(e.id)} className="min-h-touch text-xs font-medium text-danger hover:underline">{t('savings:goal.archive')}</button>
                       ) : null}
@@ -296,8 +310,13 @@ export function GoalDetailPage() {
           {goal.status !== 'completed' && (
             <Button variant="ghost" onClick={() => (progress.reached ? updateStatus('completed') : setConfirmComplete(true))}>{t('savings:goal.markComplete')}</Button>
           )}
-          <Button variant="ghost" onClick={() => updateStatus('archived')}>{t('savings:goal.archive')}</Button>
+          <Button variant="ghost" onClick={() => archiveGoal.mutate(goal.id)}>{t('savings:goal.archive')}</Button>
         </div>
+      )}
+      {canWrite && goal.status === 'archived' && (
+        <Button variant="secondary" onClick={() => restoreGoal.mutate(goal.id, { onError: (e) => planLimitGate.handleError(e) })}>
+          {t('savings:goal.restore')}
+        </Button>
       )}
 
       <GoalWizard open={editOpen} onClose={() => setEditOpen(false)} goal={goal} reservedTotal={reservedTotal} />

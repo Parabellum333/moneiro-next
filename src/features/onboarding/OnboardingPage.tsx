@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import {
@@ -19,6 +19,7 @@ import { detectTimeZone } from '@/lib/regions/timezones'
 import { countryName, currencyName } from '@/lib/regions/names'
 import { cn } from '@/lib/cn'
 import { tk } from '@/i18n/tk'
+import { appReturnToFromState } from '@/components/routing/returnTo'
 import {
   profileStepSchema,
   regionStepSchema,
@@ -35,6 +36,8 @@ const TOTAL_STEPS = 3
 export function OnboardingPage() {
   const { t, i18n } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'auth', 'onboarding', 'settings'])
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = appReturnToFromState(location.state)
   const updateProfile = useUpdateProfile()
   const uiLocale = i18n.language
 
@@ -115,7 +118,7 @@ export function OnboardingPage() {
         onboarding_completed: true,
       },
       {
-        onSuccess: () => navigate('/app/today', { replace: true }),
+        onSuccess: () => navigate(returnTo ?? '/app/today', { replace: true }),
         onError: () => setSubmitError('onboarding:saveError'),
       },
     )
@@ -123,9 +126,12 @@ export function OnboardingPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="flex items-center px-4 py-4 sm:px-6">
+      {/* Gate 37 — the logo bar is the page banner landmark; a bare div here
+          left it outside every landmark and tripped axe `region` on all
+          three steps. No visual change. */}
+      <header className="flex items-center px-4 py-4 sm:px-6">
         <Logo variant="full" className="h-7" />
-      </div>
+      </header>
 
       <div className="flex flex-1 items-start justify-center px-4 py-6 sm:items-center">
         <main className="w-full max-w-xl">

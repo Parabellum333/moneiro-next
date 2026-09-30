@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CategorizationRulesSection } from './components/CategorizationRulesSection'
+import { CategoryAppearanceSection } from './components/CategoryAppearanceSection'
+import { CategoryPresetsSection } from './components/CategoryPresetsSection'
 import { Plus } from 'lucide-react'
 import {
   Alert,
@@ -18,6 +21,7 @@ import {
 } from '@/components/ui'
 import { Archive, Tag, Undo2 } from 'lucide-react'
 import { tk } from '@/i18n/tk'
+import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import {
   useArchiveCategory,
   useCategories,
@@ -46,6 +50,12 @@ export function CategoriesPage() {
     'money',
   ])
   const { toast } = useToast()
+  // Gate 35 — this page is the container for category management, so it reads
+  // the mode here (§ 6 `category.archiveManagement`). Add/use stay in both
+  // modes; the archived view, archiving and restoring are Advanced-only.
+  // Archived data is never deleted — switching to Advanced reveals it as was.
+  const displayMode = useDisplayMode()
+  const archiveManagement = displayMode.isVisible('category.archiveManagement')
   const categories = useCategories()
   const create = useCreateCategory()
   const archive = useArchiveCategory()
@@ -53,6 +63,8 @@ export function CategoriesPage() {
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CategoryKind>('expense')
+  // Track C, CI-C2 — optional parent (top-level category of the same kind).
+  const [parentId, setParentId] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [archiving, setArchiving] = useState<CategoryView | null>(null)
@@ -84,10 +96,11 @@ export function CategoriesPage() {
     }
     setFormError(null)
     create.mutate(
-      { name: trimmed, kind },
+      parentId ? { name: trimmed, kind, parentId } : { name: trimmed, kind },
       {
         onSuccess: () => {
           setName('')
+          setParentId('')
           toast({ message: t('money:categoryManager.created'), tone: 'positive' })
         },
         onError: (e) =>
@@ -139,7 +152,7 @@ export function CategoriesPage() {
       <Card className="flex flex-col gap-4">
         <CardHeader title={t('money:categoryManager.add')} />
         {formError && <Alert tone="danger">{tk(t, formError)}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
           <Input
             label={t('money:categoryManager.name')}
             value={name}
@@ -150,12 +163,27 @@ export function CategoriesPage() {
           <Select
             label={t('money:categoryManager.kind')}
             value={kind}
-            onChange={(e) => setKind(e.target.value as CategoryKind)}
+            onChange={(e) => {
+              setKind(e.target.value as CategoryKind)
+              setParentId('')
+            }}
             options={[
               { value: 'expense', label: t('money:txn.expense') },
               { value: 'income', label: t('money:txn.income') },
             ]}
             data-testid="category-kind"
+          />
+          <Select
+            label={t('money:categoryManager.parent')}
+            value={parentId}
+            onChange={(e) => setParentId(e.target.value)}
+            options={[
+              { value: '', label: t('money:categoryManager.noParent') },
+              ...all
+                .filter((c) => c.kind === kind && !c.is_archived && !c.parent_id)
+                .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
+            ]}
+            data-testid="category-parent"
           />
           <Button
             leadingIcon={<Plus className="h-5 w-5" aria-hidden="true" />}
@@ -169,12 +197,15 @@ export function CategoriesPage() {
         </div>
       </Card>
 
+      {/* Track C, CI-C9 — ready-made sets; only missing categories are added. */}
+      <CategoryPresetsSection categories={all} />
+
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight text-ink">
             {t('money:categoryManager.yours')}
           </h2>
-          {hasArchived && (
+          {hasArchived && archiveManagement && (
             <Button variant="ghost" onClick={() => setShowArchived((v) => !v)}>
               {showArchived
                 ? t('money:categoryManager.hideArchived')
@@ -215,23 +246,27 @@ export function CategoriesPage() {
                     )}
                   </div>
                   {c.is_archived ? (
-                    <Button
-                      variant="ghost"
-                      leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
-                      onClick={() => restoreArchived(c)}
-                      loading={restore.isPending && restoringId === c.id}
-                      disabled={restore.isPending}
-                      data-testid={`category-restore-${c.id}`}
-                    >
-                      {t('money:categoryManager.restore')}
-                    </Button>
+                    archiveManagement && (
+                      <Button
+                        variant="ghost"
+                        leadingIcon={<Undo2 className="h-5 w-5" aria-hidden="true" />}
+                        onClick={() => restoreArchived(c)}
+                        loading={restore.isPending && restoringId === c.id}
+                        disabled={restore.isPending}
+                        data-testid={`category-restore-${c.id}`}
+                      >
+                        {t('money:categoryManager.restore')}
+                      </Button>
+                    )
                   ) : (
-                    <IconButton
-                      label={t('money:categoryManager.archive')}
-                      icon={<Archive className="h-5 w-5" />}
-                      onClick={() => setArchiving(c)}
-                      data-testid={`category-archive-${c.id}`}
-                    />
+                    archiveManagement && (
+                      <IconButton
+                        label={t('money:categoryManager.archive')}
+                        icon={<Archive className="h-5 w-5" />}
+                        onClick={() => setArchiving(c)}
+                        data-testid={`category-archive-${c.id}`}
+                      />
+                    )
                   )}
                 </li>
               ))}
@@ -267,6 +302,10 @@ export function CategoriesPage() {
           </ul>
         </Card>
       </section>
+
+      <CategoryAppearanceSection categories={all} />
+
+      <CategorizationRulesSection categories={all} />
 
       <ConfirmDialog
         open={archiving !== null}

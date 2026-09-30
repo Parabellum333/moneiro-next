@@ -56,6 +56,28 @@ describe('AddFlow (global add menu)', () => {
     expect(screen.queryByRole('button', { name: 'money:add.reserve' })).not.toBeInTheDocument()
   })
 
+  it('offers receipt scanning only to a writer with an active account', () => {
+    mockAccounts = [{
+      id: 'a1',
+      name: 'Card',
+      type: 'checking',
+      currency: 'RON',
+      balance: '100',
+      is_archived: false,
+      is_liability: false,
+    }]
+    const { rerender } = render(<AddFlow open onClose={vi.fn()} />, { wrapper })
+    expect(screen.getByRole('button', { name: 'money:add.scanReceipt' })).toBeVisible()
+
+    mockRole = 'viewer'
+    rerender(<AddFlow open onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'money:add.scanReceipt' })).not.toBeInTheDocument()
+
+    mockRole = null
+    rerender(<AddFlow open onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'money:add.scanReceipt' })).not.toBeInTheDocument()
+  })
+
   it('offers a create-goal CTA when there is no virtual goal to reserve for', async () => {
     render(<AddFlow open onClose={vi.fn()} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: 'money:add.reserve' }))

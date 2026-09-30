@@ -253,6 +253,7 @@ test.describe('Today recent transactions — states stay distinct', () => {
       .locator('[data-today-state="error"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-today-section')))
     expect(failed).toEqual(['recent'])
+    await expect(page.getByRole('button', { name: /Retry|Reîncearcă/ })).toBeVisible()
     await expect(page.locator('[data-today-state="empty"][data-today-section="recent"]')).toHaveCount(0)
     // The rest of the dashboard is untouched by this section's failure.
     await expect(page.getByRole('region', { name: /Averea ta netă|Your net worth/ })).toBeVisible()

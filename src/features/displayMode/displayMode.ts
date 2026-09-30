@@ -10,7 +10,7 @@
  * `docs/premium-product-contract.md` § 6, OWNER APPROVED at Gate 3a
  * (2026-08-13) and explicitly not reopened by Gate 12. Every entry cites the
  * matrix row it comes from. Adding a capability that § 6 does not name is a
- * contract change, not an implementation detail — `displayModeContract.test.ts`
+ * contract change, not an implementation detail — `displayMode.test.ts`
  * asserts the list against the approved rows so drift fails a test rather than
  * shipping.
  */
@@ -133,7 +133,7 @@ export const ADVANCED_TOOL_ROUTES: ReadonlyArray<{
  * deleted. All five approved conditions apply — in particular the Advanced
  * actions are hidden with a visible reason, and authorization is unchanged.
  */
-export const ADVANCED_RECORD_ROUTES: ReadonlyArray<RegExp> = [
+const ADVANCED_RECORD_ROUTES: ReadonlyArray<RegExp> = [
   /^\/app\/plans\/debt\/[^/]+\/?$/,
 ]
 

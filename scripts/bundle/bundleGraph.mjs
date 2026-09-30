@@ -101,7 +101,17 @@ export function classifyGraph(manifest) {
   )
 
   const ocrEntryKeys = new Set(
-    Object.keys(manifest).filter((k) => (manifest[k].src ?? '').includes('/receipts/ocr/')),
+    Object.keys(manifest).filter((k) => {
+      const src = manifest[k].src ?? ''
+      // Gate 26 moved the user-facing lazy boundary one level above the OCR
+      // implementation so Documents and global Add share one Capture → Review
+      // flow. Keep accepting the former direct OCR entry for old/synthetic
+      // manifests, but treat ReceiptFlow as the canonical marginal branch.
+      return (
+        src.includes('/receipts/ocr/') ||
+        src.endsWith('/receipts/txn/ReceiptFlow.tsx')
+      )
+    }),
   )
   const ocrKeys = reachableFromDynamicOnly(manifest, ocrEntryKeys)
 

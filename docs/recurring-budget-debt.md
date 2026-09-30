@@ -8,6 +8,15 @@ membership/ownership checks (`viewer` is read-only), no `anon`, no `DELETE`
 Functions are `SECURITY INVOKER`, `search_path=''`, not executable by
 `anon`/`public`.
 
+## Planning surface state contract (Gate 32)
+
+Overview, Recurring, Budget, Debts, Goals and Savings distinguish initial
+loading, successful empty data and dependency failure. Every recoverable read
+failure has a real Retry action; a failed supporting query no longer collapses
+into an empty or silently partial planning view. Derived summaries are withheld
+when required dependencies fail. These UI-state changes do not alter any formula,
+write permission, role rule, query boundary or financial result.
+
 ## Recurring rules & occurrences
 
 - `recurring_rules`: `expense` / `income` / `transfer`, with the same currency
@@ -64,6 +73,26 @@ Functions are `SECURITY INVOKER`, `search_path=''`, not executable by
   Transactions without a valid base conversion (`base_amount is null`, i.e. a
   different currency and no FX) are **not summed** — they are reported as
   `unconverted_count`. No rollover in this stage. No invented exchange rates.
+
+## Planning lifecycle symmetry (Gate 24)
+
+- Goals and recurring rules archive only through authenticated `SECURITY
+  INVOKER` RPCs. Each stores its exact pre-archive state (`active`, `paused` or
+  `completed` for goals; `active` or `suspended` for rules), so Restore never
+  guesses or silently reactivates a previously paused row. Legacy archived rows
+  without provenance remain non-restorable.
+- Budget periods use paired Archive/Restore RPCs. Restore returns the same
+  period to `active` only when no active period already occupies that household
+  and month. Allocations under an archived period are read-only.
+- Virtual-reserve and savings-interest events have paired parent-owned verbs.
+  Reserve changes re-check non-negative goal/account reserves and the current
+  account balance. Interest changes flip the event and every owned transaction
+  leg atomically and refuse split states or an archived savings account.
+- Archived reserve and interest rows remain visible in the existing bounded
+  keyset histories; whole-ledger summaries continue to exclude them.
+- Direct archive-state writes and edits to archived rows are refused. Owner,
+  admin and member roles retain writes; viewer, outsider and anon remain
+  read-only/denied under the existing RLS contract.
 
 ## Debt
 

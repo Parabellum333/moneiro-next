@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useHousehold } from '@/features/finance/useFinance'
 import { todayISO } from '@/lib/regions/timezones'
 import {
+  archiveRule,
   createRule,
   generateOccurrences,
   listOccurrences,
@@ -9,6 +10,7 @@ import {
   markOccurrencePaid,
   markOccurrenceSkipped,
   restoreOccurrence,
+  restoreRule,
   setRuleStatus,
   updateRule,
 } from './recurringService'
@@ -19,6 +21,7 @@ import {
   budgetProgress,
   createPeriod,
   listPeriods,
+  restorePeriod,
   upsertAllocation,
 } from './budgetService'
 import { archiveDebt, listDebts, upsertDebt } from './debtService'
@@ -37,6 +40,7 @@ import {
 import type { ContractInput, RatePeriodInput } from './contractService'
 import {
   addSavingsRatePeriod,
+  archiveGoal,
   archiveInterest,
   archiveReserveEvent,
   listAccountReserved,
@@ -45,6 +49,9 @@ import {
   recordInterest,
   releaseFunds,
   reserveFunds,
+  restoreGoal,
+  restoreInterest,
+  restoreReserveEvent,
   saveGoal,
   setCategoryEssential,
 } from './goalsService'
@@ -157,19 +164,20 @@ export function useUpdateRule() {
 export function useSetRuleStatus() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: RuleStatus }) =>
+    mutationFn: ({ id, status }: { id: string; status: Exclude<RuleStatus, 'archived'> }) =>
       setRuleStatus(id, status),
     onSuccess: invalidate,
   })
 }
 
-export function useGenerateOccurrences() {
+export function useArchiveRule() {
   const invalidate = usePlanningInvalidate()
-  return useMutation({
-    mutationFn: ({ ruleId, until }: { ruleId: string; until: string }) =>
-      generateOccurrences(ruleId, until),
-    onSuccess: invalidate,
-  })
+  return useMutation({ mutationFn: archiveRule, onSuccess: invalidate })
+}
+
+export function useRestoreRule() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: restoreRule, onSuccess: invalidate })
 }
 
 export function useMarkOccurrencePaid() {
@@ -254,6 +262,11 @@ export function useArchivePeriod() {
     mutationFn: (id: string) => archivePeriod(id),
     onSuccess: invalidate,
   })
+}
+
+export function useRestorePeriod() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: restorePeriod, onSuccess: invalidate })
 }
 
 // --- Debts -------------------------------------------------------------------
@@ -388,6 +401,16 @@ export function useSaveGoal() {
   })
 }
 
+export function useArchiveGoal() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: archiveGoal, onSuccess: invalidate })
+}
+
+export function useRestoreGoal() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: restoreGoal, onSuccess: invalidate })
+}
+
 export function useReserveFunds() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
@@ -412,6 +435,11 @@ export function useArchiveReserveEvent() {
   })
 }
 
+export function useRestoreReserveEvent() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: restoreReserveEvent, onSuccess: invalidate })
+}
+
 export function useRecordSavingsInterest() {
   const invalidate = usePlanningInvalidate()
   return useMutation({
@@ -426,6 +454,11 @@ export function useArchiveSavingsInterest() {
     mutationFn: (eventId: string) => archiveInterest(eventId),
     onSuccess: invalidate,
   })
+}
+
+export function useRestoreSavingsInterest() {
+  const invalidate = usePlanningInvalidate()
+  return useMutation({ mutationFn: restoreInterest, onSuccess: invalidate })
 }
 
 export function useAddSavingsRatePeriod() {

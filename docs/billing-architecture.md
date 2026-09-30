@@ -122,15 +122,17 @@ must never leave Pro active no matter what `status` still says.
 | Goals | 3 active | unlimited |
 | Statement imports | 1 successful import / calendar month (UTC) | unlimited |
 | Receipt OCR | 10 successful processings / calendar month (UTC) | unlimited |
-| Reports | basic | advanced (planned, not gated yet — `ReportsPage` is still a placeholder) |
+| Reports | same complete Reports surface | same complete Reports surface |
 | Transactions, categories, history, security, existing data | always Free, never gated | |
 
 **Corrected 7B (documentation-truthfulness pass)**: earlier revisions of this
-table listed "export" alongside the always-Free items above. No data-export
-feature — partial or complete — exists anywhere in the codebase today (a
-repo-wide search for outbound CSV/PDF/GDPR-style export code found nothing;
-`docs/launch-roadmap.md` § 4.A and § 6.3 track this as a launch-blocking gap
-and a pending product decision). This was a documentation error, not a
+table listed a general account "export" alongside the always-Free items above.
+No general data-export feature — partial or complete — exists in the codebase;
+Gate 28's owner-only Reports workbook is a bounded report export, not a full
+account/GDPR export. The earlier repo-wide search for outbound full-export code
+found nothing. `docs/launch-roadmap.md` § 4.A and § 6.3 track this as a
+launch-blocking gap and a pending product decision. This was a documentation
+error, not a
 retracted feature: nothing that previously worked was removed. A full
 data-export capability is planned as part of Etapa 7C
 (`docs/launch-roadmap.md` § 7, "Etapa 7C — Account lifecycle & data rights")

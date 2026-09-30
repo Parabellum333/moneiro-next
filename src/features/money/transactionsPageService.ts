@@ -172,6 +172,34 @@ export async function listTransactionsPage(
 }
 
 /**
+ * One bounded page of archived ledger facts. It deliberately has no browser
+ * filters: this is the recovery surface, and every archived row must remain
+ * discoverable. The database still returns a sentinel and the same exact
+ * decimal-string shape as the active list.
+ */
+export async function listArchivedTransactionsPage(
+  householdId: string,
+  cursor: TransactionCursor | null = null,
+  limit = TRANSACTIONS_PAGE_LIMIT,
+): Promise<BoundedList<PagedTransaction>> {
+  const { data, error } = await getSupabaseClient().rpc('list_archived_transactions_page', {
+    p_household_id: householdId,
+    p_limit: limit,
+    p_cursor_occurred_at: cursor?.occurredAt ?? null,
+    p_cursor_created_at: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+  })
+  if (error) throw error
+
+  const rows: unknown[] = Array.isArray(data) ? data : []
+  const valid = rows.filter(isTransactionRow)
+  if (valid.length !== rows.length || valid.some((row) => !row.is_archived)) {
+    throw new Error('archived transactions page contained a row of an unexpected shape')
+  }
+  return bounded(valid, limit)
+}
+
+/**
  * Every currency the household's non-archived transactions use, both legs.
  *
  * The currency filter's options used to be derived from the fetched rows, so a

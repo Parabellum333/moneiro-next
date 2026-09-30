@@ -31,7 +31,7 @@ vi.mock('@/features/displayMode/useDisplayMode', () => ({
 
 const holder = vi.hoisted(() => ({
   profile: undefined as ProfileRow | undefined,
-  accounts: { data: [] as AccountView[], isLoading: false, isPending: false, isError: false },
+  accounts: { data: [] as AccountView[] | undefined, isLoading: false, isPending: false, isError: false },
   // Gate 9b-e-f-b — the bounded 6+1 read, mocked at the hook boundary. The
   // container no longer calls `useTransactions()` at all.
   recent: { items: [] as unknown[], hasMore: false, isLoading: false, isError: false },
@@ -48,6 +48,7 @@ vi.mock('@/features/finance/useFinance', () => ({
   useCategories: () => ({ data: [] }),
   useHousehold: () => ({ data: 'household-1' }),
   useArchiveTransaction: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreTransaction: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('./useTodayTransactions', () => ({
   useTodayTransactions: () => holder.recent,
@@ -180,7 +181,7 @@ describe('TodayPage — dashboard', () => {
   })
 
   it('never shows the first-run branch when the accounts query FAILED — a failure is not an empty household', () => {
-    holder.accounts = { data: [], isLoading: false, isPending: false, isError: true }
+    holder.accounts = { data: undefined, isLoading: false, isPending: false, isError: true }
     renderWithProviders(<TodayPage />)
     expect(
       screen.queryByRole('heading', { name: i18n.t('money:today.onboardingTitle') }),

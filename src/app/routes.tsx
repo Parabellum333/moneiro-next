@@ -4,24 +4,6 @@ import type { RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { FullScreenLoader } from '@/components/routing/FullScreenLoader'
 import { RouteErrorBoundary } from '@/components/routing/RouteErrorBoundary'
-import { showPlaceholderPages } from '@/lib/env'
-
-/**
- * Etapa 7B.1 — Reports and AI are still `PagePlaceholder` stubs. Direct
- * navigation to their route must not render that placeholder in a real
- * production build (only their nav entries were hidden, but a route left
- * reachable would still show a "feature" that isn't real). Exported and
- * pure so the branch is directly unit-testable without env mocking; no
- * flash, since this is a synchronous element choice, not a post-render
- * effect, and no loop, since the target ('/app/today') never redirects
- * further.
- */
-export function placeholderRouteElement(
-  real: ReactElement,
-  isPlaceholderVisible: boolean,
-): ReactElement {
-  return isPlaceholderVisible ? real : <Navigate to="/app/today" replace />
-}
 
 // Etapa 5A.1b — auth + onboarding routes lack AppShell's Suspense boundary, so
 // wrap them: a lazy i18n namespace (auth/onboarding) suspends until it loads,
@@ -105,10 +87,22 @@ const AiPage = named(() => import('@/features/ai/AiPage'), 'AiPage')
 // Etapa 8B — public (unauthenticated) marketing/legal pages. Lazy, same as
 // every other feature route above — never bundled into the app's initial
 // chunk just because they happen to be reachable pre-auth.
-const PricingPage = named(() => import('@/features/public/PricingPage'), 'PricingPage')
-const SecurityPage = named(() => import('@/features/public/SecurityPage'), 'SecurityPage')
-const ContactPage = named(() => import('@/features/public/ContactPage'), 'ContactPage')
-const PrivacyPage = named(() => import('@/features/public/PrivacyPage'), 'PrivacyPage')
+const PricingPage = named(
+  () => import('@/features/public/PricingPage'),
+  'PricingPage',
+)
+const SecurityPage = named(
+  () => import('@/features/public/SecurityPage'),
+  'SecurityPage',
+)
+const ContactPage = named(
+  () => import('@/features/public/ContactPage'),
+  'ContactPage',
+)
+const PrivacyPage = named(
+  () => import('@/features/public/PrivacyPage'),
+  'PrivacyPage',
+)
 const TermsPage = named(() => import('@/features/public/TermsPage'), 'TermsPage')
 const RefundPage = named(() => import('@/features/public/RefundPage'), 'RefundPage')
 import { SignInPage } from '@/features/auth/pages/SignInPage'
@@ -133,8 +127,8 @@ const appChildren: RouteObject[] = [
   { path: 'plans/debt/:accountId', element: <DebtContractPage /> },
   { path: 'plans/goals/:goalId', element: <GoalDetailPage /> },
   { path: 'documents', element: <DocumentsPage /> },
-  { path: 'reports', element: placeholderRouteElement(<ReportsPage />, showPlaceholderPages) },
-  { path: 'ai', element: placeholderRouteElement(<AiPage />, showPlaceholderPages) },
+  { path: 'reports', element: <ReportsPage /> },
+  { path: 'ai', element: <AiPage /> },
   { path: 'settings', element: <SettingsPage /> },
   { path: 'help', element: <HelpPage /> },
 ]
@@ -373,7 +367,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   })
 
   // Etapa 5A.1d — the last feature-namespace surfaces (receipts, reconciliation,
-  // documents, reports, ai, help), each rendered without auth to exercise its lazy
+  // documents, reports, ai, settings, help), each rendered without auth to exercise its lazy
   // namespace chunk in a real browser.
   const gate = (el: ReactElement) => (
     <Suspense fallback={<FullScreenLoader />}>{el}</Suspense>
@@ -398,6 +392,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
     () => import('@/features/dev/AiPageHarness'),
     'AiPageHarness',
   )
+  const SettingsPageHarness = named(
+    () => import('@/features/dev/SettingsPageHarness'),
+    'SettingsPageHarness',
+  )
   const HelpPageHarness = named(
     () => import('@/features/dev/HelpPageHarness'),
     'HelpPageHarness',
@@ -410,6 +408,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_E2E === 'true') {
   })
   routes.push({ path: '/dev/reports', element: gate(<ReportsPageHarness />) })
   routes.push({ path: '/dev/ai', element: gate(<AiPageHarness />) })
+  routes.push({ path: '/dev/settings', element: gate(<SettingsPageHarness />) })
   routes.push({ path: '/dev/help', element: gate(<HelpPageHarness />) })
 
   // Micro-etapa 5B.1 — the transaction edit/archive controls, driven without auth.

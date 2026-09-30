@@ -121,12 +121,12 @@ describe('bundleGraph — classifyGraph (direct vs. deeper dynamic, shared-chunk
     expect(graph.remainingDynamicKeys.has('core.ts')).toBe(false)
   })
 
-  it('identifies the OCR branch via src path and follows only its dynamicImports (not its static imports)', () => {
+  it('identifies the shared ReceiptFlow OCR boundary and follows only its dynamicImports (not static UI)', () => {
     const manifest = {
-      'index.html': { file: 'entry.js', isEntry: true, dynamicImports: ['src/features/receipts/ocr/components/ReceiptScanModal.tsx'] },
-      'src/features/receipts/ocr/components/ReceiptScanModal.tsx': {
-        file: 'ReceiptScanModal.js',
-        src: 'src/features/receipts/ocr/components/ReceiptScanModal.tsx',
+      'index.html': { file: 'entry.js', isEntry: true, dynamicImports: ['src/features/receipts/txn/ReceiptFlow.tsx'] },
+      'src/features/receipts/txn/ReceiptFlow.tsx': {
+        file: 'ReceiptFlow.js',
+        src: 'src/features/receipts/txn/ReceiptFlow.tsx',
         imports: ['shared-ui.tsx'],
         dynamicImports: ['tesseract-wrapper.ts'],
       },
@@ -135,7 +135,7 @@ describe('bundleGraph — classifyGraph (direct vs. deeper dynamic, shared-chunk
     }
     const graph = classifyGraph(manifest)
     const ocrFiles = jsFilesOf(manifest, graph.ocrKeys).sort()
-    expect(ocrFiles).toEqual(['ReceiptScanModal.js', 'tesseractWrapper.js'])
+    expect(ocrFiles).toEqual(['ReceiptFlow.js', 'tesseractWrapper.js'])
     expect(ocrFiles).not.toContain('sharedUi.js')
   })
 

@@ -56,11 +56,12 @@ export const CORE_NAMESPACES = ['common', 'navigation', 'errors', 'accessibility
 // Feature namespaces load on demand: auth/onboarding/settings (5A.1b), the financial
 // set money/planning/debts/savings (5A.1c), and receipts/reconciliation/documents/
 // reports/ai/help (5A.1d). `dev` is intentionally absent — it is bundled only into
-// the dev-only UI gallery, never shipped to production.
+// the dev-only UI gallery, never shipped to production. Gate 51 adds `tax`
+// (draft organizer labels, consent, explanations) to the same lazy set.
 export const LAZY_NAMESPACES = [
   'auth', 'onboarding', 'settings',
   'money', 'planning', 'debts', 'savings',
-  'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'help',
+  'receipts', 'reconciliation', 'documents', 'reports', 'ai', 'tax', 'help',
   'public',
 ] as const
 

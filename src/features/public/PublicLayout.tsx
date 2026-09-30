@@ -75,7 +75,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </Link>
 
           <nav
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-1 lg:flex"
             aria-label={t('nav.home')}
           >
             {PUBLIC_HEADER_NAV.map((item) => (
@@ -85,7 +85,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 lg:flex">
             <div className="flex items-center gap-1" role="group" aria-label={t('nav.openMenu')}>
               {SUPPORTED_LANGUAGES.map((lng) => (
                 <button
@@ -94,7 +94,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   onClick={() => void i18n.changeLanguage(lng)}
                   aria-pressed={i18n.language.startsWith(lng)}
                   className={cn(
-                    'min-h-touch rounded-md px-2.5 text-sm font-medium transition-colors',
+                    'min-h-touch min-w-touch rounded-md px-2.5 text-sm font-medium transition-colors',
                     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                     i18n.language.startsWith(lng)
                       ? 'bg-primary-soft text-primary'
@@ -120,7 +120,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             label={t('nav.openMenu')}
             icon={<Menu className="h-5 w-5" />}
             variant="ghost"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={() => setMenuOpen(true)}
           />
         </div>
@@ -180,7 +180,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                     onClick={() => void i18n.changeLanguage(lng)}
                     aria-pressed={i18n.language.startsWith(lng)}
                     className={cn(
-                      'min-h-touch rounded-md px-3 text-sm font-medium transition-colors',
+                      'min-h-touch min-w-touch rounded-md px-3 text-sm font-medium transition-colors',
                       i18n.language.startsWith(lng)
                         ? 'bg-primary-soft text-primary'
                         : 'text-ink-muted hover:text-ink',

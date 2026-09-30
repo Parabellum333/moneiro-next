@@ -185,7 +185,14 @@ describe('useTodayTransactions — it is NOT a paginated surface', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1))
 
     const surface = result.current as unknown as Record<string, unknown>
-    expect(Object.keys(surface).sort()).toEqual(['hasMore', 'isError', 'isLoading', 'items'])
+    expect(Object.keys(surface).sort()).toEqual([
+      'hasMore',
+      'hasStaleError',
+      'isError',
+      'isLoading',
+      'items',
+      'retry',
+    ])
     expect(surface.fetchNextPage).toBeUndefined()
     expect(surface.pages).toBeUndefined()
   })

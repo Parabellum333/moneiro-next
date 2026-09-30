@@ -27,6 +27,8 @@ const SCENARIOS = [
   'transactions-next-error',
   'transactions-next-retry',
   'transactions-empty',
+  'transactions-archived',
+  'transactions-archived-empty',
   'transactions-filter-empty',
   'transactions-search-empty',
   'transactions-search-found-deep',
@@ -233,6 +235,37 @@ test.describe('Transactions pagination — the empty states are distinct', () =>
     await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
     await open(page, 'transactions-empty')
     await expect(page.locator('[data-money-state="search-empty"]')).toHaveCount(0)
+  })
+})
+
+test.describe('Transactions lifecycle — archived recovery', () => {
+  test('archived rows expose Restore only and preserve a transfer as one row', async ({ page }) => {
+    await open(page, 'transactions-archived')
+    await expect(page.locator(ROOT)).toHaveAttribute('data-txn-lifecycle-view', 'archived')
+    await expect(page.getByTestId('txn-search')).toHaveCount(0)
+    await expect(page.getByTestId('money-add-transaction')).toHaveCount(0)
+    await expect(page.locator('[data-testid^="txn-edit-"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid^="txn-archive-"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid^="txn-restore-"]')).toHaveCount(2)
+    await expect(page.locator('[data-txn-row="txn-archived-transfer"]')).toHaveCount(1)
+  })
+
+  test('restore uses a confirmation and remains keyboard reachable', async ({ page }) => {
+    await open(page, 'transactions-archived')
+    const restore = page.locator('[data-testid="txn-restore-txn-archived-expense"]')
+    await restore.focus()
+    await expect(restore).toBeFocused()
+    await restore.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('button', { name: /Restaurează|Restore/i })).toBeVisible()
+  })
+
+  test('empty archived history is distinct and can return to active', async ({ page }) => {
+    await open(page, 'transactions-archived-empty')
+    await expect(page.locator('[data-money-state="archived-empty"]')).toHaveCount(1)
+    await expect(page.locator('[data-money-state="empty"]')).toHaveCount(0)
+    await page.getByTestId('money-toggle-archived-transactions').click()
+    await expect(page.locator(ROOT)).toHaveAttribute('data-txn-lifecycle-view', 'active')
   })
 })
 

@@ -57,6 +57,7 @@ export function MoneyPage() {
   const categoriesQuery = useCategories()
 
   const [filters, setFilters] = useState<TransactionFilterState>(EMPTY_FILTERS)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(false)
 
   /**
    * The term the QUERY uses, which trails the input.
@@ -83,7 +84,7 @@ export function MoneyPage() {
     [filters, debouncedText],
   )
 
-  const transactions = useTransactionsPage(structural)
+  const transactions = useTransactionsPage(structural, showArchivedTransactions)
   const currenciesQuery = useTransactionCurrencies()
 
   /**
@@ -132,14 +133,27 @@ export function MoneyPage() {
       accounts={{
         isLoading:
           (accountsQuery.isLoading || accountsQuery.isPending) && !accountsQuery.isError,
-        isError: accountsQuery.isError,
+        isError: accountsQuery.isError && accountsQuery.data === undefined,
+        hasStaleError: accountsQuery.isError && accountsQuery.data !== undefined,
         data: accountsQuery.data ?? [],
+        onRetry: () => {
+          void accountsQuery.refetch()
+        },
       }}
       transactions={transactions}
+      showArchivedTransactions={showArchivedTransactions}
+      onShowArchivedTransactionsChange={setShowArchivedTransactions}
       filters={filters}
       onFiltersChange={setFilters}
       currencyOptions={currencyOptions}
       categories={categoriesQuery.data ?? []}
+      referenceDataError={
+        activeTab === 'transactions' &&
+        (categoriesQuery.isError || currenciesQuery.isError)
+      }
+      onRetryReferenceData={() => {
+        void Promise.all([categoriesQuery.refetch(), currenciesQuery.refetch()])
+      }}
       language={i18n.language}
       defaultCurrency={profile.data?.base_currency ?? 'RON'}
       showAdvancedTools={displayMode.isVisible('statements.nav')}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { Alert, Button, Input, Modal } from '@/components/ui'
 import { formatMoney, fromMinorUnits, normalizeAmountInput, toMinorUnits } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import type { BankStatementLineRow } from '@/lib/supabase/database.types'
 import { amountSign } from '../domain/transactionEffect'
 import type { MatchCandidate } from '../domain/statementMatchingEngine'
@@ -35,6 +36,7 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
   const lineDelta = String(line.balance_delta)
   const lineSign = amountSign(lineDelta)
   const money = (v: string) => formatMoney(v, currency, i18n.language)
+  const day = (v: string) => formatIsoDate(v, i18n.language)
 
   const candidateById = useMemo(() => new Map(candidates.map((c) => [c.transaction_id, c])), [candidates])
 
@@ -169,7 +171,7 @@ export function AllocationEditorModal({ open, onClose, line, candidates, initial
                 <li key={c.transaction_id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 p-2">
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm text-ink">{c.description || c.merchant || c.transaction_id.slice(0, 8)}</span>
-                    <span className="text-xs text-ink-muted">{c.occurred_at} · {money(c.effect)}</span>
+                    <span className="text-xs text-ink-muted">{day(c.occurred_at)} · {money(c.effect)}</span>
                   </div>
                   <Button variant="ghost" data-testid={`alloc-add-${c.transaction_id}`} leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => addCandidate(c)}>
                     {t('reconciliation:split.add')}

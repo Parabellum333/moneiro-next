@@ -4,6 +4,7 @@ import {
   archiveProfile,
   createProfile,
   listProfiles,
+  restoreProfile,
   updateProfile,
 } from './profilesService'
 import type { SaveProfileInput, UpdateProfileInput } from './profilesService'
@@ -13,12 +14,12 @@ function useProfilesInvalidate() {
   return () => void queryClient.invalidateQueries({ queryKey: ['import-profiles'] })
 }
 
-export function useImportProfiles() {
+export function useImportProfiles(archived = false) {
   const household = useHousehold()
   const id = household.data
   return useQuery({
-    queryKey: ['import-profiles', id],
-    queryFn: () => listProfiles(id!),
+    queryKey: ['import-profiles', id, archived ? 'archived' : 'active'],
+    queryFn: () => listProfiles(id!, archived),
     enabled: Boolean(id),
   })
 }
@@ -36,4 +37,9 @@ export function useUpdateProfile() {
 export function useArchiveProfile() {
   const invalidate = useProfilesInvalidate()
   return useMutation({ mutationFn: (id: string) => archiveProfile(id), onSuccess: invalidate })
+}
+
+export function useRestoreProfile() {
+  const invalidate = useProfilesInvalidate()
+  return useMutation({ mutationFn: restoreProfile, onSuccess: invalidate })
 }

@@ -58,8 +58,3 @@ export function matchLabel(line: string, concept: ReceiptConcept): string | null
   }
   return null
 }
-
-/** True when the line looks like a tax/VAT LABEL line (not a tax id). */
-export function isConceptLine(line: string, concept: ReceiptConcept): boolean {
-  return matchLabel(line, concept) !== null
-}

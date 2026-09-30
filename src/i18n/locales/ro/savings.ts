@@ -64,6 +64,7 @@ export default {
     reactivate: 'Reactivează',
     markComplete: 'Marchează complet',
     archive: 'Arhivează',
+    restore: 'Restaurează',
     confirmCompleteTitle: 'Finalizezi înainte de atingerea țintei?',
     confirmCompleteBody: 'Ținta nu a fost atinsă încă. Marchezi obiectivul ca finalizat oricum?',
     funding: {

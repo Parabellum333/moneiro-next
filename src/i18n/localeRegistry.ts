@@ -18,7 +18,7 @@ import { PSEUDO_LTR, PSEUDO_RTL } from './pseudo'
  */
 
 export type LocaleDirection = 'ltr' | 'rtl'
-export type LocaleScript = 'latin' | 'arabic' | 'hebrew' | 'cjk' | 'greek' | 'devanagari'
+export type LocaleScript = 'latin' | 'arabic' | 'hebrew' | 'cjk' | 'greek' | 'devanagari' | 'bengali'
 
 export interface LocaleEntry {
   /** Canonical BCP-47 tag (e.g. 'ro', 'pt-BR', 'zh-CN'). */
@@ -65,6 +65,8 @@ const ENTRIES: readonly Omit<LocaleEntry, 'ocr'>[] = [
   { tag: 'pt-PT', nativeName: 'Português (Portugal)', englishName: 'Portuguese (Portugal)', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'pt-PT', regions: ['PT'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'pt-BR', nativeName: 'Português (Brasil)', englishName: 'Portuguese (Brazil)', dir: 'ltr', fallback: 'pt-PT', script: 'latin', intlLocale: 'pt-BR', regions: ['BR'], currencies: ['BRL'], firstDay: 0, enabled: false },
   { tag: 'sv', nativeName: 'Svenska', englishName: 'Swedish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'sv-SE', regions: ['SE'], currencies: ['SEK'], firstDay: 1, enabled: false },
+  { tag: 'da', nativeName: 'Dansk', englishName: 'Danish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'da-DK', regions: ['DK'], currencies: ['DKK'], firstDay: 1, enabled: false },
+  { tag: 'nl', nativeName: 'Nederlands', englishName: 'Dutch', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'nl-NL', regions: ['NL', 'BE'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'nb', nativeName: 'Norsk (bokmål)', englishName: 'Norwegian Bokmål', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'nb-NO', regions: ['NO'], currencies: ['NOK'], firstDay: 1, enabled: false },
   { tag: 'fi', nativeName: 'Suomi', englishName: 'Finnish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'fi-FI', regions: ['FI'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'tr', nativeName: 'Türkçe', englishName: 'Turkish', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'tr-TR', regions: ['TR'], currencies: ['TRY'], firstDay: 1, enabled: false },
@@ -73,7 +75,9 @@ const ENTRIES: readonly Omit<LocaleEntry, 'ocr'>[] = [
   { tag: 'id', nativeName: 'Bahasa Indonesia', englishName: 'Indonesian', dir: 'ltr', fallback: 'en', script: 'latin', intlLocale: 'id-ID', regions: ['ID'], currencies: ['IDR'], firstDay: 1, enabled: false },
   { tag: 'el', nativeName: 'Ελληνικά', englishName: 'Greek', dir: 'ltr', fallback: 'en', script: 'greek', intlLocale: 'el-GR', regions: ['GR'], currencies: ['EUR'], firstDay: 1, enabled: false },
   { tag: 'hi', nativeName: 'हिन्दी', englishName: 'Hindi', dir: 'ltr', fallback: 'en', script: 'devanagari', intlLocale: 'hi-IN', regions: ['IN'], currencies: ['INR'], firstDay: 0, enabled: false },
+  { tag: 'bn', nativeName: 'বাংলা', englishName: 'Bengali', dir: 'ltr', fallback: 'en', script: 'bengali', intlLocale: 'bn-IN', regions: ['IN', 'BD'], currencies: ['INR', 'BDT'], firstDay: 0, enabled: false },
   { tag: 'ja', nativeName: '日本語', englishName: 'Japanese', dir: 'ltr', fallback: 'en', script: 'cjk', intlLocale: 'ja-JP', regions: ['JP'], currencies: ['JPY'], firstDay: 0, enabled: false },
+  { tag: 'ko', nativeName: '한국어', englishName: 'Korean', dir: 'ltr', fallback: 'en', script: 'cjk', intlLocale: 'ko-KR', regions: ['KR'], currencies: ['KRW'], firstDay: 0, enabled: false },
   { tag: 'zh-CN', nativeName: '简体中文', englishName: 'Chinese (Simplified)', dir: 'ltr', fallback: 'en', script: 'cjk', intlLocale: 'zh-CN', regions: ['CN'], currencies: ['CNY'], firstDay: 1, enabled: false },
   { tag: 'zh-TW', nativeName: '繁體中文', englishName: 'Chinese (Traditional)', dir: 'ltr', fallback: 'zh-CN', script: 'cjk', intlLocale: 'zh-TW', regions: ['TW'], currencies: ['TWD'], firstDay: 0, enabled: false },
   { tag: 'ar', nativeName: 'العربية', englishName: 'Arabic', dir: 'rtl', fallback: 'en', script: 'arabic', intlLocale: 'ar', regions: ['SA', 'AE'], currencies: ['SAR', 'AED'], firstDay: 6, enabled: false },

@@ -90,6 +90,56 @@ details) builds on these same invariants — same-household composite FKs, RLS
 functions. See [recurring-budget-debt.md](./recurring-budget-debt.md) for the
 full model and its invariants.
 
+## Reports
+
+Migration `20260824180700_report_summary_contracts` exposes three authenticated
+read-only summaries for the Reports surface:
+
+- cash flow is grouped by day, original transaction currency and explicit
+  pending/cleared status; it includes only active income/expense rows;
+- spending is grouped by current category identity, original currency and
+  status, with transaction counts and first/last source dates;
+- net worth is an end-of-day series over current active accounts marked
+  `include_in_net_worth`, using the exact signed effects from
+  `account_balances`: initial balance, income, adjustment, negative expense,
+  negative transfer source and positive transfer destination.
+
+All three contracts are `SECURITY INVOKER`, keep RLS authoritative, deny
+anonymous/public execution, validate ISO-shaped currency filters, and cap an
+inclusive date interval at 366 days. PostgreSQL numerics are returned as text;
+no `base_amount`, exchange rate, provider FX, or cross-currency total is used.
+Two partial covering indexes support the bounded transaction scans. Gate 28's
+Reports surface consumes only these bounded rows: Simple and Advanced share the
+same dataset, while Advanced adds filters and an equal-length previous-period
+comparison. The owner-only explicit workbook exports Summary, Cash Flow,
+Categories and Net Worth with exact decimal money as text. No spreadsheet
+formula, FX conversion, mixed-currency aggregate or alternate financial formula
+is used.
+
+## Moneiro AI deterministic explanation layer
+
+Gate 29 adds a read-only explanation boundary over existing authoritative
+outputs; it does not add a financial engine. Its five source families are the
+existing Safe-to-Spend result, Today overdue classification, Reports cash-flow
+summary, budget-progress rows and debt amortization result.
+
+The layer copies exact decimal strings and source metadata. It never parses or
+adds money, derives a new date/status, converts currencies, combines currencies,
+or replaces the underlying calculation. Multiple currencies remain separate;
+foreign/unconverted rows and estimated debt schedules are disclosed as
+uncertainties. An absent, loading, failed, offline or structurally incomplete
+source yields an unavailable result with no fallback facts. Provider, network,
+writes, suggestions and executable actions are absent.
+
+Gate 30 renders that same contract at the unflagged `/app/ai` route. Exactly
+five preset questions select the existing source adapters; there is no
+free-form input or second calculation path. Safe-to-Spend and overdue adapters
+disable recurring-occurrence generation and require an already complete shared
+horizon. Cash flow stays grouped by original currency, budget rows preserve
+source amounts, and debt interest uses the existing bounded rate history and
+contract schedule. Every unavailable source remains fact-free and links back to
+the authoritative product view.
+
 ## Billing & entitlements (Free/Pro)
 
 Household-scoped billing (Lemon Squeezy) builds on the same tenancy

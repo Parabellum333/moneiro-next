@@ -41,6 +41,7 @@ vi.mock('@/features/finance/useFinance', () => ({
   useTransactions: () => ({ data: [], isLoading: false, isPending: false, isError: false }),
   useCategories: () => ({ data: [] }),
   useArchiveTransaction: () => inertMutation,
+  useRestoreTransaction: () => inertMutation,
   useHousehold: () => ({ data: 'household-1', isLoading: false }),
   // AccountWizard (rendered inert/closed inside MoneyPage) calls these
   // unconditionally — it has its own dedicated behavioral suite

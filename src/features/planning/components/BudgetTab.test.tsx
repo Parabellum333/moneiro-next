@@ -25,6 +25,7 @@ const finance = vi.hoisted(() => ({
   roleLoading: false,
   categoriesError: false,
   categoriesLoading: false,
+  refetch: vi.fn(),
 }))
 vi.mock('@/features/finance/useFinance', () => ({
   useCategories: () => ({
@@ -32,12 +33,14 @@ vi.mock('@/features/finance/useFinance', () => ({
     isError: finance.categoriesError,
     isLoading: finance.categoriesLoading,
     isPending: finance.categoriesLoading,
+    refetch: finance.refetch,
   }),
   useHouseholdRole: () => ({
     data: finance.role,
     isError: finance.roleError,
     isLoading: finance.roleLoading,
     isPending: finance.roleLoading,
+    refetch: finance.refetch,
   }),
 }))
 type ProfileQuery = {
@@ -61,12 +64,14 @@ const planning = vi.hoisted(() => ({
   useCreatePeriod: vi.fn(),
   useArchivePeriod: vi.fn(() => ({ mutate: vi.fn() })),
   useUpsertAllocation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  refetch: vi.fn(),
 }))
 vi.mock('../usePlanning', () => ({
-  useBudgetPeriods: () => ({ data: planning.periodsData, isLoading: planning.periodsLoading, isPending: planning.periodsLoading, isError: planning.periodsError }),
-  useBudgetProgress: () => ({ data: planning.progressData, isLoading: planning.progressLoading, isPending: planning.progressLoading, isError: planning.progressError }),
+  useBudgetPeriods: () => ({ data: planning.periodsData, isLoading: planning.periodsLoading, isPending: planning.periodsLoading, isError: planning.periodsError, refetch: planning.refetch }),
+  useBudgetProgress: () => ({ data: planning.progressData, isLoading: planning.progressLoading, isPending: planning.progressLoading, isError: planning.progressError, refetch: planning.refetch }),
   useCreatePeriod: planning.useCreatePeriod,
   useArchivePeriod: planning.useArchivePeriod,
+  useRestorePeriod: () => ({ mutate: vi.fn(), isPending: false }),
   useUpsertAllocation: planning.useUpsertAllocation,
 }))
 
@@ -89,6 +94,8 @@ beforeEach(() => {
   finance.roleLoading = false
   finance.categoriesError = false
   finance.categoriesLoading = false
+  finance.refetch.mockReset()
+  planning.refetch.mockReset()
 })
 
 describe('BudgetTab — Gate 20-b viewer controls and truthful query states', () => {
@@ -170,6 +177,23 @@ describe('BudgetTab — Gate 20-b viewer controls and truthful query states', ()
 
     expect(screen.getByText('common:loadError')).toBeInTheDocument()
     expect(screen.queryByText('planning:budget.noPeriod')).not.toBeInTheDocument()
+  })
+
+  it('offers a retry that refetches every failed budget dependency', async () => {
+    planning.periodsError = true
+    const profileRefetch = vi.fn()
+    mockUseProfile.mockReturnValue({
+      data: { base_currency: 'RON', timezone: 'UTC' },
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      refetch: profileRefetch,
+    } as ProfileQuery & { refetch: () => void })
+    render(<BudgetTab />)
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(planning.refetch).toHaveBeenCalledOnce()
+    expect(finance.refetch).toHaveBeenCalledTimes(2)
+    expect(profileRefetch).toHaveBeenCalledOnce()
   })
 })
 

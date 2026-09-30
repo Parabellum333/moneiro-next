@@ -80,6 +80,9 @@ describe('a11y baseline coverage (static, no browser/axe involved)', () => {
     console.warn(
       `[a11y] baseline coverage: ${baseline.length} known entries — by impact: ${JSON.stringify(byImpact)} — by environment: ${JSON.stringify(byEnvironment)}\n${summary}`,
     )
-    expect(baseline.length).toBeGreaterThan(0)
+    // Gate 37 — zero known findings is the healthy end state, not a failure:
+    // the baseline closed completely when the last reproducible finding
+    // (Onboarding landmark) was fixed with reproduced proof. No assertion on
+    // the count; the report above is the record.
   })
 })

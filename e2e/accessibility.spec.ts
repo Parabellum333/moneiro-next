@@ -120,6 +120,32 @@ async function checkA11y(page: Page, surface: string, projectName: string, selec
 const DESKTOP_PROJECT = 'desktop-1440'
 const MOBILE_PROJECT = 'phone-390'
 
+test.describe('accessibility — Documents', () => {
+  test('real Documents IA has no blocking findings on representative desktop/mobile viewports', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== DESKTOP_PROJECT && testInfo.project.name !== MOBILE_PROJECT,
+      'Documents a11y scan runs on representative desktop/mobile projects',
+    )
+    await page.goto('/dev/documents')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('ol').first()).toBeVisible()
+    await checkA11y(page, 'pw:DocumentsPage', testInfo.project.name)
+  })
+})
+
+test.describe('accessibility — Reports', () => {
+  test('real Reports overview and advanced controls have no blocking findings', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== DESKTOP_PROJECT && testInfo.project.name !== MOBILE_PROJECT,
+      'Reports a11y scan runs on representative desktop/mobile projects',
+    )
+    await page.goto('/dev/reports?mode=advanced&lang=en&compare=true')
+    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible()
+    await expect(page.locator('[data-reports-state="ready"]')).toBeVisible()
+    await checkA11y(page, 'pw:ReportsPage', testInfo.project.name)
+  })
+})
+
 /**
  * Only 2 of the 6 configured Playwright projects run these scans — a
  * representative desktop and mobile viewport, not all six. `test.beforeEach`
@@ -547,6 +573,8 @@ test.describe('accessibility — transactions pagination', () => {
     ['transactions-next-loading', 'pw:Txn-desktop-next-loading'],
     ['transactions-next-error', 'pw:Txn-desktop-next-error'],
     ['transactions-empty', 'pw:Txn-desktop-empty'],
+    ['transactions-archived', 'pw:Txn-desktop-archived'],
+    ['transactions-archived-empty', 'pw:Txn-desktop-archived-empty'],
     ['transactions-filter-empty', 'pw:Txn-desktop-filter-empty'],
     ['transactions-search-empty', 'pw:Txn-desktop-search-empty'],
     ['transactions-multicurrency', 'pw:Txn-desktop-multicurrency'],
@@ -579,6 +607,7 @@ test.describe('accessibility — transactions pagination', () => {
     ['transactions-next-error', 'pw:Txn-mobile-next-error'],
     ['transactions-long-content', 'pw:Txn-mobile-long'],
     ['transactions-search-empty', 'pw:Txn-mobile-search-empty'],
+    ['transactions-archived', 'pw:Txn-mobile-archived'],
   ] as const
 
   for (const [scenario, surface] of MOBILE_SCENARIOS) {

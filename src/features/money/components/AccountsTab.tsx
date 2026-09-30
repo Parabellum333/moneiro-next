@@ -45,6 +45,7 @@ export function AccountsTab({
   selectedId,
   onSelect,
   defaultCurrency,
+  onRetry,
 }: {
   accounts: AccountView[]
   language: string
@@ -53,6 +54,7 @@ export function AccountsTab({
   selectedId: string | null
   onSelect: (id: string | null) => void
   defaultCurrency: string
+  onRetry?: () => void
 }) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -80,7 +82,12 @@ export function AccountsTab({
   if (isError) {
     return (
       <div data-money-state="error" data-money-section="accounts">
-        <ErrorState tone="warning" title={t('money:money.sectionErrorTitle')}>
+        <ErrorState
+          tone="warning"
+          title={t('money:money.sectionErrorTitle')}
+          onRetry={onRetry}
+          retryLabel={t('common:retry')}
+        >
           {t('money:money.sectionErrorBody')}
         </ErrorState>
       </div>

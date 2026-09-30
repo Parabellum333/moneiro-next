@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight, FileText, Tag } from 'lucide-react'
-import { PageHeader, Tabs } from '@/components/ui'
+import { ErrorState, PageHeader, Tabs } from '@/components/ui'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import type { TransactionsPagination } from './useTransactionsPage'
 import type { TransactionFilterState } from './transactionFilters'
@@ -12,7 +12,9 @@ import type { MoneyTab } from './moneyContract'
 export interface MoneyQueryState<T> {
   isLoading: boolean
   isError: boolean
+  hasStaleError?: boolean
   data: T
+  onRetry?: () => void
 }
 
 export interface MoneyViewProps {
@@ -28,6 +30,8 @@ export interface MoneyViewProps {
    * decides whether a total may be stated at all).
    */
   transactions: TransactionsPagination
+  showArchivedTransactions: boolean
+  onShowArchivedTransactionsChange: (show: boolean) => void
   /** The filter state lives in the container: six of the seven are in the
    *  query key, so the query and the filters cannot be owned separately. */
   filters: TransactionFilterState
@@ -35,6 +39,8 @@ export interface MoneyViewProps {
   /** Household-scoped currency options, never derived from the loaded pages. */
   currencyOptions: string[]
   categories: CategoryView[]
+  referenceDataError?: boolean
+  onRetryReferenceData?: () => void
   language: string
   defaultCurrency: string
   /** Gate 12-b — § 6 Advanced-only Money tools (statements, converter). */
@@ -61,10 +67,14 @@ export function MoneyView({
   onSelectAccount,
   accounts,
   transactions,
+  showArchivedTransactions,
+  onShowArchivedTransactionsChange,
   filters,
   onFiltersChange,
   currencyOptions,
   categories,
+  referenceDataError = false,
+  onRetryReferenceData,
   language,
   defaultCurrency,
   showAdvancedTools,
@@ -74,6 +84,28 @@ export function MoneyView({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('money:money.title')} />
+
+      {referenceDataError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryReferenceData}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+
+      {activeTab === 'accounts' && accounts.hasStaleError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={accounts.onRetry}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
 
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <Tabs
@@ -93,6 +125,7 @@ export function MoneyView({
                   selectedId={selectedAccountId}
                   onSelect={onSelectAccount}
                   defaultCurrency={defaultCurrency}
+                  onRetry={accounts.onRetry}
                 />
               ),
             },
@@ -102,6 +135,8 @@ export function MoneyView({
               content: (
                 <TransactionsTab
                   pagination={transactions}
+                  showArchived={showArchivedTransactions}
+                  onShowArchivedChange={onShowArchivedTransactionsChange}
                   filters={filters}
                   onFiltersChange={onFiltersChange}
                   accounts={accounts.data}

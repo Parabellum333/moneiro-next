@@ -110,8 +110,9 @@ is already documented as safe to expose in a browser bundle, in
 - `CLOUDFLARE_PAGES_PROJECT_NAME`
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
-- `VITE_RECEIPT_SCAN_ENABLED` (optional; omit or `false` to keep Receipts
-  off, matching the current default)
+- Receipt scanning needs no environment variable: Gate 26 made the real
+  on-device Documents flow a built-in destination. No photo/OCR payload or
+  provider credential is configured here.
 - `VITE_CAPTCHA_ENABLED` / `VITE_TURNSTILE_SITE_KEY` (the guard requires
   the site key if the flag is `true`)
 - `VITE_SENTRY_ENABLED` / `VITE_SENTRY_DSN` — **leave `VITE_SENTRY_ENABLED`

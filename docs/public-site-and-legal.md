@@ -684,7 +684,8 @@ HEAD started at `a43cb58` (Etapa 8A's own commit).
   real, factual, already-shipped content only (accounts/transactions,
   budgets, recurring rules, savings goals, debt payoff, bank-statement
   reconciliation, on-device receipt scanning, multi-currency — never
-  Reports/AI/Documents, which stay placeholder-gated in the app itself).
+  Reports/AI, which stay placeholder-gated in the app itself; Documents is now
+  the real in-app receipt destination).
   `PrivacyPage`/`TermsPage`/`RefundPage` share one `LegalDraftPage` shell:
   every render shows a visible "draft — not the final, legally-reviewed
   version" banner (`role="status"`), and every section either has real,
@@ -730,8 +731,8 @@ HEAD started at `a43cb58` (Etapa 8A's own commit).
   values and Pro prices from `pricing.ts`, in order; every marketing CTA
   resolves only to an auth route or `/pricing`, never a checkout action;
   no file under `src/features/public` imports the Supabase client or the
-  checkout service; the landing page contains no whole-word mention of
-  Reports/AI/Documents; Privacy/Terms/Refund show the "not final" banner
+  checkout service; at that checkpoint the landing page contained no
+  whole-word mention of Reports/AI/Documents; Privacy/Terms/Refund show the "not final" banner
   and exactly the expected count of decision-pending sections, with no
   jurisdiction/age/effective-date ever present.
 - **Validation**: `git diff --check`, `npm run lint`, `npm run typecheck`,

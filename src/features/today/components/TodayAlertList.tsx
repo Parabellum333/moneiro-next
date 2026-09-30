@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, LinkButton } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import type { TodayAlert } from '../todayAlerts'
 import { TodaySection } from './TodaySection'
 
@@ -45,7 +46,9 @@ export function TodayAlertList({
                       alert.amount && alert.currency
                         ? formatMoney(alert.amount, alert.currency, language)
                         : undefined,
-                    date: alert.date,
+                    // Stored days are rendered in the UI locale, never as raw ISO.
+                    date: alert.date ? formatIsoDate(alert.date, language) : undefined,
+                    currency: alert.currency,
                   })}
                 </p>
                 <LinkButton to={alert.action.to} variant="secondary">

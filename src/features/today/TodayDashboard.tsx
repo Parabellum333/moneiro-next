@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/ui'
+import { ErrorState, PageHeader } from '@/components/ui'
 import { formatIsoDate } from '@/i18n/format'
 import type { AccountView, CategoryView, TransactionView } from '@/features/finance/model'
 import { SafeToSpendView } from '@/features/planning/components/SafeToSpendCard'
@@ -11,12 +11,15 @@ import { RecentTransactionsCard } from './components/RecentTransactionsCard'
 import { ShortcutsCard } from './components/ShortcutsCard'
 import { TodayAlertList } from './components/TodayAlertList'
 import { deriveTodayAlerts } from './todayAlerts'
+import { negativeAccountCount } from '@/features/planning/budgetThresholds'
 import { currencyTotalsFor, obligationsFrom, RECENT_TRANSACTIONS_LIMIT } from './todayModel'
 
 export interface TodayQuery<T> {
   isLoading: boolean
   isError: boolean
+  hasStaleError?: boolean
   data: T
+  onRetry?: () => void
 }
 
 /**
@@ -35,6 +38,8 @@ export interface TodayRecentTransactions {
   items: TransactionView[]
   /** True only when a real further row exists beyond the ones supplied. */
   hasMore: boolean
+  hasStaleError?: boolean
+  onRetry?: () => void
 }
 
 export interface TodayDashboardProps {
@@ -49,8 +54,8 @@ export interface TodayDashboardProps {
   accounts: TodayQuery<AccountView[]>
   transactions: TodayRecentTransactions
   categories: CategoryView[]
-  /** `true` when the Documents/receipts feature flag is on. */
-  showDocuments: boolean
+  categoriesError?: boolean
+  onRetryCategories?: () => void
   /**
    * Gate 12-b — `true` in Advanced. Governs the two § 6 Advanced-only Money
    * shortcuts only; every financial figure on Today is identical in both
@@ -65,6 +70,25 @@ export interface TodayDashboardProps {
    * implementation of the goals card anywhere.
    */
   goals: ReactNode
+  /**
+   * Track C, CI-A1 — unpaid outflows due within `BILL_ALERT_DAYS`, from the
+   * bill calendar. Optional: the dev harness may omit it.
+   */
+  dueSoonCount?: number
+  /** Track C, CI-A3 — earliest projected shortfall, from the forecast. */
+  shortfall?: { currency: string; date: string; balance: string } | null
+  /** Track C, CI-A7 — current-month budget categories over / near plan. */
+  budgetOverCount?: number
+  budgetNearCount?: number
+  /**
+   * Track C, CI-A6 — the spending-pace card, passed in like `goals` so the
+   * dev harness can omit it or supply fixtures.
+   */
+  pace?: ReactNode
+  /** Track C, CI-A5 — the watched-categories card, when the user has one. */
+  watched?: ReactNode
+  /** Track C, CI-C7 — the travel-mode banner while a trip is active. */
+  travel?: ReactNode
 }
 
 /**
@@ -98,9 +122,17 @@ export function TodayDashboard({
   accounts,
   transactions,
   categories,
-  showDocuments,
+  categoriesError = false,
+  onRetryCategories,
   showAdvancedTools,
   goals,
+  dueSoonCount,
+  shortfall,
+  budgetOverCount,
+  budgetNearCount,
+  pace,
+  watched,
+  travel,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -131,6 +163,11 @@ export function TodayDashboard({
     result: safeToSpend.result,
     overdueCount: safeToSpend.overdueCount,
     nextIncomeDueDate: safeToSpend.nextIncomeDueDate,
+    dueSoonCount,
+    shortfall,
+    negativeAccountCount: negativeAccountCount(accounts.data),
+    budgetOverCount,
+    budgetNearCount,
   })
 
   return (
@@ -142,6 +179,33 @@ export function TodayDashboard({
         </p>
       </div>
 
+      {categoriesError && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={onRetryCategories}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+
+      {(accounts.hasStaleError || transactions.hasStaleError) && (
+        <ErrorState
+          tone="warning"
+          title={t('common:errorTitle')}
+          onRetry={() => {
+            if (accounts.hasStaleError) accounts.onRetry?.()
+            if (transactions.hasStaleError) transactions.onRetry?.()
+          }}
+          retryLabel={t('common:retry')}
+        >
+          {t('common:loadError')}
+        </ErrorState>
+      )}
+
+      {travel}
+
       <SafeToSpendView
         data={safeToSpend}
         categories={categories}
@@ -151,14 +215,19 @@ export function TodayDashboard({
 
       <TodayAlertList alerts={alerts} language={language} />
 
+      {pace}
+
+      {watched}
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <NetWorthCard
           totals={totals}
           language={language}
           isLoading={accounts.isLoading}
           isError={accounts.isError}
+          onRetry={accounts.onRetry}
         />
-        <ShortcutsCard showDocuments={showDocuments} showAdvancedTools={showAdvancedTools} />
+        <ShortcutsCard showAdvancedTools={showAdvancedTools} />
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -169,6 +238,7 @@ export function TodayDashboard({
           language={language}
           isLoading={safeToSpend.isLoading}
           isError={safeToSpend.isError}
+          onRetry={safeToSpend.retry}
         />
         <div className="flex min-w-0 flex-col gap-3">{goals}</div>
       </div>
@@ -181,6 +251,7 @@ export function TodayDashboard({
         isLoading={transactions.isLoading}
         isError={transactions.isError}
         hasMore={hasMoreRecent}
+        onRetry={transactions.onRetry}
       />
     </div>
   )

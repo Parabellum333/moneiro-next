@@ -29,6 +29,7 @@ vi.mock('../usePlanning', () => ({
   useArchiveDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreDebtPayment: () => ({ mutate: vi.fn(), isPending: false }),
   useArchiveSavingsInterest: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreSavingsInterest: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../usePlanningHistory', () => ({
   useSavingsInterestTotals: () => ({ data: h.interestTotals, isLoading: false, isError: false }),

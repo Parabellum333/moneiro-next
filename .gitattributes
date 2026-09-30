@@ -1,0 +1,12 @@
+# Keep LF in every checkout. Source-scanning tests match on `\n`, so a
+# Windows checkout with core.autocrlf=true (CRLF) fails them.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary

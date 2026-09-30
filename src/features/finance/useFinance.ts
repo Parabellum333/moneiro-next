@@ -29,12 +29,14 @@ import {
   createCategory,
   listCategories,
   restoreCategory,
+  setCategoryVisual,
 } from './categoriesService'
 import {
   archiveTransaction,
   createIncomeOrExpense,
   createTransfer,
   listTransactions,
+  restoreTransaction,
   updateAdjustment,
   updateIncomeOrExpense,
   updateTransfer,
@@ -303,12 +305,30 @@ export function useArchiveTransaction() {
   })
 }
 
+export function useRestoreTransaction() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: (id: string) => restoreTransaction(id),
+    onSuccess: invalidate,
+  })
+}
+
 export function useCreateCategory() {
   const household = useHousehold()
   const invalidate = useInvalidateFinance()
   return useMutation({
-    mutationFn: ({ name, kind }: { name: string; kind: CategoryKind }) =>
-      createCategory(household.data!, name, kind),
+    mutationFn: ({ name, kind, parentId }: { name: string; kind: CategoryKind; parentId?: string | null }) =>
+      createCategory(household.data!, name, kind, parentId ?? null),
+    onSuccess: invalidate,
+  })
+}
+
+/** Track C, CI-C10 — restyle a category (icon + colour). */
+export function useSetCategoryVisual() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({ id, icon, color }: { id: string; icon: string | null; color: string | null }) =>
+      setCategoryVisual(id, { icon, color }),
     onSuccess: invalidate,
   })
 }

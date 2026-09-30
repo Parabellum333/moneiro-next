@@ -6,7 +6,12 @@ import type { ReactNode } from 'react'
 // Captures every call `useSafeToSpend` makes into `useEnsureHorizon`, so the
 // "same today used consistently by every input" contract (Premium 1.0 Gate
 // 1) is provable at the integration level, not just by code inspection.
-const ensureHorizonCalls = vi.hoisted(() => [] as Array<[number, string]>)
+const ensureHorizonCalls = vi.hoisted(() => [] as Array<[number, string, boolean]>)
+const queryMocks = vi.hoisted(() => ({
+  readRefetch: vi.fn(),
+  horizonRefetch: vi.fn(),
+  activeRules: false,
+}))
 
 // `todayISO`'s own internal fallback call to `detectTimeZone` is a
 // same-module reference that `importOriginal()` + spread cannot intercept
@@ -18,9 +23,20 @@ vi.mock('@/lib/regions/timezones', () => ({
   detectTimeZone: () => mockDetectTimeZone(),
   todayISO: (timeZone?: string, now: Date = new Date()) => {
     const format = (zone: string) =>
-      new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
         .formatToParts(now)
-        .reduce((acc, p) => (p.type === 'year' || p.type === 'month' || p.type === 'day' ? { ...acc, [p.type]: p.value } : acc), {} as Record<string, string>)
+        .reduce(
+          (acc, p) =>
+            p.type === 'year' || p.type === 'month' || p.type === 'day'
+              ? { ...acc, [p.type]: p.value }
+              : acc,
+          {} as Record<string, string>,
+        )
     const zone = timeZone && timeZone.trim() ? timeZone : mockDetectTimeZone()
     let parts: Record<string, string>
     try {
@@ -38,8 +54,8 @@ vi.mock('@/features/profile/useProfile', () => ({
 }))
 
 vi.mock('@/features/finance/useFinance', () => ({
-  useHousehold: () => ({ data: 'household-1' }),
-  useAccounts: () => ({ data: [], isLoading: false }),
+  useHousehold: () => ({ data: 'household-1', refetch: queryMocks.readRefetch }),
+  useAccounts: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
 }))
 
 vi.mock('./budgetService', () => ({
@@ -50,13 +66,23 @@ vi.mock('./usePlanning', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./usePlanning')>()
   return {
     ...actual,
-    useRecurringRules: () => ({ data: [], isLoading: false }),
-    useOccurrences: () => ({ data: [], isLoading: false }),
-    useDebts: () => ({ data: [], isLoading: false }),
-    useAccountReserved: () => ({ data: [], isLoading: false }),
-    useEnsureHorizon: (days: number, today: string) => {
-      ensureHorizonCalls.push([days, today])
-      return { data: undefined }
+    useRecurringRules: () => ({
+      data: queryMocks.activeRules
+        ? [{ id: 'rule-1', status: 'active', kind: 'expense' }]
+        : [],
+      isLoading: false,
+      refetch: queryMocks.readRefetch,
+    }),
+    useOccurrences: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
+    useDebts: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
+    useAccountReserved: () => ({ data: [], isLoading: false, refetch: queryMocks.readRefetch }),
+    useEnsureHorizon: (days: number, today: string, enabled: boolean) => {
+      ensureHorizonCalls.push([days, today, enabled])
+      return {
+        data: undefined,
+        isError: false,
+        refetch: queryMocks.horizonRefetch,
+      }
     },
   }
 })
@@ -66,7 +92,9 @@ const { todayISO } = await import('@/lib/regions/timezones')
 
 function wrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    return (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
   }
 }
 
@@ -76,9 +104,14 @@ function makeQueryClient() {
 
 beforeEach(() => {
   ensureHorizonCalls.length = 0
-  mockUseProfile
-    .mockReset()
-    .mockReturnValue({ data: { timezone: 'Pacific/Kiritimati', base_currency: 'RON' }, isLoading: false })
+  mockUseProfile.mockReset().mockReturnValue({
+    data: { timezone: 'Pacific/Kiritimati', base_currency: 'RON' },
+    isLoading: false,
+    refetch: queryMocks.readRefetch,
+  })
+  queryMocks.readRefetch.mockReset()
+  queryMocks.horizonRefetch.mockReset()
+  queryMocks.activeRules = false
   mockDetectTimeZone.mockReset().mockReturnValue('UTC')
   vi.useFakeTimers()
   // 11:00 UTC on 2026-06-15 — still June 15 in UTC, already June 16 in
@@ -111,10 +144,27 @@ describe('useSafeToSpend — timezone-aware "today", threaded consistently', () 
 
     expect(result.current.today).toBe('2026-06-16')
     expect(ensureHorizonCalls).toHaveLength(1)
-    const [days, today] = ensureHorizonCalls[0]!
+    const [days, today, enabled] = ensureHorizonCalls[0]!
     expect(days).toBe(62)
     expect(today).toBe(result.current.today)
     expect(today).toBe('2026-06-16')
+    expect(enabled).toBe(true)
+  })
+
+  it('keeps occurrence generation disabled for a read-only consumer', () => {
+    queryMocks.activeRules = true
+    const qc = makeQueryClient()
+    const { result } = renderHook(
+      () => useSafeToSpend({ generateOccurrences: false }),
+      { wrapper: wrapper(qc) },
+    )
+
+    expect(ensureHorizonCalls).toEqual([[62, result.current.today, false]])
+    expect(result.current.occurrenceHorizonReady).toBe(false)
+    expect(result.current.occurrenceHorizonError).toBe(false)
+    result.current.retry?.()
+    expect(queryMocks.readRefetch).toHaveBeenCalled()
+    expect(queryMocks.horizonRefetch).not.toHaveBeenCalled()
   })
 
   it('falls back to the browser-detected zone (never a silent UTC guess) while the profile is still loading', () => {
@@ -129,7 +179,10 @@ describe('useSafeToSpend — timezone-aware "today", threaded consistently', () 
   })
 
   it('falls back to the browser-detected zone when the stored profile timezone is null (legacy/edge-case data)', () => {
-    mockUseProfile.mockReturnValue({ data: { timezone: null, base_currency: 'RON' }, isLoading: false })
+    mockUseProfile.mockReturnValue({
+      data: { timezone: null, base_currency: 'RON' },
+      isLoading: false,
+    })
     mockDetectTimeZone.mockReturnValue('America/New_York')
     const qc = makeQueryClient()
     const { result } = renderHook(() => useSafeToSpend(), { wrapper: wrapper(qc) })

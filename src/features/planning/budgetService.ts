@@ -19,6 +19,7 @@ export async function listPeriods(
     .select('id, household_id, month, currency, status')
     .eq('household_id', householdId)
     .order('month', { ascending: false })
+    .order('updated_at', { ascending: false })
     .returns<BudgetPeriodView[]>()
   if (error) throw error
   return data ?? []
@@ -66,10 +67,16 @@ export async function upsertAllocation(
 }
 
 export async function archivePeriod(id: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('budget_periods')
-    .update({ status: 'archived' })
-    .eq('id', id)
+  const { error } = await getSupabaseClient().rpc('archive_budget_period', {
+    p_period_id: id,
+  })
+  if (error) throw error
+}
+
+export async function restorePeriod(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_budget_period', {
+    p_period_id: id,
+  })
   if (error) throw error
 }
 

@@ -81,6 +81,14 @@ afterEach(() => {
 })
 
 describe('AccountsTab — list', () => {
+  it('offers a real retry when accounts cannot be loaded', async () => {
+    const onRetry = vi.fn()
+    render({ accounts: [], isError: true, onRetry })
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }))
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(screen.queryByText(i18n.t('money:account.emptyTitle'))).not.toBeInTheDocument()
+  })
+
   it('lists every active account with its type and its own currency', () => {
     render()
     const list = screen.getByRole('list', { name: i18n.t('money:money.accountsListLabel') })

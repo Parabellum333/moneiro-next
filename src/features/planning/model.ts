@@ -34,6 +34,7 @@ export interface RecurringRuleView {
   /** Earliest still-open occurrence, or null when none is generated/open. */
   next_due_date: string | null
   status: RuleStatus
+  archived_from_status?: Exclude<RuleStatus, 'archived'> | null
   /** A contribution plan links the rule (a transfer) to a goal. */
   goal_id: string | null
   /** Whether this rule is subtracted from safe-to-spend as a future obligation. */
@@ -239,26 +240,20 @@ export type FundingMode = (typeof FUNDING_MODES)[number]
 export const GOAL_PRIORITIES = ['low', 'medium', 'high'] as const
 export type GoalPriority = (typeof GOAL_PRIORITIES)[number]
 
-export const GOAL_STATUSES = ['active', 'paused', 'completed', 'archived'] as const
-export type GoalStatus = (typeof GOAL_STATUSES)[number]
+export type GoalStatus = 'active' | 'paused' | 'completed' | 'archived'
 
-export const SAVINGS_PRODUCT_TYPES = [
-  'savings_account',
-  'term_deposit',
-  'emergency_fund',
-  'cash_reserve',
-  'other',
-] as const
-export type SavingsProductType = (typeof SAVINGS_PRODUCT_TYPES)[number]
+export type SavingsProductType =
+  | 'savings_account'
+  | 'term_deposit'
+  | 'emergency_fund'
+  | 'cash_reserve'
+  | 'other'
 
-export const SAVINGS_RATE_TYPES = ['fixed', 'variable', 'zero_interest'] as const
-export type SavingsRateType = (typeof SAVINGS_RATE_TYPES)[number]
+export type SavingsRateType = 'fixed' | 'variable' | 'zero_interest'
 
-export const RATE_KINDS = ['APR', 'APY'] as const
-export type RateKindKey = (typeof RATE_KINDS)[number]
+export type RateKindKey = 'APR' | 'APY'
 
-export const INTEREST_METHODS = ['simple', 'compound'] as const
-export type InterestMethodKey = (typeof INTEREST_METHODS)[number]
+export type InterestMethodKey = 'simple' | 'compound'
 
 export const COMPOUNDING_FREQUENCIES = [
   'daily',
@@ -269,8 +264,7 @@ export const COMPOUNDING_FREQUENCIES = [
 ] as const
 export type CompoundingFrequency = (typeof COMPOUNDING_FREQUENCIES)[number]
 
-export const EARLY_WITHDRAWAL_PENALTY_TYPES = ['none', 'fixed', 'percentage'] as const
-export type EarlyWithdrawalPenaltyType = (typeof EARLY_WITHDRAWAL_PENALTY_TYPES)[number]
+export type EarlyWithdrawalPenaltyType = 'none' | 'fixed' | 'percentage'
 
 export type ReserveEventType = 'reserve' | 'release' | 'adjustment'
 export type SavingsRateSource = 'contract' | 'bank_notice' | 'manual'
@@ -289,6 +283,7 @@ export interface SavingsGoalView {
   funding_mode: FundingMode
   linked_account_id: string | null
   status: GoalStatus
+  archived_from_status?: Exclude<GoalStatus, 'archived'> | null
   include_in_safe_to_spend: boolean
   emergency_months: number | null
   note: string | null

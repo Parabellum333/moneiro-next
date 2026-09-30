@@ -18,12 +18,7 @@ import type { BadgeTone } from '@/components/ui'
  *                  transactions it had locked are free again
  *  - `completed` — finalized; items snapshotted, matched transactions cleared
  */
-export const RECONCILIATION_STATUSES = ['draft', 'reopened', 'completed'] as const
-export type ReconciliationStatus = (typeof RECONCILIATION_STATUSES)[number]
-
-export function isReconciliationStatus(value: string): value is ReconciliationStatus {
-  return (RECONCILIATION_STATUSES as readonly string[]).includes(value)
-}
+export type ReconciliationStatus = 'draft' | 'reopened' | 'completed'
 
 /** Tone is decoration only — every surface shows the status as text as well. */
 export const RECONCILIATION_STATUS_TONE: Record<ReconciliationStatus, BadgeTone> = {
@@ -51,14 +46,12 @@ export function canReopen(status: string): boolean {
 }
 
 /** Statement-line statuses, as stored. `suggested` is still an OPEN line. */
-export const RECONCILE_LINE_STATUSES = [
-  'unmatched',
-  'suggested',
-  'matched',
-  'created',
-  'ignored',
-] as const
-export type ReconcileLineStatus = (typeof RECONCILE_LINE_STATUSES)[number]
+export type ReconcileLineStatus =
+  | 'unmatched'
+  | 'suggested'
+  | 'matched'
+  | 'created'
+  | 'ignored'
 
 export const RECONCILE_LINE_STATUS_TONE: Record<ReconcileLineStatus, BadgeTone> = {
   unmatched: 'neutral',
@@ -160,10 +153,7 @@ export function lineMatchesFilter(status: string, filter: ReconcileLineFilter): 
  * exists at 1280. Below it the surface is a single vertical flow — the list,
  * then the selected line's inspector — so a phone never gets a two-pane layout
  * it cannot show. Verified geometrically in Chromium at all eight widths.
- */
-export const RECONCILE_SPLIT_QUERY = '(min-width: 1280px)'
-export const RECONCILE_LIST_CLASS = 'flex flex-col gap-3'
-export const RECONCILE_INSPECTOR_CLASS = 'flex flex-col gap-3'
+  */
 /**
  * The single column must be `minmax(0,1fr)` too, not the implicit `auto`.
  * A grid track sized `auto` is max-content, so a long row pushes the track
@@ -172,9 +162,6 @@ export const RECONCILE_INSPECTOR_CLASS = 'flex flex-col gap-3'
  */
 export const RECONCILE_SPLIT_GRID_CLASS =
   'grid gap-6 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_22rem]'
-
-/** How many suggestions a line shows before the inspector is needed. */
-export const INLINE_SUGGESTION_LIMIT = 1
 
 /** How many candidates the inspector lists. Display only — the engine still
  *  scores every candidate it was given. */

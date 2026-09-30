@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { Navigate } from 'react-router-dom'
-import type { DataRouteObject } from 'react-router-dom'
 import type { ReactElement } from 'react'
-import { router, placeholderRouteElement } from './routes'
-
-/**
- * Security Gate 5S.6a — a route component that throws must never fall
- * through to React Router's own default error screen, which renders
- * "Unexpected Application Error!" alongside the raw `error.message` and, in
- * dev, the raw stack trace directly into the DOM (confirmed by reading
- * react-router's own default fallback implementation). This walks the REAL
- * exported `router` (src/app/routes.tsx) and asserts every route that can
- * actually render page content is covered by an `errorElement` — either its
- * own, or one on an ancestor in its match chain (React Router bubbles an
- * uncaught error up to the nearest ancestor `errorElement`).
- */
+import type { DataRouteObject } from 'react-router-dom'
+import { AppShell } from '@/components/layout/AppShell'
+import {
+  OnboardingGuard,
+  ProtectedRoute,
+  PublicOnlyRoute,
+} from '@/components/routing/guards'
+import { NotFoundPage } from '@/features/common/NotFoundPage'
+import { router } from './routes'
 
 function collectLeafChains(
   routes: DataRouteObject[],
@@ -28,74 +22,125 @@ function collectLeafChains(
 }
 
 function describeChain(chain: DataRouteObject[]): string {
-  return chain.map((r) => r.path ?? '(pathless)').join(' > ')
+  return chain.map((route) => route.path ?? '(pathless)').join(' > ')
 }
 
 describe('router error coverage (5S.6a)', () => {
   const chains = collectLeafChains(router.routes)
 
-  it('sanity: the real router has route chains reaching public, auth, onboarding and /app pages', () => {
-    const paths = chains.map((c) => c[c.length - 1]?.path).filter(Boolean)
+  it('has route chains reaching public, auth, onboarding and app pages', () => {
+    const paths = chains.map((chain) => chain.at(-1)?.path).filter(Boolean)
     expect(paths).toEqual(
       expect.arrayContaining(['/auth/sign-in', '/onboarding', 'today']),
     )
   })
 
-  it('every route chain that renders real page content has an errorElement somewhere in its ancestry', () => {
+  it('covers every rendered route chain with an error boundary', () => {
     const uncovered = chains
       .filter((chain) =>
-        chain.some((r) => r.element !== undefined || r.Component !== undefined),
+        chain.some(
+          (route) => route.element !== undefined || route.Component !== undefined,
+        ),
       )
       .filter(
         (chain) =>
           !chain.some(
-            (r) => r.errorElement !== undefined || r.ErrorBoundary !== undefined,
+            (route) =>
+              route.errorElement !== undefined || route.ErrorBoundary !== undefined,
           ),
       )
       .map(describeChain)
 
     expect(
       uncovered,
-      `route chains with no errorElement anywhere in their ancestry (a thrown error here reaches React Router's own default screen, which renders "Unexpected Application Error!" plus the raw error message):\n${uncovered.join('\n')}`,
+      `route chains without an error boundary:\n${uncovered.join('\n')}`,
     ).toEqual([])
   })
 })
 
-/**
- * Etapa 7B.1 — Reports/AI are still `PagePlaceholder` stubs; direct
- * navigation to their route must not render that placeholder in a real
- * production build. `placeholderRouteElement` is tested directly (both
- * branches, no env mocking); the real exported `router` is only checked for
- * its current build's behavior — Vitest runs with `PROD=false`, so both
- * routes are expected to be live here (same as the dev server).
- */
-describe('placeholder route guard (7B.1)', () => {
-  it('placeholderRouteElement returns the real element unchanged when the placeholder is visible', () => {
-    const real = <div>real page</div>
-    expect(placeholderRouteElement(real, true)).toBe(real)
-  })
-
-  it('placeholderRouteElement returns a replace-redirect to /app/today when the placeholder is hidden', () => {
-    const el = placeholderRouteElement(<div>real page</div>, false)
-    expect(el.type).toBe(Navigate)
-    expect(el.props).toMatchObject({ to: '/app/today', replace: true })
-  })
-
-  it('the redirect target never loops back to itself', () => {
-    const el = placeholderRouteElement(<div>real page</div>, false)
-    expect((el.props as { to: string }).to).not.toBe('/app/reports')
-    expect((el.props as { to: string }).to).not.toBe('/app/ai')
-  })
-
-  it('the real router currently renders the real (placeholder-stub) pages for reports/ai, not a redirect — this build has PROD=false', () => {
+describe('completed destination routes', () => {
+  it('renders Reports and Moneiro AI unconditionally', () => {
     const chains = collectLeafChains(router.routes)
-    const reportsChain = chains.find((c) => c[c.length - 1]?.path === 'reports')
-    const aiChain = chains.find((c) => c[c.length - 1]?.path === 'ai')
-    expect(reportsChain, 'no route chain found for path "reports"').toBeDefined()
-    expect(aiChain, 'no route chain found for path "ai"').toBeDefined()
-    const reportsLeaf = reportsChain!.at(-1)!
-    const aiLeaf = aiChain!.at(-1)!
-    expect((reportsLeaf.element as ReactElement | undefined)?.type).not.toBe(Navigate)
-    expect((aiLeaf.element as ReactElement | undefined)?.type).not.toBe(Navigate)
+    const reports = chains.find((chain) => chain.at(-1)?.path === 'reports')
+    const ai = chains.find((chain) => chain.at(-1)?.path === 'ai')
+    expect(reports?.at(-1)?.element).toBeDefined()
+    expect(ai?.at(-1)?.element).toBeDefined()
+  })
+})
+
+describe('Gate 33 route and deep-link matrix', () => {
+  const topRoutes = (router.routes[0]?.children ?? []) as DataRouteObject[]
+
+  const branchContaining = (path: string) =>
+    topRoutes.find((route) =>
+      route.children?.some((child) => child.path === path),
+    )
+
+  it('keeps every public and auth deep link directly addressable', () => {
+    const directPaths = topRoutes
+      .map((route) => route.path)
+      .filter((path) => path && !path.startsWith('/dev/'))
+
+    expect(directPaths).toEqual(
+      expect.arrayContaining([
+        '/',
+        '/pricing',
+        '/security',
+        '/contact',
+        '/privacy',
+        '/terms',
+        '/refund',
+        '/auth/verify-email',
+        '/auth/reset-password',
+        '*',
+      ]),
+    )
+
+    const authBranch = branchContaining('/auth/sign-in')
+    expect((authBranch?.element as ReactElement).type).toBe(PublicOnlyRoute)
+    expect(authBranch?.children?.map((route) => route.path)).toEqual([
+      '/auth/sign-in',
+      '/auth/sign-up',
+      '/auth/forgot-password',
+    ])
+  })
+
+  it('keeps onboarding and every application/detail deep link under the correct guards', () => {
+    const onboardingBranch = branchContaining('/onboarding')
+    expect((onboardingBranch?.element as ReactElement).type).toBe(OnboardingGuard)
+    expect(onboardingBranch?.children?.map((route) => route.path)).toEqual([
+      '/onboarding',
+    ])
+
+    const protectedBranch = branchContaining('/app')
+    expect((protectedBranch?.element as ReactElement).type).toBe(ProtectedRoute)
+
+    const appRoute = protectedBranch?.children?.find((route) => route.path === '/app')
+    expect((appRoute?.element as ReactElement).type).toBe(AppShell)
+    expect(appRoute?.children?.map((route) => route.path)).toEqual([
+      undefined,
+      'today',
+      'money',
+      'money/converter',
+      'money/categories',
+      'money/statements',
+      'money/statements/import',
+      'money/statements/:importId',
+      'money/:accountId',
+      'money/:accountId/reconcile',
+      'plans',
+      'plans/debt/:accountId',
+      'plans/goals/:goalId',
+      'documents',
+      'reports',
+      'ai',
+      'settings',
+      'help',
+    ])
+  })
+
+  it('keeps one global semantic 404 fallback', () => {
+    const fallback = topRoutes.find((route) => route.path === '*')
+    expect((fallback?.element as ReactElement).type).toBe(NotFoundPage)
   })
 })

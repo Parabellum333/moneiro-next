@@ -10,10 +10,12 @@ import { ActivePathOverrideProvider } from '@/components/layout/NavItemLink'
 import { GoalsTodayView } from '@/features/planning/components/GoalsTodayCard'
 import { TodayDashboard } from '@/features/today/TodayDashboard'
 import { TodayFirstRun } from '@/features/today/TodayPage'
+import { SpendingPaceCard } from '@/features/today/components/SpendingPaceCard'
 import {
   FIXTURE_DEPOSIT,
   FIXTURE_GOAL_PRIMARY,
   FIXTURE_GOAL_PROGRESS,
+  FIXTURE_PACE,
   isTodayScenario,
   TODAY_SCENARIOS,
   TODAY_SCENARIO_LABEL,
@@ -252,6 +254,16 @@ function TodayPreview({ scenario, clean }: { scenario: TodayScenario; clean: boo
       ) : (
         <TodayDashboard
           {...props}
+          pace={
+            scenario === 'today-empty' ? undefined : (
+              <SpendingPaceCard
+                pace={scenario === 'today-loading' ? undefined : FIXTURE_PACE}
+                language={i18n.language}
+                isLoading={scenario === 'today-loading'}
+                isError={false}
+              />
+            )
+          }
           goals={
             goalsFixture === 'hidden' ? null : (
               <GoalsTodayView
@@ -287,6 +299,7 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
   const fixture = moneyFixtureFor(scenario)
   const [tab, setTab] = useState<MoneyTab>(fixture.tab)
   const [selected, setSelected] = useState<string | null>(fixture.selectedAccountId)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(false)
   // Gate 9b-e-e-b — the filter state is real component state, seeded from the
   // fixture. A capture of a filtered surface is therefore the product's own
   // filtered render, reached through the same prop the container drives.
@@ -342,6 +355,8 @@ function MoneyPreview({ scenario, clean }: { scenario: MoneyScenario; clean: boo
         onSelectAccount={setSelected}
         accounts={fixture.accounts}
         transactions={fixture.transactions}
+        showArchivedTransactions={showArchivedTransactions}
+        onShowArchivedTransactionsChange={setShowArchivedTransactions}
         filters={filters}
         onFiltersChange={setFilters}
         currencyOptions={fixture.currencyOptions}
@@ -876,6 +891,7 @@ function TransactionsPagePreview({
 }) {
   const { i18n } = useTranslation()
   const fixture = transactionsPageFixtureFor(scenario)
+  const [showArchivedTransactions, setShowArchivedTransactions] = useState(fixture.showArchived)
   const [filters, setFilters] = useState<TransactionFilterState>(fixture.filters)
 
   return (
@@ -903,6 +919,8 @@ function TransactionsPagePreview({
       </header>
       <TransactionsTab
         pagination={fixture.pagination}
+        showArchived={showArchivedTransactions}
+        onShowArchivedChange={setShowArchivedTransactions}
         filters={filters}
         onFiltersChange={setFilters}
         accounts={fixture.accounts}

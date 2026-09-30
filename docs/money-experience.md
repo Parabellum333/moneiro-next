@@ -221,6 +221,23 @@ Both directions use checked `SECURITY INVOKER` RPCs, while direct archive-flag
 writes are refused. Restoring a reference does not rewrite transactions or
 balances, and restoring an account still obeys the active-account plan limit.
 
+Gate 23 extends the same checked boundary to generic transactions. Money has a
+separate, bounded archived-history mode: active rows expose Edit and Archive;
+archived rows expose Restore only. Transfers remain one row, exact money values
+and effects are unchanged, and restore is refused while either transaction
+account is archived. Transactions owned by a receipt, savings-interest event,
+recurring occurrence or another parent lifecycle remain controlled by that
+parent and cannot be archived or restored through the generic RPCs.
+
+Gate 24 completes the parent side for savings-interest and virtual-reserve
+events, and the remaining Planning references. Archived history rows stay in
+the existing bounded event pages and expose Restore only. Restoring an interest
+event restores all of its owned transaction legs atomically; restoring a
+reserve event re-validates the goal/account reserve and current balance. Goals
+and recurring rules retain their exact pre-archive status, while budget periods
+and synced statement-import profiles refuse identity conflicts instead of
+overwriting or renaming data.
+
 ## State matrix
 
 | State | Where handled | Behaviour |
@@ -229,8 +246,9 @@ balances, and restoring an account still obeys the active-account plan limit.
 | Zero accounts | Accounts tab | Empty state + the existing "add your first account" CTA. |
 | Zero transactions | Transactions tab | Its own empty state; the filter bar is not rendered at all. |
 | Filtered empty | Transactions tab | A **different** state, with a reset action. |
-| Query error | each tab | `ErrorState`, visibly distinct from empty. |
+| Query error | each tab | Generic `ErrorState` with a real Retry action, visibly distinct from empty. Cached account data remains visible with a retryable warning when only a background refresh fails. |
 | **Partial failure** | per tab | A failed transactions query leaves Accounts fully usable, and vice versa. |
+| Next-page failure | Transactions tab | Already loaded pages remain visible beside a retryable warning; no known transaction is discarded and end-of-list is never guessed. |
 | Mutation error | existing forms | Unchanged: the existing toast/inline error paths. |
 | Limit reached | existing gate | The pre-existing `PlanLimitDialog` via `usePlanLimitGate` — a limit state, never a permission error. |
 | Archived item | Accounts/detail and Categories | Hidden until requested, then shown with a visible badge and a checked Restore action. Archived account details expose no Edit or Archive action. |

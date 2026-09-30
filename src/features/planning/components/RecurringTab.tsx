@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ErrorState,
   IconButton,
   Input,
   Modal,
@@ -17,6 +18,7 @@ import type { BadgeTone } from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { CalendarClock } from 'lucide-react'
 import { formatMoney } from '@/features/finance/money'
+import { formatIsoDate } from '@/i18n/format'
 import { categoryLabel } from '@/features/finance/model'
 import type { CategoryView } from '@/features/finance/model'
 import {
@@ -26,17 +28,22 @@ import {
 } from '@/features/finance/useFinance'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import {
+  useArchiveRule,
   useEnsureHorizon,
   useMarkOccurrencePaid,
   useMarkOccurrenceSkipped,
   useRecurringRules,
   useOccurrences,
   useRestoreOccurrence,
+  useRestoreRule,
   useSetRuleStatus,
 } from '../usePlanning'
 import { effectiveOccurrenceStatus } from '../model'
 import type { RecurringRuleView } from '../model'
 import { RecurringRuleFormModal } from './RecurringRuleFormModal'
+import type { RecurringRuleDraft } from './RecurringRuleFormModal'
+import { SubscriptionSuggestions } from './SubscriptionSuggestions'
+import { useRecurringDetection } from '../useRecurringDetection'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
@@ -70,6 +77,8 @@ export function RecurringTab() {
   const today = useProfileToday()
   const horizon = useEnsureHorizon(62, today, canWrite)
   const setStatus = useSetRuleStatus()
+  const archiveRule = useArchiveRule()
+  const restoreRule = useRestoreRule()
   const markPaid = useMarkOccurrencePaid()
   const markSkipped = useMarkOccurrenceSkipped()
   const restore = useRestoreOccurrence()
@@ -77,6 +86,8 @@ export function RecurringTab() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<RecurringRuleView | null>(null)
+  const [draft, setDraft] = useState<RecurringRuleDraft | null>(null)
+  const detection = useRecurringDetection()
   const [payOccurrence, setPayOccurrence] = useState<string | null>(null)
   const [payDate, setPayDate] = useState('')
   const [skipOccurrence, setSkipOccurrence] = useState<string | null>(null)
@@ -98,7 +109,24 @@ export function RecurringTab() {
     || (canWrite && (accounts.isLoading || accounts.isPending || horizon.isLoading))
 
   if (hasLoadError) {
-    return <Alert tone="danger">{t('common:loadError')}</Alert>
+    return (
+      <ErrorState
+        title={t('common:errorTitle')}
+        onRetry={() => {
+          void Promise.all([
+            rules.refetch(),
+            occurrences.refetch(),
+            categories.refetch(),
+            role.refetch(),
+            accounts.refetch(),
+            horizon.refetch(),
+          ])
+        }}
+        retryLabel={t('common:retry')}
+      >
+        {t('common:loadError')}
+      </ErrorState>
+    )
   }
   if (isLoading) {
     return <div className="flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
@@ -108,8 +136,8 @@ export function RecurringTab() {
   const cats = categories.data ?? []
   const ruleById = new Map(allRules.map((r) => [r.id, r]))
 
-  const openNew = () => { setEditing(null); setFormOpen(true) }
-  const openEdit = (r: RecurringRuleView) => { setEditing(r); setFormOpen(true) }
+  const openNew = () => { setEditing(null); setDraft(null); setFormOpen(true) }
+  const openEdit = (r: RecurringRuleView) => { setEditing(r); setDraft(null); setFormOpen(true) }
 
   // Reactivation is gated exactly like creation (6A.3b) — the client
   // pre-check is a UX optimization only, the database trigger (6A.3a) stays
@@ -126,9 +154,13 @@ export function RecurringTab() {
   const skippedOcc = occ.filter((o) => o.eff === 'skipped')
 
   const money = (amt: string, cur: string) => formatMoney(amt, cur, i18n.language)
+  const day = (v: string | null) => formatIsoDate(v, i18n.language)
 
   return (
     <div className="flex flex-col gap-6">
+      {(archiveRule.isError || restoreRule.isError) && (
+        <Alert tone="danger">{t('common:saveError')}</Alert>
+      )}
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold text-ink">{t('planning:recurring.title')}</h2>
         {canWrite && (
@@ -137,6 +169,28 @@ export function RecurringTab() {
           </Button>
         )}
       </div>
+
+      {canWrite && !detection.isError && (
+        <SubscriptionSuggestions
+          candidates={detection.candidates}
+          totals={detection.totals}
+          truncated={detection.truncated}
+          language={i18n.language}
+          onAccept={(c) => {
+            setEditing(null)
+            setDraft({
+              amount: c.typicalAmount,
+              accountId: c.accountId,
+              categoryId: c.categoryId,
+              merchant: c.label,
+              frequency: c.frequency,
+              startDate: c.nextExpected,
+            })
+            setFormOpen(true)
+          }}
+          onDismiss={(c) => detection.dismiss(c.key)}
+        />
+      )}
 
       {allRules.length === 0 ? (
         <EmptyState icon={CalendarClock} title={t('planning:recurring.empty')} description={t('planning:recurring.emptyBody')}
@@ -158,7 +212,7 @@ export function RecurringTab() {
                       <Card elevation="plain" className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
-                          <span className="text-sm text-ink-muted">{o.due_date}</span>
+                          <span className="text-sm text-ink-muted">{day(o.due_date)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Badge tone={STATUS_TONE[o.eff]}>{tk(t, `planning:recurring.status${o.eff[0]!.toUpperCase()}${o.eff.slice(1)}`)}</Badge>
@@ -194,17 +248,23 @@ export function RecurringTab() {
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-base font-medium text-ink">{ruleLabel(r, cats, t)}</span>
                           <span className="text-sm text-ink-muted">
-                            {t(`common:frequency.${r.frequency}`)}{r.next_due_date ? ` · ${r.next_due_date}` : ''}
+                            {t(`common:frequency.${r.frequency}`)}{r.next_due_date ? ` · ${day(r.next_due_date)}` : ''}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-base font-semibold text-ink">{money(r.amount, r.currency)}</span>
                           {canWrite && (
                             <>
-                              <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
-                              {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
-                              {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
-                              {r.status !== 'archived' && <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'archived' })} />}
+                              {r.status === 'archived' ? (
+                                <IconButton label={t('planning:recurring.restore')} icon={<RotateCcw className="h-5 w-5" />} onClick={() => restoreRule.mutate(r.id, { onError: (e) => planLimitGate.handleError(e) })} />
+                              ) : (
+                                <>
+                                  <IconButton label={t('common:edit')} icon={<Pencil className="h-5 w-5" />} onClick={() => openEdit(r)} />
+                                  {r.status === 'active' && <IconButton label={t('planning:recurring.suspend')} icon={<Pause className="h-5 w-5" />} onClick={() => setStatus.mutate({ id: r.id, status: 'suspended' })} />}
+                                  {r.status === 'suspended' && <IconButton label={t('planning:recurring.reactivate')} icon={<Play className="h-5 w-5" />} onClick={() => reactivateRule(r)} />}
+                                  <IconButton label={t('money:account.archive')} icon={<Archive className="h-5 w-5" />} onClick={() => archiveRule.mutate(r.id)} />
+                                </>
+                              )}
                             </>
                           )}
                         </div>
@@ -218,7 +278,7 @@ export function RecurringTab() {
         </>
       )}
 
-      {canWrite && <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />}
+      {canWrite && <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} draft={draft} />}
 
       {/* Mark paid with a real payment date */}
       {canWrite && <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning:recurring.markPaid')} closeLabel={t('common:close')}

@@ -9,12 +9,23 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button, Card, Skeleton } from '@/components/ui'
-import { receiptScanEnabled } from '@/lib/env'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
+import { useBillCalendar } from '@/features/planning/useBillCalendar'
+import { useSpendingPace } from '@/features/planning/useSpendingPace'
+import { useCashflowForecast } from '@/features/planning/useCashflowForecast'
+import { useCurrentBudget } from '@/features/planning/useCurrentBudget'
+import { budgetThresholds } from '@/features/planning/budgetThresholds'
+import { SpendingPaceCard } from './components/SpendingPaceCard'
+import { WatchedCategoriesCard } from './components/WatchedCategoriesCard'
+import { useWatchedCategories } from './useWatchedCategories'
+import { useTravelMode } from '@/features/finance/useTravelMode'
+import { TravelBanner } from './components/TravelBanner'
+import { categoryLabel } from '@/features/finance/model'
+import { tk } from '@/i18n/tk'
 import { TodayDashboard } from './TodayDashboard'
 import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useTodayTransactions } from './useTodayTransactions'
@@ -53,6 +64,13 @@ export function TodayPage() {
   const recentTransactions = useTodayTransactions()
   const categoriesQuery = useCategories()
   const safeToSpend = useSafeToSpend()
+  const billCalendar = useBillCalendar()
+  const spendingPace = useSpendingPace()
+  const forecast = useCashflowForecast()
+  const currentBudget = useCurrentBudget()
+  const watchedCategories = useWatchedCategories()
+  const travelMode = useTravelMode()
+  const thresholds = budgetThresholds(currentBudget.isError ? [] : currentBudget.rows)
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
   // nothing on this page can disagree about what day it is.
@@ -61,6 +79,7 @@ export function TodayPage() {
   const accounts = accountsQuery.data ?? []
   const hasActiveAccount = accounts.some((a) => !a.is_archived)
   const accountsPending = accountsQuery.isLoading || accountsQuery.isPending
+  const accountsInitialError = accountsQuery.isError && accountsQuery.data === undefined
 
   const displayName = profile.data?.display_name?.trim() ?? null
   const greeting = displayName
@@ -73,7 +92,7 @@ export function TodayPage() {
   // through to the first-run branch: "we could not load your accounts" and
   // "you have no accounts" are different facts, and showing the second for
   // the first would be a lie.
-  if (accountsPending && !accountsQuery.isError) {
+  if (accountsPending && !accountsInitialError) {
     return (
       <div className="flex flex-col gap-6">
         <Skeleton className="h-8 w-48" />
@@ -83,7 +102,7 @@ export function TodayPage() {
     )
   }
 
-  if (!accountsQuery.isError && !hasActiveAccount) {
+  if (!accountsInitialError && !hasActiveAccount) {
     return <TodayFirstRun greeting={greeting} />
   }
 
@@ -95,14 +114,55 @@ export function TodayPage() {
       safeToSpend={safeToSpend}
       accounts={{
         isLoading: accountsPending,
-        isError: accountsQuery.isError,
+        isError: accountsInitialError,
+        hasStaleError: accountsQuery.isError && accountsQuery.data !== undefined,
         data: accounts,
+        onRetry: () => {
+          void accountsQuery.refetch()
+        },
       }}
       transactions={recentTransactions}
       categories={categoriesQuery.data ?? []}
-      showDocuments={receiptScanEnabled}
+      categoriesError={categoriesQuery.isError}
+      onRetryCategories={() => {
+        void categoriesQuery.refetch()
+      }}
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
+      dueSoonCount={billCalendar.isError ? 0 : billCalendar.dueSoon.length}
+      shortfall={forecast.isError ? null : forecast.shortfall}
+      budgetOverCount={thresholds.over.length}
+      budgetNearCount={thresholds.near.length}
+      travel={
+        travelMode.travel ? (
+          <TravelBanner travel={travelMode.travel} language={i18n.language} onStop={travelMode.stop} />
+        ) : undefined
+      }
+      watched={
+        watchedCategories.hasWatchlist ? (
+          <WatchedCategoriesCard
+            watchedIds={watchedCategories.watchedIds}
+            rows={watchedCategories.rows}
+            labelFor={(id) => {
+              const category = (categoriesQuery.data ?? []).find((c) => c.id === id)
+              return category ? categoryLabel(category, (k) => tk(t, k)) : ''
+            }}
+            language={i18n.language}
+            isLoading={watchedCategories.isLoading}
+            isError={watchedCategories.isError}
+            onRetry={watchedCategories.retry}
+          />
+        ) : undefined
+      }
+      pace={
+        <SpendingPaceCard
+          pace={spendingPace.pace}
+          language={i18n.language}
+          isLoading={spendingPace.isLoading}
+          isError={spendingPace.isError}
+          onRetry={spendingPace.retry}
+        />
+      }
     />
   )
 }

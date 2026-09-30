@@ -2,13 +2,65 @@
 // monolith (values unchanged). EN is the canonical key contract.
 export default {
   title: 'Settings',
+  description: 'Manage your account, product preferences and trusted resources.',
   account: 'Account',
   email: 'Email',
   profile: 'Profile',
   region: 'Region',
+  profileDetails: 'Account details',
+  regionDetails: 'Regional preferences',
+  saveProfileRegion: 'Save profile and region',
   saved: 'Your changes have been saved.',
   language: 'App language',
   languageHint: 'Choose the interface language.',
+  groups: {
+    profile: {
+      title: 'Profile',
+      description: 'Your account email and the name shown inside Moneiro.',
+    },
+    regionLanguage: {
+      title: 'Region & language',
+      description:
+        'Country, tax residence, interface language, base currency and timezone.',
+    },
+    displayMode: {
+      title: 'Simple/Advanced Mode',
+      description:
+        'Choose how much detail Moneiro shows. Changing mode never deletes data.',
+    },
+    planBilling: {
+      title: 'Plan & billing',
+      description: 'Your current plan, real limits and available billing actions.',
+    },
+    privacySecurity: {
+      title: 'Privacy & security',
+      description: 'Session controls, data export and account deletion.',
+    },
+    helpSupport: {
+      title: 'Help & support',
+      description: 'Product guidance and the verified Moneiro support channel.',
+    },
+    legalAbout: {
+      title: 'Legal & about',
+      description: 'The current legal pages and available app options.',
+    },
+  },
+  session: {
+    title: 'Session',
+    description: 'Sign out of Moneiro on this device.',
+  },
+  resources: {
+    helpTitle: 'Get help with Moneiro',
+    helpDescription: 'Open the in-app guide or email the verified support address.',
+    openHelp: 'Open Help',
+    legalTitle: 'Moneiro legal pages',
+    legalDescription:
+      'Open the current Terms, Privacy and Refund pages. Their publication status remains visible on each page.',
+    legalNavLabel: 'Moneiro legal pages',
+    terms: 'Terms',
+    privacy: 'Privacy',
+    refund: 'Refund',
+  },
   // Premium 1.0 Gate 12-b — the display mode. Simple and Advanced are peers,
   // so both are named: the group is "Display mode", never "Simple mode, off".
   displayMode: {
@@ -78,6 +130,16 @@ export default {
     errorTooLarge:
       'Your household’s data is too large to export right now. Please contact support.',
     errorGeneric: 'We could not generate your export. Please try again.',
+  },
+  // AN-1 — local-only, opt-in usage counts (never transmitted, deletable).
+  diagnostics: {
+    title: 'Local usage counts',
+    description:
+      'If you turn this on, Moneiro counts which sections you visit — on this device only. Counts never leave your device, contain no financial data, and you can delete them anytime.',
+    enable: 'Count my visits on this device',
+    onNote: 'On. Counts stay on this device and are never sent anywhere.',
+    visitsTitle: 'Visits by section',
+    reset: 'Delete everything and turn off',
   },
   // Etapa 7C.2a/7C.2c — the Settings "Delete account" section, plus the
   // real destructive confirmation dialog (7C.2c).

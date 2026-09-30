@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { ProfileRow } from '@/lib/supabase/database.types'
 
 // Controllable auth/profile state shared with the mocked hooks.
@@ -42,16 +42,38 @@ const profile = (over: Partial<ProfileRow>): ProfileRow => ({
   ...over,
 })
 
-function renderAt(path: string, guard: ReactElement, guardPath: string) {
+function RouteProbe({ label }: { label: string }) {
+  const location = useLocation()
+  return (
+    <>
+      <div>{label}</div>
+      <output data-testid="location-probe">
+        {`${location.pathname}${location.search}${location.hash}|${JSON.stringify(location.state)}`}
+      </output>
+    </>
+  )
+}
+
+function renderAt(
+  path: string,
+  guard: ReactElement,
+  guardPath: string,
+  initialState?: unknown,
+) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter
+      initialEntries={
+        initialState === undefined ? [path] : [{ pathname: path, state: initialState }]
+      }
+    >
       <Routes>
         <Route element={guard}>
           <Route path={guardPath} element={<div>PROTECTED</div>} />
         </Route>
-        <Route path="/auth/sign-in" element={<div>SIGNIN</div>} />
-        <Route path="/onboarding" element={<div>ONBOARDING</div>} />
-        <Route path="/app/today" element={<div>TODAY</div>} />
+        <Route path="/auth/sign-in" element={<RouteProbe label="SIGNIN" />} />
+        <Route path="/onboarding" element={<RouteProbe label="ONBOARDING" />} />
+        <Route path="/app/today" element={<RouteProbe label="TODAY" />} />
+        <Route path="/app/money/:accountId" element={<RouteProbe label="DETAIL" />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -75,6 +97,20 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText('SIGNIN')).toBeInTheDocument()
   })
 
+  it('carries the complete protected deep link through sign-in', () => {
+    state.auth = { status: 'unauthenticated' }
+    renderAt(
+      '/app/money/account-1?tab=activity#transaction-2',
+      <ProtectedRoute />,
+      '/app/money/:accountId',
+    )
+
+    expect(screen.getByText('SIGNIN')).toBeInTheDocument()
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '"returnTo":"/app/money/account-1?tab=activity#transaction-2"',
+    )
+  })
+
   it('sends authenticated but not-onboarded users to onboarding', () => {
     state.auth = { status: 'authenticated' }
     state.profile = {
@@ -83,6 +119,24 @@ describe('ProtectedRoute', () => {
     }
     renderAt('/app', <ProtectedRoute />, '/app')
     expect(screen.getByText('ONBOARDING')).toBeInTheDocument()
+  })
+
+  it('carries the protected deep link through incomplete onboarding', () => {
+    state.auth = { status: 'authenticated' }
+    state.profile = {
+      ...state.profile,
+      data: profile({ onboarding_completed: false }),
+    }
+    renderAt(
+      '/app/money/account-1?tab=activity#transaction-2',
+      <ProtectedRoute />,
+      '/app/money/:accountId',
+    )
+
+    expect(screen.getByText('ONBOARDING')).toBeInTheDocument()
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '"returnTo":"/app/money/account-1?tab=activity#transaction-2"',
+    )
   })
 
   it('renders the app for authenticated, onboarded users', () => {
@@ -195,6 +249,25 @@ describe('OnboardingGuard', () => {
     renderAt('/onboarding', <OnboardingGuard />, '/onboarding')
     expect(screen.getByText('PROTECTED')).toBeInTheDocument()
   })
+
+  it('returns an already-onboarded user to the preserved deep link', () => {
+    state.auth = { status: 'authenticated' }
+    state.profile = {
+      ...state.profile,
+      data: profile({ onboarding_completed: true }),
+    }
+    renderAt(
+      '/onboarding',
+      <OnboardingGuard />,
+      '/onboarding',
+      { returnTo: '/app/money/account-1?tab=activity#transaction-2' },
+    )
+
+    expect(screen.getByText('DETAIL')).toBeInTheDocument()
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/app/money/account-1?tab=activity#transaction-2',
+    )
+  })
 })
 
 describe('PublicOnlyRoute', () => {
@@ -207,6 +280,33 @@ describe('PublicOnlyRoute', () => {
   it('redirects authenticated users away from auth pages', () => {
     state.auth = { status: 'authenticated' }
     renderAt('/auth/sign-in', <PublicOnlyRoute />, '/auth/sign-in')
+    expect(screen.getByText('TODAY')).toBeInTheDocument()
+  })
+
+  it('returns authenticated users to a preserved application deep link', () => {
+    state.auth = { status: 'authenticated' }
+    renderAt(
+      '/auth/sign-in',
+      <PublicOnlyRoute />,
+      '/auth/sign-in',
+      { returnTo: '/app/money/account-1?tab=activity#transaction-2' },
+    )
+
+    expect(screen.getByText('DETAIL')).toBeInTheDocument()
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/app/money/account-1?tab=activity#transaction-2',
+    )
+  })
+
+  it('rejects an external return destination instead of opening a redirect', () => {
+    state.auth = { status: 'authenticated' }
+    renderAt(
+      '/auth/sign-in',
+      <PublicOnlyRoute />,
+      '/auth/sign-in',
+      { returnTo: 'https://example.com/collect' },
+    )
+
     expect(screen.getByText('TODAY')).toBeInTheDocument()
   })
 })

@@ -2028,11 +2028,11 @@ not assumed:
 - **Tesseract.js CDN assets** (`https://cdn.jsdelivr.net`,
   `https://tessdata.projectnaptha.com`) — the receipt-OCR worker script,
   WASM core, and per-language `traineddata` (`src/features/receipts/ocr/ocrConfig.ts`).
-  The feature is off by default (`VITE_RECEIPT_SCAN_ENABLED`, a build-time
-  `VITE_`-prefixed flag), but the code ships in the bundle regardless of the
-  flag's value for any given build, so the CSP allows it unconditionally
-  rather than silently breaking the feature the moment a build sets the flag
-  true. `worker-src` carries the jsdelivr origin (the worker script load);
+  Gate 26 made the on-device flow a built-in Documents capability and removed
+  `VITE_RECEIPT_SCAN_ENABLED`. The OCR chunk is still loaded only when a writer
+  opens Capture; the CSP allows its static assets unconditionally so that
+  starting the flow cannot fail because a build-time product flag drifted.
+  `worker-src` carries the jsdelivr origin (the worker script load);
   `connect-src` carries both (the WASM/traineddata fetches performed by that
   worker).
 - **Lemon Squeezy — deliberately absent from every directive.** Checkout and
@@ -2146,8 +2146,8 @@ Reports and AI (`ReportsPage`/`AiPage`, both still literal `PagePlaceholder`
 stubs — see `docs/billing-architecture.md`'s Free/Pro matrix) were, before
 this entry, reachable from every navigation surface and by direct URL in
 every build, including a real production build, with no indication the
-feature wasn't real. Documents had the same exposure whenever
-`VITE_RECEIPT_SCAN_ENABLED` was off (its default).
+feature wasn't real. Before Gate 26, Documents had the same exposure whenever
+`VITE_RECEIPT_SCAN_ENABLED` was off (its then-default).
 
 **Fix**: a single build-time flag, `showPlaceholderPages` (`src/lib/env.ts`,
 `= !isProduction`, so `true` for the Vite dev server and for Vitest —
@@ -2156,10 +2156,9 @@ gates:
 
 - **Navigation** (`src/app/navigation.ts`): `filterNavItemsForBuild`, a
   pure, directly-unit-tested function, removes the `reports`/`ai` nav
-  entries whenever `showPlaceholderPages` is false, and the `documents`
-  entry whenever `receiptScanEnabled` is false — consumed identically by
-  the desktop sidebar, the mobile bottom bar, and the mobile header menu
-  sheet, none of which needed any change themselves.
+  entries whenever `showPlaceholderPages` is false. Gate 26 later removed the
+  Documents filter entirely, so the completed core destination is consumed
+  identically by the desktop sidebar and mobile header menu.
 - **Routing** (`src/app/routes.tsx`): `placeholderRouteElement`, also pure
   and directly tested, replaces the `/app/reports`/`/app/ai` route element
   with a synchronous `<Navigate to="/app/today" replace />` whenever
@@ -2167,12 +2166,14 @@ gates:
   placeholder before redirecting) and no loop (`/app/today` never redirects
   further).
 
-**Verified in the actual production artifact, not just in theory**: a real
+**Historical Gate 7 artifact proof**: a real
 `npm run build` was run and the resulting `dist/assets/index-*.js` was
 inspected directly. The navigation filter's real logic is present verbatim
 in the minified bundle
-(`t.filter(n=>n.id==="documents"?e.receiptScanEnabled:n.id==="reports"||n.id==="ai"?e.showPlaceholderPages:!0)`),
-and the route-element helper minifies to
+(`t.filter(n=>n.id==="documents"?e.receiptScanEnabled:n.id==="reports"||n.id==="ai"?e.showPlaceholderPages:!0)`).
+Gate 26 supersedes only the Documents branch; Reports/AI retain
+`showPlaceholderPages`. At Gate 7, the route-element helper
+minified to
 `function J0(t,e){return m.jsx(ri,{to:"/app/today",replace:!0})}` — the
 minifier fully eliminated the placeholder-rendering branch at both of its
 call sites, because `showPlaceholderPages` is a statically-`false` constant
@@ -6108,3 +6109,75 @@ Gate 14-a.1 and this Gate 14-a.2 documentation reconciliation performed no
 Supabase, Auth, SMTP, Turnstile, Edge Function, secret, plan, billing, or other
 remote mutation. The owner retained the existing candidate without cleaning,
 deleting, or recreating it.
+
+## 5S.34 — Gate 29: provider-free Moneiro AI boundary (2026-08-24)
+
+Gate 29 introduces only a deterministic, repository-local explanation engine.
+It has no provider SDK or dependency, reads no environment variable or secret,
+makes no network or Supabase call, imports no mutation service, and exposes no
+write or executable action. Its capability contract declares provider, network,
+writes, financial calculations and suggestions as `none`; every answer carries
+an empty actions list.
+
+Inputs are typed outputs already produced by the audited product domains. The
+engine copies them, adds source attribution and explicit uncertainty, and fails
+closed without facts when a source is missing, loading, failed, offline or
+incomplete. It does not parse/recalculate exact decimal money, classify an
+overdue bill, combine currencies or turn an estimated debt schedule into a
+guarantee. Structural tests scan the model, engine and dependency manifest for
+provider/network/Supabase/environment/mutation and alternate money-calculation
+primitives.
+
+No user prompt, provider context, telemetry, remote inference, financial advice
+claim, UI, database access, Production system or secret is part of Gate 29.
+Gate 30 may render only the bounded preset experience over this contract; any
+provider adapter remains deferred to its separately authorized later gates.
+
+## 5S.35 — Gate 30: read-only Moneiro AI surface (2026-08-25)
+
+Gate 30 exposes the Gate 29 engine through exactly five preset questions at the
+unflagged `/app/ai` route. The surface contains no free-form prompt, provider
+choice, provider SDK, secret/config read, advice claim, executable action or
+financial write control. Its live adapters reuse existing read hooks and
+audited deterministic domain outputs; no second financial engine was added.
+
+Safe-to-Spend and overdue adapters explicitly pass
+`generateOccurrences: false`. They may consume an already prepared occurrence
+horizon, but cannot create rows; an incomplete horizon fails closed without
+facts. Missing, loading, failed, offline and incomplete sources are rendered
+explicitly. Cash-flow currencies remain separate, exact values are formatted
+only for display, and every answer names and links its authoritative source.
+
+Structural tests scan the Gate 30 page, view and harness for provider, network,
+Supabase-client, environment/secret and mutation primitives and for stale
+placeholder flags. The dev/e2e harness uses deterministic fixtures only. No
+migration, database schema, remote service, Production project/data, secret,
+provider or deploy changed in this gate.
+
+## 5S.36 — Gate 31: Settings and Help boundary (2026-08-25)
+
+Gate 31 reorganizes existing account controls into the exact seven approved
+Settings groups. It adds no new setting, entitlement, account permission,
+financial write, payment behavior or remote call. `PlanSection`, export,
+deletion, sign-out, profile/region updates, display mode and install behavior
+retain their existing authorization and service contracts.
+
+The Help/support card reads the verified public support address from the
+existing `legalConfig`; no address or secret is duplicated in component
+configuration. Terms, Privacy and Refund are links to the existing public
+routes, and copy states only that each page displays its own publication
+status. No legal-effectiveness assertion or duplicated legal content was
+introduced. Help explicitly warns users not to email passwords, card details
+or other secrets.
+
+A failed profile query now renders only a generic localized error and retry
+action. The raw query error is not exposed; pending/no-data states remain a
+loader. The deterministic Settings/Help harnesses issue no Auth, Supabase,
+billing or external request, and browser network guards prove the local-only
+boundary.
+
+No migration, database schema, provider, secret, remote service, Production
+project/data, payment, deploy or protected path changed. The real local
+CAPTCHA regression suite passed five tests; its temporary config was restored
+and the local Supabase stack was stopped. Production Auth/CAPTCHA, Gate 15-b
+and all remote deferrals remain unchanged.

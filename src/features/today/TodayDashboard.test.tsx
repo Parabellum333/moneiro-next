@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '@/i18n'
 import { formatIsoDate } from '@/i18n/format'
 import { renderWithProviders } from '@/test/render'
@@ -132,7 +133,6 @@ function props(over: Partial<TodayDashboardProps> = {}): TodayDashboardProps {
     showAdvancedTools: true,
     transactions: { isLoading: false, isError: false, items: [txn({ id: 't1', merchant: 'Bakery' })], hasMore: false },
     categories: CATEGORIES,
-    showDocuments: false,
     goals: <GoalsTodayView primary={null} progress={null} deposit={null} showEmpty />,
     ...over,
   }
@@ -205,7 +205,7 @@ describe('TodayDashboard — complete overview', () => {
   })
 
   it('offers only shortcuts to routes that really exist, and points the add action at the global + button', () => {
-    render({ showDocuments: true })
+    render()
     const section = screen.getByRole('region', { name: i18n.t('money:today.shortcutsTitle') })
     const hrefs = within(section)
       .getAllByRole('link')
@@ -221,15 +221,6 @@ describe('TodayDashboard — complete overview', () => {
     expect(within(section).getByText(i18n.t('money:today.shortcutsAddNote'))).toBeInTheDocument()
   })
 
-  it('hides the Documents shortcut when the receipts feature flag is off', () => {
-    render({ showDocuments: false })
-    const section = screen.getByRole('region', { name: i18n.t('money:today.shortcutsTitle') })
-    expect(
-      within(section)
-        .getAllByRole('link')
-        .map((a) => a.getAttribute('href')),
-    ).not.toContain('/app/documents')
-  })
 })
 
 describe('TodayDashboard — timezone', () => {
@@ -383,6 +374,34 @@ describe('TodayDashboard — states', () => {
     expect(screen.queryByText(i18n.t('money:today.balancesEmptyTitle'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('money:today.recentEmptyTitle'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('money:today.sectionErrorTitle'))).not.toBeInTheDocument()
+  })
+
+  it('keeps cached sections visible after a background refresh error and retries them', async () => {
+    const retryAccounts = vi.fn()
+    const retryTransactions = vi.fn()
+    render({
+      accounts: {
+        isLoading: false,
+        isError: false,
+        hasStaleError: true,
+        data: [RON_ACCOUNT],
+        onRetry: retryAccounts,
+      },
+      transactions: {
+        isLoading: false,
+        isError: false,
+        hasStaleError: true,
+        items: [txn({ id: 'cached', merchant: 'Cached bakery' })],
+        hasMore: false,
+        onRetry: retryTransactions,
+      },
+    })
+
+    expect(screen.getByText('Cached bakery')).toBeVisible()
+    expect(screen.getAllByText('RON 5,000.00').length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }))
+    expect(retryAccounts).toHaveBeenCalledOnce()
+    expect(retryTransactions).toHaveBeenCalledOnce()
   })
 })
 

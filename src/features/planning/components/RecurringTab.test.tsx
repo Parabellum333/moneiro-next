@@ -27,6 +27,7 @@ const finance = vi.hoisted(() => ({
   categoriesLoading: false,
   accountsError: false,
   accountsLoading: false,
+  refetch: vi.fn(),
 }))
 vi.mock('@/features/finance/useFinance', () => ({
   useCategories: () => ({
@@ -34,18 +35,21 @@ vi.mock('@/features/finance/useFinance', () => ({
     isError: finance.categoriesError,
     isLoading: finance.categoriesLoading,
     isPending: finance.categoriesLoading,
+    refetch: finance.refetch,
   }),
   useAccounts: () => ({
     data: [],
     isError: finance.accountsError,
     isLoading: finance.accountsLoading,
     isPending: finance.accountsLoading,
+    refetch: finance.refetch,
   }),
   useHouseholdRole: () => ({
     data: finance.role,
     isError: finance.roleError,
     isLoading: finance.roleLoading,
     isPending: finance.roleLoading,
+    refetch: finance.refetch,
   }),
 }))
 
@@ -65,20 +69,36 @@ const planning = vi.hoisted(() => ({
   horizonLoading: false,
   useSetRuleStatus: vi.fn(),
   ensureHorizonCalls: [] as Array<[number, string, boolean]>,
+  refetch: vi.fn(),
 }))
 vi.mock('../usePlanning', () => ({
-  useRecurringRules: () => ({ data: planning.rulesData, isLoading: planning.rulesLoading, isPending: planning.rulesLoading, isError: planning.rulesError }),
-  useOccurrences: () => ({ data: planning.occurrencesData, isLoading: planning.occurrencesLoading, isPending: planning.occurrencesLoading, isError: planning.occurrencesError }),
+  useRecurringRules: () => ({ data: planning.rulesData, isLoading: planning.rulesLoading, isPending: planning.rulesLoading, isError: planning.rulesError, refetch: planning.refetch }),
+  useOccurrences: () => ({ data: planning.occurrencesData, isLoading: planning.occurrencesLoading, isPending: planning.occurrencesLoading, isError: planning.occurrencesError, refetch: planning.refetch }),
   useEnsureHorizon: (days: number, today: string, enabled: boolean) => {
     planning.ensureHorizonCalls.push([days, today, enabled])
-    return { isLoading: planning.horizonLoading, isError: planning.horizonError }
+    return { isLoading: planning.horizonLoading, isError: planning.horizonError, refetch: planning.refetch }
   },
   useSetRuleStatus: planning.useSetRuleStatus,
+  useArchiveRule: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreRule: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkOccurrencePaid: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkOccurrenceSkipped: () => ({ mutate: vi.fn(), isPending: false }),
   useRestoreOccurrence: () => ({ mutate: vi.fn() }),
   useCreateRule: () => ({ mutateAsync: vi.fn(), isError: false }),
   useUpdateRule: () => ({ mutateAsync: vi.fn(), isError: false }),
+}))
+
+// Track C, CI-A2 — detection is covered by its own suites; here it reports nothing.
+vi.mock('../useRecurringDetection', () => ({
+  useRecurringDetection: () => ({
+    isLoading: false,
+    isError: false,
+    candidates: [],
+    totals: [],
+    truncated: false,
+    dismiss: vi.fn(),
+    retry: vi.fn(),
+  }),
 }))
 
 import { RecurringTab } from './RecurringTab'
@@ -115,6 +135,8 @@ beforeEach(() => {
   finance.categoriesLoading = false
   finance.accountsError = false
   finance.accountsLoading = false
+  finance.refetch.mockReset()
+  planning.refetch.mockReset()
 })
 
 describe('RecurringTab — Gate 20-b viewer controls and truthful query states', () => {
@@ -153,10 +175,14 @@ describe('RecurringTab — Gate 20-b viewer controls and truthful query states',
     planning.rulesData = [activeRule('r1')]
     planning.occurrencesData = [{ id: 'o1', rule_id: 'r1', due_date: '2026-06-16', status: 'planned' }]
 
-    render(<RecurringTab />)
+    const { container } = render(<RecurringTab />)
 
     expect(screen.getAllByText('Gym')).toHaveLength(2)
     expect(screen.getByText('planning:recurring.statusPlanned')).toBeInTheDocument()
+    // Gate 34 — stored ISO days render localized, never raw (same regex contract as the e2e ISO sweeps).
+    expect(screen.getByText('Jun 16, 2026')).toBeInTheDocument()
+    expect(screen.getByText(/Aug 1, 2026/)).toBeInTheDocument()
+    expect(container.textContent ?? '').not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/)
     expect(screen.queryByRole('button', { name: 'planning:recurring.addRule' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'common:edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'planning:recurring.suspend' })).not.toBeInTheDocument()
@@ -185,6 +211,14 @@ describe('RecurringTab — Gate 20-b viewer controls and truthful query states',
 
     expect(screen.getByText('common:loadError')).toBeInTheDocument()
     expect(screen.queryByText('planning:recurring.empty')).not.toBeInTheDocument()
+  })
+
+  it('retries every dependency behind a failed writable surface', async () => {
+    planning.rulesError = true
+    render(<RecurringTab />)
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(planning.refetch).toHaveBeenCalledTimes(3)
+    expect(finance.refetch).toHaveBeenCalledTimes(3)
   })
 })
 

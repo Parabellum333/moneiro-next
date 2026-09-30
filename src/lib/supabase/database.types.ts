@@ -682,8 +682,10 @@ export type Database = {
       }
       categories: {
         Row: {
+          color: string | null
           created_at: string
           household_id: string
+          icon: string | null
           id: string
           is_archived: boolean
           is_default: boolean
@@ -691,11 +693,14 @@ export type Database = {
           key: string | null
           kind: string
           name: string | null
+          parent_id: string | null
           updated_at: string
         }
         Insert: {
+          color?: string | null
           created_at?: string
           household_id: string
+          icon?: string | null
           id?: string
           is_archived?: boolean
           is_default?: boolean
@@ -703,11 +708,14 @@ export type Database = {
           key?: string | null
           kind: string
           name?: string | null
+          parent_id?: string | null
           updated_at?: string
         }
         Update: {
+          color?: string | null
           created_at?: string
           household_id?: string
+          icon?: string | null
           id?: string
           is_archived?: boolean
           is_default?: boolean
@@ -715,11 +723,70 @@ export type Database = {
           key?: string | null
           kind?: string
           name?: string | null
+          parent_id?: string | null
           updated_at?: string
         }
         Relationships: [
           {
             foreignKeyName: "categories_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categories_parent_household_fk"
+            columns: ["parent_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      categorization_rules: {
+        Row: {
+          category_id: string
+          created_at: string
+          enabled: boolean
+          household_id: string
+          id: string
+          match_field: string
+          pattern: string
+          priority: number
+          updated_at: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          enabled?: boolean
+          household_id: string
+          id?: string
+          match_field?: string
+          pattern: string
+          priority?: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          enabled?: boolean
+          household_id?: string
+          id?: string
+          match_field?: string
+          pattern?: string
+          priority?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categorization_rules_category_household_fk"
+            columns: ["category_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "categorization_rules_household_id_fkey"
             columns: ["household_id"]
             isOneToOne: false
             referencedRelation: "households"
@@ -1844,6 +1911,7 @@ export type Database = {
         Row: {
           account_id: string
           amount: number
+          archived_from_status: string | null
           category_id: string | null
           category_kind: string | null
           created_at: string
@@ -1868,6 +1936,7 @@ export type Database = {
         Insert: {
           account_id: string
           amount: number
+          archived_from_status?: string | null
           category_id?: string | null
           category_kind?: string | null
           created_at?: string
@@ -1892,6 +1961,7 @@ export type Database = {
         Update: {
           account_id?: string
           amount?: number
+          archived_from_status?: string | null
           category_id?: string | null
           category_kind?: string | null
           created_at?: string
@@ -2163,6 +2233,7 @@ export type Database = {
       }
       savings_goals: {
         Row: {
+          archived_from_status: string | null
           created_at: string
           currency: string
           emergency_months: number | null
@@ -2181,6 +2252,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          archived_from_status?: string | null
           created_at?: string
           currency: string
           emergency_months?: number | null
@@ -2199,6 +2271,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_from_status?: string | null
           created_at?: string
           currency?: string
           emergency_months?: number | null
@@ -2749,6 +2822,313 @@ export type Database = {
           },
         ]
       }
+      tax_classification_events: {
+        Row: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          from_state: string | null
+          household_id: string
+          id: string
+          review_id: string
+          to_state: string
+        }
+        Insert: {
+          actor: string
+          created_at?: string
+          detail?: Json
+          event_type: string
+          from_state?: string | null
+          household_id: string
+          id?: string
+          review_id: string
+          to_state: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          detail?: Json
+          event_type?: string
+          from_state?: string | null
+          household_id?: string
+          id?: string
+          review_id?: string
+          to_state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_classification_events_review_household_fk"
+            columns: ["review_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "tax_classification_reviews"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      tax_classification_reviews: {
+        Row: {
+          created_at: string
+          household_id: string
+          id: string
+          label: string | null
+          pack_id: string
+          state: string
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          id?: string
+          label?: string | null
+          pack_id: string
+          state?: string
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          id?: string
+          label?: string | null
+          pack_id?: string
+          state?: string
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_classification_reviews_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_classification_reviews_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "tax_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_classification_reviews_txn_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      tax_export_items: {
+        Row: {
+          amount_text: string
+          created_at: string
+          currency: string
+          household_id: string
+          id: string
+          manifest_id: string
+          occurred_on: string
+          review_label: string | null
+          review_state: string
+          transaction_id: string
+        }
+        Insert: {
+          amount_text: string
+          created_at?: string
+          currency: string
+          household_id: string
+          id?: string
+          manifest_id: string
+          occurred_on: string
+          review_label?: string | null
+          review_state: string
+          transaction_id: string
+        }
+        Update: {
+          amount_text?: string
+          created_at?: string
+          currency?: string
+          household_id?: string
+          id?: string
+          manifest_id?: string
+          occurred_on?: string
+          review_label?: string | null
+          review_state?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_export_items_manifest_household_fk"
+            columns: ["manifest_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "tax_export_manifests"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "tax_export_items_txn_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      tax_export_manifests: {
+        Row: {
+          content_sha256: string
+          created_at: string
+          created_by: string
+          household_id: string
+          id: string
+          item_count: number
+          pack_id: string
+          pack_version: number
+          version: number
+        }
+        Insert: {
+          content_sha256: string
+          created_at?: string
+          created_by: string
+          household_id: string
+          id?: string
+          item_count: number
+          pack_id: string
+          pack_version: number
+          version: number
+        }
+        Update: {
+          content_sha256?: string
+          created_at?: string
+          created_by?: string
+          household_id?: string
+          id?: string
+          item_count?: number
+          pack_id?: string
+          pack_version?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_export_manifests_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tax_export_manifests_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "tax_packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tax_jurisdictions: {
+        Row: {
+          code: string
+          created_at: string
+          name: string
+          status: string
+          version: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          name: string
+          status?: string
+          version?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          name?: string
+          status?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      tax_packs: {
+        Row: {
+          created_at: string
+          id: string
+          jurisdiction_code: string
+          status: string
+          tax_year: number
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          jurisdiction_code: string
+          status?: string
+          tax_year: number
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          jurisdiction_code?: string
+          status?: string
+          tax_year?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_packs_jurisdiction_code_fkey"
+            columns: ["jurisdiction_code"]
+            isOneToOne: false
+            referencedRelation: "tax_jurisdictions"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      tax_sources: {
+        Row: {
+          accessed_on: string | null
+          created_at: string
+          id: string
+          jurisdiction_code: string
+          publisher: string
+          status: string
+          title: string
+          url: string | null
+          version: number
+        }
+        Insert: {
+          accessed_on?: string | null
+          created_at?: string
+          id?: string
+          jurisdiction_code: string
+          publisher: string
+          status?: string
+          title: string
+          url?: string | null
+          version?: number
+        }
+        Update: {
+          accessed_on?: string | null
+          created_at?: string
+          id?: string
+          jurisdiction_code?: string
+          publisher?: string
+          status?: string
+          title?: string
+          url?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_sources_jurisdiction_code_fkey"
+            columns: ["jurisdiction_code"]
+            isOneToOne: false
+            referencedRelation: "tax_jurisdictions"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       transaction_splits: {
         Row: {
           amount: number
@@ -2790,6 +3170,166 @@ export type Database = {
             columns: ["transaction_id"]
             isOneToOne: false
             referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transaction_reviews: {
+        Row: {
+          household_id: string
+          reviewed_at: string
+          reviewed_by: string | null
+          transaction_id: string
+        }
+        Insert: {
+          household_id: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+          transaction_id: string
+        }
+        Update: {
+          household_id?: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_reviews_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_reviews_transaction_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      transaction_tags: {
+        Row: {
+          created_at: string
+          household_id: string
+          id: string
+          tag: string
+          transaction_id: string
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          id?: string
+          tag: string
+          transaction_id: string
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          id?: string
+          tag?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_tags_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_transaction_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      transaction_templates: {
+        Row: {
+          account_id: string
+          amount: number
+          category_id: string | null
+          created_at: string
+          currency: string
+          household_id: string
+          id: string
+          merchant: string | null
+          name: string
+          position: number
+          type: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          category_id?: string | null
+          created_at?: string
+          currency: string
+          household_id: string
+          id?: string
+          merchant?: string | null
+          name: string
+          position?: number
+          type: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          category_id?: string | null
+          created_at?: string
+          currency?: string
+          household_id?: string
+          id?: string
+          merchant?: string | null
+          name?: string
+          position?: number
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_templates_account_currency_fk"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "currency"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_currency_fk"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "currency"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_household_fk"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_household_fk"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_category_household_fk"
+            columns: ["category_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
             referencedColumns: ["id"]
           },
         ]
@@ -3191,6 +3731,10 @@ export type Database = {
         Returns: string
       }
       archive_account: { Args: { p_account_id: string }; Returns: undefined }
+      archive_budget_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       archive_category: { Args: { p_category_id: string }; Returns: undefined }
       archive_debt_payment: {
         Args: { p_payment_id: string }
@@ -3201,9 +3745,30 @@ export type Database = {
         Returns: undefined
       }
       archive_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
+      archive_recurring_rule: {
+        Args: { p_rule_id: string }
+        Returns: undefined
+      }
+      archive_savings_goal: { Args: { p_goal_id: string }; Returns: undefined }
       archive_savings_interest: {
         Args: { p_event_id: string }
         Returns: undefined
+      }
+      archive_statement_import_profile: {
+        Args: { p_profile_id: string }
+        Returns: undefined
+      }
+      archive_transaction: {
+        Args: { p_transaction_id: string }
+        Returns: undefined
+      }
+      classify_tax_review: {
+        Args: {
+          p_household_id: string
+          p_pack_id: string
+          p_transaction_id: string
+        }
+        Returns: string
       }
       complete_account_reconciliation: {
         Args: { p_reconciliation_id: string }
@@ -3311,6 +3876,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_tax_export_manifest: {
+        Args: { p_household_id: string; p_pack_id: string }
+        Returns: string
+      }
       create_transaction_from_statement_line: {
         Args: {
           p_category_id?: string | null
@@ -3367,6 +3936,61 @@ export type Database = {
           checkout_url: string
           intent_id: string
           ls_variant_id: string
+        }[]
+      }
+      get_report_cash_flow_daily: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_category_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          currency: string
+          expense_amount: string
+          income_amount: string
+          report_date: string
+          status: string
+          transaction_count: number
+        }[]
+      }
+      get_report_net_worth_daily: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          account_count: number
+          currency: string
+          effect_count: number
+          net_worth: string
+          report_date: string
+        }[]
+      }
+      get_report_spending_by_category: {
+        Args: {
+          p_account_ids?: string[] | null
+          p_category_ids?: string[] | null
+          p_currencies?: string[] | null
+          p_date_from: string
+          p_date_to: string
+          p_household_id: string
+        }
+        Returns: {
+          category_id: string
+          category_key: string
+          category_name: string
+          currency: string
+          expense_amount: string
+          first_occurred_at: string
+          last_occurred_at: string
+          status: string
+          transaction_count: number
         }[]
       }
       get_transactions_by_ids: {
@@ -3438,6 +4062,34 @@ export type Database = {
           type: string
         }[]
       }
+      list_archived_transactions_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_occurred_at?: string | null
+          p_household_id: string
+          p_limit?: number | null
+        }
+        Returns: {
+          account_id: string
+          amount: string
+          base_amount: string
+          category_id: string
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          is_archived: boolean
+          merchant: string
+          occurred_at: string
+          source: string
+          status: string
+          to_account_id: string
+          to_amount: string
+          to_currency: string
+          type: string
+        }[]
+      }
       list_debt_payments_page: {
         Args: {
           p_cursor_created_at?: string | null
@@ -3505,6 +4157,60 @@ export type Database = {
           is_archived: boolean
           note: string
           occurred_at: string
+        }[]
+      }
+      list_receipt_audit_events_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_household_id: string
+          p_limit?: number | null
+          p_receipt_id: string
+        }
+        Returns: {
+          actor: string
+          created_at: string
+          detail: Json
+          event_type: string
+          id: string
+        }[]
+      }
+      list_receipts_page: {
+        Args: {
+          p_cursor_created_at?: string | null
+          p_cursor_id?: string | null
+          p_cursor_receipt_date?: string | null
+          p_household_id: string
+          p_include_archived?: boolean | null
+          p_limit?: number | null
+        }
+        Returns: {
+          account_charge_amount: string
+          account_currency: string
+          content_fingerprint: string
+          created_at: string
+          created_by: string
+          description: string
+          discount: string
+          household_id: string
+          id: string
+          image_sha256: string
+          is_archived: boolean
+          merchant: string
+          ocr_locale: string
+          possible_duplicate_confirmed: boolean
+          receipt_currency: string
+          receipt_date: string
+          receipt_exchange_rate: string
+          receipt_exchange_rate_date: string
+          receipt_exchange_rate_origin: string
+          receipt_exchange_rate_provider: string
+          receipt_fx_rate_id: string
+          receipt_total: string
+          subtotal: string
+          tax: string
+          tip: string
+          transaction_id: string
         }[]
       }
       list_savings_interest_events_page: {
@@ -3595,6 +4301,18 @@ export type Database = {
       }
       mark_occurrence_skipped: {
         Args: { p_occurrence: string }
+        Returns: undefined
+      }
+      open_tax_classification: {
+        Args: {
+          p_household_id: string
+          p_pack_id: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
+      override_tax_classification: {
+        Args: { p_label: string; p_reason: string; p_review_id: string }
         Returns: undefined
       }
       process_lemon_squeezy_webhook: {
@@ -3753,15 +4471,44 @@ export type Database = {
         Returns: string
       }
       restore_account: { Args: { p_account_id: string }; Returns: undefined }
+      restore_budget_period: {
+        Args: { p_period_id: string }
+        Returns: undefined
+      }
       restore_category: { Args: { p_category_id: string }; Returns: undefined }
       restore_debt_payment: {
         Args: { p_payment_id: string }
         Returns: undefined
       }
+      restore_goal_reserve_event: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
       restore_occurrence: { Args: { p_occurrence: string }; Returns: undefined }
       restore_receipt: { Args: { p_receipt_id: string }; Returns: undefined }
+      restore_recurring_rule: {
+        Args: { p_rule_id: string }
+        Returns: undefined
+      }
+      restore_savings_goal: { Args: { p_goal_id: string }; Returns: undefined }
+      restore_savings_interest: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      restore_statement_import_profile: {
+        Args: { p_profile_id: string }
+        Returns: undefined
+      }
       restore_statement_line: {
         Args: { p_line_id: string }
+        Returns: undefined
+      }
+      restore_transaction: {
+        Args: { p_transaction_id: string }
+        Returns: undefined
+      }
+      review_tax_classification: {
+        Args: { p_label: string; p_review_id: string }
         Returns: undefined
       }
       save_debt_contract: {

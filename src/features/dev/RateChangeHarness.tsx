@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatIsoDate } from '@/i18n/format'
 import { RateChangeModal } from '@/features/planning/components/RateChangeModal'
 import type { RateChangeSubmit } from '@/features/planning/components/RateChangeModal'
 
@@ -42,7 +43,8 @@ export function RateChangeHarness() {
       <ul data-testid="rate-list" className="mt-4 flex flex-col gap-1">
         {periods.map((p, i) => (
           <li key={i} data-testid="rate-row" className="rounded-md border border-border p-2 text-sm">
-            {p.effective_from} · {p.annual_rate}% · {p.source}
+            {/* Dev-only mirror of RateHistorySection: a stored day renders localized, never raw. Fixed 'ro' matches the e2e runtime locale. */}
+            {formatIsoDate(p.effective_from, 'ro')} · {p.annual_rate}% · {p.source}
           </li>
         ))}
       </ul>

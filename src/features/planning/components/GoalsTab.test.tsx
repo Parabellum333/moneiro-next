@@ -19,22 +19,32 @@ vi.mock('@/features/billing/components/PlanLimitDialog', () => ({
   PlanLimitDialog: (props: { feature: string }) => <div data-testid="plan-limit-dialog">{props.feature}</div>,
 }))
 
+const finance = vi.hoisted(() => ({
+  error: false,
+  loading: false,
+  refetch: vi.fn(),
+}))
 vi.mock('@/features/finance/useFinance', () => ({
-  useAccounts: () => ({ data: [] }),
-  useHouseholdRole: () => ({ data: 'owner' }),
+  useAccounts: () => ({ data: [], isError: finance.error, isLoading: finance.loading, refetch: finance.refetch }),
+  useHouseholdRole: () => ({ data: 'owner', isError: finance.error, isLoading: finance.loading, refetch: finance.refetch }),
 }))
 
 const planning = vi.hoisted(() => ({
   goalsData: [] as Record<string, unknown>[],
   useSaveGoal: vi.fn(),
+  error: false,
+  loading: false,
+  refetch: vi.fn(),
 }))
 vi.mock('../usePlanning', () => ({
-  useGoals: () => ({ data: planning.goalsData }),
-  useGoalReserved: () => ({ data: [] }),
+  useGoals: () => ({ data: planning.goalsData, isError: planning.error, isLoading: planning.loading, refetch: planning.refetch }),
+  useGoalReserved: () => ({ data: [], isError: planning.error, isLoading: planning.loading, refetch: planning.refetch }),
   useSaveGoal: planning.useSaveGoal,
+  useArchiveGoal: () => ({ mutate: vi.fn(), isPending: false }),
+  useRestoreGoal: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../usePlanningHistory', () => ({
-  useGoalAccountReserveTotals: () => ({ data: [] }),
+  useGoalAccountReserveTotals: () => ({ data: [], isError: planning.error, isLoading: planning.loading, refetch: planning.refetch }),
 }))
 
 import { GoalsTab } from './GoalsTab'
@@ -60,10 +70,25 @@ beforeEach(() => {
   gate.handleError.mockReset().mockReturnValue(false)
   gate.dialogProps = null
   planning.goalsData = []
+  planning.error = false
+  planning.loading = false
+  planning.refetch.mockReset()
+  finance.error = false
+  finance.loading = false
+  finance.refetch.mockReset()
   planning.useSaveGoal.mockReset().mockReturnValue({ mutate: vi.fn(), isPending: false })
 })
 
 describe('GoalsTab — entitlement limit gate (6A.3b, goals reactivate)', () => {
+  it('does not turn a failed goals read into empty and exposes retry', async () => {
+    planning.error = true
+    renderTab()
+    expect(screen.queryByText('savings:goal.empty')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'common:retry' }))
+    expect(planning.refetch).toHaveBeenCalledTimes(3)
+    expect(finance.refetch).toHaveBeenCalledTimes(2)
+  })
+
   it('reactivation is gated exactly like creation: client pre-check blocks it at the Free limit', async () => {
     planning.goalsData = [goal('g1', 'paused')]
     gate.checkActiveCount.mockReturnValue(false)

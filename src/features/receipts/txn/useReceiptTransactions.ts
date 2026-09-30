@@ -1,16 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { BoundedList } from '@/features/reconciliation/queryScope'
 import { useHousehold } from '@/features/finance/useFinance'
 import {
   archiveReceipt,
   getReceipt,
-  listReceiptAudit,
+  listReceiptAuditPage,
   listReceiptItems,
-  listReceipts,
+  listReceiptsPage,
+  receiptAuditCursorAfter,
+  receiptCursorAfter,
   recordReceiptExpense,
   restoreReceipt,
   updateReceiptExpense,
 } from './receiptTransactionService'
-import type { RecordReceiptInput, UpdateReceiptInput } from './receiptTransactionService'
+import type {
+  ReceiptAuditCursor,
+  ReceiptAuditView,
+  ReceiptCursor,
+  ReceiptView,
+  RecordReceiptInput,
+  UpdateReceiptInput,
+} from './receiptTransactionService'
 
 /**
  * Etapa 4C — React-Query hooks for verified receipts. Every write invalidates the
@@ -18,12 +29,67 @@ import type { RecordReceiptInput, UpdateReceiptInput } from './receiptTransactio
  * balances) plus the receipt lists.
  */
 
+export interface ReceiptPages<T> {
+  rows: T[]
+  loadedCount: number
+  hasNextPage: boolean
+  endReached: boolean
+  isLoading: boolean
+  isError: boolean
+  isNextPageError: boolean
+  isFetchingNextPage: boolean
+  fetchNextPage: () => void
+  retry: () => void
+}
+
+function useReceiptPages<T extends { id: string }, C>(options: {
+  queryKey: unknown[]
+  enabled: boolean
+  queryFn: (cursor: C | null) => Promise<BoundedList<T>>
+  cursorAfter: (rows: T[]) => C | null
+}): ReceiptPages<T> {
+  const query = useInfiniteQuery<BoundedList<T>, Error, unknown, unknown[], C | null>({
+    queryKey: options.queryKey,
+    queryFn: ({ pageParam }) => options.queryFn((pageParam ?? null) as C | null),
+    initialPageParam: null,
+    getNextPageParam: (lastPage) =>
+      lastPage.isTruncated ? options.cursorAfter(lastPage.rows) ?? undefined : undefined,
+    enabled: options.enabled,
+  })
+  const pages = useMemo(
+    () => (query.data as { pages?: BoundedList<T>[] } | undefined)?.pages ?? [],
+    [query.data],
+  )
+  const rows = useMemo(() => {
+    const seen = new Set<string>()
+    return pages.flatMap((page) => page.rows).filter((row) => {
+      if (seen.has(row.id)) return false
+      seen.add(row.id)
+      return true
+    })
+  }, [pages])
+
+  return {
+    rows,
+    loadedCount: rows.length,
+    hasNextPage: query.hasNextPage,
+    endReached: pages.length > 0 && !query.hasNextPage,
+    isLoading: query.isLoading || query.isPending,
+    isError: query.isError && pages.length === 0,
+    isNextPageError: query.isError && pages.length > 0,
+    isFetchingNextPage: query.isFetchingNextPage,
+    fetchNextPage: () => { void query.fetchNextPage() },
+    retry: () => { void query.refetch() },
+  }
+}
+
 export function useReceipts(includeArchived = false) {
   const household = useHousehold()
   const householdId = household.data
-  return useQuery({
-    queryKey: ['receipts', householdId, includeArchived],
-    queryFn: () => listReceipts(householdId!, includeArchived),
+  return useReceiptPages<ReceiptView, ReceiptCursor>({
+    queryKey: ['receipts', householdId, includeArchived, 'bounded'],
+    queryFn: (cursor) => listReceiptsPage(householdId!, includeArchived, cursor),
+    cursorAfter: receiptCursorAfter,
     enabled: Boolean(householdId),
   })
 }
@@ -45,10 +111,12 @@ export function useReceiptItems(receiptId: string | null) {
 }
 
 export function useReceiptAudit(receiptId: string | null) {
-  return useQuery({
-    queryKey: ['receipt-audit', receiptId],
-    queryFn: () => listReceiptAudit(receiptId!),
-    enabled: Boolean(receiptId),
+  const householdId = useHousehold().data
+  return useReceiptPages<ReceiptAuditView, ReceiptAuditCursor>({
+    queryKey: ['receipt-audit', householdId, receiptId, 'bounded'],
+    queryFn: (cursor) => listReceiptAuditPage(householdId!, receiptId!, cursor),
+    cursorAfter: receiptAuditCursorAfter,
+    enabled: Boolean(householdId) && Boolean(receiptId),
   })
 }
 

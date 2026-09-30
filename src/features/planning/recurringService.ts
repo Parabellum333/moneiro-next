@@ -16,7 +16,7 @@ const RULE_SELECT =
   'id, household_id, kind, account_id, category_id, amount::text, currency, ' +
   'to_account_id, to_amount::text, to_currency, merchant, description, ' +
   'frequency, start_date, end_date, next_due_date, status, goal_id, ' +
-  'include_in_safe_to_spend'
+  'include_in_safe_to_spend, archived_from_status'
 
 export interface RecurringRuleInput {
   kind: RecurringKind
@@ -96,12 +96,22 @@ export async function updateRule(
 
 export async function setRuleStatus(
   id: string,
-  status: 'active' | 'suspended' | 'archived',
+  status: 'active' | 'suspended',
 ): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('recurring_rules')
     .update({ status })
     .eq('id', id)
+  if (error) throw error
+}
+
+export async function archiveRule(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('archive_recurring_rule', { p_rule_id: id })
+  if (error) throw error
+}
+
+export async function restoreRule(id: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('restore_recurring_rule', { p_rule_id: id })
   if (error) throw error
 }
 

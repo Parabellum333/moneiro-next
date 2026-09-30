@@ -17,10 +17,8 @@ import { TodaySection } from './TodaySection'
  * forbids. The note below points at the real one instead.
  */
 export function ShortcutsCard({
-  showDocuments,
   showAdvancedTools,
 }: {
-  showDocuments: boolean
   /** Gate 12-b — § 6 Advanced-only Money tools (statements, converter). */
   showAdvancedTools: boolean
 }) {
@@ -39,9 +37,7 @@ export function ShortcutsCard({
           { to: '/app/money/converter', label: t('money:today.shortcutConverter') },
         ]
       : []),
-    ...(showDocuments
-      ? [{ to: '/app/documents', label: t('money:today.shortcutDocuments') }]
-      : []),
+    { to: '/app/documents', label: t('money:today.shortcutDocuments') },
   ]
 
   return (

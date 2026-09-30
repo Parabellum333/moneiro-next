@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Target, PiggyBank, ArrowRight } from 'lucide-react'
-import { Card, EmptyState, LinkButton } from '@/components/ui'
+import { Card, EmptyState, ErrorState, LinkButton, Skeleton } from '@/components/ui'
 import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
 import { useAccounts, useSavings } from '@/features/finance/useFinance'
@@ -86,6 +86,15 @@ export function GoalsTodayCard({ showEmpty = false, titleAs = 'h2' }: GoalsToday
           : null
       }
       isError={goals.isError || accounts.isError || savings.isError || reservedTotals.isError}
+      isLoading={goals.isLoading || accounts.isLoading || savings.isLoading || reservedTotals.isLoading}
+      onRetry={() => {
+        void Promise.all([
+          goals.refetch(),
+          reservedTotals.refetch(),
+          accounts.refetch(),
+          savings.refetch(),
+        ])
+      }}
       showEmpty={showEmpty}
       titleAs={titleAs}
     />
@@ -97,6 +106,8 @@ export interface GoalsTodayViewProps extends GoalsTodayCardProps {
   progress: GoalProgress | null
   deposit: { accountName: string; maturityDate: string } | null
   isError?: boolean
+  isLoading?: boolean
+  onRetry?: () => void
 }
 
 /**
@@ -108,6 +119,8 @@ export function GoalsTodayView({
   progress,
   deposit,
   isError = false,
+  isLoading = false,
+  onRetry,
   showEmpty = false,
   titleAs = 'h2',
 }: GoalsTodayViewProps) {
@@ -116,8 +129,31 @@ export function GoalsTodayView({
   const money = (v: string, cur: string) => formatMoney(v, cur, i18n.language)
   const Heading = titleAs
 
+  if (isError) {
+    return (
+      <div data-today-state="error" data-today-section="goals">
+        <ErrorState
+          tone="warning"
+          title={t('money:today.sectionErrorTitle')}
+          onRetry={onRetry}
+          retryLabel={t('common:retry')}
+        >
+          {t('money:today.sectionErrorBody')}
+        </ErrorState>
+      </div>
+    )
+  }
+
+  if (isLoading) {
+    return (
+      <div data-today-state="loading" data-today-section="goals">
+        <Skeleton className="h-40 w-full" />
+      </div>
+    )
+  }
+
   if (!primary && !deposit) {
-    if (!showEmpty || isError) return null
+    if (!showEmpty) return null
     return (
       <div data-today-state="empty" data-today-section="goals">
         <EmptyState
