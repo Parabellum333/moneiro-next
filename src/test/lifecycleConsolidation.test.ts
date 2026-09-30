@@ -36,12 +36,19 @@ describe('new modules stay out of lifecycle semantics (Gate 75)', () => {
   })
 })
 
+/**
+ * Migrations added after the closure track, each by its own authorized
+ * Track C gate. Anything else appearing in the folder is unexplained.
+ */
+const TRACK_C_MIGRATIONS = ['20260930170000_categorization_rules.sql']
+
 describe('database surface is frozen since Gate 55 (Gate 75)', () => {
-  it('holds exactly 55 migrations — none added by the closure track', () => {
+  it('holds the 55 closure-era migrations plus only the listed Track C additions', () => {
     const files = readdirSync(join(ROOT, 'supabase', 'migrations')).filter((f) =>
       f.endsWith('.sql'),
     )
-    expect(files.length).toBe(55)
+    for (const migration of TRACK_C_MIGRATIONS) expect(files).toContain(migration)
+    expect(files.length).toBe(55 + TRACK_C_MIGRATIONS.length)
   })
 
   it('the lifecycle suites exist and run in the full profile', () => {

@@ -38,6 +38,10 @@ vi.mock('@/features/finance/useFinance', () => ({
 }))
 
 const modeState = vi.hoisted(() => ({ mode: 'advanced' as 'simple' | 'advanced' }))
+// Track C, CI-C1 — the rules section has its own suite; stub it here.
+vi.mock('./components/CategorizationRulesSection', () => ({
+  CategorizationRulesSection: () => null,
+}))
 vi.mock('@/features/displayMode/useDisplayMode', () => ({
   // The page only ever queries `category.archiveManagement`.
   useDisplayMode: () => ({

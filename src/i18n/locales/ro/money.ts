@@ -1,6 +1,28 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  rules: {
+    title: 'Reguli de categorisire',
+    intro: 'Când comerciantul sau descrierea conțin un text, Moneiro îți propune categoria. Poți schimba oricând propunerea; regulile nu modifică tranzacțiile existente.',
+    pattern: 'Textul căutat',
+    patternHint: 'De exemplu: Linella, Netflix, Orange',
+    field: 'Unde caut',
+    field_any: 'Comerciant sau descriere',
+    field_merchant: 'Doar comerciant',
+    field_description: 'Doar descriere',
+    fieldIn_any: 'comerciant sau descriere',
+    fieldIn_merchant: 'comerciant',
+    fieldIn_description: 'descriere',
+    chooseCategory: 'Alege categoria',
+    add: 'Adaugă regula',
+    required: 'Scrie textul căutat și alege o categorie.',
+    summary: '„{{pattern}}” în {{field}} → {{category}}',
+    enabled: 'Regula „{{pattern}}” este activă',
+    delete: 'Șterge regula „{{pattern}}”',
+    emptyTitle: 'Nicio regulă încă',
+    emptyBody: 'Adaugă o regulă ca să nu mai alegi categoria de fiecare dată.',
+    suggested: 'Categorie propusă de regula „{{pattern}}”',
+  },
   today: {
     title: 'Azi',
     greetingNeutral: 'Bun venit',

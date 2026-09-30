@@ -344,7 +344,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A7` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Low-balance and budget-threshold in-app alerts | `V-FE` | Push/e-mail channel |
 | `CI-A8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
 | `CI-A9` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
-| `CI-C1` | `AUTHORIZED_AUTO` | Categorization rules: table + RLS + pgTAP, management UI, suggestions on entry | `V-DB` | Silent recategorization of existing rows |
+| `CI-C1` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Categorization rules: table + RLS + pgTAP, management UI, suggestions on entry | `V-DB` | Silent recategorization of existing rows |
 | `CI-C2` | `AUTHORIZED_AUTO` | Tags, subcategories, receipt/photo link on transactions | `V-DB` | Double counting in reports |
 | `CI-C3` | `AUTHORIZED_AUTO` | One-tap entry: calculator-style add, PWA manifest shortcuts, last-used defaults | `V-FE` | Native widget or new permission |
 | `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |

@@ -727,6 +727,57 @@ export type Database = {
           },
         ]
       }
+      categorization_rules: {
+        Row: {
+          category_id: string
+          created_at: string
+          enabled: boolean
+          household_id: string
+          id: string
+          match_field: string
+          pattern: string
+          priority: number
+          updated_at: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          enabled?: boolean
+          household_id: string
+          id?: string
+          match_field?: string
+          pattern: string
+          priority?: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          enabled?: boolean
+          household_id?: string
+          id?: string
+          match_field?: string
+          pattern?: string
+          priority?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categorization_rules_category_household_fk"
+            columns: ["category_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "categorization_rules_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       debt_details: {
         Row: {
           account_id: string

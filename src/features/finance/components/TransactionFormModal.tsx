@@ -13,6 +13,8 @@ import { categoryLabel } from '../model'
 import type { AccountView, CategoryView, TransactionView } from '../model'
 import { useCreateIncomeExpense, useUpdateAdjustment, useUpdateIncomeExpense } from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
+import { matchRule } from '../categorizationRules'
+import { useCategorizationRules } from '../useCategorizationRules'
 
 const schema = z.object({
   amount: positiveAmountSchema,
@@ -124,6 +126,34 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
     label: `${a.name} · ${a.currency}`,
   }))
 
+  // Track C, CI-C1 — a matching categorization rule prefills the category of a
+  // NEW transaction while the user has not picked one. It is a visible
+  // suggestion: any manual choice wins and stops further suggestions.
+  const rules = useCategorizationRules()
+  const merchantValue = watch('merchant')
+  const descriptionValue = watch('description')
+  const categoryValue = watch('categoryId')
+  // The category the last suggestion set; any other non-empty value is the
+  // user's own choice and is never overwritten.
+  const [suggestion, setSuggestion] = useState<{ categoryId: string; pattern: string } | null>(null)
+  const userChoseCategory = categoryValue !== '' && categoryValue !== suggestion?.categoryId
+  useEffect(() => {
+    if (editing || isAdjustment || userChoseCategory) return
+    const eligible = (rules.data ?? []).filter((r) =>
+      categories.some((c) => c.id === r.category_id && c.kind === kind && !c.is_archived),
+    )
+    const hit = matchRule(eligible, { merchant: merchantValue, description: descriptionValue })
+    if (hit) {
+      if (categoryValue !== hit.category_id) setValue('categoryId', hit.category_id)
+      setSuggestion({ categoryId: hit.category_id, pattern: hit.pattern })
+    } else if (suggestion !== null) {
+      if (categoryValue === suggestion.categoryId) setValue('categoryId', '')
+      setSuggestion(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantValue, descriptionValue, kind, rules.data, editing, userChoseCategory])
+  const suggestedBy =
+    suggestion !== null && categoryValue === suggestion.categoryId ? suggestion.pattern : null
   const selectedAccountId = watch('accountId')
   const occurredAt = watch('occurredAt')
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
@@ -307,6 +337,11 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
               <Select
                 label={t('money:txn.category')}
                 options={categoryOptions}
+                hint={
+                  suggestedBy !== null
+                    ? t('money:rules.suggested', { pattern: suggestedBy })
+                    : undefined
+                }
                 {...register('categoryId')}
               />
               <Input label={t('money:txn.merchant')} {...register('merchant')} />

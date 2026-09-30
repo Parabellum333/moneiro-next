@@ -26,6 +26,10 @@ vi.mock('../features/finance/useFinance', () => ({
   useUpdateIncomeExpense: () => updateTxn,
   useUpdateAdjustment: () => updateAdjustmentTxn,
 }))
+// Track C, CI-C1 — no categorization rules in this surface.
+vi.mock('@/features/finance/useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: [] }),
+}))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => ({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false }),
 }))

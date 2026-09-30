@@ -1,6 +1,28 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  rules: {
+    title: 'Categorization rules',
+    intro: 'When the merchant or description contains a text, Moneiro suggests the category. You can always change the suggestion; rules never change existing transactions.',
+    pattern: 'Text to look for',
+    patternHint: 'For example: Linella, Netflix, Orange',
+    field: 'Where to look',
+    field_any: 'Merchant or description',
+    field_merchant: 'Merchant only',
+    field_description: 'Description only',
+    fieldIn_any: 'merchant or description',
+    fieldIn_merchant: 'merchant',
+    fieldIn_description: 'description',
+    chooseCategory: 'Choose a category',
+    add: 'Add rule',
+    required: 'Enter the text to look for and choose a category.',
+    summary: '“{{pattern}}” in {{field}} → {{category}}',
+    enabled: 'Rule “{{pattern}}” is active',
+    delete: 'Delete rule “{{pattern}}”',
+    emptyTitle: 'No rules yet',
+    emptyBody: 'Add a rule so you no longer pick the category every time.',
+    suggested: 'Category suggested by rule “{{pattern}}”',
+  },
   today: {
     title: 'Today',
     greetingNeutral: 'Welcome',

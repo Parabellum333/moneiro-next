@@ -33,6 +33,11 @@ vi.mock('../useFinance', () => ({
   useUpdateAdjustment: () => updateAdjustmentTxn,
 }))
 const mockUseProfile = vi.fn<() => { data: { base_currency: string; timezone: string } | undefined; isLoading: boolean }>(() => ({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false }))
+// Track C, CI-C1 — rules are set per test through this holder.
+const ruleState = vi.hoisted(() => ({ data: [] as unknown[] }))
+vi.mock('../useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: ruleState.data }),
+}))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }))
@@ -187,6 +192,7 @@ beforeEach(() => {
   updateAdjustmentTxn.isPending = false
   updateAdjustmentTxn.isError = false
   mockUseProfile.mockReset().mockReturnValue({ data: { base_currency: 'RON', timezone: 'UTC' }, isLoading: false })
+  ruleState.data = []
 })
 
 describe('TransactionFormModal — archived custom category (F-02)', () => {
@@ -384,6 +390,46 @@ describe('TransactionFormModal — create mode (no regression)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     // The "updated" feedback is only for an edit, never a fresh create (F-05).
     expect(screen.queryByText('money:txn.saved')).not.toBeInTheDocument()
+  })
+})
+
+describe('TransactionFormModal — categorization rule suggestions (Track C, CI-C1)', () => {
+  const coffeeRule = {
+    id: 'r1',
+    pattern: 'starbucks',
+    match_field: 'merchant',
+    category_id: 'c-custom',
+    priority: 100,
+    enabled: true,
+    created_at: '2026-10-01T00:00:00Z',
+  }
+
+  beforeEach(() => {
+    ruleState.data = [coffeeRule]
+  })
+
+  it('prefills the category of a new transaction from a matching rule and says why', async () => {
+    renderModal(null)
+    await userEvent.type(merchantField(), 'STARBUCKS Piata')
+    await waitFor(() => expect(categoryField()).toHaveValue('c-custom'))
+    expect(screen.getByText('money:rules.suggested')).toBeInTheDocument()
+  })
+
+  it('never overrides a category the user picked, and never touches an edit', async () => {
+    renderModal(null)
+    fireEvent.change(categoryField(), { target: { value: 'c-groceries' } })
+    await userEvent.type(merchantField(), 'Starbucks')
+    expect(categoryField()).toHaveValue('c-groceries')
+    expect(screen.queryByText('money:rules.suggested')).not.toBeInTheDocument()
+  })
+
+  it('clears its own suggestion when the text stops matching', async () => {
+    renderModal(null)
+    await userEvent.type(merchantField(), 'Starbucks')
+    await waitFor(() => expect(categoryField()).toHaveValue('c-custom'))
+    await userEvent.clear(merchantField())
+    await waitFor(() => expect(categoryField()).toHaveValue(''))
+    ruleState.data = []
   })
 })
 

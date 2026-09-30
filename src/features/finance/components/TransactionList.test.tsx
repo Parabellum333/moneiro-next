@@ -6,6 +6,10 @@ import { ToastProvider } from '@/components/ui'
 import type { AccountView, CategoryView, TransactionView } from '../model'
 
 // t returns its key so assertions are language-independent.
+// Track C, CI-C1 — no categorization rules in this surface.
+vi.mock('@/features/finance/useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: [] }),
+}))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }))

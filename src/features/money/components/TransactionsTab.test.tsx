@@ -20,6 +20,10 @@ import { TransactionsTab } from './TransactionsTab'
  * report, that the text filter's limitation is stated honestly while pages
  * remain, and that no total is ever invented.
  */
+// Track C, CI-C1 — no categorization rules in this surface.
+vi.mock('@/features/finance/useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: [] }),
+}))
 vi.mock('@/features/finance/useFinance', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/finance/useFinance')>()
   const inert = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false })

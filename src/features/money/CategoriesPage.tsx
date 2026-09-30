@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CategorizationRulesSection } from './components/CategorizationRulesSection'
 import { Plus } from 'lucide-react'
 import {
   Alert,
@@ -278,6 +279,8 @@ export function CategoriesPage() {
           </ul>
         </Card>
       </section>
+
+      <CategorizationRulesSection categories={all} />
 
       <ConfirmDialog
         open={archiving !== null}

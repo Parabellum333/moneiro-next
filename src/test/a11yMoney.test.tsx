@@ -21,6 +21,10 @@ import { setMatchingMediaQueries } from './matchMedia'
  * this same surface in `e2e/accessibility.spec.ts`.
  */
 
+// Track C, CI-C1 — no categorization rules in this surface.
+vi.mock('@/features/finance/useCategorizationRules', () => ({
+  useCategorizationRules: () => ({ data: [] }),
+}))
 vi.mock('@/features/finance/useFinance', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/finance/useFinance')>()
   const inert = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false })
