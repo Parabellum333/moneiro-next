@@ -87,14 +87,16 @@ export function flagUnusualSpend(rows: readonly SpendRow[]): SpendFlag[] {
   const merchant = normMerchant(current.merchant)
   const sameMerchant = history.filter((r) => normMerchant(r.merchant) === merchant)
   const sameCurrency = history.filter((r) => r.currency === current.currency)
+  // Amounts only compare within one currency: 100 MDL is not 100 EUR.
+  const sameMerchantCurrency = sameMerchant.filter((r) => r.currency === current.currency)
 
-  if (sameMerchant.length >= UNUSUAL_SPEND_MIN_HISTORY) {
-    const med = median(sameMerchant.map((r) => minorUnits(r.amount)))
+  if (sameMerchantCurrency.length >= UNUSUAL_SPEND_MIN_HISTORY) {
+    const med = median(sameMerchantCurrency.map((r) => minorUnits(r.amount)))
     const now = minorUnits(current.amount)
     if (med > 0 && now >= med * UNUSUAL_SPEND_OUTLIER_MULTIPLE) {
       signals.push({
         code: 'amount_outlier',
-        detail: `${current.amount} ${current.currency} is at least ${UNUSUAL_SPEND_OUTLIER_MULTIPLE}x the median of ${sameMerchant.length} prior ${merchant || 'unnamed'} rows`,
+        detail: `${current.amount} ${current.currency} is at least ${UNUSUAL_SPEND_OUTLIER_MULTIPLE}x the median of ${sameMerchantCurrency.length} prior ${merchant || 'unnamed'} rows`,
       })
     }
   }

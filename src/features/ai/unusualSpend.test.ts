@@ -59,6 +59,20 @@ describe('unusual spend signals', () => {
     expect(flags[0]!.signals).toEqual([])
   })
 
+  it('compares amounts only against same-merchant rows in the same currency', () => {
+    // Small EUR amounts must not make a normal RON amount look like an outlier.
+    const current = row({ id: 'c', amount: '30.0000', currency: 'RON', occurredOn: '2026-09-20' })
+    const eur = history(4, { amount: '5.0000', currency: 'EUR' })
+    const ron = history(4, { amount: '30.0000', currency: 'RON' }).map((r) => ({ ...r, id: `r${r.id}` }))
+
+    const mixed = flagUnusualSpend([current, ...eur, ...ron])
+    expect(mixed[0]!.signals.map((s) => s.code)).not.toContain('amount_outlier')
+
+    // Foreign-currency history alone never qualifies as a baseline.
+    const foreignOnly = flagUnusualSpend([current, ...eur])
+    expect(foreignOnly[0]!.signals.map((s) => s.code)).not.toContain('amount_outlier')
+  })
+
   it('flags frequency spikes within seven days', () => {
     const flags = flagUnusualSpend([
       row({ id: 'c', occurredOn: '2026-09-01' }),
