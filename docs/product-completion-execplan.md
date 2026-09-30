@@ -1308,6 +1308,22 @@ authority.
   needed.
 - Next: Gate 66, RTL arabic variants and hebrew.
 
+## Gate 66 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(i18n): add rtl locale coverage`).
+- Dependency satisfied: Gate 63 (`c23c686`).
+- Mapping: `ar`/`he` resolve rtl in both direction helpers, region
+  variants route to generic Arabic, Intl amount/date smoke passes, and
+  bidi isolation wraps formatted runs in RTL (round-tripping through
+  `stripIsolates`) while leaving LTR byte-identical. Both tags stay
+  disabled with zero dictionary files — ambiguous mappings resolved
+  technically and documented, per the gate.
+- Proof: full Vitest 4,443 + 3 skips (6 new RTL tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.66 KiB unchanged). No corrections needed.
+- Next: Gate 67, CJK, Indic, and Indonesian bundles.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
