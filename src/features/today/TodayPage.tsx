@@ -14,6 +14,7 @@ import { useProfileToday } from '@/features/profile/useProfileToday'
 import { useAccounts, useCategories } from '@/features/finance/useFinance'
 import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
+import { useBillCalendar } from '@/features/planning/useBillCalendar'
 import { TodayDashboard } from './TodayDashboard'
 import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
 import { useTodayTransactions } from './useTodayTransactions'
@@ -52,6 +53,7 @@ export function TodayPage() {
   const recentTransactions = useTodayTransactions()
   const categoriesQuery = useCategories()
   const safeToSpend = useSafeToSpend()
+  const billCalendar = useBillCalendar()
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
   // nothing on this page can disagree about what day it is.
@@ -110,6 +112,7 @@ export function TodayPage() {
       }}
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
+      dueSoonCount={billCalendar.isError ? 0 : billCalendar.dueSoon.length}
     />
   )
 }

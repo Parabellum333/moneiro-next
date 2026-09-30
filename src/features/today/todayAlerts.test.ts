@@ -137,6 +137,31 @@ describe('deriveTodayAlerts — overdue obligations', () => {
   })
 })
 
+describe('deriveTodayAlerts — bills due soon (Track C, CI-A1)', () => {
+  it('fires as info with the count, pointing at the Plans calendar', () => {
+    const alert = deriveTodayAlerts({
+      hasAccounts: true,
+      baseCurrency: 'RON',
+      result: HEALTHY,
+      overdueCount: 0,
+      nextIncomeDueDate: '2026-09-05',
+      dueSoonCount: 2,
+    }).find((a) => a.id === 'dueSoon')
+    expect(alert?.tone).toBe('info')
+    expect(alert?.count).toBe(2)
+    expect(alert?.action.to).toBe('/app/plans?tab=calendar')
+  })
+
+  it('is absent at zero or when the caller does not supply the calendar', () => {
+    expect(idsFor({ dueSoonCount: 0 })).not.toContain('dueSoon')
+    expect(idsFor()).not.toContain('dueSoon')
+  })
+
+  it('never sits above a warning', () => {
+    expect(idsFor({ overdueCount: 1, dueSoonCount: 1 })).toEqual(['overdue', 'dueSoon'])
+  })
+})
+
 describe('deriveTodayAlerts — uncovered goal reservations', () => {
   const UNCOVERED = computeSafeToSpend({
     baseCurrency: 'RON',

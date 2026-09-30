@@ -49,6 +49,11 @@ export default {
     alertNoSpendableTitle: 'No account is marked as available to spend',
     alertNoSpendableBody:
       'Safe-to-Spend starts from the balance of the accounts you mark as available to spend. None is marked right now.',
+    alertDueSoonTitle: 'Payments in the next few days',
+    alertDueSoonBody_one: '{{count}} planned payment is due within the next 3 days.',
+    alertDueSoonBody_few: '{{count}} planned payments are due within the next 3 days.',
+    alertDueSoonBody_other: '{{count}} planned payments are due within the next 3 days.',
+    alertGoToCalendar: 'Open calendar',
     alertGoToRecurring: 'Open recurring',
     alertGoToBudget: 'Open budgets',
     alertGoToGoals: 'Open goals',

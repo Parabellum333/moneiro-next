@@ -18,6 +18,7 @@ import type { SafeToSpendResult } from '@/features/planning/safeToSpend'
 export type TodayAlertId =
   | 'deficit'
   | 'overdue'
+  | 'dueSoon'
   | 'reservationsUncovered'
   | 'noSpendableAccount'
   | 'noIncomePlanned'
@@ -54,6 +55,12 @@ export interface TodayAlertInput {
   overdueCount: number
   /** First open income occurrence at/after today, or `null`. */
   nextIncomeDueDate: string | null
+  /**
+   * Track C, CI-A1 — unpaid outflows (bills, debt instalments) due from today
+   * through `BILL_ALERT_DAYS` ahead, from the bill calendar. Optional so
+   * callers without the calendar keep the previous alert set.
+   */
+  dueSoonCount?: number
 }
 
 /** The engine returns money as scale-4 decimal strings; "nothing" is exactly this. */
@@ -64,7 +71,8 @@ const ZERO = '0.0000'
  * a danger alert can never be pushed below an informational one.
  */
 export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
-  const { hasAccounts, baseCurrency, result, overdueCount, nextIncomeDueDate } = input
+  const { hasAccounts, baseCurrency, result, overdueCount, nextIncomeDueDate, dueSoonCount = 0 } =
+    input
   if (!hasAccounts || !baseCurrency || !result) return []
 
   const alerts: TodayAlert[] = []
@@ -105,6 +113,18 @@ export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
       amount: result.reservationsUncovered,
       currency: baseCurrency,
       action: { to: '/app/plans?tab=goals', labelKey: 'money:today.alertGoToGoals' },
+    })
+  }
+
+  // 3b. Track C, CI-A1 — scheduled outflows due within the next few days.
+  if (dueSoonCount > 0) {
+    alerts.push({
+      id: 'dueSoon',
+      tone: 'info',
+      titleKey: 'money:today.alertDueSoonTitle',
+      bodyKey: 'money:today.alertDueSoonBody',
+      count: dueSoonCount,
+      action: { to: '/app/plans?tab=calendar', labelKey: 'money:today.alertGoToCalendar' },
     })
   }
 

@@ -335,7 +335,7 @@ no advice, no Production mutation. Verdicts stay
 
 | Gate | State | Scope | Profile | Stop condition |
 |---|---|---|---|---|
-| `CI-A1` | `AUTHORIZED_AUTO` | Bill calendar: pure upcoming-items model + Today card + Plans calendar, in-app alert window | `V-FE` (`V-DB` if a preference column is added) | Push/e-mail channel or cross-currency total |
+| `CI-A1` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Bill calendar: pure upcoming-items model + Today card + Plans calendar, in-app alert window | `V-FE` (`V-DB` if a preference column is added) | Push/e-mail channel or cross-currency total |
 | `CI-A6` | `AUTHORIZED_AUTO` | Spending pace line: month-to-date cumulative vs previous month and budget | `V-FE` | New formula beyond existing ledger/budget truth |
 | `CI-A2` | `AUTHORIZED_AUTO` | Recurring/subscription detection proposals (confirm to create rule) | `V-FE`/`V-DB` | Silent rule creation |
 | `CI-A3` | `AUTHORIZED_AUTO` | Day-by-day cash-flow forecast per currency | `V-FE` | FX conversion or advice |

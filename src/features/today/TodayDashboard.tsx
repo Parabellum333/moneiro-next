@@ -69,6 +69,11 @@ export interface TodayDashboardProps {
    * implementation of the goals card anywhere.
    */
   goals: ReactNode
+  /**
+   * Track C, CI-A1 — unpaid outflows due within `BILL_ALERT_DAYS`, from the
+   * bill calendar. Optional: the dev harness may omit it.
+   */
+  dueSoonCount?: number
 }
 
 /**
@@ -106,6 +111,7 @@ export function TodayDashboard({
   onRetryCategories,
   showAdvancedTools,
   goals,
+  dueSoonCount,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -136,6 +142,7 @@ export function TodayDashboard({
     result: safeToSpend.result,
     overdueCount: safeToSpend.overdueCount,
     nextIncomeDueDate: safeToSpend.nextIncomeDueDate,
+    dueSoonCount,
   })
 
   return (

@@ -7,8 +7,9 @@ import { BudgetTab } from '@/features/planning/components/BudgetTab'
 import { DebtsTab } from '@/features/planning/components/DebtsTab'
 import { GoalsTab } from '@/features/planning/components/GoalsTab'
 import { SavingsTab } from '@/features/planning/components/SavingsTab'
+import { CalendarTab } from '@/features/planning/components/CalendarTab'
 
-const TAB_VALUES = ['overview', 'recurring', 'budget', 'debts', 'goals', 'savings'] as const
+const TAB_VALUES = ['overview', 'calendar', 'recurring', 'budget', 'debts', 'goals', 'savings'] as const
 
 export function PlansPage() {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
@@ -28,6 +29,7 @@ export function PlansPage() {
           onValueChange={(v) => setParams({ tab: v }, { replace: true })}
           items={[
             { value: 'overview', label: t('planning:tabs.overview'), content: <OverviewTab /> },
+            { value: 'calendar', label: t('planning:tabs.calendar'), content: <CalendarTab /> },
             { value: 'recurring', label: t('planning:tabs.recurring'), content: <RecurringTab /> },
             { value: 'budget', label: t('planning:tabs.budget'), content: <BudgetTab /> },
             { value: 'debts', label: t('planning:tabs.debts'), content: <DebtsTab /> },
