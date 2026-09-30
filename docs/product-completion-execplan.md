@@ -1062,6 +1062,26 @@ authority.
   owner gate. Full-suite re-proof due at C-4.
 - Next: Gate 53, AI consent, privacy, and redaction.
 
+## Gate 53 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): enforce consent and redaction`).
+- Dependency satisfied: Gate 52 (`21758f1`).
+- Consent/redaction (`aiConsent.ts`, pure): per-surface opt-in
+  (`insights`/`explanations`, versioned keys, unknown values fail
+  closed), exact 7-field allowlist for adapter payloads, deterministic
+  redaction of emails and long digit runs (amounts untouched), and local
+  deletion removing every AI key. Boundary scan extended to the consent
+  file plus a no-telemetry assertion. No network, provider, SDK, secret,
+  env read, or new dependency.
+- Proof: full Vitest 4,358 + 3 skips (8 new consent/redaction tests);
+  scripts 321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.48 KiB unchanged). Deterministic
+  correction, no retries: regex escape lint (`\-` → trailing `-`).
+- Deferred: privacy/legal claims needing counsel remain draft-only.
+  Full-suite re-proof due at C-4.
+- Next: Gate 54, grounded transaction and budget explanations.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
