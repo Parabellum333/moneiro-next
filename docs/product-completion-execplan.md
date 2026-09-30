@@ -1447,7 +1447,27 @@ authority.
 - Proof: full Vitest 4,495 + 3 skips (7 new audit tests); scripts 321;
   audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
   (all fail PASS, 671.74 KiB unchanged). No corrections needed.
-- Next: Gate 73, money and finance read audit.
+- Next: Gate 73, final accessibility closure (queue-canonical; the
+  extended map's row-73 label is superseded by gate-queue.md).
+
+## Gate 73 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(a11y): close final accessibility findings`).
+- Dependency satisfied: Gate 72 (`ecac112`).
+- Closure (`a11yFinalAudit.test.ts`): all 14 new modules are pure
+  `.ts` with no returned JSX, no React import, no `aria-hidden`, no
+  tabIndex — keyboard/focus have nothing new to cover. Tax pseudo
+  covers identically in both directions with per-string expansion
+  (200% probing). Baseline is empty (zero known reproducible findings,
+  the Gate 37 closed state); the test accepts empty-or-clean so no
+  unproven removal is possible. Deterministic corrections, no retries:
+  generics trip naive JSX regexes (assert `return`/`=>` into elements
+  instead); widened pseudo-tag literals need `as const`.
+- Proof: full Vitest 4,500 + 3 skips (5 new audit tests); scripts 321;
+  audit-baseline exit 0; a11y 38 (33 + 5 new); lint + typecheck clean;
+  build+bundle (all fail PASS, 671.74 KiB unchanged).
+- Next: Gate 74, responsive and bundle closure.
 
 ## Production and remote deferrals
 
