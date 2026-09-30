@@ -1324,6 +1324,25 @@ authority.
   (all fail PASS, 671.66 KiB unchanged). No corrections needed.
 - Next: Gate 67, CJK, Indic, and Indonesian bundles.
 
+## Gate 67 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(i18n): add asian locale coverage`).
+- Dependency satisfied: Gate 63 (`c23c686`).
+- Mapping: `ko` + `bn` registry entries added (disabled, `en`
+  fallback); Bengali gets its own `bengali` script tag (it is not
+  Devanagari). Contract test proves JA/KO/ZH/HI/BN/ID resolution,
+  zh-HK → zh-TW routing, per-script font tags, and Intl numeric
+  correctness including JPY zero fraction digits. All seven stay
+  disabled with zero dictionary files — no locale enabled before
+  completeness and visual gates pass.
+- Proof: full Vitest 4,454 + 3 skips (11 new mapping tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.74 KiB, +0.08 — registry only).
+  Deterministic correction, no retries: JPY thousands separators trip
+  naive decimal regexes — assert `maximumFractionDigits` instead.
+- Next: Gate 68, locale-sensitive numeric and temporal formats.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
