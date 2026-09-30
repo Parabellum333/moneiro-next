@@ -27,6 +27,7 @@ import { orderByUsage } from '../categoryUsage'
 import { categoryPathLabel, groupByParent } from '../tags'
 import { useSaveTransactionTags, useTransactionTags } from '../useTransactionTags'
 import { TagInput } from './TagInput'
+import { useTravelMode } from '../useTravelMode'
 
 const schema = z.object({
   amount: positiveAmountSchema,
@@ -101,6 +102,12 @@ export function TransactionFormModal({
   // `setValue`, only while untouched and only when creating.
   const today = useProfileToday()
   const [initialToday] = useState(today)
+  // Track C, CI-C7 — travel mode prefills the trip account and tag (create only).
+  const { travel } = useTravelMode()
+  const travelAccountId =
+    !txn && travel?.accountId && accounts.some((a) => a.id === travel.accountId)
+      ? travel.accountId
+      : null
 
   const activeSchema = isAdjustment ? adjustmentSchema : schema
   const {
@@ -116,7 +123,7 @@ export function TransactionFormModal({
     // re-seeds every field from the real transaction.
     values: {
       amount: txn?.amount ?? '',
-      accountId: txn?.account_id ?? accounts[0]?.id ?? '',
+      accountId: txn?.account_id ?? travelAccountId ?? accounts[0]?.id ?? '',
       categoryId: txn?.category_id ?? '',
       merchant: txn?.merchant ?? '',
       description: txn?.description ?? '',
@@ -211,7 +218,11 @@ export function TransactionFormModal({
   // writes only the difference, after the transaction itself succeeded.
   const storedTags = useTransactionTags(editing ? [txn.id] : [])
   const saveTags = useSaveTransactionTags()
-  const initialTags = editing ? (storedTags.data?.get(txn.id) ?? []) : []
+  const initialTags = editing
+    ? (storedTags.data?.get(txn.id) ?? [])
+    : travel
+      ? [travel.tag]
+      : []
   const [tags, setTags] = useState<string[] | null>(null)
   const currentTags = tags ?? initialTags
 
@@ -300,11 +311,11 @@ export function TransactionFormModal({
             status: 'cleared',
             ...provenance,
           })
-          if (newId && tags !== null && tags.length > 0) {
+          if (newId && currentTags.length > 0) {
             await saveTags.mutateAsync({
               transactionId: newId,
               before: [],
-              after: tags,
+              after: currentTags,
             })
           }
         }

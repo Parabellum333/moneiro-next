@@ -29,6 +29,8 @@ import {
 } from '../quickEntry'
 import { useCreateTemplate, useDeleteTemplate, useTemplates } from '../useTemplates'
 import { useCategoryUsage } from '../useCategoryUsage'
+import { useTravelMode } from '../useTravelMode'
+import { useSaveTransactionTags } from '../useTransactionTags'
 import { orderByUsage } from '../categoryUsage'
 import type { TransactionTemplate } from '../templatesService'
 import type { PadKey } from '../quickEntry'
@@ -81,6 +83,9 @@ export function QuickEntryModal({
   const create = useCreateIncomeExpense()
   // Track C, CI-C13 — most-used categories next, after the ones used last.
   const usage = useCategoryUsage()
+  // Track C, CI-C7 — while travelling, quick entries carry the trip tag.
+  const { travel } = useTravelMode()
+  const saveTags = useSaveTransactionTags()
   // Track C, CI-C6 — templates prefill the keypad; saving stays an explicit tap.
   const templates = useTemplates()
   const createTemplate = useCreateTemplate()
@@ -159,7 +164,7 @@ export function QuickEntryModal({
     if (!account || !isReadyAmount(amount)) return
     setFailure(null)
     try {
-      await create.mutateAsync({
+      const newId = await create.mutateAsync({
         type: kind,
         accountId: account.id,
         currency: account.currency,
@@ -170,6 +175,13 @@ export function QuickEntryModal({
         occurredAt: today,
         status: 'cleared',
       })
+      if (travel && newId) {
+        await saveTags.mutateAsync({
+          transactionId: newId,
+          before: [],
+          after: [travel.tag],
+        })
+      }
       if (householdId)
         recordRecent(householdId, { accountId: account.id, categoryId })
       toast({ message: t('money:quick.saved'), tone: 'positive' })

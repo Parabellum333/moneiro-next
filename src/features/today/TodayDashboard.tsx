@@ -87,6 +87,8 @@ export interface TodayDashboardProps {
   pace?: ReactNode
   /** Track C, CI-A5 — the watched-categories card, when the user has one. */
   watched?: ReactNode
+  /** Track C, CI-C7 — the travel-mode banner while a trip is active. */
+  travel?: ReactNode
 }
 
 /**
@@ -130,6 +132,7 @@ export function TodayDashboard({
   budgetNearCount,
   pace,
   watched,
+  travel,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
 
@@ -200,6 +203,8 @@ export function TodayDashboard({
           {t('common:loadError')}
         </ErrorState>
       )}
+
+      {travel}
 
       <SafeToSpendView
         data={safeToSpend}

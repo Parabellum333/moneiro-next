@@ -22,6 +22,8 @@ import { budgetThresholds } from '@/features/planning/budgetThresholds'
 import { SpendingPaceCard } from './components/SpendingPaceCard'
 import { WatchedCategoriesCard } from './components/WatchedCategoriesCard'
 import { useWatchedCategories } from './useWatchedCategories'
+import { useTravelMode } from '@/features/finance/useTravelMode'
+import { TravelBanner } from './components/TravelBanner'
 import { categoryLabel } from '@/features/finance/model'
 import { tk } from '@/i18n/tk'
 import { TodayDashboard } from './TodayDashboard'
@@ -67,6 +69,7 @@ export function TodayPage() {
   const forecast = useCashflowForecast()
   const currentBudget = useCurrentBudget()
   const watchedCategories = useWatchedCategories()
+  const travelMode = useTravelMode()
   const thresholds = budgetThresholds(currentBudget.isError ? [] : currentBudget.rows)
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
@@ -130,6 +133,11 @@ export function TodayPage() {
       shortfall={forecast.isError ? null : forecast.shortfall}
       budgetOverCount={thresholds.over.length}
       budgetNearCount={thresholds.near.length}
+      travel={
+        travelMode.travel ? (
+          <TravelBanner travel={travelMode.travel} language={i18n.language} onStop={travelMode.stop} />
+        ) : undefined
+      }
       watched={
         watchedCategories.hasWatchlist ? (
           <WatchedCategoriesCard

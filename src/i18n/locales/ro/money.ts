@@ -1,6 +1,25 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  travel: {
+    menu: 'Mod călătorie',
+    menuActive: 'Mod călătorie activ · #{{tag}}',
+    title: 'Mod călătorie',
+    intro: 'Cât ești plecat, tranzacțiile noi primesc automat tagul călătoriei și, dacă alegi, contul pentru valuta de acolo.',
+    tag: 'Tagul călătoriei',
+    tagHint: 'De exemplu: roma-2026',
+    currency: 'Valuta în care cheltui',
+    account: 'Cont folosit',
+    anyAccount: 'Oricare cont',
+    until: 'Mă întorc pe',
+    fxNote: 'Nu se face nicio conversie automată: o cheltuială în altă valută trece prin alegerea cursului din formular.',
+    invalid: 'Scrie un tag, alege valuta și o dată de întoarcere de azi încolo.',
+    start: 'Pornește modul călătorie',
+    stop: 'Oprește modul călătorie',
+    activeSummary: 'Activ: #{{tag}} în {{currency}}, până pe {{date}}.',
+    bannerTitle: 'Mod călătorie: #{{tag}}',
+    bannerBody: 'Tranzacțiile noi primesc tagul călătoriei, cu cheltuieli în {{currency}}, până pe {{date}}.',
+  },
   tags: {
     label: 'Taguri',
     hint: 'Scrie un tag și apasă Enter sau virgulă. Maximum {{max}}.',

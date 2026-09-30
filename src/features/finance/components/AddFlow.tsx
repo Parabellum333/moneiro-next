@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine, Zap } from 'lucide-react'
+import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine, Zap, Plane } from 'lucide-react'
 import { BottomSheet, Button } from '@/components/ui'
 import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
 
@@ -19,11 +19,14 @@ import type { SavingsGoalView } from '@/features/planning/model'
 import type { AccountView } from '../model'
 import { AccountWizard } from './AccountWizard'
 import { TransactionFormModal } from './TransactionFormModal'
+import { TravelModeModal } from './TravelModeModal'
+import { useTravelMode } from '../useTravelMode'
+import { useProfileToday } from '@/features/profile/useProfileToday'
 import { QuickEntryModal } from './QuickEntryModal'
 import { TransferFormModal } from './TransferFormModal'
 import { formatMoney } from '../money'
 
-type OpenModal = 'none' | 'quick' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest' | 'receipt'
+type OpenModal = 'none' | 'quick' | 'travel' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest' | 'receipt'
 type Step = 'menu' | 'pickGoal' | 'pickSavings'
 
 /**
@@ -40,6 +43,8 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
   const categoriesQuery = useCategories()
   const goalsQuery = useGoals()
   const role = useHouseholdRole()
+  const travelMode = useTravelMode()
+  const today = useProfileToday()
   const [modal, setModal] = useState<OpenModal>('none')
   const [step, setStep] = useState<Step>('menu')
   const [reserveGoal, setReserveGoal] = useState<SavingsGoalView | null>(null)
@@ -76,6 +81,11 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.account')}</Button>
               {canScanReceipt && accounts.length > 0 && household.data && (
                 <Button size="lg" variant="secondary" fullWidth leadingIcon={<ScanLine className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('receipt')}>{t('money:add.scanReceipt')}</Button>
+              )}
+              {canWrite && (
+                <Button size="lg" variant="secondary" fullWidth leadingIcon={<Plane className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('travel')}>
+                  {travelMode.travel ? t('money:travel.menuActive', { tag: travelMode.travel.tag }) : t('money:travel.menu')}
+                </Button>
               )}
             </div>
 
@@ -123,6 +133,17 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
         )}
       </BottomSheet>
 
+      {modal === 'travel' && (
+        <TravelModeModal
+          open
+          onClose={() => setModal('none')}
+          today={today}
+          accounts={accounts}
+          travel={travelMode.travel}
+          onStart={travelMode.start}
+          onStop={travelMode.stop}
+        />
+      )}
       {modal === 'quick' && (
         <QuickEntryModal
           open

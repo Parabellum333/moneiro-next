@@ -1,6 +1,25 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  travel: {
+    menu: 'Travel mode',
+    menuActive: 'Travel mode on · #{{tag}}',
+    title: 'Travel mode',
+    intro: 'While you are away, new transactions get the trip tag automatically and, if you choose, the account for the local currency.',
+    tag: 'Trip tag',
+    tagHint: 'For example: rome-2026',
+    currency: 'Currency you will spend',
+    account: 'Account to use',
+    anyAccount: 'Any account',
+    until: 'Back on',
+    fxNote: 'Nothing is converted automatically: an expense in another currency still goes through the rate choice in the form.',
+    invalid: 'Enter a tag, choose the currency and a return date from today on.',
+    start: 'Start travel mode',
+    stop: 'Stop travel mode',
+    activeSummary: 'On: #{{tag}} in {{currency}}, until {{date}}.',
+    bannerTitle: 'Travel mode: #{{tag}}',
+    bannerBody: 'New transactions get the trip tag, spending in {{currency}}, until {{date}}.',
+  },
   tags: {
     label: 'Tags',
     hint: 'Type a tag and press Enter or comma. At most {{max}}.',

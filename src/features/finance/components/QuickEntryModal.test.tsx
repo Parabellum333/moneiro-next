@@ -22,6 +22,12 @@ vi.mock('../useTemplates', () => ({
   useCreateTemplate: () => ({ mutateAsync: templates.create, isPending: false }),
   useDeleteTemplate: () => ({ mutate: templates.remove }),
 }))
+const travelState = vi.hoisted(() => ({
+  travel: null as null | { tag: string; currency: string; accountId: string | null; until: string },
+  saveTags: vi.fn(async () => {}),
+}))
+vi.mock('../useTravelMode', () => ({ useTravelMode: () => ({ travel: travelState.travel, start: vi.fn(), stop: vi.fn() }) }))
+vi.mock('../useTransactionTags', () => ({ useSaveTransactionTags: () => ({ mutateAsync: travelState.saveTags }) }))
 vi.mock('@/features/profile/useProfileToday', () => ({ useProfileToday: () => '2026-10-10' }))
 
 import { QuickEntryModal } from './QuickEntryModal'
@@ -75,6 +81,8 @@ describe('QuickEntryModal', () => {
     create.mutateAsync.mockClear()
     templates.data = []
     usage.data = undefined
+    travelState.travel = null
+    travelState.saveTags.mockClear()
     templates.create.mockClear()
     templates.remove.mockClear()
   })
@@ -162,6 +170,17 @@ describe('QuickEntryModal', () => {
     renderQuick()
     const chips = screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent)
     expect(chips.indexOf('Cafea')).toBeLessThan(chips.indexOf('Mâncare'))
+  })
+
+  it('tags a quick entry with the trip while travel mode is on (Track C, CI-C7)', async () => {
+    travelState.travel = { tag: 'roma', currency: 'EUR', accountId: null, until: '2026-10-20' }
+    create.mutateAsync.mockResolvedValueOnce('txn-9' as never)
+    renderQuick()
+    press('8')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(travelState.saveTags).toHaveBeenCalledWith({ transactionId: 'txn-9', before: [], after: ['roma'] }),
+    )
   })
 
   it('has no blocking accessibility findings', async () => {

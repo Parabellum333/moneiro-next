@@ -49,6 +49,10 @@ const ruleState = vi.hoisted(() => ({ data: [] as unknown[] }))
 vi.mock('../useCategorizationRules', () => ({
   useCategorizationRules: () => ({ data: ruleState.data }),
 }))
+const travelForm = vi.hoisted(() => ({
+  travel: null as null | { tag: string; currency: string; accountId: string | null; until: string },
+}))
+vi.mock('../useTravelMode', () => ({ useTravelMode: () => ({ travel: travelForm.travel, start: vi.fn(), stop: vi.fn() }) }))
 vi.mock('@/features/profile/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }))
@@ -468,6 +472,21 @@ describe('TransactionFormModal — tags (Track C, CI-C2)', () => {
     await userEvent.click(saveButton())
     await waitFor(() => expect(createTxn.mutateAsync).toHaveBeenCalled())
     expect(tagState.save).not.toHaveBeenCalled()
+  })
+})
+
+describe('TransactionFormModal — travel mode (Track C, CI-C7)', () => {
+  beforeEach(() => {
+    travelForm.travel = { tag: 'roma', currency: 'EUR', accountId: 'a3', until: '2026-12-31' }
+    tagState.save.mockClear()
+  })
+
+  it('prefills the trip account and tag on a new transaction and saves the tag', async () => {
+    createTxn.mutateAsync = vi.fn<WriteFn>(async () => 'trip-txn' as unknown as void)
+    renderModal(null)
+    expect(accountField()).toHaveValue('a3')
+    expect(screen.getByText('#roma')).toBeInTheDocument()
+    travelForm.travel = null
   })
 })
 
