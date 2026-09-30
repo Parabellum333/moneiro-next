@@ -20,6 +20,9 @@ export type TodayAlertId =
   | 'overdue'
   | 'dueSoon'
   | 'forecastNegative'
+  | 'negativeAccount'
+  | 'budgetOver'
+  | 'budgetNear'
   | 'reservationsUncovered'
   | 'noSpendableAccount'
   | 'noIncomePlanned'
@@ -67,6 +70,11 @@ export interface TodayAlertInput {
    * below zero, from the cash-flow forecast (any currency), or null.
    */
   shortfall?: { currency: string; date: string; balance: string } | null
+  /** Track C, CI-A7 — active asset accounts with a balance below zero. */
+  negativeAccountCount?: number
+  /** Track C, CI-A7 — this month's budget categories over / near their plan. */
+  budgetOverCount?: number
+  budgetNearCount?: number
 }
 
 /** The engine returns money as scale-4 decimal strings; "nothing" is exactly this. */
@@ -78,6 +86,8 @@ const ZERO = '0.0000'
  */
 export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
   const { hasAccounts, baseCurrency, result, overdueCount, nextIncomeDueDate, dueSoonCount = 0, shortfall = null } =
+    input
+  const { negativeAccountCount = 0, budgetOverCount = 0, budgetNearCount = 0 } =
     input
   if (!hasAccounts || !baseCurrency || !result) return []
 
@@ -122,6 +132,30 @@ export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
     })
   }
 
+  // 2c. Track C, CI-A7 — an asset account already below zero.
+  if (negativeAccountCount > 0) {
+    alerts.push({
+      id: 'negativeAccount',
+      tone: 'warning',
+      titleKey: 'money:today.alertNegativeAccountTitle',
+      bodyKey: 'money:today.alertNegativeAccountBody',
+      count: negativeAccountCount,
+      action: { to: '/app/money', labelKey: 'money:today.alertGoToAccounts' },
+    })
+  }
+
+  // 2d. Track C, CI-A7 — budget categories already over their plan.
+  if (budgetOverCount > 0) {
+    alerts.push({
+      id: 'budgetOver',
+      tone: 'warning',
+      titleKey: 'money:today.alertBudgetOverTitle',
+      bodyKey: 'money:today.alertBudgetOverBody',
+      count: budgetOverCount,
+      action: { to: '/app/plans?tab=budget', labelKey: 'money:today.alertGoToBudget' },
+    })
+  }
+
   // 3a. Track C, CI-A3 — the projected balance goes negative on a known day.
   if (shortfall) {
     alerts.push({
@@ -145,6 +179,18 @@ export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
       bodyKey: 'money:today.alertDueSoonBody',
       count: dueSoonCount,
       action: { to: '/app/plans?tab=calendar', labelKey: 'money:today.alertGoToCalendar' },
+    })
+  }
+
+  // 3c. Track C, CI-A7 — budget categories at 80% or more of their plan.
+  if (budgetNearCount > 0) {
+    alerts.push({
+      id: 'budgetNear',
+      tone: 'info',
+      titleKey: 'money:today.alertBudgetNearTitle',
+      bodyKey: 'money:today.alertBudgetNearBody',
+      count: budgetNearCount,
+      action: { to: '/app/plans?tab=budget', labelKey: 'money:today.alertGoToBudget' },
     })
   }
 

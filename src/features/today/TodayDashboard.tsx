@@ -11,6 +11,7 @@ import { RecentTransactionsCard } from './components/RecentTransactionsCard'
 import { ShortcutsCard } from './components/ShortcutsCard'
 import { TodayAlertList } from './components/TodayAlertList'
 import { deriveTodayAlerts } from './todayAlerts'
+import { negativeAccountCount } from '@/features/planning/budgetThresholds'
 import { currencyTotalsFor, obligationsFrom, RECENT_TRANSACTIONS_LIMIT } from './todayModel'
 
 export interface TodayQuery<T> {
@@ -76,6 +77,9 @@ export interface TodayDashboardProps {
   dueSoonCount?: number
   /** Track C, CI-A3 — earliest projected shortfall, from the forecast. */
   shortfall?: { currency: string; date: string; balance: string } | null
+  /** Track C, CI-A7 — current-month budget categories over / near plan. */
+  budgetOverCount?: number
+  budgetNearCount?: number
   /**
    * Track C, CI-A6 — the spending-pace card, passed in like `goals` so the
    * dev harness can omit it or supply fixtures.
@@ -120,6 +124,8 @@ export function TodayDashboard({
   goals,
   dueSoonCount,
   shortfall,
+  budgetOverCount,
+  budgetNearCount,
   pace,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
@@ -153,6 +159,9 @@ export function TodayDashboard({
     nextIncomeDueDate: safeToSpend.nextIncomeDueDate,
     dueSoonCount,
     shortfall,
+    negativeAccountCount: negativeAccountCount(accounts.data),
+    budgetOverCount,
+    budgetNearCount,
   })
 
   return (

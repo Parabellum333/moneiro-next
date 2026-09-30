@@ -4,7 +4,7 @@ import { useHousehold } from '@/features/finance/useFinance'
 import { useProfile } from '@/features/profile/useProfile'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { getCashFlowDaily } from '@/features/reports/reportService'
-import { useBudgetPeriods, useBudgetProgress } from './usePlanning'
+import { useCurrentBudget } from './useCurrentBudget'
 import { computeSpendingPace, paceRangeStart } from './spendingPace'
 import type { SpendingPace } from './spendingPace'
 
@@ -41,15 +41,9 @@ export function useSpendingPace(): SpendingPaceState {
     enabled: Boolean(household.data && base),
   })
 
-  const periods = useBudgetPeriods()
-  const period = (periods.data ?? []).find(
-    (p) => p.status === 'active' && p.month.slice(0, 7) === today.slice(0, 7) && p.currency === base,
-  )
-  const progress = useBudgetProgress(period?.id)
+  const budget = useCurrentBudget()
   const budgetPlanned =
-    period && progress.data && progress.data.length > 0
-      ? sumAmounts(progress.data.filter((r) => r.currency === base).map((r) => r.planned))
-      : null
+    budget.period && budget.rows.length > 0 ? sumAmounts(budget.rows.map((r) => r.planned)) : null
 
   const pace =
     base && daily.data
@@ -57,13 +51,12 @@ export function useSpendingPace(): SpendingPaceState {
       : undefined
 
   return {
-    isLoading: !base || daily.isLoading || (Boolean(period) && progress.isLoading),
+    isLoading: !base || daily.isLoading || budget.isLoading,
     isError: household.isError || profile.isError || daily.isError,
     pace,
     retry: () => {
       void daily.refetch()
-      void periods.refetch()
-      void progress.refetch()
+      budget.refetch()
     },
   }
 }

@@ -189,6 +189,42 @@ describe('deriveTodayAlerts — projected shortfall (Track C, CI-A3)', () => {
   })
 })
 
+describe('deriveTodayAlerts — balances and budget thresholds (Track C, CI-A7)', () => {
+  it('warns about asset accounts below zero, pointing at Money', () => {
+    const alert = deriveTodayAlerts({
+      hasAccounts: true,
+      baseCurrency: 'RON',
+      result: HEALTHY,
+      overdueCount: 0,
+      nextIncomeDueDate: '2026-09-05',
+      negativeAccountCount: 2,
+    }).find((a) => a.id === 'negativeAccount')
+    expect(alert).toMatchObject({ tone: 'warning', count: 2, action: { to: '/app/money' } })
+  })
+
+  it('warns when categories are over budget and informs when they are close', () => {
+    const alerts = deriveTodayAlerts({
+      hasAccounts: true,
+      baseCurrency: 'RON',
+      result: HEALTHY,
+      overdueCount: 0,
+      nextIncomeDueDate: '2026-09-05',
+      budgetOverCount: 1,
+      budgetNearCount: 3,
+    })
+    expect(alerts.find((a) => a.id === 'budgetOver')).toMatchObject({ tone: 'warning', count: 1 })
+    expect(alerts.find((a) => a.id === 'budgetNear')).toMatchObject({ tone: 'info', count: 3 })
+    expect(alerts.find((a) => a.id === 'budgetNear')?.action.to).toBe('/app/plans?tab=budget')
+  })
+
+  it('keeps every warning above every informational alert', () => {
+    expect(
+      idsFor({ budgetNearCount: 1, budgetOverCount: 1, negativeAccountCount: 1, overdueCount: 1, dueSoonCount: 1 }),
+    ).toEqual(['overdue', 'negativeAccount', 'budgetOver', 'dueSoon', 'budgetNear'])
+    expect(idsFor({ budgetNearCount: 0, budgetOverCount: 0, negativeAccountCount: 0 })).toEqual([])
+  })
+})
+
 describe('deriveTodayAlerts — uncovered goal reservations', () => {
   const UNCOVERED = computeSafeToSpend({
     baseCurrency: 'RON',
