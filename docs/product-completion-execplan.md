@@ -1258,6 +1258,24 @@ authority.
 - Phase 5 complete locally (no separate checkpoint). Next: Phase 6,
   Gate 63, locale bundle contract.
 
+## Gate 63 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(i18n): establish locale bundle contract`).
+- Dependency satisfied: Gate 62 (`2b72643`).
+- Contract (`localeContract.ts`, closes PC-05): one documented answer
+  per ambiguous request — `nn`/`no` → `nb`; every `ar-*` → `ar`;
+  `zh-HK` → `zh-TW`; `yue`/unknown → null (never guessed); any other
+  `es-*` → `es-419` while Spain keeps `es-ES`. Cycle-safe fallback
+  chains from the registry ending in English; selector stays `ro`/`en`
+  only. Enabling a locale needs Gates 64+ proof.
+- Proof: full Vitest 4,417 + 3 skips (6 new contract tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB unchanged). Deterministic
+  correction, no retries: `es-MX` resolves to `es-ES` in the base
+  registry, so the contract adds the documented LatAm prefix rule.
+- Next: Gate 64, western and nordic locale bundles.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
