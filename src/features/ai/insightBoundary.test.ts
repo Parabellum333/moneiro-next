@@ -7,6 +7,7 @@ const engine = readFileSync(join(ROOT, 'src/features/ai/insightEngine.ts'), 'utf
 const model = readFileSync(join(ROOT, 'src/features/ai/insightModel.ts'), 'utf8')
 const adapter = readFileSync(join(ROOT, 'src/features/ai/providerAdapter.ts'), 'utf8')
 const consent = readFileSync(join(ROOT, 'src/features/ai/aiConsent.ts'), 'utf8')
+const unusual = readFileSync(join(ROOT, 'src/features/ai/unusualSpend.ts'), 'utf8')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>
   devDependencies: Record<string, string>
@@ -16,7 +17,8 @@ describe('Gate 29 Moneiro AI boundary', () => {
   it('contains no network, provider, Supabase, environment, or mutation primitive', () => {
     // Gate 52 extends the scan to the provider-neutral adapter contract.
     // Gate 53 extends it to consent/redaction: no hidden telemetry either.
-    const source = `${engine}\n${model}\n${adapter}\n${consent}`
+    // Gate 55 extends it to spend signals: still no alternate money math.
+    const source = `${engine}\n${model}\n${adapter}\n${consent}\n${unusual}`
     expect(source).not.toMatch(
       /\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/,
     )

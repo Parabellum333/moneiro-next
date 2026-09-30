@@ -1099,6 +1099,26 @@ authority.
   cash-flow shape. Full-suite re-proof due at C-4.
 - Next: Gate 55, explainable unusual-spend detection.
 
+## Gate 55 checkpoint (Tiered B — OD-022/OD-023; V-DB with no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): detect unusual spending`).
+- Dependency satisfied: Gates 52–53 (`6084201`).
+- Signals (`unusualSpend.ts`, pure): newest-row-against-bounded-history
+  (501-row cap, malformed rows ignored) with three explainable codes —
+  `amount_outlier` (≥3× same-merchant median, exact minor-unit digit
+  math), `new_merchant` (first-seen with ≥3 same-currency rows), and
+  `frequency_spike` (≥3 same-merchant rows in 7 days). Currencies never
+  mix; short histories stay silent; dismissal is caller-owned id sets.
+  Boundary scan extended to the signals file. No scoring, inference,
+  network, provider, or write.
+- Proof: full Vitest 4,371 + 3 skips (9 new signal tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.48 KiB unchanged). No DB surface changed, so no
+  migration/pgTAP-delta/rollback applies; no route changed, so no
+  Playwright/CAPTCHA delta. Full-suite re-proof due at C-4.
+- Next: Gate 56, goal, savings, and debt scenarios.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
