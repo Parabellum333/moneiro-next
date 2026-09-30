@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/render'
 
 // t returns its key so assertions are language-independent.
+// Track C, CI-C13 — no usage data here: categories keep their given order.
+vi.mock('../useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }))

@@ -15,6 +15,8 @@ import { useCreateIncomeExpense, useUpdateAdjustment, useUpdateIncomeExpense } f
 import { errorKeyFor } from '../writeErrors'
 import { matchRule } from '../categorizationRules'
 import { useCategorizationRules } from '../useCategorizationRules'
+import { useCategoryUsage } from '../useCategoryUsage'
+import { orderByUsage } from '../categoryUsage'
 
 const schema = z.object({
   amount: positiveAmountSchema,
@@ -107,16 +109,18 @@ export function TransactionFormModal({ open, onClose, accounts, categories, txn 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, editing])
 
+  // Track C, CI-C13 — the household's most-used categories are listed first.
+  const usage = useCategoryUsage()
   const categoryOptions = useMemo(
     () => [
       { value: '', label: t('money:txn.noCategory') },
-      ...categories
+      ...orderByUsage(categories, usage.data)
         // An archived category stays on the transactions that already use it,
         // but is never offered again.
         .filter((c) => c.kind === kind && (!c.is_archived || c.id === txn?.category_id))
         .map((c) => ({ value: c.id, label: categoryLabel(c, (k) => tk(t, k)) })),
     ],
-    [categories, kind, t, txn?.category_id],
+    [categories, usage.data, kind, t, txn?.category_id],
   )
 
   // In edit mode only same-currency accounts are offered (see the note above).

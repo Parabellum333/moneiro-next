@@ -8,6 +8,9 @@ import type { AccountView, CategoryView } from '../model'
 /** Track C, CI-C3 — one-tap quick add. */
 
 const create = vi.hoisted(() => ({ mutateAsync: vi.fn(async () => {}), isPending: false }))
+// Track C, CI-C13 — no usage data here: categories keep their given order.
+const usage = vi.hoisted(() => ({ data: undefined as Map<string, number> | undefined }))
+vi.mock('../useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: usage.data }) }))
 vi.mock('../useFinance', () => ({ useCreateIncomeExpense: () => create }))
 const templates = vi.hoisted(() => ({
   data: [] as unknown[],
@@ -71,6 +74,7 @@ describe('QuickEntryModal', () => {
     await i18n.changeLanguage('en')
     create.mutateAsync.mockClear()
     templates.data = []
+    usage.data = undefined
     templates.create.mockClear()
     templates.remove.mockClear()
   })
@@ -151,6 +155,13 @@ describe('QuickEntryModal', () => {
         categoryId: 'food',
       }),
     )
+  })
+
+  it('lists the most used categories first (Track C, CI-C13)', () => {
+    usage.data = new Map([['coffee', 20], ['food', 2]])
+    renderQuick()
+    const chips = screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent)
+    expect(chips.indexOf('Cafea')).toBeLessThan(chips.indexOf('Mâncare'))
   })
 
   it('has no blocking accessibility findings', async () => {

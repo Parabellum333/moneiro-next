@@ -28,6 +28,8 @@ import {
   recordRecent,
 } from '../quickEntry'
 import { useCreateTemplate, useDeleteTemplate, useTemplates } from '../useTemplates'
+import { useCategoryUsage } from '../useCategoryUsage'
+import { orderByUsage } from '../categoryUsage'
 import type { TransactionTemplate } from '../templatesService'
 import type { PadKey } from '../quickEntry'
 
@@ -77,6 +79,8 @@ export function QuickEntryModal({
   const { toast } = useToast()
   const today = useProfileToday()
   const create = useCreateIncomeExpense()
+  // Track C, CI-C13 — most-used categories next, after the ones used last.
+  const usage = useCategoryUsage()
   // Track C, CI-C6 — templates prefill the keypad; saving stays an explicit tap.
   const templates = useTemplates()
   const createTemplate = useCreateTemplate()
@@ -102,7 +106,10 @@ export function QuickEntryModal({
     eligibleAccounts.find((a) => a.id === accountId) ?? eligibleAccounts[0]
   const decimals = currencyDecimals(baseCurrency)
   const chips = orderCategories(
-    categories.filter((c) => c.kind === kind && !c.is_archived),
+    orderByUsage(
+      categories.filter((c) => c.kind === kind && !c.is_archived),
+      usage.data,
+    ),
     recent.categoryIds,
   ).slice(0, CATEGORY_CHIPS)
   const label = (c: CategoryView) => categoryLabel(c, (k) => tk(t, k))

@@ -11,6 +11,8 @@ import { expectNoA11yViolations } from './a11y'
  * fixtures, not a new parallel set.
  */
 
+// Track C, CI-C13 — no usage data here: categories keep their given order.
+vi.mock('@/features/finance/useCategoryUsage', () => ({ useCategoryUsage: () => ({ data: undefined }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }))

@@ -353,7 +353,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-C8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Hide unused Plans tabs (global navigation stays locked by OD-001) | `V-FE` | Hiding data or disabling a financial calculation |
 | `CI-C9` | `AUTHORIZED_AUTO` | Category templates at onboarding + saved views | `V-FE`/`V-DB` | – |
 | `CI-C10` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Category icons and colours | `V-DB` | Colour-only meaning |
-| `CI-C13` | `AUTHORIZED_AUTO` | Adaptive ordering of most-used categories and actions | `V-FE` | Hidden telemetry |
+| `CI-C13` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Adaptive ordering of most-used categories (form and quick add) | `V-FE` | Hidden telemetry |
 | `CI-C4`, `CI-C11`, `CI-C12` | `PLANNED` | Receipt QR research, location, statement photo / chat parsing | – | Owner decision per plan |
 | `CI-B*`, `CI-D*`, `CI-E*` | `PLANNED` | See plan | – | Owner decision per plan table |
 
