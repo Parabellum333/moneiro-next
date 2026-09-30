@@ -1343,6 +1343,26 @@ authority.
   naive decimal regexes — assert `maximumFractionDigits` instead.
 - Next: Gate 68, locale-sensitive numeric and temporal formats.
 
+## Gate 68 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `fix(i18n): localize numeric and temporal formats`).
+- Dependency satisfied: Gates 64–67 (`65d4060`).
+- Format matrix (`localeFormats.test.ts`, fixtures over 10 tags):
+  numbers, currency, dates, lists render non-empty and deterministically
+  in every matrix locale; stored fixtures provably untouched; currency
+  decimals follow the currency (JPY zero even in `de`); calendar days
+  pin through UTC with strict rejection (Feb 30, month 13, garbage) and
+  malformed display passthrough; same instant renders per timezone
+  without moving the stored day; plural categories pinned per locale.
+  No stored money/date semantic changes — no migration in this gate.
+- Proof: full Vitest 4,460 + 3 skips (6 new format tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.74 KiB unchanged). Deterministic correction, no
+  retries: locales render the same day differently — assert neighbor
+  distinction, not string identity.
+- Next: Gate 69, locale quality matrix.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
