@@ -325,6 +325,27 @@ findings are tracked in `product-completion-execplan.md`.
 | `78` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Remediate only Gate 77 findings and repeat full proof | Gate-specific plus `V-DB` after 77 | New owner/legal/provider decision | `fix(release): resolve local rc findings` |
 | `79` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Final Local Acceptance and deferred-work handoff | `V-DB` after 78 | Any non-green local proof or launch-ready claim | `chore(release): complete local acceptance` |
 
+## Track C — competitor integration (OD-024)
+
+Source plan: `docs/competitor-integration-plan.md`. Branch
+`feature/competitor-integration` (from `product/local-completion`). Local
+only; one distinct commit per gate; `V-FE` or `V-DB` by scope; no provider,
+no advice, no Production mutation. Verdicts stay
+`LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+
+| Gate | State | Scope | Profile | Stop condition |
+|---|---|---|---|---|
+| `CI-A1` | `AUTHORIZED_AUTO` | Bill calendar: pure upcoming-items model + Today card + Plans calendar, in-app alert window | `V-FE` (`V-DB` if a preference column is added) | Push/e-mail channel or cross-currency total |
+| `CI-A6` | `AUTHORIZED_AUTO` | Spending pace line: month-to-date cumulative vs previous month and budget | `V-FE` | New formula beyond existing ledger/budget truth |
+| `CI-A2` | `AUTHORIZED_AUTO` | Recurring/subscription detection proposals (confirm to create rule) | `V-FE`/`V-DB` | Silent rule creation |
+| `CI-A3` | `AUTHORIZED_AUTO` | Day-by-day cash-flow forecast per currency | `V-FE` | FX conversion or advice |
+| `CI-A4` | `AUTHORIZED_AUTO` | Daily allowance mode over safe-to-spend | `V-FE` | Change to safe-to-spend formula |
+| `CI-A5` | `AUTHORIZED_AUTO` | Month-over-month comparison + category watchlist | `V-FE`/`V-DB` | New summary formula |
+| `CI-A7` | `AUTHORIZED_AUTO` | Low-balance and budget-threshold in-app alerts | `V-FE` | Push/e-mail channel |
+| `CI-A8` | `AUTHORIZED_AUTO` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
+| `CI-A9` | `AUTHORIZED_AUTO` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
+| `CI-B*`…`CI-E*` | `PLANNED` | See plan | – | Owner decision per plan table |
+
 ### Track B remains unchanged
 
 Gate `15-b` stays `AWAITING_OWNER / DEFERRED_UNTIL_PRO`. Gates `16–19` stay
