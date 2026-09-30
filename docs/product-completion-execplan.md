@@ -1432,6 +1432,23 @@ authority.
   presence on disk instead of shelling to git.
 - Next: Gate 72, offline release contract.
 
+## Gate 72 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(pwa): close offline release contract`).
+- Dependency satisfied: Gate 71 (`4dccfa9`).
+- Audit (`offlineContractAudit.test.ts`): all 14 Phase 3–6 modules
+  reference no Cache Storage, IndexedDB, fetch, Web Storage, or
+  online-status primitive — consent flows take injected storage, so
+  nothing touches persistence behind the service worker's back. The
+  `tax:` namespace rides the lazy chunk path (in the backend glob, not
+  in bundled imports), never the precached shell. No deploy, no cache
+  change.
+- Proof: full Vitest 4,495 + 3 skips (7 new audit tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.74 KiB unchanged). No corrections needed.
+- Next: Gate 73, money and finance read audit.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
