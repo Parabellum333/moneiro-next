@@ -346,7 +346,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A9` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Net-worth history chart | `V-FE`/`V-DB` | Investment/crypto valuation provider |
 | `CI-C1` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Categorization rules: table + RLS + pgTAP, management UI, suggestions on entry | `V-DB` | Silent recategorization of existing rows |
 | `CI-C2` | `AUTHORIZED_AUTO` | Tags, subcategories, receipt/photo link on transactions | `V-DB` | Double counting in reports |
-| `CI-C3` | `AUTHORIZED_AUTO` | One-tap entry: calculator-style add, PWA manifest shortcuts, last-used defaults | `V-FE` | Native widget or new permission |
+| `CI-C3` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | One-tap entry: calculator-style quick add with last-used defaults. Manifest shortcuts deferred: docs/pwa-architecture.md forbids them until an owner-approved contract amendment | `V-FE` | Native widget or new permission |
 | `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |
 | `CI-C6` | `AUTHORIZED_AUTO` | Transaction templates | `V-FE`/`V-DB` | – |
 | `CI-C7` | `AUTHORIZED_AUTO` | Travel mode (temporary currency + event tag) | `V-FE`/`V-DB` | FX conversion without an approved rate source |

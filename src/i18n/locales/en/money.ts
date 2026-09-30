@@ -1,6 +1,19 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  quick: {
+    menu: 'Quick add',
+    title: 'Quick add',
+    kind: 'Type',
+    amount: 'Amount',
+    keypad: 'Amount keypad',
+    backspace: 'Delete last digit',
+    decimal: 'Decimal separator',
+    save: 'Save',
+    saved: 'Saved',
+    fullForm: 'Full form',
+    noAccount: 'Quick add uses your {{currency}} accounts. For other currencies use the full form.',
+  },
   rules: {
     title: 'Categorization rules',
     intro: 'When the merchant or description contains a text, Moneiro suggests the category. You can always change the suggestion; rules never change existing transactions.',

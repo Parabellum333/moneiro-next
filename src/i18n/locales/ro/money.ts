@@ -1,6 +1,19 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  quick: {
+    menu: 'Adaugă rapid',
+    title: 'Adaugă rapid',
+    kind: 'Tip',
+    amount: 'Suma',
+    keypad: 'Tastatură pentru sumă',
+    backspace: 'Șterge ultima cifră',
+    decimal: 'Virgulă zecimală',
+    save: 'Salvează',
+    saved: 'Salvat',
+    fullForm: 'Formular complet',
+    noAccount: 'Adăugarea rapidă folosește conturile în {{currency}}. Pentru alte valute folosește formularul complet.',
+  },
   rules: {
     title: 'Reguli de categorisire',
     intro: 'Când comerciantul sau descrierea conțin un text, Moneiro îți propune categoria. Poți schimba oricând propunerea; regulile nu modifică tranzacțiile existente.',

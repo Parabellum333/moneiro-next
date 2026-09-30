@@ -1,0 +1,113 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import i18n from '@/i18n'
+import { renderWithProviders } from '@/test/render'
+import { expectNoA11yViolations } from '@/test/a11y'
+import type { AccountView, CategoryView } from '../model'
+
+/** Track C, CI-C3 — one-tap quick add. */
+
+const create = vi.hoisted(() => ({ mutateAsync: vi.fn(async () => {}), isPending: false }))
+vi.mock('../useFinance', () => ({ useCreateIncomeExpense: () => create }))
+vi.mock('@/features/profile/useProfileToday', () => ({ useProfileToday: () => '2026-10-10' }))
+
+import { QuickEntryModal } from './QuickEntryModal'
+
+const account = (over: Partial<AccountView> & { id: string }): AccountView =>
+  ({
+    name: 'Cont',
+    type: 'checking',
+    currency: 'MDL',
+    initial_balance: '0',
+    institution: null,
+    include_in_net_worth: true,
+    is_liability: false,
+    available_for_spending: true,
+    is_archived: false,
+    overdraft_limit: null,
+    balance: '0',
+    ...over,
+  }) as AccountView
+
+const categories: CategoryView[] = [
+  { id: 'food', key: null, name: 'Mâncare', kind: 'expense', is_default: false, is_essential: true, is_archived: false },
+  { id: 'coffee', key: null, name: 'Cafea', kind: 'expense', is_default: false, is_essential: false, is_archived: false },
+  { id: 'salary', key: null, name: 'Salariu', kind: 'income', is_default: false, is_essential: false, is_archived: false },
+]
+
+function renderQuick(accounts = [account({ id: 'card', name: 'Card' }), account({ id: 'eur', currency: 'EUR' })]) {
+  const onOpenFullForm = vi.fn()
+  const onClose = vi.fn()
+  const view = renderWithProviders(
+    <QuickEntryModal
+      open
+      onClose={onClose}
+      householdId={null}
+      baseCurrency="MDL"
+      accounts={accounts}
+      categories={categories}
+      onOpenFullForm={onOpenFullForm}
+    />,
+  )
+  return { ...view, onOpenFullForm, onClose }
+}
+
+const press = (...keys: string[]) => {
+  for (const key of keys) fireEvent.click(screen.getByRole('button', { name: key }))
+}
+
+describe('QuickEntryModal', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+    create.mutateAsync.mockClear()
+  })
+
+  it('saves an expense from the keypad and a tapped category, dated today', async () => {
+    const { onClose } = renderQuick()
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+    press('4', '5', 'Decimal separator', '5')
+    expect(screen.getByTestId('quick-amount')).toHaveTextContent('45.5 MDL')
+    fireEvent.click(screen.getByRole('button', { name: 'Cafea' }))
+    expect(screen.getByRole('button', { name: 'Cafea' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(create.mutateAsync).toHaveBeenCalledWith({
+        type: 'expense',
+        accountId: 'card',
+        currency: 'MDL',
+        amount: '45.5',
+        categoryId: 'coffee',
+        merchant: null,
+        description: null,
+        occurredAt: '2026-10-10',
+        status: 'cleared',
+      }),
+    )
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('switches to income categories and offers only base-currency accounts', () => {
+    renderQuick()
+    expect(screen.queryByRole('button', { name: 'Salariu' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Income' }))
+    expect(screen.getByRole('button', { name: 'Salariu' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Account')).toBeNull() // only one MDL account: no picker
+  })
+
+  it('deletes digits and points to the full form when no base-currency account exists', () => {
+    renderQuick()
+    press('7', 'Delete last digit')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    const { onOpenFullForm } = renderQuick([account({ id: 'eur', currency: 'EUR' })])
+    expect(screen.getByText(/Quick add uses your MDL accounts/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Full form' }).at(-1)!)
+    expect(onOpenFullForm).toHaveBeenCalled()
+  })
+
+  it('has no blocking accessibility findings', async () => {
+    await i18n.changeLanguage('ro')
+    const { container } = renderQuick()
+    await expectNoA11yViolations(container, 'money:quick-add')
+  })
+})

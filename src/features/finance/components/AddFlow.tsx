@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine } from 'lucide-react'
+import { ArrowLeftRight, PlusCircle, Wallet, Target, PiggyBank, TrendingUp, ArrowLeft, ScanLine, Zap } from 'lucide-react'
 import { BottomSheet, Button } from '@/components/ui'
 import { suggestOcrLanguage } from '@/features/receipts/ocr/languages'
 
@@ -19,10 +19,11 @@ import type { SavingsGoalView } from '@/features/planning/model'
 import type { AccountView } from '../model'
 import { AccountWizard } from './AccountWizard'
 import { TransactionFormModal } from './TransactionFormModal'
+import { QuickEntryModal } from './QuickEntryModal'
 import { TransferFormModal } from './TransferFormModal'
 import { formatMoney } from '../money'
 
-type OpenModal = 'none' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest' | 'receipt'
+type OpenModal = 'none' | 'quick' | 'transaction' | 'transfer' | 'account' | 'goal' | 'reserve' | 'interest' | 'receipt'
 type Step = 'menu' | 'pickGoal' | 'pickSavings'
 
 /**
@@ -67,7 +68,10 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t('money:add.groupMoney')}</span>
-              <Button size="lg" fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('money:add.transaction')}</Button>
+              {canWrite && (
+                <Button size="lg" fullWidth leadingIcon={<Zap className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('quick')}>{t('money:quick.menu')}</Button>
+              )}
+              <Button size="lg" variant={canWrite ? 'secondary' : 'primary'} fullWidth leadingIcon={<PlusCircle className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transaction')}>{t('money:add.transaction')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('transfer')}>{t('money:add.transfer')}</Button>
               <Button size="lg" variant="secondary" fullWidth leadingIcon={<Wallet className="h-5 w-5" aria-hidden="true" />} onClick={() => openModal('account')}>{t('money:add.account')}</Button>
               {canScanReceipt && accounts.length > 0 && household.data && (
@@ -119,6 +123,17 @@ export function AddFlow({ open, onClose }: { open: boolean; onClose: () => void 
         )}
       </BottomSheet>
 
+      {modal === 'quick' && (
+        <QuickEntryModal
+          open
+          onClose={() => setModal('none')}
+          householdId={household.data}
+          baseCurrency={defaultCurrency}
+          accounts={accounts}
+          categories={categories}
+          onOpenFullForm={() => setModal('transaction')}
+        />
+      )}
       <TransactionFormModal open={modal === 'transaction'} onClose={() => setModal('none')} accounts={accounts} categories={categories} />
       <TransferFormModal open={modal === 'transfer'} onClose={() => setModal('none')} accounts={accounts} />
       <AccountWizard open={modal === 'account'} onClose={() => setModal('none')} defaultCurrency={defaultCurrency} />
