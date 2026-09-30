@@ -1,6 +1,11 @@
 // Etapa 5A.1c — physical i18n namespace 'planning'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  customizeTabs: {
+    open: 'Personalizează',
+    title: 'Ce file vezi în Plans',
+    intro: 'Ascunde filele pe care nu le folosești. Datele rămân și se folosesc în calcule; poți reafișa oricând o filă.',
+  },
   title: 'Planuri',
   tabs: {
     overview: 'Prezentare',

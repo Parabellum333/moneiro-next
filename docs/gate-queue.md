@@ -350,7 +350,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |
 | `CI-C6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction templates | `V-FE`/`V-DB` | – |
 | `CI-C7` | `AUTHORIZED_AUTO` | Travel mode (temporary currency + event tag) | `V-FE`/`V-DB` | FX conversion without an approved rate source |
-| `CI-C8` | `AUTHORIZED_AUTO` | Hide unused modules | `V-FE` | Hiding data or disabling a financial calculation |
+| `CI-C8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Hide unused Plans tabs (global navigation stays locked by OD-001) | `V-FE` | Hiding data or disabling a financial calculation |
 | `CI-C9` | `AUTHORIZED_AUTO` | Category templates at onboarding + saved views | `V-FE`/`V-DB` | – |
 | `CI-C10` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Category icons and colours | `V-DB` | Colour-only meaning |
 | `CI-C13` | `AUTHORIZED_AUTO` | Adaptive ordering of most-used categories and actions | `V-FE` | Hidden telemetry |

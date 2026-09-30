@@ -1,6 +1,11 @@
 // Etapa 5A.1c — physical i18n namespace 'planning'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  customizeTabs: {
+    open: 'Customize',
+    title: 'Tabs shown in Plans',
+    intro: 'Hide the tabs you do not use. Their data stays and is still used in calculations; you can show a tab again at any time.',
+  },
   title: 'Plans',
   tabs: {
     overview: 'Overview',
