@@ -1,6 +1,16 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  templates: {
+    title: 'Your templates',
+    manage: 'Manage',
+    done: 'Done',
+    delete: 'Delete template {{name}}',
+    saveAs: 'Save as template',
+    name: 'Template name',
+    confirm: 'Save template',
+    saved: 'Template saved',
+  },
   appearance: {
     title: 'Category appearance',
     intro: 'Choose an icon and a colour for each category. You see them in lists and in quick add.',

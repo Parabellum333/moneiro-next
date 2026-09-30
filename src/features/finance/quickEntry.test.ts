@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  amountToKeypad,
   MAX_INTEGER_DIGITS,
   RECENT_CATEGORY_LIMIT,
   isReadyAmount,
@@ -66,5 +67,15 @@ describe('recent choices', () => {
   it('orders recent categories first and drops ones no longer offered', () => {
     const cats = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     expect(orderCategories(cats, ['c', 'gone', 'a']).map((c) => c.id)).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('template amounts on the keypad (Track C, CI-C6)', () => {
+  it('drops trailing zeros and respects currency decimals', () => {
+    expect(amountToKeypad('45.5000')).toBe('45.5')
+    expect(amountToKeypad('120.0000')).toBe('120')
+    expect(amountToKeypad('0.0500')).toBe('0.05')
+    expect(amountToKeypad('980.0000', 0)).toBe('980')
+    expect(amountToKeypad('00012.3400')).toBe('12.34')
   })
 })

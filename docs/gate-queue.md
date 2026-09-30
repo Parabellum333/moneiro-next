@@ -348,7 +348,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-C2` | `AUTHORIZED_AUTO` | Tags, subcategories, receipt/photo link on transactions | `V-DB` | Double counting in reports |
 | `CI-C3` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | One-tap entry: calculator-style quick add with last-used defaults. Manifest shortcuts deferred: docs/pwa-architecture.md forbids them until an owner-approved contract amendment | `V-FE` | Native widget or new permission |
 | `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |
-| `CI-C6` | `AUTHORIZED_AUTO` | Transaction templates | `V-FE`/`V-DB` | – |
+| `CI-C6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction templates | `V-FE`/`V-DB` | – |
 | `CI-C7` | `AUTHORIZED_AUTO` | Travel mode (temporary currency + event tag) | `V-FE`/`V-DB` | FX conversion without an approved rate source |
 | `CI-C8` | `AUTHORIZED_AUTO` | Hide unused modules | `V-FE` | Hiding data or disabling a financial calculation |
 | `CI-C9` | `AUTHORIZED_AUTO` | Category templates at onboarding + saved views | `V-FE`/`V-DB` | – |

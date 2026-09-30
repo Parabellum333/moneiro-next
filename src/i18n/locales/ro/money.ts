@@ -1,6 +1,16 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  templates: {
+    title: 'Șabloanele tale',
+    manage: 'Gestionează',
+    done: 'Gata',
+    delete: 'Șterge șablonul {{name}}',
+    saveAs: 'Salvează ca șablon',
+    name: 'Numele șablonului',
+    confirm: 'Salvează șablonul',
+    saved: 'Șablon salvat',
+  },
   appearance: {
     title: 'Aspectul categoriilor',
     intro: 'Alege o iconiță și o culoare pentru fiecare categorie. Le vezi în liste și la adăugarea rapidă.',

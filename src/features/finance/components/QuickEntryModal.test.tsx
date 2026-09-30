@@ -9,6 +9,16 @@ import type { AccountView, CategoryView } from '../model'
 
 const create = vi.hoisted(() => ({ mutateAsync: vi.fn(async () => {}), isPending: false }))
 vi.mock('../useFinance', () => ({ useCreateIncomeExpense: () => create }))
+const templates = vi.hoisted(() => ({
+  data: [] as unknown[],
+  create: vi.fn(async () => {}),
+  remove: vi.fn(),
+}))
+vi.mock('../useTemplates', () => ({
+  useTemplates: () => ({ data: templates.data }),
+  useCreateTemplate: () => ({ mutateAsync: templates.create, isPending: false }),
+  useDeleteTemplate: () => ({ mutate: templates.remove }),
+}))
 vi.mock('@/features/profile/useProfileToday', () => ({ useProfileToday: () => '2026-10-10' }))
 
 import { QuickEntryModal } from './QuickEntryModal'
@@ -60,6 +70,9 @@ describe('QuickEntryModal', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
     create.mutateAsync.mockClear()
+    templates.data = []
+    templates.create.mockClear()
+    templates.remove.mockClear()
   })
 
   it('saves an expense from the keypad and a tapped category, dated today', async () => {
@@ -103,6 +116,41 @@ describe('QuickEntryModal', () => {
     expect(screen.getByText(/Quick add uses your MDL accounts/)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Full form' }).at(-1)!)
     expect(onOpenFullForm).toHaveBeenCalled()
+  })
+
+  it('fills the keypad from a template, then saves only on an explicit tap (Track C, CI-C6)', async () => {
+    templates.data = [
+      { id: 't1', name: 'Cafea mare', type: 'expense', amount: '45.5000', currency: 'MDL', account_id: 'card', category_id: 'coffee', merchant: null, position: 0 },
+      { id: 't2', name: 'Euro', type: 'expense', amount: '5.0000', currency: 'EUR', account_id: 'eur', category_id: null, merchant: null, position: 1 },
+    ]
+    renderQuick()
+    expect(screen.queryByRole('button', { name: /Euro/ })).toBeNull() // foreign-currency template hidden
+    fireEvent.click(screen.getByRole('button', { name: /Cafea mare/ }))
+    expect(screen.getByTestId('quick-amount')).toHaveTextContent('45.5 MDL')
+    expect(screen.getByRole('button', { name: 'Cafea' })).toHaveAttribute('aria-pressed', 'true')
+    expect(create.mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete template Cafea mare' }))
+    expect(templates.remove).toHaveBeenCalledWith('t1')
+  })
+
+  it('saves the current entry as a named template', async () => {
+    renderQuick()
+    press('1', '2')
+    fireEvent.click(screen.getByRole('button', { name: 'Mâncare' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }))
+    expect(screen.getByLabelText('Template name')).toHaveValue('Mâncare')
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }))
+    await waitFor(() =>
+      expect(templates.create).toHaveBeenCalledWith({
+        name: 'Mâncare',
+        type: 'expense',
+        amount: '12',
+        currency: 'MDL',
+        accountId: 'card',
+        categoryId: 'food',
+      }),
+    )
   })
 
   it('has no blocking accessibility findings', async () => {

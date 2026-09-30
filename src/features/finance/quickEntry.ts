@@ -105,3 +105,15 @@ export function orderCategories<T extends { id: string }>(categories: readonly T
   const recentSet = new Set(recent.map((c) => c.id))
   return [...recent, ...categories.filter((c) => !recentSet.has(c.id))]
 }
+
+/**
+ * Track C, CI-C6 — a stored exact amount ("45.5000") as keypad input
+ * ("45.5"): trailing fractional zeros dropped, never more decimals than the
+ * currency allows.
+ */
+export function amountToKeypad(amount: string, maxDecimals = 2): string {
+  const [whole = '0', fraction = ''] = amount.replace(/^-/, '').split('.')
+  const trimmed = fraction.slice(0, maxDecimals).replace(/0+$/, '')
+  const cleanWhole = whole.replace(/^0+(?=\d)/, '')
+  return trimmed === '' ? cleanWhole : `${cleanWhole}.${trimmed}`
+}

@@ -3164,6 +3164,91 @@ export type Database = {
           },
         ]
       }
+      transaction_templates: {
+        Row: {
+          account_id: string
+          amount: number
+          category_id: string | null
+          created_at: string
+          currency: string
+          household_id: string
+          id: string
+          merchant: string | null
+          name: string
+          position: number
+          type: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          category_id?: string | null
+          created_at?: string
+          currency: string
+          household_id: string
+          id?: string
+          merchant?: string | null
+          name: string
+          position?: number
+          type: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          category_id?: string | null
+          created_at?: string
+          currency?: string
+          household_id?: string
+          id?: string
+          merchant?: string | null
+          name?: string
+          position?: number
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_templates_account_currency_fk"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "currency"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_currency_fk"
+            columns: ["account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "currency"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_household_fk"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_account_household_fk"
+            columns: ["account_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_category_household_fk"
+            columns: ["category_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "transaction_templates_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           account_id: string
