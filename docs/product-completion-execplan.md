@@ -1414,6 +1414,24 @@ authority.
   containers, tree clean except protected `.claude/`.
 - Next: Gate 71, modes and test-billing matrix.
 
+## Gate 71 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(settings): close modes and test billing`).
+- Dependency satisfied: Gate 70 (`5aceb7d`).
+- Matrix (`modeBillingMatrix.test.ts`): all 14 Phase 3–6 modules carry
+  no mode, display-mode, entitlement, subscription, checkout, or
+  premium primitive; the billing Test Mode suites (checkout,
+  entitlements, ModeSection, pgTAP intents) exist and run green in the
+  full profile. No billing/settings/mode file modified; Live billing
+  untouched by construction.
+- Proof: full Vitest 4,488 + 3 skips (11 new matrix tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.74 KiB unchanged). One deterministic
+  correction, no retries: no `require` in ESM tests — assert suite
+  presence on disk instead of shelling to git.
+- Next: Gate 72, offline release contract.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
