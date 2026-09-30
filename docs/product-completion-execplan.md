@@ -1508,6 +1508,25 @@ authority.
   containers, tree clean except protected `.claude/`.
 - Next: Gate 76, integrated product journeys.
 
+## Gate 76 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(e2e): verify integrated product journeys`).
+- Dependency satisfied: Gate 75 (`f959b05`).
+- Journeys (`e2e/integrated-safety.spec.ts`, synthetic only): localized
+  AI in Romanian with no raw keys; one session crossing sign-in and AI
+  with preset switching; offline AI with preset AI/tax consent keys —
+  each network-guarded local-only with zero console errors. No real
+  user, provider, payment, or remote.
+- Proof: pgTAP 37 files / 1,376 assertions; wire 772; types
+  deterministic; full Vitest 4,512 + 3 skips; scripts 321;
+  audit-baseline exit 0; a11y 38; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.74 KiB unchanged); full Playwright 4,288/1,028
+  skips/0 failed (+8 new journey runs); CAPTCHA 5/5 with restore.
+  Stack stopped, zero containers, tree clean except protected
+  `.claude/`. No corrections needed.
+- Next: Gate 77, release-candidate audit.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
