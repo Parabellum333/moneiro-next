@@ -24,6 +24,10 @@ import { useEnsureHorizon } from '../usePlanning'
 import { useBillCalendar } from '../useBillCalendar'
 import { useCashflowForecast } from '../useCashflowForecast'
 import { CashflowForecastCard } from './CashflowForecastCard'
+import { WhatIfPanel } from './WhatIfPanel'
+import { forecastCashflow } from '../cashflowForecast'
+import { applyScenario, compareScenario } from '../whatIf'
+import type { ScenarioChange } from '../whatIf'
 import {
   groupByDay,
   isOutflow,
@@ -338,7 +342,7 @@ export function CalendarView({
 
 /** Container: live data, month navigation bounded by the occurrence horizon. */
 export function CalendarTab() {
-  const { i18n } = useTranslation()
+  const { t: tFn, i18n } = useTranslation(['common', 'planning'])
   const calendar = useBillCalendar()
   const forecast = useCashflowForecast()
   const categories = useCategories()
@@ -351,6 +355,32 @@ export function CalendarTab() {
   const currentMonth = calendar.today.slice(0, 7)
   const [month, setMonth] = useState(currentMonth)
   const [selectedDay, setSelectedDay] = useState(calendar.today)
+  // Track C, CI-A8 — hypothetical changes, kept in memory only.
+  const [changes, setChanges] = useState<ScenarioChange[]>([])
+  const scenarioForecasts =
+    changes.length > 0 && !forecast.isLoading
+      ? forecastCashflow({
+          today: calendar.today,
+          accounts: accounts.data ?? [],
+          items: applyScenario(calendar.items, changes),
+        })
+      : null
+  const comparisons = scenarioForecasts
+    ? compareScenario(forecast.forecasts, scenarioForecasts)
+    : []
+  const ruleOptions = [
+    ...new Map(
+      calendar.items
+        .filter((i) => i.kind !== 'debt')
+        .map((i) => [
+          i.sourceId,
+          {
+            id: i.sourceId,
+            label: `${itemLabel(i, categories.data ?? [], accounts.data ?? [], tFn)} · ${formatMoney(i.amount, i.currency, i18n.language)}`,
+          },
+        ]),
+    ).values(),
+  ]
 
   // Earliest month with an item (overdue items can be older than this month).
   const firstItemMonth = calendar.items[0]?.date.slice(0, 7) ?? currentMonth
@@ -368,7 +398,23 @@ export function CalendarTab() {
         isLoading={forecast.isLoading}
         isError={forecast.isError}
         onRetry={forecast.retry}
+        scenario={scenarioForecasts}
       />
+      {!forecast.isLoading &&
+        !forecast.isError &&
+        forecast.forecasts.length > 0 && (
+          <WhatIfPanel
+            today={calendar.today}
+            currencies={forecast.forecasts.map((f) => f.currency)}
+            rules={ruleOptions}
+            changes={changes}
+            comparisons={comparisons}
+            language={i18n.language}
+            onAdd={(change) => setChanges((list) => [...list, change])}
+            onRemove={(id) => setChanges((list) => list.filter((c) => c.id !== id))}
+            onReset={() => setChanges([])}
+          />
+        )}
       <CalendarView
         today={calendar.today}
         month={month}

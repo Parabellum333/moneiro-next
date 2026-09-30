@@ -3,14 +3,26 @@ import { Alert, Card, ErrorState, Skeleton } from '@/components/ui'
 import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
 import { forecastChartGeometry } from '../cashflowForecast'
+import { comparisonGeometry } from '../whatIf'
 import type { CurrencyForecast } from '../cashflowForecast'
 
 const W = 320
 const H = 100
 const PAD = 4
 
-function ForecastChart({ forecast }: { forecast: CurrencyForecast }) {
-  const g = forecastChartGeometry(forecast, W, H, PAD)
+function ForecastChart({
+  forecast,
+  scenario,
+}: {
+  forecast: CurrencyForecast
+  scenario?: CurrencyForecast
+}) {
+  const single = forecastChartGeometry(forecast, W, H, PAD)
+  const pair = scenario ? comparisonGeometry(forecast, scenario, W, H, PAD) : null
+  const g = {
+    line: pair ? pair.base : single.line,
+    zeroY: pair ? pair.zeroY : single.zeroY,
+  }
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -34,11 +46,28 @@ function ForecastChart({ forecast }: { forecast: CurrencyForecast }) {
       <polyline
         points={g.line}
         fill="none"
-        className={forecast.firstNegative ? 'stroke-danger' : 'stroke-primary'}
-        strokeWidth={2.5}
+        className={
+          pair
+            ? 'stroke-ink-subtle'
+            : forecast.firstNegative
+              ? 'stroke-danger'
+              : 'stroke-primary'
+        }
+        strokeWidth={pair ? 1.5 : 2.5}
+        strokeDasharray={pair ? '3 3' : undefined}
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
       />
+      {pair && (
+        <polyline
+          points={pair.scenario}
+          fill="none"
+          className={scenario?.firstNegative ? 'stroke-danger' : 'stroke-primary'}
+          strokeWidth={2.5}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
     </svg>
   )
 }
@@ -49,6 +78,8 @@ export interface CashflowForecastCardProps {
   isLoading: boolean
   isError: boolean
   onRetry: () => void
+  /** Track C, CI-A8 — scenario forecasts drawn over the baseline, when set. */
+  scenario?: CurrencyForecast[] | null
 }
 
 /**
@@ -62,13 +93,18 @@ export function CashflowForecastCard({
   isLoading,
   isError,
   onRetry,
+  scenario = null,
 }: CashflowForecastCardProps) {
   const { t } = useTranslation(['common', 'planning'])
-  const money = (amount: string, currency: string) => formatMoney(amount, currency, language)
+  const money = (amount: string, currency: string) =>
+    formatMoney(amount, currency, language)
   const day = (date: string) => formatIsoDate(date, language)
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="cashflow-forecast-title">
+    <section
+      className="flex flex-col gap-3"
+      aria-labelledby="cashflow-forecast-title"
+    >
       <h2 id="cashflow-forecast-title" className="text-lg font-semibold text-ink">
         {t('planning:forecast.title')}
       </h2>
@@ -90,16 +126,35 @@ export function CashflowForecastCard({
           {forecasts.map((f) => {
             const last = f.points[f.points.length - 1]!
             return (
-              <Card key={f.currency} className="flex flex-col gap-3" data-forecast-currency={f.currency}>
+              <Card
+                key={f.currency}
+                className="flex flex-col gap-3"
+                data-forecast-currency={f.currency}
+              >
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm font-medium text-ink-muted">{f.currency}</span>
+                  <span className="text-sm font-medium text-ink-muted">
+                    {f.currency}
+                  </span>
                   <span className="text-sm text-ink-muted">
-                    {t('planning:forecast.today', { amount: money(f.start, f.currency) })}
+                    {t('planning:forecast.today', {
+                      amount: money(f.start, f.currency),
+                    })}
                   </span>
                 </div>
-                <ForecastChart forecast={f} />
+                <ForecastChart
+                  forecast={f}
+                  scenario={scenario?.find((s) => s.currency === f.currency)}
+                />
+                {scenario && (
+                  <p className="text-xs text-ink-subtle">
+                    {t('planning:whatIf.chartLegend')}
+                  </p>
+                )}
                 {f.firstNegative ? (
-                  <Alert tone="warning" title={t('planning:forecast.shortfallTitle')}>
+                  <Alert
+                    tone="warning"
+                    title={t('planning:forecast.shortfallTitle')}
+                  >
                     {t('planning:forecast.shortfallBody', {
                       date: day(f.firstNegative.date),
                       amount: money(f.firstNegative.balance, f.currency),
@@ -114,7 +169,10 @@ export function CashflowForecastCard({
                   </p>
                 )}
                 <p className="text-sm text-ink-muted">
-                  {t('planning:forecast.end', { date: day(last.date), amount: money(f.end, f.currency) })}
+                  {t('planning:forecast.end', {
+                    date: day(last.date),
+                    amount: money(f.end, f.currency),
+                  })}
                 </p>
               </Card>
             )
