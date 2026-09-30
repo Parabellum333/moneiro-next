@@ -1222,6 +1222,22 @@ authority.
   needed.
 - Next: Gate 61, local reminders and notifications.
 
+## Gate 61 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(reminders): add local schedules`).
+- Dependency satisfied: Gate 60 (`3549549`).
+- Reminders (`reminders.ts`, pure): scheduled/dismissed/snoozed states
+  over ISO instants (timezone rides along for display only — no new tz
+  math); dismiss is terminal; snooze re-arms at an explicit later
+  instant; delivery gates on caller-supplied granted permission.
+  Boundary test bans push/email/SMS/provider/notification primitives.
+- Proof: full Vitest 4,404 + 3 skips (5 new reminder tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB unchanged). No corrections
+  needed.
+- Next: Gate 62, reviewable local automations.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
