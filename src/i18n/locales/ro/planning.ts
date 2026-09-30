@@ -113,6 +113,9 @@ export default {
     savedAllocation: 'Alocare salvată.',
   },
   safeToSpend: {
+    perDay_one: 'Aproximativ {{amount}} pe zi, pentru {{count}} zi',
+    perDay_few: 'Aproximativ {{amount}} pe zi, pentru {{count}} zile',
+    perDay_other: 'Aproximativ {{amount}} pe zi, pentru {{count}} de zile',
     title: 'Bani disponibili',
     period: 'Perioada calculului',
     until: 'până la {{date}}',

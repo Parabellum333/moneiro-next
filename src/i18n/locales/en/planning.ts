@@ -113,6 +113,9 @@ export default {
     savedAllocation: 'Allocation saved.',
   },
   safeToSpend: {
+    perDay_one: 'About {{amount}} per day, for {{count}} day',
+    perDay_few: 'About {{amount}} per day, for {{count}} days',
+    perDay_other: 'About {{amount}} per day, for {{count}} days',
     title: 'Safe to spend',
     period: 'Calculation period',
     until: 'until {{date}}',

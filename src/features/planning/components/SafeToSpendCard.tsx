@@ -13,6 +13,7 @@ import { useCategories } from '@/features/finance/useFinance'
 import { useSafeToSpend } from '../useSafeToSpend'
 import type { SafeToSpend } from '../useSafeToSpend'
 import type { Exclusion } from '../safeToSpend'
+import { dailyAllowance } from '../dailyAllowance'
 
 function exclusionLabel(ex: Exclusion, t: TFunction): string {
   const key =
@@ -138,6 +139,9 @@ export function SafeToSpendView({
 
   // Nothing eligible selected yet → real setup CTAs.
   const noSpendable = r.availableBalance === '0.0000'
+  // Track C, CI-A4 — the same result, spread over the days it has to last.
+  const allowance = dailyAllowance(r.safeToSpend, s.today, r.horizonEnd)
+  const showAllowance = !noSpendable && r.safeToSpend !== '0.0000'
 
   return (
     <Card className="flex flex-col gap-4">
@@ -169,6 +173,11 @@ export function SafeToSpendView({
             ? t('planning:safeToSpend.thirtyDayFallback')
             : `${t('planning:safeToSpend.period')} · ${tk(t, 'planning:safeToSpend.until').replace('{{date}}', day(r.horizonEnd))}`}
         </span>
+        {showAllowance && (
+          <span className="text-base font-medium text-ink" data-testid="safe-to-spend-per-day">
+            {t('planning:safeToSpend.perDay', { amount: money(allowance.perDay), count: allowance.days })}
+          </span>
+        )}
       </div>
 
       {showSecondary && hasDeficit && (

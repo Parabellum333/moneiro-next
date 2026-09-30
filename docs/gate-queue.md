@@ -339,7 +339,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-A6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Spending pace line: month-to-date cumulative vs previous month and budget, plus a labelled linear month-end estimate | `V-FE` | Any formula beyond cumulative sums and that one labelled linear estimate |
 | `CI-A2` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Recurring/subscription detection proposals (confirm to create rule) | `V-FE`/`V-DB` | Silent rule creation |
 | `CI-A3` | `AUTHORIZED_AUTO` | Day-by-day cash-flow forecast per currency | `V-FE` | FX conversion or advice |
-| `CI-A4` | `AUTHORIZED_AUTO` | Daily allowance mode over safe-to-spend | `V-FE` | Change to safe-to-spend formula |
+| `CI-A4` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Daily allowance mode over safe-to-spend | `V-FE` | Change to safe-to-spend formula |
 | `CI-A5` | `AUTHORIZED_AUTO` | Month-over-month comparison + category watchlist | `V-FE`/`V-DB` | New summary formula |
 | `CI-A7` | `AUTHORIZED_AUTO` | Low-balance and budget-threshold in-app alerts | `V-FE` | Push/e-mail channel |
 | `CI-A8` | `AUTHORIZED_AUTO` | What-if scenarios on the forecast (no writes) | `V-FE` | Any mutation |
