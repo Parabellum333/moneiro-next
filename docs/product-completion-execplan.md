@@ -1082,6 +1082,23 @@ authority.
   Full-suite re-proof due at C-4.
 - Next: Gate 54, grounded transaction and budget explanations.
 
+## Gate 54 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): explain money and budgets`).
+- Dependency satisfied: Gates 52–53 (`6084201`).
+- Grounded plans (`groundedExplanation.ts`, pure): engine insight →
+  frozen render plan with source links (route + `ai:sources.*` label +
+  authority), all 11 uncertainty codes mapped to `ai:` copy keys, and
+  fact-section title keys. Facts pass by reference; nothing is
+  recalculated, advised, or mutated. No network, provider, or write.
+- Proof: full Vitest 4,362 + 3 skips (4 new grounded tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.48 KiB unchanged). Deterministic
+  correction, no retries: the test fixture uses the real `InsightFacts`
+  cash-flow shape. Full-suite re-proof due at C-4.
+- Next: Gate 55, explainable unusual-spend detection.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
