@@ -1205,6 +1205,23 @@ authority.
   build+bundle (all fail PASS, 671.55 KiB unchanged).
 - Next: Gate 60, voice confirmation and safety.
 
+## Gate 60 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(voice): require explicit confirmation`).
+- Dependency satisfied: Gate 59 (`d780add`).
+- Confirmation (`voiceConfirmation.ts`, pure): drafts move pending →
+  confirmed | cancelled | corrected | ambiguous; empty captures and
+  caller-flagged low-confidence captures become ambiguous with reasons;
+  correction replaces text and returns to review; `applyDraft` applies
+  only explicitly confirmed drafts and refuses the rest with reasons.
+  Confirmed drafts cannot be cancelled away. The module writes nothing.
+- Proof: full Vitest 4,399 + 3 skips (5 new confirmation tests);
+  scripts 321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB unchanged). No corrections
+  needed.
+- Next: Gate 61, local reminders and notifications.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
