@@ -5,8 +5,9 @@
  * draft moves pending → confirmed | cancelled | corrected | ambiguous, and
  * `applyDraft` refuses anything but an explicitly confirmed draft. Empty
  * text or a caller-flagged low-confidence capture becomes ambiguous with
- * a reason instead of guessing. Correction replaces the text and returns
- * the draft to pending. This module writes nothing — the caller applies
+ * a reason instead of guessing. Correction replaces the text and moves the
+ * draft to `corrected`, which is still under review: it can be corrected
+ * again, confirmed, or cancelled. This module writes nothing — the caller applies
  * only confirmed drafts through its own explicit path.
  */
 
@@ -43,7 +44,7 @@ export function cancelDraft(draft: VoiceDraft): VoiceDraft {
 }
 
 export function correctDraft(draft: VoiceDraft, text: string): VoiceDraft {
-  if (draft.state !== 'pending' && draft.state !== 'ambiguous') return draft
+  if (draft.state !== 'pending' && draft.state !== 'ambiguous' && draft.state !== 'corrected') return draft
   const trimmed = text.trim()
   if (trimmed === '') return draft
   return { ...draft, state: 'corrected', text: trimmed, reason: null }

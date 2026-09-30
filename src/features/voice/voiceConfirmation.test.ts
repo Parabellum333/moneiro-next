@@ -52,5 +52,7 @@ describe('voice confirmation', () => {
     // Empty corrections and corrections of settled drafts are ignored.
     expect(correctDraft(d, '  ')).toBe(d)
     expect(correctDraft(confirmDraft(draftCapture('x', 'typed')), 'y').state).toBe('confirmed')
+    // A corrected draft is still under review, so it can be corrected again.
+    expect(correctDraft(corrected, 'muffin 9')).toEqual({ ...corrected, text: 'muffin 9' })
   })
 })
