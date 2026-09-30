@@ -40,7 +40,10 @@ describe('new modules stay out of lifecycle semantics (Gate 75)', () => {
  * Migrations added after the closure track, each by its own authorized
  * Track C gate. Anything else appearing in the folder is unexplained.
  */
-const TRACK_C_MIGRATIONS = ['20260930170000_categorization_rules.sql']
+const TRACK_C_MIGRATIONS = [
+  '20260930170000_categorization_rules.sql',
+  '20260930180000_category_visuals.sql',
+]
 
 describe('database surface is frozen since Gate 55 (Gate 75)', () => {
   it('holds the 55 closure-era migrations plus only the listed Track C additions', () => {

@@ -4,7 +4,7 @@ import type { CategoryKind, CategoryView } from './model'
 export async function listCategories(householdId: string): Promise<CategoryView[]> {
   const { data, error } = await getSupabaseClient()
     .from('categories')
-    .select('id, key, name, kind, is_default, is_essential, is_archived')
+    .select('id, key, name, kind, is_default, is_essential, is_archived, icon, color')
     .eq('household_id', householdId)
     .order('is_default', { ascending: false })
     .order('key', { ascending: true })
@@ -51,5 +51,17 @@ export async function restoreCategory(id: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('restore_category', {
     p_category_id: id,
   })
+  if (error) throw error
+}
+
+/** Track C, CI-C10 — sets (or clears with null) a category’s icon and colour. */
+export async function setCategoryVisual(
+  id: string,
+  visual: { icon: string | null; color: string | null },
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('categories')
+    .update({ icon: visual.icon, color: visual.color })
+    .eq('id', id)
   if (error) throw error
 }

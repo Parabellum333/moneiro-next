@@ -6,6 +6,7 @@ import { tk } from '@/i18n/tk'
 import { useProfileToday } from '@/features/profile/useProfileToday'
 import { currencyDecimals, formatMoney } from '../money'
 import { categoryLabel } from '../model'
+import { CategoryIcon } from './CategoryIcon'
 import type { AccountView, CategoryView } from '../model'
 import { useCreateIncomeExpense } from '../useFinance'
 import { errorKeyFor } from '../writeErrors'
@@ -159,13 +160,14 @@ export function QuickEntryModal({
                   aria-pressed={categoryId === c.id}
                   onClick={() => setCategoryId((current) => (current === c.id ? null : c.id))}
                   className={[
-                    'min-h-11 rounded-full border px-4 text-sm font-medium',
+                    'inline-flex min-h-11 items-center gap-2 rounded-full border ps-1.5 pe-4 text-sm font-medium',
                     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
                     categoryId === c.id
                       ? 'border-primary bg-primary text-primary-contrast'
                       : 'border-border bg-surface text-ink hover:bg-surface-muted',
                   ].join(' ')}
                 >
+                  <CategoryIcon category={c} size="sm" />
                   {label(c)}
                 </button>
               ))}

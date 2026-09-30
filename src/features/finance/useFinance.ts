@@ -29,6 +29,7 @@ import {
   createCategory,
   listCategories,
   restoreCategory,
+  setCategoryVisual,
 } from './categoriesService'
 import {
   archiveTransaction,
@@ -318,6 +319,16 @@ export function useCreateCategory() {
   return useMutation({
     mutationFn: ({ name, kind }: { name: string; kind: CategoryKind }) =>
       createCategory(household.data!, name, kind),
+    onSuccess: invalidate,
+  })
+}
+
+/** Track C, CI-C10 — restyle a category (icon + colour). */
+export function useSetCategoryVisual() {
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: ({ id, icon, color }: { id: string; icon: string | null; color: string | null }) =>
+      setCategoryVisual(id, { icon, color }),
     onSuccess: invalidate,
   })
 }

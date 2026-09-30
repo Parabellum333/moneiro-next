@@ -42,6 +42,9 @@ const modeState = vi.hoisted(() => ({ mode: 'advanced' as 'simple' | 'advanced' 
 vi.mock('./components/CategorizationRulesSection', () => ({
   CategorizationRulesSection: () => null,
 }))
+vi.mock('./components/CategoryAppearanceSection', () => ({
+  CategoryAppearanceSection: () => null,
+}))
 vi.mock('@/features/displayMode/useDisplayMode', () => ({
   // The page only ever queries `category.archiveManagement`.
   useDisplayMode: () => ({

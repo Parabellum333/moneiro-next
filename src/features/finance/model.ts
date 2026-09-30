@@ -108,6 +108,9 @@ export interface CategoryView {
   is_default: boolean
   is_essential: boolean
   is_archived: boolean
+  /** Track C, CI-C10 — optional icon/colour keys; null uses the app default. */
+  icon?: string | null
+  color?: string | null
 }
 
 export interface TransactionView {
