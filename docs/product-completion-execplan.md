@@ -1177,6 +1177,34 @@ authority.
   recalibration only), then Phase 5 (Gates 59–62, no separate
   checkpoint).
 
+## Checkpoint C-4 — OWNER ACTION (2026-09-30)
+
+- Phase 4 evidence (Gates 52–58) accepted locally; all verdicts
+  `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED`.
+- `W-4` recorded as OWNER ACTION (deferred, not skipped): recalibration
+  is an owner review with no owner session in this environment.
+- Phase 5 (Gates 59–62, voice/reminders/automations, no separate
+  checkpoint) is open. `PC-04` (paid/provider deferred) stands.
+
+## Gate 59 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(voice): add provider-neutral capture`).
+- Dependency satisfied: Gate 58 (`aae175a`).
+- Capture (`voiceCapture.ts`, pure): explicit machine
+  idle → requesting → recording → stopped, plus discarded; denial
+  returns to idle; invalid transitions leave the injected port
+  untouched. Typed fallback is available in every state with no
+  permission. Hardware arrives only through a caller-injected
+  `RecorderPort` (no implementation — mic choice needs a funded owner
+  gate). Boundary test bans mic/network/provider/remote-audio
+  primitives. Deterministic correction, no retries: the word `uploads`
+  trips the upload ban even in prose — reworded.
+- Proof: full Vitest 4,394 + 3 skips (5 new capture tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB unchanged).
+- Next: Gate 60, voice confirmation and safety.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
