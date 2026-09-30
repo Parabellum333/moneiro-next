@@ -416,7 +416,7 @@ authority.
 
 ## Gate 34 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `733688e`
   `fix(i18n): localize all displayed dates`).
 - Dependency satisfied: Gate 33 local-green commit `d817479`.
 - Scope: zero raw ISO on shipped surfaces + centralization. Seven display
@@ -456,7 +456,7 @@ authority.
 
 ## Gate 35 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `7ee203c`
   `feat(ui): complete display-mode parity`).
 - Dependency satisfied: Gate 34 local-green commit `733688e`.
 - Audit against locked § 6: Documents, Moneiro AI and Settings read no mode
@@ -494,7 +494,7 @@ authority.
 
 ## Gate 36 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `58a1f43`
   `fix(ui): harden responsive product surfaces`).
 - Dependency satisfied: Gate 35 local-green commit `7ee203c`.
 - New durable proof: `e2e/responsive-matrix.spec.ts` — 19 auth-free surfaces
@@ -526,7 +526,7 @@ authority.
 
 ## Gate 37 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `b339fae`
   `fix(a11y): close remaining accessibility findings`).
 - Dependency satisfied: Gate 36 local-green commit `58a1f43`.
 - Fix (one element, no redesign): `OnboardingPage.tsx`'s logo bar was a bare
@@ -555,7 +555,7 @@ authority.
 
 ## Gate 38 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `4ae4630`
   `fix(i18n): complete bilingual and rtl coverage`).
 - Dependency satisfied: Gate 37 local-green commit `b339fae`.
 - Audit: unit-level parity/pseudo/plural/hardcoded machinery already green
@@ -587,7 +587,7 @@ authority.
 
 ## Gate 39 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `6fa82f1`
   `feat(pwa): complete offline and update experience`).
 - Dependency satisfied: Gate 38 local-green commit `4ae4630`.
 - Audit: install (manifest/install prompt/iOS path), offline banner, update
@@ -614,7 +614,7 @@ authority.
 
 ## Gate 40 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `b1f345f`
   `refactor(app): remove completion-track debt`).
 - Dependency satisfied: Gate 39 local-green commit `6fa82f1`.
 - Reachability audit (repo-wide, incl. tests/e2e/scripts): every remaining
@@ -659,7 +659,7 @@ authority.
 
 ## Gate 41 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `4466032`
   `fix(security): close local database findings`).
 - Dependency satisfied: Gate 40 local-green commit `b1f345f`.
 - Fresh local stack (pinned CLI 2.111.0; 2.118.0 available, staying pinned):
@@ -690,7 +690,7 @@ authority.
 
 ## Gate 42 checkpoint (Tiered B — OD-022)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `ab21a83`
   `test(release): verify lifecycle and test billing`).
 - Dependency satisfied: Gate 41 local-green commit `4466032`.
 - Regression proof on a fresh local stack (51 migrations, explicit
@@ -716,7 +716,7 @@ authority.
 
 ## Gate 43 checkpoint (Tiered B — OD-022; Phase 1 full proof)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `2dcb405`
   `chore(release): close local product completion track`).
 - Dependency satisfied: Gate 42 local-green commit `ab21a83`.
 - Fresh local stack (51 migrations in order, explicit `--local`, no seed),
@@ -757,7 +757,7 @@ authority.
 
 ## Gate 44 checkpoint (Tiered B — OD-022/OD-023)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `f440f39`
   `docs(product): audit currency truth`).
 - Dependency satisfied: C-1 GREEN (`f7a74b1`).
 - Inventory (source-of-truth audit, no formula or rate-source decision):
@@ -789,7 +789,7 @@ authority.
 
 ## Gate 45 checkpoint (Tiered B — OD-022/OD-023)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `e5d6064`
   `fix(money): reconcile multi-currency contracts`).
 - Dependency satisfied: Gate 44 local-green commit `f440f39`.
 - Falsification probes (all closed without repair): cross-currency transfer
@@ -816,7 +816,7 @@ authority.
 
 ## Gate 46 checkpoint (Tiered B — OD-022/OD-023)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `13a2c65`
   `fix(ui): make currency presentation truthful`).
 - Dependency satisfied: Gate 45 local-green commit `e5d6064`.
 - Presentation audit (no defect demonstrated): labels always pair amounts
@@ -844,7 +844,7 @@ authority.
 
 ## Gate AN-1 checkpoint (Tiered B — OD-022/OD-023)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `ffbafa8`
   `feat(diagnostics): add local-only opt-in usage counts`).
 - Dependency satisfied: Gate 46 local-green commit `13a2c65`.
 - Approach chosen by the owner inside the gate: A (local-only opt-in).
@@ -1008,7 +1008,7 @@ authority.
 
 ## Gate 51 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `096de2f`
   `test(tax): close local organizer safety`).
 - Dependency satisfied: Gates 47–50 (`aea5a11`).
 - Safety surface (app only, zero DB writes): `taxSafety.ts` — versioned
@@ -1046,7 +1046,7 @@ authority.
 
 ## Gate 52 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `21758f1`
   `feat(ai): add provider-neutral adapters`).
 - Dependency satisfied: Gate 30 (insight engine + boundary).
 - Adapter contract (`providerAdapter.ts`, pure): `AiProviderAdapter`
@@ -1064,7 +1064,7 @@ authority.
 
 ## Gate 53 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `6084201`
   `feat(ai): enforce consent and redaction`).
 - Dependency satisfied: Gate 52 (`21758f1`).
 - Consent/redaction (`aiConsent.ts`, pure): per-surface opt-in
@@ -1084,7 +1084,7 @@ authority.
 
 ## Gate 54 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `8cb5e9a`
   `feat(ai): explain money and budgets`).
 - Dependency satisfied: Gates 52–53 (`6084201`).
 - Grounded plans (`groundedExplanation.ts`, pure): engine insight →
@@ -1101,7 +1101,7 @@ authority.
 
 ## Gate 55 checkpoint (Tiered B — OD-022/OD-023; V-DB with no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `ba9cf38`
   `feat(ai): detect unusual spending`).
 - Dependency satisfied: Gates 52–53 (`6084201`).
 - Signals (`unusualSpend.ts`, pure): newest-row-against-bounded-history
@@ -1121,7 +1121,7 @@ authority.
 
 ## Gate 56 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `3aeeaac`
   `feat(ai): explain plans and scenarios`).
 - Dependency satisfied: Gates 52–53 (`6084201`).
 - Narratives (`planNarrative.ts`, pure, zero imports): goal, debt, and
@@ -1142,7 +1142,7 @@ authority.
 
 ## Gate 57 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `d465df3`
   `feat(ai): integrate documents and tax context`).
 - Dependency satisfied: Gates 51–56 (`3aeeaac`).
 - Orchestration (`aiOrchestration.ts`, pure): ordered plans over
@@ -1160,7 +1160,7 @@ authority.
 
 ## Gate 58 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `aae175a`
   `test(ai): close local safety evaluation`).
 - Dependency satisfied: Gates 52–57 (`d465df3`).
 - Golden evals (`aiGoldenEvals.ts`, pure, offline): fixed cases over the
@@ -1188,7 +1188,7 @@ authority.
 
 ## Gate 59 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `d780add`
   `feat(voice): add provider-neutral capture`).
 - Dependency satisfied: Gate 58 (`aae175a`).
 - Capture (`voiceCapture.ts`, pure): explicit machine
@@ -1207,7 +1207,7 @@ authority.
 
 ## Gate 60 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `3549549`
   `feat(voice): require explicit confirmation`).
 - Dependency satisfied: Gate 59 (`d780add`).
 - Confirmation (`voiceConfirmation.ts`, pure): drafts move pending →
@@ -1224,7 +1224,7 @@ authority.
 
 ## Gate 61 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `c91b12d`
   `feat(reminders): add local schedules`).
 - Dependency satisfied: Gate 60 (`3549549`).
 - Reminders (`reminders.ts`, pure): scheduled/dismissed/snoozed states
@@ -1240,7 +1240,7 @@ authority.
 
 ## Gate 62 checkpoint (Tiered B — OD-022/OD-023; V-DB with no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `2b72643`
   `feat(automation): add reviewable local rules`).
 - Dependency satisfied: Gate 61 (`c91b12d`).
 - Rules (`automationRules.ts`, pure): enabled rules propose
@@ -1260,7 +1260,7 @@ authority.
 
 ## Gate 63 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `c23c686`
   `feat(i18n): establish locale bundle contract`).
 - Dependency satisfied: Gate 62 (`2b72643`).
 - Contract (`localeContract.ts`, closes PC-05): one documented answer
@@ -1278,7 +1278,7 @@ authority.
 
 ## Gate 64 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `32ed789`
   `feat(i18n): add western and nordic locales`).
 - Dependency satisfied: Gate 63 (`c23c686`).
 - Mapping: `nl` + `da` registry entries added (disabled, `en`
@@ -1294,7 +1294,7 @@ authority.
 
 ## Gate 65 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `eab8c6e`
   `feat(i18n): add portuguese and spanish variants`).
 - Dependency satisfied: Gate 63 (`c23c686`).
 - Mapping: PT-PT/PT-BR/es-ES/es-419 resolution, distinct regional
@@ -1310,7 +1310,7 @@ authority.
 
 ## Gate 66 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `7a63fc2`
   `feat(i18n): add rtl locale coverage`).
 - Dependency satisfied: Gate 63 (`c23c686`).
 - Mapping: `ar`/`he` resolve rtl in both direction helpers, region
@@ -1326,7 +1326,7 @@ authority.
 
 ## Gate 67 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `65d4060`
   `feat(i18n): add asian locale coverage`).
 - Dependency satisfied: Gate 63 (`c23c686`).
 - Mapping: `ko` + `bn` registry entries added (disabled, `en`
@@ -1345,7 +1345,7 @@ authority.
 
 ## Gate 68 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `1e8fce2`
   `fix(i18n): localize numeric and temporal formats`).
 - Dependency satisfied: Gates 64–67 (`65d4060`).
 - Format matrix (`localeFormats.test.ts`, fixtures over 10 tags):
@@ -1365,7 +1365,7 @@ authority.
 
 ## Gate 69 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `c1fbb85`
   `test(i18n): close locale quality matrix`).
 - Dependency satisfied: Gates 64–68 (`1e8fce2`).
 - QA closure (`localeQa.test.ts`): namespace set (≥21, incl. `tax`)
@@ -1391,12 +1391,12 @@ authority.
   no owner session in this environment. PC-05 (locale mapping) is
   CLOSED by Gate 63; PC-06 (post-extension regression) is answered by
   Phase 7 now opening.
-- Phase 7 (Gates 70–79, closure) is open. C-5 finaliforms at the end
+- Phase 7 (Gates 70–79, closure) is open. C-5 finalizes at the end
   of Phase 7, still as an owner gate.
 
 ## Gate 70 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `5aceb7d`
   `test(auth): close onboarding and roles matrix`).
 - Dependency satisfied: Gate 69 (`c1fbb85`).
 - Matrix (`authRegression.test.ts`): all 14 Phase 3–6 modules carry no
@@ -1416,7 +1416,7 @@ authority.
 
 ## Gate 71 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `4dccfa9`
   `test(settings): close modes and test billing`).
 - Dependency satisfied: Gate 70 (`5aceb7d`).
 - Matrix (`modeBillingMatrix.test.ts`): all 14 Phase 3–6 modules carry
@@ -1434,7 +1434,7 @@ authority.
 
 ## Gate 72 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `ecac112`
   `test(pwa): close offline release contract`).
 - Dependency satisfied: Gate 71 (`4dccfa9`).
 - Audit (`offlineContractAudit.test.ts`): all 14 Phase 3–6 modules
@@ -1452,7 +1452,7 @@ authority.
 
 ## Gate 73 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `11140a0`
   `fix(a11y): close final accessibility findings`).
 - Dependency satisfied: Gate 72 (`ecac112`).
 - Closure (`a11yFinalAudit.test.ts`): all 14 new modules are pure
@@ -1471,7 +1471,7 @@ authority.
 
 ## Gate 74 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `909c971`
   `perf(app): close responsive and bundle budgets`).
 - Dependency satisfied: Gate 73 (`11140a0`).
 - Closure (`responsiveBundleClosure.test.ts`): no `.tsx`/styles from
@@ -1489,7 +1489,7 @@ authority.
 
 ## Gate 75 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `f959b05`
   `test(security): close local lifecycle audit`).
 - Dependency satisfied: Gate 74 (`909c971`).
 - Consolidation (`lifecycleConsolidation.test.ts`): new modules carry
@@ -1510,7 +1510,7 @@ authority.
 
 ## Gate 76 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `9a852b9`
   `test(e2e): verify integrated product journeys`).
 - Dependency satisfied: Gate 75 (`f959b05`).
 - Journeys (`e2e/integrated-safety.spec.ts`, synthetic only): localized
@@ -1529,7 +1529,7 @@ authority.
 
 ## Gate 77 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `920e1ce`
   `chore(release): audit local release candidate`).
 - Dependency satisfied: Gate 76 (`9a852b9`).
 - Fresh audit (clean preflight: branch `product/local-completion` at
@@ -1551,7 +1551,7 @@ authority.
 
 ## Gate 78 checkpoint (Tiered B — OD-022/OD-023; gate-specific + V-DB)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `745c110`
   `fix(release): resolve local rc findings`).
 - Dependency satisfied: Gate 77 (`920e1ce`).
 - Remediation: the Gate 77 inventory lists zero open local findings,
@@ -1567,7 +1567,7 @@ authority.
 
 ## Gate 79 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
 
-- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (commit `16fc980`
   `chore(release): complete local acceptance`).
 - Dependency satisfied: Gate 78 (`745c110`).
 - YELLOW resolution: Gate 79 first ran with `audit-baseline` exit 1 —
@@ -1586,7 +1586,7 @@ authority.
   containers, tree clean except protected `.claude/`.
 - Acceptance (local only — explicitly NOT launch-ready): Gates 47–79
   complete with one commit each; Phases 3–7 closed locally; C-3/C-4
-  recorded as owner actions; C-5 finaliforms here as an owner gate
+  recorded as owner actions; C-5 finalizes here as an owner gate
   (funding, invite-only, Sentry path, Track B order — all still
   deferred). Deferred-work handoff: PC-03 `AWAITING_OWNER_LEGAL`,
   PC-04/PC-07 deferred funding, FINAL-REMOTE-VALIDATION deferred until
