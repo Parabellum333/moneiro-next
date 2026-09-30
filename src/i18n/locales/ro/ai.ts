@@ -37,6 +37,7 @@ export default {
     reportsCashFlow: 'Rapoarte — flux de numerar',
     budgetProgress: 'Planuri — progresul bugetului',
     debtSchedule: 'Planuri — graficul datoriei',
+    goalProgress: 'Planuri — progresul obiectivului',
   },
   unavailable: {
     loadingTitle: 'Se încarcă calculul-sursă',
@@ -71,6 +72,13 @@ export default {
       'Sursa conține mai multe rânduri decât afișează această explicație limitată.',
   },
   facts: {
+    goal: {
+      title: 'Progresul obiectivului',
+      target: 'Țintă',
+      reserved: 'Rezervat',
+      remaining: 'Rămas',
+      targetDate: 'Data țintă',
+    },
     safeToSpend: {
       title: 'Detalierea Sumei sigure de cheltuit',
       horizon: 'Orizontul calculului până la {{date}}',

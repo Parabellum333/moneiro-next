@@ -36,6 +36,7 @@ export default {
     reportsCashFlow: 'Reports — cash flow',
     budgetProgress: 'Plans — budget progress',
     debtSchedule: 'Plans — debt schedule',
+    goalProgress: 'Plans — goal progress',
   },
   unavailable: {
     loadingTitle: 'Loading the source calculation',
@@ -70,6 +71,13 @@ export default {
       'The source has more rows than this bounded explanation displays.',
   },
   facts: {
+    goal: {
+      title: 'Goal progress',
+      target: 'Target',
+      reserved: 'Reserved',
+      remaining: 'Remaining',
+      targetDate: 'Target date',
+    },
     safeToSpend: {
       title: 'Safe-to-Spend breakdown',
       horizon: 'Calculation horizon through {{date}}',

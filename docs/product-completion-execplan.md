@@ -1119,6 +1119,27 @@ authority.
   Playwright/CAPTCHA delta. Full-suite re-proof due at C-4.
 - Next: Gate 56, goal, savings, and debt scenarios.
 
+## Gate 56 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(ai): explain plans and scenarios`).
+- Dependency satisfied: Gates 52–53 (`6084201`).
+- Narratives (`planNarrative.ts`, pure, zero imports): goal, debt, and
+  budget snapshots structured into frozen plans with `ai:` label keys,
+  source routes, and uncertainties. Every figure arrives precomputed and
+  leaves verbatim — no arithmetic, ratios, guidance, or writes. New
+  `ai:facts.goal.*` + `ai:sources.goalProgress` keys in EN/RO (parity
+  holds). Self-scan test strips comments/strings before asserting no
+  advice wording or figure arithmetic.
+- Proof: full Vitest 4,376 + 3 skips (5 new narrative tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.55 KiB, +0.07 — dictionary only).
+  Deterministic corrections, no retries: hyphenated prose and route
+  strings trip naive arithmetic scans — strip comments/strings first,
+  as the other boundary scans do.
+  Full-suite re-proof due at C-4.
+- Next: Gate 57, provider-neutral AI/Documents/OCR/Tax orchestration.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
