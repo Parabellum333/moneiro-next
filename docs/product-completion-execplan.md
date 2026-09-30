@@ -1292,6 +1292,22 @@ authority.
   build+bundle (all fail PASS, 671.66 KiB, +0.11 — registry only).
 - Next: Gate 65, portuguese and spanish variants.
 
+## Gate 65 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `feat(i18n): add portuguese and spanish variants`).
+- Dependency satisfied: Gate 63 (`c23c686`).
+- Mapping: PT-PT/PT-BR/es-ES/es-419 resolution, distinct regional
+  chains, distinct regional formatting (currency/first-day/Intl
+  output), LatAm routing to es-419, per-region currency formatting.
+  All four stay disabled with zero dictionary files — no invented
+  regional content.
+- Proof: full Vitest 4,437 + 3 skips (9 new variant tests); scripts
+  321; audit-baseline exit 0; a11y 33; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.66 KiB unchanged). No corrections
+  needed.
+- Next: Gate 66, RTL arabic variants and hebrew.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
