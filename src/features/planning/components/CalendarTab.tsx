@@ -2,15 +2,28 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
-import { Badge, Card, EmptyState, ErrorState, IconButton, Skeleton } from '@/components/ui'
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Skeleton,
+} from '@/components/ui'
 import { tk } from '@/i18n/tk'
 import { formatIsoDate } from '@/i18n/format'
 import { formatMoney } from '@/features/finance/money'
 import { categoryLabel } from '@/features/finance/model'
 import type { AccountView, CategoryView } from '@/features/finance/model'
-import { useAccounts, useCategories, useHouseholdRole } from '@/features/finance/useFinance'
+import {
+  useAccounts,
+  useCategories,
+  useHouseholdRole,
+} from '@/features/finance/useFinance'
 import { useEnsureHorizon } from '../usePlanning'
 import { useBillCalendar } from '../useBillCalendar'
+import { useCashflowForecast } from '../useCashflowForecast'
+import { CashflowForecastCard } from './CashflowForecastCard'
 import {
   groupByDay,
   isOutflow,
@@ -24,7 +37,10 @@ import type { CalendarItem, CalendarItemKind } from '../billCalendar'
 /** Occurrences are materialized 62 days ahead; the calendar never pretends further. */
 const HORIZON_DAYS = 62
 
-const KIND_TONE: Record<CalendarItemKind, 'danger' | 'positive' | 'neutral' | 'warning'> = {
+const KIND_TONE: Record<
+  CalendarItemKind,
+  'danger' | 'positive' | 'neutral' | 'warning'
+> = {
   expense: 'danger',
   debt: 'warning',
   income: 'positive',
@@ -44,7 +60,10 @@ function itemLabel(
   }
   const category = categories.find((c) => c.id === item.categoryId)
   if (category) return categoryLabel(category, (k) => tk(t, k))
-  return tk(t, `planning:calendar.kind${item.kind[0]!.toUpperCase()}${item.kind.slice(1)}`)
+  return tk(
+    t,
+    `planning:calendar.kind${item.kind[0]!.toUpperCase()}${item.kind.slice(1)}`,
+  )
 }
 
 export interface CalendarViewProps {
@@ -85,7 +104,13 @@ export function CalendarView({
   onMonthChange,
   onSelectDay,
 }: CalendarViewProps) {
-  const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'planning'])
+  const { t } = useTranslation([
+    'common',
+    'navigation',
+    'errors',
+    'accessibility',
+    'planning',
+  ])
 
   if (isError) {
     return (
@@ -106,12 +131,18 @@ export function CalendarView({
   const byDay = groupByDay(items)
   const totals = totalsByCurrency(monthItems)
   const dayItems = byDay.get(selectedDay) ?? []
-  const monthTitle = formatIsoDate(`${month}-01`, language, { month: 'long', year: 'numeric' })
+  const monthTitle = formatIsoDate(`${month}-01`, language, {
+    month: 'long',
+    year: 'numeric',
+  })
 
   return (
     <div className="flex flex-col gap-6" data-testid="plans-calendar">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink first-letter:uppercase" aria-live="polite">
+        <h2
+          className="text-lg font-semibold text-ink first-letter:uppercase"
+          aria-live="polite"
+        >
           {monthTitle}
         </h2>
         <div className="flex items-center gap-1">
@@ -132,7 +163,9 @@ export function CalendarView({
 
       <Card className="p-2 sm:p-4">
         <table className="w-full table-fixed border-collapse">
-          <caption className="sr-only">{t('planning:calendar.gridCaption', { month: monthTitle })}</caption>
+          <caption className="sr-only">
+            {t('planning:calendar.gridCaption', { month: monthTitle })}
+          </caption>
           <thead>
             <tr>
               {weeks[0]!.map((cell) => (
@@ -162,7 +195,9 @@ export function CalendarView({
                         type="button"
                         aria-pressed={selected}
                         aria-label={t('planning:calendar.dayLabel', {
-                          date: formatIsoDate(cell.date, language, { dateStyle: 'full' }),
+                          date: formatIsoDate(cell.date, language, {
+                            dateStyle: 'full',
+                          }),
                           count: list.length,
                         })}
                         onClick={() => onSelectDay(cell.date)}
@@ -170,17 +205,28 @@ export function CalendarView({
                           'flex min-h-11 w-full flex-col items-center justify-start gap-1 rounded-lg px-0.5 py-1.5 text-sm',
                           'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
                           cell.inMonth ? 'text-ink' : 'text-ink-subtle',
-                          selected ? 'bg-primary text-primary-contrast' : 'hover:bg-surface-muted',
+                          selected
+                            ? 'bg-primary text-primary-contrast'
+                            : 'hover:bg-surface-muted',
                           isToday && !selected ? 'ring-1 ring-primary' : '',
                         ].join(' ')}
                       >
-                        <span className="font-medium">{Number(cell.date.slice(8))}</span>
-                        <span className="flex h-2 items-center gap-0.5" aria-hidden="true">
-                          {overdue && <span className="h-1.5 w-1.5 rounded-full bg-danger" />}
+                        <span className="font-medium">
+                          {Number(cell.date.slice(8))}
+                        </span>
+                        <span
+                          className="flex h-2 items-center gap-0.5"
+                          aria-hidden="true"
+                        >
+                          {overdue && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-danger" />
+                          )}
                           {outflows > 0 && !overdue && (
                             <span className="h-1.5 w-1.5 rounded-full bg-warning" />
                           )}
-                          {incomes > 0 && <span className="h-1.5 w-1.5 rounded-full bg-positive" />}
+                          {incomes > 0 && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
+                          )}
                         </span>
                       </button>
                     </td>
@@ -216,15 +262,24 @@ export function CalendarView({
                     </span>
                     <span className="flex items-center gap-2 text-sm text-ink-muted">
                       <Badge tone={KIND_TONE[item.kind]}>
-                        {tk(t, `planning:calendar.kind${item.kind[0]!.toUpperCase()}${item.kind.slice(1)}`)}
+                        {tk(
+                          t,
+                          `planning:calendar.kind${item.kind[0]!.toUpperCase()}${item.kind.slice(1)}`,
+                        )}
                       </Badge>
                       {item.isOverdue && (
-                        <Badge tone="danger">{t('planning:calendar.overdue')}</Badge>
+                        <Badge tone="danger">
+                          {t('planning:calendar.overdue')}
+                        </Badge>
                       )}
                     </span>
                   </div>
                   <span className="shrink-0 text-base font-semibold text-ink">
-                    {item.kind === 'income' ? '+' : item.kind === 'transfer' ? '' : '−'}
+                    {item.kind === 'income'
+                      ? '+'
+                      : item.kind === 'transfer'
+                        ? ''
+                        : '−'}
                     {formatMoney(item.amount, item.currency, language)}
                   </span>
                 </li>
@@ -234,12 +289,17 @@ export function CalendarView({
         )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="calendar-month-totals">
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="calendar-month-totals"
+      >
         <h3 id="calendar-month-totals" className="text-base font-semibold text-ink">
           {t('planning:calendar.monthTotals')}
         </h3>
         {totals.length === 0 ? (
-          <p className="text-sm text-ink-subtle">{t('planning:calendar.monthEmpty')}</p>
+          <p className="text-sm text-ink-subtle">
+            {t('planning:calendar.monthEmpty')}
+          </p>
         ) : (
           <Card>
             <dl className="flex flex-col divide-y divide-border">
@@ -268,7 +328,9 @@ export function CalendarView({
             </dl>
           </Card>
         )}
-        <p className="text-sm text-ink-subtle">{t('planning:calendar.horizonNote')}</p>
+        <p className="text-sm text-ink-subtle">
+          {t('planning:calendar.horizonNote')}
+        </p>
       </section>
     </div>
   )
@@ -278,6 +340,7 @@ export function CalendarView({
 export function CalendarTab() {
   const { i18n } = useTranslation()
   const calendar = useBillCalendar()
+  const forecast = useCashflowForecast()
   const categories = useCategories()
   const accounts = useAccounts()
   const role = useHouseholdRole()
@@ -293,30 +356,41 @@ export function CalendarTab() {
   const firstItemMonth = calendar.items[0]?.date.slice(0, 7) ?? currentMonth
   const minMonth = firstItemMonth < currentMonth ? firstItemMonth : currentMonth
   const [y, m, d] = calendar.today.split('-').map(Number)
-  const horizonEnd = new Date(Date.UTC(y!, m! - 1, d! + HORIZON_DAYS)).toISOString().slice(0, 7)
+  const horizonEnd = new Date(Date.UTC(y!, m! - 1, d! + HORIZON_DAYS))
+    .toISOString()
+    .slice(0, 7)
 
   return (
-    <CalendarView
-      today={calendar.today}
-      month={month}
-      selectedDay={selectedDay}
-      items={calendar.items}
-      categories={categories.data ?? []}
-      accounts={accounts.data ?? []}
-      language={i18n.language}
-      canGoBack={month > minMonth}
-      canGoForward={month < horizonEnd}
-      isLoading={calendar.isLoading}
-      isError={calendar.isError}
-      onRetry={calendar.retry}
-      onMonthChange={(next) => {
-        setMonth(next)
-        setSelectedDay(next === currentMonth ? calendar.today : `${next}-01`)
-      }}
-      onSelectDay={(day) => {
-        setSelectedDay(day)
-        if (day.slice(0, 7) !== month) setMonth(day.slice(0, 7))
-      }}
-    />
+    <div className="flex flex-col gap-8">
+      <CashflowForecastCard
+        forecasts={forecast.forecasts}
+        language={i18n.language}
+        isLoading={forecast.isLoading}
+        isError={forecast.isError}
+        onRetry={forecast.retry}
+      />
+      <CalendarView
+        today={calendar.today}
+        month={month}
+        selectedDay={selectedDay}
+        items={calendar.items}
+        categories={categories.data ?? []}
+        accounts={accounts.data ?? []}
+        language={i18n.language}
+        canGoBack={month > minMonth}
+        canGoForward={month < horizonEnd}
+        isLoading={calendar.isLoading}
+        isError={calendar.isError}
+        onRetry={calendar.retry}
+        onMonthChange={(next) => {
+          setMonth(next)
+          setSelectedDay(next === currentMonth ? calendar.today : `${next}-01`)
+        }}
+        onSelectDay={(day) => {
+          setSelectedDay(day)
+          if (day.slice(0, 7) !== month) setMonth(day.slice(0, 7))
+        }}
+      />
+    </div>
   )
 }

@@ -16,6 +16,7 @@ import { GoalsTodayCard } from '@/features/planning/components/GoalsTodayCard'
 import { useSafeToSpend } from '@/features/planning/useSafeToSpend'
 import { useBillCalendar } from '@/features/planning/useBillCalendar'
 import { useSpendingPace } from '@/features/planning/useSpendingPace'
+import { useCashflowForecast } from '@/features/planning/useCashflowForecast'
 import { SpendingPaceCard } from './components/SpendingPaceCard'
 import { TodayDashboard } from './TodayDashboard'
 import { useDisplayMode } from '@/features/displayMode/useDisplayMode'
@@ -57,6 +58,7 @@ export function TodayPage() {
   const safeToSpend = useSafeToSpend()
   const billCalendar = useBillCalendar()
   const spendingPace = useSpendingPace()
+  const forecast = useCashflowForecast()
   // The single household "today" (Gate 1/1b/1d) — the very same value
   // `useSafeToSpend()` and `GoalsTodayCard` derive their own dates from, so
   // nothing on this page can disagree about what day it is.
@@ -116,6 +118,7 @@ export function TodayPage() {
       showAdvancedTools={displayMode.isVisible('statements.nav')}
       goals={<GoalsTodayCard showEmpty />}
       dueSoonCount={billCalendar.isError ? 0 : billCalendar.dueSoon.length}
+      shortfall={forecast.isError ? null : forecast.shortfall}
       pace={
         <SpendingPaceCard
           pace={spendingPace.pace}

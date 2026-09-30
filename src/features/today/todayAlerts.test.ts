@@ -162,6 +162,33 @@ describe('deriveTodayAlerts — bills due soon (Track C, CI-A1)', () => {
   })
 })
 
+describe('deriveTodayAlerts — projected shortfall (Track C, CI-A3)', () => {
+  const shortfall = { currency: 'MDL', date: '2026-08-22', balance: '-1000.0000' }
+
+  it('fires as a warning with the day, currency and projected balance', () => {
+    const alert = deriveTodayAlerts({
+      hasAccounts: true,
+      baseCurrency: 'RON',
+      result: HEALTHY,
+      overdueCount: 0,
+      nextIncomeDueDate: '2026-09-05',
+      shortfall,
+    }).find((a) => a.id === 'forecastNegative')
+    expect(alert).toMatchObject({
+      tone: 'warning',
+      amount: '-1000.0000',
+      currency: 'MDL',
+      date: '2026-08-22',
+      action: { to: '/app/plans?tab=calendar' },
+    })
+  })
+
+  it('is absent without a shortfall and sits above informational alerts', () => {
+    expect(idsFor({ shortfall: null })).not.toContain('forecastNegative')
+    expect(idsFor({ shortfall, dueSoonCount: 1 })).toEqual(['forecastNegative', 'dueSoon'])
+  })
+})
+
 describe('deriveTodayAlerts — uncovered goal reservations', () => {
   const UNCOVERED = computeSafeToSpend({
     baseCurrency: 'RON',

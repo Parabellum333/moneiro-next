@@ -19,6 +19,7 @@ export type TodayAlertId =
   | 'deficit'
   | 'overdue'
   | 'dueSoon'
+  | 'forecastNegative'
   | 'reservationsUncovered'
   | 'noSpendableAccount'
   | 'noIncomePlanned'
@@ -61,6 +62,11 @@ export interface TodayAlertInput {
    * callers without the calendar keep the previous alert set.
    */
   dueSoonCount?: number
+  /**
+   * Track C, CI-A3 — the earliest day the projected spendable balance goes
+   * below zero, from the cash-flow forecast (any currency), or null.
+   */
+  shortfall?: { currency: string; date: string; balance: string } | null
 }
 
 /** The engine returns money as scale-4 decimal strings; "nothing" is exactly this. */
@@ -71,7 +77,7 @@ const ZERO = '0.0000'
  * a danger alert can never be pushed below an informational one.
  */
 export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
-  const { hasAccounts, baseCurrency, result, overdueCount, nextIncomeDueDate, dueSoonCount = 0 } =
+  const { hasAccounts, baseCurrency, result, overdueCount, nextIncomeDueDate, dueSoonCount = 0, shortfall = null } =
     input
   if (!hasAccounts || !baseCurrency || !result) return []
 
@@ -113,6 +119,20 @@ export function deriveTodayAlerts(input: TodayAlertInput): TodayAlert[] {
       amount: result.reservationsUncovered,
       currency: baseCurrency,
       action: { to: '/app/plans?tab=goals', labelKey: 'money:today.alertGoToGoals' },
+    })
+  }
+
+  // 3a. Track C, CI-A3 — the projected balance goes negative on a known day.
+  if (shortfall) {
+    alerts.push({
+      id: 'forecastNegative',
+      tone: 'warning',
+      titleKey: 'money:today.alertForecastTitle',
+      bodyKey: 'money:today.alertForecastBody',
+      amount: shortfall.balance,
+      currency: shortfall.currency,
+      date: shortfall.date,
+      action: { to: '/app/plans?tab=calendar', labelKey: 'money:today.alertGoToCalendar' },
     })
   }
 

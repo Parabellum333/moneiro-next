@@ -49,6 +49,8 @@ export default {
     alertNoSpendableTitle: 'No account is marked as available to spend',
     alertNoSpendableBody:
       'Safe-to-Spend starts from the balance of the accounts you mark as available to spend. None is marked right now.',
+    alertForecastTitle: 'Projected balance goes negative',
+    alertForecastBody: 'After planned payments, your available balance reaches {{amount}} on {{date}}.',
     alertDueSoonTitle: 'Payments in the next few days',
     alertDueSoonBody_one: '{{count}} planned payment is due within the next 3 days.',
     alertDueSoonBody_few: '{{count}} planned payments are due within the next 3 days.',

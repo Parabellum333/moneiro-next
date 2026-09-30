@@ -34,6 +34,18 @@ export default {
     errorTitle: 'The calendar could not load',
     errorBody: 'We could not read your planned payments. Try again.',
   },
+  forecast: {
+    title: 'Balance forecast',
+    today: 'Today: {{amount}}',
+    shortfallTitle: 'The projected balance goes negative',
+    shortfallBody: 'On {{date}} the projected balance reaches {{amount}}, after planned payments.',
+    lowest: 'Lowest point: {{amount}} on {{date}}.',
+    end: 'On {{date}}: {{amount}}.',
+    empty: 'Mark an account as available for spending to see the forecast.',
+    note: 'Starts from the balance of accounts available for spending and applies only the payments, income and instalments planned for the next 60 days. Unplanned day-to-day spending is not included. Currencies are never converted.',
+    errorTitle: 'The forecast could not load',
+    errorBody: 'We could not read your accounts or planned payments. Try again.',
+  },
   detection: {
     title: 'Possible subscriptions found',
     summary_one: '{{count}} repeating payment, about {{amount}} per month',

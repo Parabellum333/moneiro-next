@@ -74,6 +74,8 @@ export interface TodayDashboardProps {
    * bill calendar. Optional: the dev harness may omit it.
    */
   dueSoonCount?: number
+  /** Track C, CI-A3 — earliest projected shortfall, from the forecast. */
+  shortfall?: { currency: string; date: string; balance: string } | null
   /**
    * Track C, CI-A6 — the spending-pace card, passed in like `goals` so the
    * dev harness can omit it or supply fixtures.
@@ -117,6 +119,7 @@ export function TodayDashboard({
   showAdvancedTools,
   goals,
   dueSoonCount,
+  shortfall,
   pace,
 }: TodayDashboardProps) {
   const { t } = useTranslation(['common', 'navigation', 'errors', 'accessibility', 'money'])
@@ -149,6 +152,7 @@ export function TodayDashboard({
     overdueCount: safeToSpend.overdueCount,
     nextIncomeDueDate: safeToSpend.nextIncomeDueDate,
     dueSoonCount,
+    shortfall,
   })
 
   return (

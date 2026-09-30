@@ -34,6 +34,18 @@ export default {
     errorTitle: 'Calendarul nu s-a putut încărca',
     errorBody: 'Nu am putut citi plățile planificate. Încearcă din nou.',
   },
+  forecast: {
+    title: 'Prognoza soldului',
+    today: 'Azi: {{amount}}',
+    shortfallTitle: 'Soldul estimat intră pe minus',
+    shortfallBody: 'Pe {{date}} soldul estimat ajunge la {{amount}}, după plățile planificate.',
+    lowest: 'Cel mai jos: {{amount}} pe {{date}}.',
+    end: 'Pe {{date}}: {{amount}}.',
+    empty: 'Marchează un cont ca disponibil pentru cheltuieli ca să vezi prognoza.',
+    note: 'Pornește de la soldul conturilor disponibile pentru cheltuieli și aplică doar plățile, veniturile și ratele planificate pe următoarele 60 de zile. Cheltuielile zilnice neplanificate nu sunt incluse. Valutele nu se convertesc.',
+    errorTitle: 'Prognoza nu s-a putut încărca',
+    errorBody: 'Nu am putut citi conturile sau plățile planificate. Încearcă din nou.',
+  },
   detection: {
     title: 'Posibile abonamente găsite',
     summary_one: '{{count}} plată care se repetă, aproximativ {{amount}} pe lună',

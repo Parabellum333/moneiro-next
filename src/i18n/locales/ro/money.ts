@@ -50,6 +50,8 @@ export default {
       'Niciun cont nu este marcat ca disponibil pentru cheltuieli',
     alertNoSpendableBody:
       'Banii disponibili pornesc de la soldul conturilor pe care le marchezi ca disponibile pentru cheltuieli. Momentan niciunul nu este marcat.',
+    alertForecastTitle: 'Soldul estimat intră pe minus',
+    alertForecastBody: 'După plățile planificate, pe {{date}} soldul disponibil ajunge la {{amount}}.',
     alertDueSoonTitle: 'Plăți în următoarele zile',
     alertDueSoonBody_one: '{{count}} plată planificată are scadența în următoarele 3 zile.',
     alertDueSoonBody_few: '{{count}} plăți planificate au scadența în următoarele 3 zile.',

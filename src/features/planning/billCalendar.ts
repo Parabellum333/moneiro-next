@@ -30,6 +30,12 @@ export interface CalendarItem {
   categoryId: string | null
   /** Debt account id (debts only), used for the label. */
   accountId: string | null
+  /** Account the rule books on (income/expense/transfer source); null for debts. */
+  fromAccountId: string | null
+  /** Transfers only: destination account and the amount it receives. */
+  toAccountId: string | null
+  toAmount: string | null
+  toCurrency: string | null
   isOverdue: boolean
 }
 
@@ -40,6 +46,10 @@ export interface CalendarRule {
   currency: string
   merchant: string | null
   category_id: string | null
+  account_id?: string | null
+  to_account_id?: string | null
+  to_amount?: string | null
+  to_currency?: string | null
 }
 
 export interface CalendarOccurrence {
@@ -93,6 +103,10 @@ export function buildCalendarItems(input: BillCalendarInput): CalendarItem[] {
       merchant: rule.merchant,
       categoryId: rule.category_id,
       accountId: null,
+      fromAccountId: rule.account_id ?? null,
+      toAccountId: rule.to_account_id ?? null,
+      toAmount: rule.to_amount ?? null,
+      toCurrency: rule.to_currency ?? null,
       isOverdue: o.due_date < input.today,
     })
   }
@@ -109,6 +123,10 @@ export function buildCalendarItems(input: BillCalendarInput): CalendarItem[] {
       merchant: null,
       categoryId: null,
       accountId: d.account_id,
+      fromAccountId: null,
+      toAccountId: null,
+      toAmount: null,
+      toCurrency: null,
       isOverdue: d.next_payment_date < input.today,
     })
   }
