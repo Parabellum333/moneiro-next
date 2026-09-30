@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { stripComments, stripStrings } from '../../test/sourceScan'
 
 /**
  * Gate 47 — structural proof that the Tax Organizer cannot advise, file,
@@ -29,12 +30,6 @@ function sources(): { file: string; text: string }[] {
   walk(DIR)
   return out
 }
-
-const stripComments = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
-
-const stripStrings = (s: string): string =>
-  s.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, "''")
 
 describe('tax stays draft-safe', () => {
   const files = sources()

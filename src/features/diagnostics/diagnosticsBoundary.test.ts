@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DIAGNOSTIC_SURFACES } from './diagnosticsStore'
+import { stripComments } from '../../test/sourceScan'
 
 /**
  * AN-1 — structural proof that local diagnostics cannot exfiltrate.
@@ -29,10 +30,6 @@ function sources(): { file: string; text: string }[] {
   walk(DIR)
   return out
 }
-
-// Comments describe the rule; they must not be mistaken for breaking it.
-const stripComments = (s: string): string =>
-  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
 describe('diagnostics cannot leave the device', () => {
   const files = sources()

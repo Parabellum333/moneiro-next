@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { stripComments } from '../../test/sourceScan'
 
 /**
  * Premium 1.0 Gate 12-b — the structural guard that keeps the mode a
@@ -27,9 +28,6 @@ function walk(dir: string, out: string[] = []): string[] {
 const ALL = walk(SRC)
 const rel = (f: string) => f.slice(SRC.length + 1).replace(/\\/g, '/')
 const isTest = (f: string) => /\.test\.tsx?$/.test(f)
-/** Comments describe the rule; they must not be mistaken for breaking it. */
-const stripComments = (s: string) =>
-  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
 const source = new Map(
   ALL.filter((f) => !isTest(f)).map((f) => [rel(f), stripComments(readFileSync(f, 'utf8'))]),
