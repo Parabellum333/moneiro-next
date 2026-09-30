@@ -1158,6 +1158,25 @@ authority.
   re-proof due at C-4.
 - Next: Gate 58, AI evaluation and safety closure.
 
+## Gate 58 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(ai): close local safety evaluation`).
+- Dependency satisfied: Gates 52–57 (`d465df3`).
+- Golden evals (`aiGoldenEvals.ts`, pure, offline): fixed cases over the
+  real engine — all 5 questions sourceless stay unavailable and grounded;
+  offline maps to the offline copy; ready grounds with its fact title.
+  Hostile free text passes through as inert data (no executor exists);
+  inputs never mutate; payloads keep allowlisted fields only.
+  Explanations announce via `role=status`. Boundary scan extended to all
+  four new AI modules. Live/provider evaluation stays deferred.
+- Proof: full Vitest 4,389 + 3 skips (7 new eval tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.55 KiB unchanged). No corrections needed.
+- Phase 4 complete locally. Next: checkpoint `C-4` (OWNER ACTION:
+  recalibration only), then Phase 5 (Gates 59–62, no separate
+  checkpoint).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
