@@ -1565,6 +1565,36 @@ authority.
   protected `.claude/`. No new owner/legal/provider decision taken.
 - Next: Gate 79, final local acceptance.
 
+## Gate 79 checkpoint (Tiered B — OD-022/OD-023; V-DB full profile)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `chore(release): complete local acceptance`).
+- Dependency satisfied: Gate 78 (`745c110`).
+- YELLOW resolution: Gate 79 first ran with `audit-baseline` exit 1 —
+  10 upstream advisories published between the Gate 78 and Gate 79
+  runs (brace-expansion x9, fast-uri x1), zero dependency changes in
+  the track. Triaged (`npm ls --omit=dev` empty for both): lint-time
+  and PWA build-time only, no untrusted input, nothing ships in the
+  production tree. Baselined in its own reviewed commit (`dbfe224`,
+  same class as the Gate 33/43 triages); audit is exit 0 again (23
+  findings, 14 advisories, none escalated).
+- Final proof on the accepted tree: pgTAP 37 files / 1,376 assertions;
+  wire 772; types deterministic; full Vitest 4,512 + 3 skips; scripts
+  321; audit-baseline exit 0; a11y 38; lint + typecheck clean;
+  build+bundle (all fail PASS, 671.74 KiB); full Playwright 4,288/
+  1,028 skips/0 failed; CAPTCHA 5/5 with restore. Stack stopped, zero
+  containers, tree clean except protected `.claude/`.
+- Acceptance (local only — explicitly NOT launch-ready): Gates 47–79
+  complete with one commit each; Phases 3–7 closed locally; C-3/C-4
+  recorded as owner actions; C-5 finaliforms here as an owner gate
+  (funding, invite-only, Sentry path, Track B order — all still
+  deferred). Deferred-work handoff: PC-03 `AWAITING_OWNER_LEGAL`,
+  PC-04/PC-07 deferred funding, FINAL-REMOTE-VALIDATION deferred until
+  funded (exact-SHA CI/E2E on the integrated branch), Track B
+  unchanged (15-b awaiting owner, 16–19 blocked). Remote CI/E2E was
+  never green in this track and is never claimed.
+- Next: owner-funded FINAL-REMOTE-VALIDATION; no further local gates.
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
