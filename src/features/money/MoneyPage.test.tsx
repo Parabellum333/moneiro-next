@@ -13,6 +13,7 @@ import { MONEY_MASTER_DETAIL_QUERY, MONEY_TABS, isMoneyTab } from './moneyContra
  * every assertion in this file measuring what it always measured. The mode's
  * own behaviour is covered in `src/features/displayMode/`.
  */
+vi.mock('@/features/finance/components/ReviewInboxButton', () => ({ ReviewInboxButton: () => null }))
 vi.mock('@/features/displayMode/useDisplayMode', () => ({
   useDisplayMode: () => ({
     mode: 'advanced' as const,

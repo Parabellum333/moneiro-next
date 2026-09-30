@@ -1,6 +1,34 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  review: {
+    entry_one: 'To review · {{count}}',
+    entry_few: 'To review · {{count}}',
+    entry_other: 'To review · {{count}}',
+    title: 'To review',
+    intro: 'Imported transactions, receipt transactions and anything without a category wait here until you check them. Marking one reviewed changes nothing in the transaction.',
+    empty: 'Nothing to review. You are all caught up.',
+    selectAll: 'Select all ({{count}})',
+    noName: 'No description',
+    markReviewed: 'Mark reviewed ({{count}})',
+    bulkCategory: 'Category for the selection',
+    bulkCategoryHint: 'Works when the selection has one type: only expenses or only income.',
+    chooseCategory: 'Choose a category',
+    applyCategory: 'Apply category',
+    confirmMark_one: 'Mark {{count}} transaction as reviewed?',
+    confirmMark_few: 'Mark {{count}} transactions as reviewed?',
+    confirmMark_other: 'Mark {{count}} transactions as reviewed?',
+    confirmCategory_one: '{{count}} transaction gets the category “{{category}}” and is marked reviewed. Confirm?',
+    confirmCategory_few: '{{count}} transactions get the category “{{category}}” and are marked reviewed. Confirm?',
+    confirmCategory_other: '{{count}} transactions get the category “{{category}}” and are marked reviewed. Confirm?',
+    confirm: 'Confirm',
+    back: 'Back',
+    reason: {
+      imported: 'Imported',
+      receipt: 'From receipt',
+      uncategorized: 'No category',
+    },
+  },
   travel: {
     menu: 'Travel mode',
     menuActive: 'Travel mode on · #{{tag}}',

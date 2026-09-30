@@ -5,6 +5,7 @@ import { Alert, Button, EmptyState, ErrorState, Skeleton } from '@/components/ui
 import { TransactionList } from '@/features/finance/components/TransactionList'
 import { useTransactionTags } from '@/features/finance/useTransactionTags'
 import { TransactionFormModal } from '@/features/finance/components/TransactionFormModal'
+import { ReviewInboxButton } from '@/features/finance/components/ReviewInboxButton'
 import type { AccountView, CategoryView } from '@/features/finance/model'
 import { DESKTOP_ADD_BUTTON_CLASS } from '../moneyContract'
 import {
@@ -185,6 +186,8 @@ export function TransactionsTab({
             button here would be a second, competing mechanism for the same
             thing. */}
         <div className="flex flex-wrap gap-2">
+          {/* Track C, CI-C5 — appears only while something waits for review. */}
+          {!showArchived && <ReviewInboxButton categories={categories} language={language} />}
           <Button
             variant="secondary"
             onClick={() => onShowArchivedChange(!showArchived)}

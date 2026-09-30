@@ -1,6 +1,34 @@
 // Etapa 5A.1c — physical i18n namespace 'money'. Assembled by domain from the
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
+  review: {
+    entry_one: 'De revizuit · {{count}}',
+    entry_few: 'De revizuit · {{count}}',
+    entry_other: 'De revizuit · {{count}}',
+    title: 'De revizuit',
+    intro: 'Tranzacțiile importate, cele din bonuri și cele fără categorie așteaptă aici până le verifici. Marcarea ca revizuită nu schimbă nimic în tranzacție.',
+    empty: 'Nimic de revizuit. Totul e la zi.',
+    selectAll: 'Selectează tot ({{count}})',
+    noName: 'Fără descriere',
+    markReviewed: 'Marchează revizuite ({{count}})',
+    bulkCategory: 'Categorie pentru selecție',
+    bulkCategoryHint: 'Merge când selecția are un singur tip: doar cheltuieli sau doar venituri.',
+    chooseCategory: 'Alege categoria',
+    applyCategory: 'Aplică categoria',
+    confirmMark_one: 'Marchezi {{count}} tranzacție ca revizuită?',
+    confirmMark_few: 'Marchezi {{count}} tranzacții ca revizuite?',
+    confirmMark_other: 'Marchezi {{count}} de tranzacții ca revizuite?',
+    confirmCategory_one: '{{count}} tranzacție primește categoria „{{category}}” și e marcată revizuită. Confirmi?',
+    confirmCategory_few: '{{count}} tranzacții primesc categoria „{{category}}” și sunt marcate revizuite. Confirmi?',
+    confirmCategory_other: '{{count}} de tranzacții primesc categoria „{{category}}” și sunt marcate revizuite. Confirmi?',
+    confirm: 'Confirmă',
+    back: 'Înapoi',
+    reason: {
+      imported: 'Importată',
+      receipt: 'Din bon',
+      uncategorized: 'Fără categorie',
+    },
+  },
   travel: {
     menu: 'Mod călătorie',
     menuActive: 'Mod călătorie activ · #{{tag}}',

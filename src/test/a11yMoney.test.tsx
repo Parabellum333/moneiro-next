@@ -24,6 +24,7 @@ import { setMatchingMediaQueries } from './matchMedia'
 // Track C, CI-C1 — no categorization rules in this surface.
 // Track C, CI-C13 — no usage data here: categories keep their given order.
 // Track C, CI-C2 — no tags in this surface.
+vi.mock('@/features/finance/components/ReviewInboxButton', () => ({ ReviewInboxButton: () => null }))
 vi.mock('@/features/finance/useTransactionTags', () => ({
   useTransactionTags: () => ({ data: undefined }),
   useSaveTransactionTags: () => ({ mutateAsync: async () => {} }),

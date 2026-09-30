@@ -347,7 +347,7 @@ no advice, no Production mutation. Verdicts stay
 | `CI-C1` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Categorization rules: table + RLS + pgTAP, management UI, suggestions on entry | `V-DB` | Silent recategorization of existing rows |
 | `CI-C2` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Tags and subcategories on transactions (receipt/photo link on existing transactions deferred: needs storage upload scope) | `V-DB` | Double counting in reports |
 | `CI-C3` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | One-tap entry: calculator-style quick add with last-used defaults. Manifest shortcuts deferred: docs/pwa-architecture.md forbids them until an owner-approved contract amendment | `V-FE` | Native widget or new permission |
-| `CI-C5` | `AUTHORIZED_AUTO` | “To review” inbox with bulk edit | `V-DB` | Bulk write without explicit confirmation |
+| `CI-C5` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | “To review” inbox with bulk edit (review marks in their own table; bulk mark-reviewed and set-category, both behind a counted confirmation) | `V-DB` | Bulk write without explicit confirmation |
 | `CI-C6` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Transaction templates | `V-FE`/`V-DB` | – |
 | `CI-C7` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Travel mode (temporary currency + event tag; per-browser, reuses C2 tags, no FX conversion) | `V-FE`/`V-DB` | FX conversion without an approved rate source |
 | `CI-C8` | `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` | Hide unused Plans tabs (global navigation stays locked by OD-001) | `V-FE` | Hiding data or disabling a financial calculation |

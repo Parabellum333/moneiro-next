@@ -45,6 +45,7 @@ const TRACK_C_MIGRATIONS = [
   '20260930180000_category_visuals.sql',
   '20260930190000_transaction_templates.sql',
   '20260930200000_subcategories_and_tags.sql',
+  '20260930210000_transaction_reviews.sql',
 ]
 
 describe('database surface is frozen since Gate 55 (Gate 75)', () => {

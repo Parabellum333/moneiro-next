@@ -3174,6 +3174,42 @@ export type Database = {
           },
         ]
       }
+      transaction_reviews: {
+        Row: {
+          household_id: string
+          reviewed_at: string
+          reviewed_by: string | null
+          transaction_id: string
+        }
+        Insert: {
+          household_id: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+          transaction_id: string
+        }
+        Update: {
+          household_id?: string
+          reviewed_at?: string
+          reviewed_by?: string | null
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_reviews_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_reviews_transaction_household_fk"
+            columns: ["transaction_id", "household_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
       transaction_tags: {
         Row: {
           created_at: string
