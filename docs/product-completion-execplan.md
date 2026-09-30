@@ -1363,6 +1363,25 @@ authority.
   distinction, not string identity.
 - Next: Gate 69, locale quality matrix.
 
+## Gate 69 checkpoint (Tiered B — OD-022/OD-023; V-FE, no migration)
+
+- Status: `LOCAL_GREEN_REMOTE_VALIDATION_DEFERRED` (pending commit
+  `test(i18n): close locale quality matrix`).
+- Dependency satisfied: Gates 64–68 (`1e8fce2`).
+- QA closure (`localeQa.test.ts`): namespace set (≥21, incl. `tax`)
+  with core/lazy placement; pseudo expansion in both directions with
+  surviving interpolation tokens; per-namespace longest-copy audit
+  (all under 2,000 chars, risks named); live-region contracts for the
+  new AI/tax surfaces. Unreviewed legal translations remain
+  non-effective (Gates 64–67 disabled, no dictionaries).
+- Proof: full Vitest 4,464 + 3 skips (4 new QA tests); scripts 321;
+  audit-baseline exit 0; a11y 33; lint + typecheck clean; build+bundle
+  (all fail PASS, 671.74 KiB unchanged). One deterministic correction,
+  no retries: `common` is core, not lazy.
+- Phase 6 complete locally. Next: checkpoint `C-5` (OWNER ACTION:
+  funding, invite-only, Sentry path, Track B order), then Phase 7
+  (Gates 70–79).
+
 ## Production and remote deferrals
 
 Gate 15-b remains AWAITING_OWNER / DEFERRED_UNTIL_PRO. Gates 16–19 remain
