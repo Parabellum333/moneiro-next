@@ -88,6 +88,19 @@ vi.mock('../usePlanning', () => ({
   useUpdateRule: () => ({ mutateAsync: vi.fn(), isError: false }),
 }))
 
+// Track C, CI-A2 — detection is covered by its own suites; here it reports nothing.
+vi.mock('../useRecurringDetection', () => ({
+  useRecurringDetection: () => ({
+    isLoading: false,
+    isError: false,
+    candidates: [],
+    totals: [],
+    truncated: false,
+    dismiss: vi.fn(),
+    retry: vi.fn(),
+  }),
+}))
+
 import { RecurringTab } from './RecurringTab'
 
 function suspendedRule(id: string) {

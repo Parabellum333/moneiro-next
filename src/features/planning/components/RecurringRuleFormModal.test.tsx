@@ -160,4 +160,27 @@ describe('RecurringRuleFormModal — Premium 1.0 Gate 1d (new-rule startDate def
     renderModal(existingRule)
     expect(startDateField()).toHaveValue('2025-01-10')
   })
+
+  it('prefills a new rule from a detected subscription draft and keeps its start date', () => {
+    render(
+      <RecurringRuleFormModal
+        open
+        onClose={vi.fn()}
+        accounts={[account]}
+        categories={categories}
+        rule={null}
+        draft={{
+          amount: '189.0000',
+          accountId: 'acc-1',
+          categoryId: null,
+          merchant: 'Netflix',
+          frequency: 'monthly',
+          startDate: '2026-11-05',
+        }}
+      />,
+    )
+    expect(screen.getByLabelText('common:amount')).toHaveValue('189.0000')
+    expect(startDateField()).toHaveValue('2026-11-05')
+    expect(screen.getByDisplayValue('Netflix')).toBeInTheDocument()
+  })
 })

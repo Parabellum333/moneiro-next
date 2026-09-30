@@ -41,6 +41,9 @@ import {
 import { effectiveOccurrenceStatus } from '../model'
 import type { RecurringRuleView } from '../model'
 import { RecurringRuleFormModal } from './RecurringRuleFormModal'
+import type { RecurringRuleDraft } from './RecurringRuleFormModal'
+import { SubscriptionSuggestions } from './SubscriptionSuggestions'
+import { useRecurringDetection } from '../useRecurringDetection'
 import { PlanLimitDialog } from '@/features/billing/components/PlanLimitDialog'
 import { usePlanLimitGate } from '@/features/billing/usePlanLimitGate'
 
@@ -83,6 +86,8 @@ export function RecurringTab() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<RecurringRuleView | null>(null)
+  const [draft, setDraft] = useState<RecurringRuleDraft | null>(null)
+  const detection = useRecurringDetection()
   const [payOccurrence, setPayOccurrence] = useState<string | null>(null)
   const [payDate, setPayDate] = useState('')
   const [skipOccurrence, setSkipOccurrence] = useState<string | null>(null)
@@ -131,8 +136,8 @@ export function RecurringTab() {
   const cats = categories.data ?? []
   const ruleById = new Map(allRules.map((r) => [r.id, r]))
 
-  const openNew = () => { setEditing(null); setFormOpen(true) }
-  const openEdit = (r: RecurringRuleView) => { setEditing(r); setFormOpen(true) }
+  const openNew = () => { setEditing(null); setDraft(null); setFormOpen(true) }
+  const openEdit = (r: RecurringRuleView) => { setEditing(r); setDraft(null); setFormOpen(true) }
 
   // Reactivation is gated exactly like creation (6A.3b) — the client
   // pre-check is a UX optimization only, the database trigger (6A.3a) stays
@@ -164,6 +169,28 @@ export function RecurringTab() {
           </Button>
         )}
       </div>
+
+      {canWrite && !detection.isError && (
+        <SubscriptionSuggestions
+          candidates={detection.candidates}
+          totals={detection.totals}
+          truncated={detection.truncated}
+          language={i18n.language}
+          onAccept={(c) => {
+            setEditing(null)
+            setDraft({
+              amount: c.typicalAmount,
+              accountId: c.accountId,
+              categoryId: c.categoryId,
+              merchant: c.label,
+              frequency: c.frequency,
+              startDate: c.nextExpected,
+            })
+            setFormOpen(true)
+          }}
+          onDismiss={(c) => detection.dismiss(c.key)}
+        />
+      )}
 
       {allRules.length === 0 ? (
         <EmptyState icon={CalendarClock} title={t('planning:recurring.empty')} description={t('planning:recurring.emptyBody')}
@@ -251,7 +278,7 @@ export function RecurringTab() {
         </>
       )}
 
-      {canWrite && <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} />}
+      {canWrite && <RecurringRuleFormModal open={formOpen} onClose={() => setFormOpen(false)} accounts={(accounts.data ?? []).filter((a) => !a.is_archived)} categories={cats} rule={editing} draft={draft} />}
 
       {/* Mark paid with a real payment date */}
       {canWrite && <Modal open={payOccurrence !== null} onClose={() => setPayOccurrence(null)} title={t('planning:recurring.markPaid')} closeLabel={t('common:close')}
