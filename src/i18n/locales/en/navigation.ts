@@ -7,7 +7,7 @@ export default {
   plans: 'Plans',
   documents: 'Documents',
   reports: 'Reports',
-  ai: 'Moneiro AI',
+  ai: 'AVOREL AI',
   aiShort: 'AI',
   settings: 'Settings',
   help: 'Help',

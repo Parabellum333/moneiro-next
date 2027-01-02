@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { countDistinctAdvisories, diffAuditFindings, extractFindings } from './auditBaselineDiff.mjs'
+import { countDistinctAdvisories, diffAuditFindings, extractFindings, parseAuditReport } from './auditBaselineDiff.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = resolve(__dirname, '../..')
@@ -32,10 +32,10 @@ const BASELINE_PATH = resolve(__dirname, 'npm-audit-baseline.json')
 
 function runNpmAudit() {
   // `npm audit` exits non-zero whenever ANY vulnerability exists — that is
-  // expected and not itself a failure here (the baseline diff decides
+  // expected and not itself a failure here (the validated baseline diff decides
   // pass/fail), so stdout is captured regardless of exit code.
   try {
-    return execFileSync('npm', ['audit', '--json'], {
+    return execFileSync('npm', ['audit', '--json', '--offline=false', '--audit=true'], {
       cwd: root,
       encoding: 'utf8',
       shell: true,
@@ -50,13 +50,11 @@ function runNpmAudit() {
 }
 
 function main() {
-  const raw = runNpmAudit()
   let auditJson
   try {
-    auditJson = JSON.parse(raw)
+    auditJson = parseAuditReport(runNpmAudit())
   } catch {
-    console.error('[audit-baseline] FATAL: npm audit did not return parseable JSON.')
-    console.error(raw.slice(0, 2000))
+    console.error('[audit-baseline] FATAL: live npm audit unavailable or report invalid. No security verdict; retry with registry access.')
     process.exit(1)
   }
 

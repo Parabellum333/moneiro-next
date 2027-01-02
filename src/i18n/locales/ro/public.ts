@@ -26,15 +26,15 @@ export default {
   },
   footer: {
     tagline: 'Un loc calm și atent pentru finanțele gospodăriei tale.',
-    copyright: '© {{year}} Moneiro',
+    copyright: '© {{year}} AVOREL',
     legalHeading: 'Legal',
     productHeading: 'Produs',
   },
   home: {
     meta: {
-      title: 'Moneiro — finanțele gospodăriei tale, calm și atent',
+      title: 'AVOREL — finanțele gospodăriei tale, calm și atent',
       description:
-        'Moneiro ajută o gospodărie să urmărească venituri și cheltuieli, să planifice bugete, să reducă datorii și să atingă obiective de economisire — cu bonuri scanate integral pe propriul dispozitiv.',
+        'AVOREL ajută o gospodărie să urmărească venituri și cheltuieli, să planifice bugete, să reducă datorii și să atingă obiective de economisire — cu bonuri scanate integral pe propriul dispozitiv.',
     },
     hero: {
       title: 'Un loc calm și atent pentru finanțele gospodăriei tale',
@@ -57,15 +57,15 @@ export default {
     feature6Title: 'Suport multi-valută',
     feature6Body: 'Urmărește conturi în valute diferite, cu conversie integrată.',
     plansTitle: 'Gratuit la început, Pro când ai nevoie de mai mult spațiu',
-    plansBody: 'Moneiro este gratuit de utilizat, cu un set generos de limite. Treci la Pro oricând gospodăria ta le depășește — fără perioadă de probă, fără presiune.',
+    plansBody: 'AVOREL este gratuit de utilizat, cu un set generos de limite. Treci la Pro oricând gospodăria ta le depășește — fără perioadă de probă, fără presiune.',
     plansCta: 'Compară Free și Pro',
     finalCtaTitle: 'Începe să-ți urmărești finanțele gospodăriei astăzi',
     finalCta: 'Creează-ți contul gratuit',
   },
   pricing: {
     meta: {
-      title: 'Prețuri — Moneiro',
-      description: 'Moneiro este gratuit de utilizat. Treci la Pro pentru conturi, bugete, reguli recurente, obiective, importuri de extrase și scanări de bonuri nelimitate.',
+      title: 'Prețuri — AVOREL',
+      description: 'AVOREL este gratuit de utilizat. Treci la Pro pentru conturi, bugete, reguli recurente, obiective, importuri de extrase și scanări de bonuri nelimitate.',
     },
     title: 'Prețuri simple',
     subtitle: 'Gratuit la început. Treci la Pro când gospodăria ta are nevoie de mai mult spațiu — anulează oricând.',
@@ -97,15 +97,15 @@ export default {
     faqRefundBody: 'Consultă pagina noastră de Rambursare pentru politica actuală.',
     faqRefundLink: 'Citește politica de Rambursare',
     faqWhoTitle: 'Cine îmi procesează plata?',
-    faqWhoBody: 'Lemon Squeezy procesează plata ca merchant of record — Moneiro nu vede și nu stochează niciodată detaliile cardului tău.',
+    faqWhoBody: 'Lemon Squeezy procesează plata ca merchant of record — AVOREL nu vede și nu stochează niciodată detaliile cardului tău.',
   },
   security: {
     meta: {
-      title: 'Securitate — Moneiro',
-      description: 'Cum protejează Moneiro datele financiare ale gospodăriei tale: izolarea gospodăriilor, securitate la nivel de rând, CAPTCHA, politici stricte de securitate a conținutului și procesarea bonurilor pe dispozitiv.',
+      title: 'Securitate — AVOREL',
+      description: 'Cum protejează AVOREL datele financiare ale gospodăriei tale: izolarea gospodăriilor, securitate la nivel de rând, CAPTCHA, politici stricte de securitate a conținutului și procesarea bonurilor pe dispozitiv.',
     },
     title: 'Cum îți protejăm datele',
-    intro: 'Această pagină descrie practicile reale, implementate în prezent, din spatele Moneiro — nu o certificare și nu o afirmație de conformitate juridică.',
+    intro: 'Această pagină descrie practicile reale, implementate în prezent, din spatele AVOREL — nu o certificare și nu o afirmație de conformitate juridică.',
     isolationTitle: 'Datele gospodăriei tale rămân ale tale',
     isolationBody: 'Datele fiecărei gospodării sunt izolate la nivelul bazei de date prin politici de securitate la nivel de rând — o gospodărie nu poate citi niciodată datele alteia, aplicat de baza de date însăși, nu doar de codul aplicației.',
     captchaTitle: 'Protecție împotriva boților la autentificare',
@@ -125,14 +125,14 @@ export default {
   },
   contact: {
     meta: {
-      title: 'Contact — Moneiro',
-      description: 'Cum poți contacta Moneiro pentru suport, confidențialitate sau solicitări privind datele tale.',
+      title: 'Contact — AVOREL',
+      description: 'Cum poți contacta AVOREL pentru suport, confidențialitate sau solicitări privind datele tale.',
     },
     title: 'Contactează-ne',
-    intro: 'Moneiro este operat de {{operatorName}}, cu sediul în {{operatorCountry}}.',
+    intro: 'AVOREL este operat de {{operatorName}}, cu sediul în {{operatorCountry}}.',
     contactTitle: 'Ia legătura cu noi',
     contactBody: 'Pentru suport, întrebări despre confidențialitate sau despre datele tale, ori orice altceva — scrie la {{email}}. Ne propunem să răspundem în maximum {{responseDays}} zile lucrătoare; acesta este un obiectiv, nu un timp de răspuns garantat.',
-    inAppHint: 'Dacă ai deja un cont Moneiro, îți poți exporta sau șterge datele oricând din Setări — nu trebuie să aștepți această pagină.',
+    inAppHint: 'Dacă ai deja un cont AVOREL, îți poți exporta sau șterge datele oricând din Setări — nu trebuie să aștepți această pagină.',
     legalLinksTitle: 'Documente juridice',
     legalLinksBody: 'Consultă Politica de confidențialitate, Termenii și condițiile și Politica de rambursare pentru mai multe detalii.',
     privacyLink: 'Politica de confidențialitate',

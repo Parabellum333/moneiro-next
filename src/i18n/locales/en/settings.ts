@@ -16,7 +16,7 @@ export default {
   groups: {
     profile: {
       title: 'Profile',
-      description: 'Your account email and the name shown inside Moneiro.',
+      description: 'Your account email and the name shown inside AVOREL.',
     },
     regionLanguage: {
       title: 'Region & language',
@@ -26,7 +26,7 @@ export default {
     displayMode: {
       title: 'Simple/Advanced Mode',
       description:
-        'Choose how much detail Moneiro shows. Changing mode never deletes data.',
+        'Choose how much detail AVOREL shows. Changing mode never deletes data.',
     },
     planBilling: {
       title: 'Plan & billing',
@@ -38,7 +38,7 @@ export default {
     },
     helpSupport: {
       title: 'Help & support',
-      description: 'Product guidance and the verified Moneiro support channel.',
+      description: 'Product guidance and the verified AVOREL support channel.',
     },
     legalAbout: {
       title: 'Legal & about',
@@ -47,16 +47,16 @@ export default {
   },
   session: {
     title: 'Session',
-    description: 'Sign out of Moneiro on this device.',
+    description: 'Sign out of AVOREL on this device.',
   },
   resources: {
-    helpTitle: 'Get help with Moneiro',
+    helpTitle: 'Get help with AVOREL',
     helpDescription: 'Open the in-app guide or email the verified support address.',
     openHelp: 'Open Help',
-    legalTitle: 'Moneiro legal pages',
+    legalTitle: 'AVOREL legal pages',
     legalDescription:
       'Open the current Terms, Privacy and Refund pages. Their publication status remains visible on each page.',
-    legalNavLabel: 'Moneiro legal pages',
+    legalNavLabel: 'AVOREL legal pages',
     terms: 'Terms',
     privacy: 'Privacy',
     refund: 'Refund',
@@ -135,7 +135,7 @@ export default {
   diagnostics: {
     title: 'Local usage counts',
     description:
-      'If you turn this on, Moneiro counts which sections you visit — on this device only. Counts never leave your device, contain no financial data, and you can delete them anytime.',
+      'If you turn this on, AVOREL counts which sections you visit — on this device only. Counts never leave your device, contain no financial data, and you can delete them anytime.',
     enable: 'Count my visits on this device',
     onNote: 'On. Counts stay on this device and are never sent anywhere.',
     visitsTitle: 'Visits by section',

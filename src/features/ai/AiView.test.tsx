@@ -139,17 +139,17 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('Gate 30 Moneiro AI view', () => {
+describe('Gate 30 AVOREL AI view', () => {
   it('renders the approved name, five bounded preset questions and explicit read-only boundary', () => {
     render(<Experience />)
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Moneiro AI' }),
+      screen.getByRole('heading', { level: 1, name: 'AVOREL AI' }),
     ).toBeVisible()
     expect(screen.getByText('Read-only')).toBeVisible()
     expect(
       within(
-        screen.getByRole('group', { name: 'Moneiro AI preset questions' }),
+        screen.getByRole('group', { name: 'AVOREL AI preset questions' }),
       ).getAllByRole('button'),
     ).toHaveLength(5)
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

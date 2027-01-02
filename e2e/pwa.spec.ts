@@ -47,7 +47,7 @@ test.describe('manifest', () => {
     const response = await request.get('/manifest.webmanifest')
     expect(response.status()).toBe(200)
     const manifest = await response.json()
-    expect(manifest.name).toBe('Moneiro — Personal Finance Manager')
+    expect(manifest.name).toBe('AVOREL — Personal Finance Manager')
     expect(manifest.display).toBe('standalone')
     expect(manifest.icons).toHaveLength(4)
   })
@@ -70,7 +70,7 @@ test.describe('service worker', () => {
 test.describe('navigation', () => {
   test('the public app boots and renders real content', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('body')).toContainText(/Moneiro/)
+    await expect(page.locator('body')).toContainText(/AVOREL/)
   })
 
   test('/app/today unauthenticated redirects to sign-in', async ({ page }) => {
@@ -148,7 +148,7 @@ test.describe('update UX — baseline only (see file header for the documented l
   test('no update banner appears spuriously on a normal, unchanged load', async ({ page }) => {
     await page.goto('/')
     await page.waitForTimeout(1000)
-    await expect(page.getByText(/new version of Moneiro/i)).toHaveCount(0)
+    await expect(page.getByText(/new version of AVOREL/i)).toHaveCount(0)
   })
 })
 

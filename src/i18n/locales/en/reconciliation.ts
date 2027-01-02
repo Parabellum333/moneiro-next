@@ -2,7 +2,7 @@
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
   title: 'Reconciliation',
-  explain: 'Reconciliation means comparing your bank statement with the transactions in Moneiro, so the calculated balance matches the one on the statement.',
+  explain: 'Reconciliation means comparing your bank statement with the transactions in AVOREL, so the calculated balance matches the one on the statement.',
   nav: {
     import: 'Import statement',
     statements: 'Statements',
@@ -117,7 +117,7 @@ export default {
     countsExplain:
       'A duplicate is a row already stored for this account and is skipped. A row that could not be read is a separate problem and is never counted as a duplicate.',
     currencyNote:
-      'Every amount is imported in {{currency}}, the account currency, exactly as written in the file. Moneiro does not convert anything here.',
+      'Every amount is imported in {{currency}}, the account currency, exactly as written in the file. AVOREL does not convert anything here.',
     invalidDetails: 'Rows that could not be read ({{count}})',
     moreErrors: 'And {{count}} more.',
     showingRows: 'Showing the first {{shown}} of {{total}} rows that will be imported.',
@@ -156,7 +156,7 @@ export default {
     openNamed: 'Open {{account}}',
     title: 'Statements',
     empty: 'No statements imported yet.',
-    emptyHint: 'Import a statement to compare its transactions with Moneiro.',
+    emptyHint: 'Import a statement to compare its transactions with AVOREL.',
     colDate: 'Imported',
     colAccount: 'Account',
     colFormat: 'Format',
@@ -198,7 +198,7 @@ export default {
     viewReconciliation: 'View reconciliation',
     showingCount: 'Showing {{visible}} of {{total}} rows in this statement.',
     emptyImport: 'This statement has no rows.',
-    emptyImportHint: 'The file was imported, but it contained no transactions Moneiro could read.',
+    emptyImportHint: 'The file was imported, but it contained no transactions AVOREL could read.',
     noneMatchFilter: 'No rows match this filter and search.',
     title: 'Statement rows',
     lines: 'Rows',
@@ -294,7 +294,7 @@ export default {
     importsUnavailable: 'The statements for this account could not be loaded — you can still start a manual reconciliation.',
     noLines: 'No statement rows in this reconciliation.',
     noLinesHint: 'A manual reconciliation has no rows to match. Add a balance adjustment to settle the difference.',
-    selectLine: 'Choose a row to see the transactions Moneiro suggests for it.',
+    selectLine: 'Choose a row to see the transactions AVOREL suggests for it.',
     candidatesFor: 'Suggested for “{{description}}”.',
     filterLabel: 'Filter rows',
     filter: {

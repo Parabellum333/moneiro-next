@@ -11,7 +11,7 @@ export default {
   },
   signIn: {
     title: 'Sign in',
-    subtitle: 'Sign in to your Moneiro account.',
+    subtitle: 'Sign in to your AVOREL account.',
     submit: 'Sign in',
     forgotLink: 'Forgot your password?',
     noAccount: 'No account yet?',
@@ -19,7 +19,7 @@ export default {
   },
   signUp: {
     title: 'Create an account',
-    subtitle: 'Start organizing your money with Moneiro.',
+    subtitle: 'Start organizing your money with AVOREL.',
     submit: 'Create account',
     haveAccount: 'Already have an account?',
     signInLink: 'Sign in',

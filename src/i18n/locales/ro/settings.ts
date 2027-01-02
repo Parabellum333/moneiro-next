@@ -17,7 +17,7 @@ export default {
   groups: {
     profile: {
       title: 'Profil',
-      description: 'Emailul contului și numele afișat în Moneiro.',
+      description: 'Emailul contului și numele afișat în AVOREL.',
     },
     regionLanguage: {
       title: 'Regiune și limbă',
@@ -27,7 +27,7 @@ export default {
     displayMode: {
       title: 'Mod Simplu/Avansat',
       description:
-        'Alege cât de multe detalii afișează Moneiro. Schimbarea modului nu șterge date.',
+        'Alege cât de multe detalii afișează AVOREL. Schimbarea modului nu șterge date.',
     },
     planBilling: {
       title: 'Plan și facturare',
@@ -40,7 +40,7 @@ export default {
     },
     helpSupport: {
       title: 'Ajutor și suport',
-      description: 'Ghidarea produsului și canalul de suport Moneiro verificat.',
+      description: 'Ghidarea produsului și canalul de suport AVOREL verificat.',
     },
     legalAbout: {
       title: 'Legal și despre aplicație',
@@ -50,17 +50,17 @@ export default {
   },
   session: {
     title: 'Sesiune',
-    description: 'Deconectează-te din Moneiro pe acest dispozitiv.',
+    description: 'Deconectează-te din AVOREL pe acest dispozitiv.',
   },
   resources: {
-    helpTitle: 'Primește ajutor pentru Moneiro',
+    helpTitle: 'Primește ajutor pentru AVOREL',
     helpDescription:
       'Deschide ghidul din aplicație sau scrie la adresa de suport verificată.',
     openHelp: 'Deschide Ajutor',
-    legalTitle: 'Paginile juridice Moneiro',
+    legalTitle: 'Paginile juridice AVOREL',
     legalDescription:
       'Deschide paginile curente Termeni, Confidențialitate și Rambursare. Starea publicării rămâne vizibilă pe fiecare pagină.',
-    legalNavLabel: 'Paginile juridice Moneiro',
+    legalNavLabel: 'Paginile juridice AVOREL',
     terms: 'Termeni',
     privacy: 'Confidențialitate',
     refund: 'Rambursare',
@@ -139,7 +139,7 @@ export default {
   diagnostics: {
     title: 'Contoare locale de utilizare',
     description:
-      'Dacă activezi, Moneiro numără secțiunile pe care le vizitezi — doar pe acest dispozitiv. Contoarele nu părăsesc niciodată dispozitivul, nu conțin date financiare și pot fi șterse oricând.',
+      'Dacă activezi, AVOREL numără secțiunile pe care le vizitezi — doar pe acest dispozitiv. Contoarele nu părăsesc niciodată dispozitivul, nu conțin date financiare și pot fi șterse oricând.',
     enable: 'Numără vizitele mele pe acest dispozitiv',
     onNote: 'Activat. Contoarele rămân pe acest dispozitiv și nu sunt trimise nicăieri.',
     visitsTitle: 'Vizite pe secțiuni',

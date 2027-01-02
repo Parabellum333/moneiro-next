@@ -169,7 +169,7 @@ export default {
   },
   rules: {
     title: 'Categorization rules',
-    intro: 'When the merchant or description contains a text, Moneiro suggests the category. You can always change the suggestion; rules never change existing transactions.',
+    intro: 'When the merchant or description contains a text, AVOREL suggests the category. You can always change the suggestion; rules never change existing transactions.',
     pattern: 'Text to look for',
     patternHint: 'For example: Linella, Netflix, Orange',
     field: 'Where to look',
@@ -285,7 +285,7 @@ export default {
     balancesNetLabel: 'Net worth',
     balancesAvailableLabel: 'Available to spend',
     balancesPerCurrencyNote:
-      'Each currency is totalled on its own. Moneiro never converts between currencies here.',
+      'Each currency is totalled on its own. AVOREL never converts between currencies here.',
     balancesEmptyTitle: 'No account counts toward net worth yet',
     balancesEmptyBody:
       'An account counts here once it is marked as included in net worth.',
@@ -778,11 +778,11 @@ export default {
     noParent: 'No parent category',
     title: 'Categories',
     subtitle:
-      'Moneiro’s categories are always available. Add your own for anything that is missing.',
+      'AVOREL’s categories are always available. Add your own for anything that is missing.',
     open: 'Manage categories',
     back: 'Back to accounts',
     yours: 'Your categories',
-    system: 'Moneiro categories',
+    system: 'AVOREL categories',
     systemHint:
       'These are translated automatically and cannot be renamed or archived.',
     add: 'Add a category',
@@ -792,7 +792,7 @@ export default {
     created: 'Category added.',
     nameRequired: 'Give the category a name.',
     duplicate: 'You already have a category with this name.',
-    systemLocked: 'A Moneiro category cannot be renamed or archived.',
+    systemLocked: 'A AVOREL category cannot be renamed or archived.',
     archive: 'Archive',
     archiveTitle: 'Archive this category?',
     archiveConfirm:
@@ -804,6 +804,6 @@ export default {
     showArchived: 'Show archived',
     hideArchived: 'Hide archived',
     empty: 'No categories of your own yet',
-    emptyBody: 'Add one for a kind of spending or income Moneiro does not cover.',
+    emptyBody: 'Add one for a kind of spending or income AVOREL does not cover.',
   },
 } as const

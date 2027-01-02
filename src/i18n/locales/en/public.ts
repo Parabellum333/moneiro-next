@@ -24,15 +24,15 @@ export default {
   },
   footer: {
     tagline: 'A calm, careful home for your household finances.',
-    copyright: '© {{year}} Moneiro',
+    copyright: '© {{year}} AVOREL',
     legalHeading: 'Legal',
     productHeading: 'Product',
   },
   home: {
     meta: {
-      title: 'Moneiro — calm, careful household finances',
+      title: 'AVOREL — calm, careful household finances',
       description:
-        'Moneiro helps a household track income and spending, plan budgets, pay down debt, and reach savings goals — with receipts scanned entirely on your own device.',
+        'AVOREL helps a household track income and spending, plan budgets, pay down debt, and reach savings goals — with receipts scanned entirely on your own device.',
     },
     hero: {
       title: 'A calm, careful home for your household finances',
@@ -55,15 +55,15 @@ export default {
     feature6Title: 'Multi-currency support',
     feature6Body: 'Track accounts in different currencies, with conversion built in.',
     plansTitle: 'Free to start, Pro when you need more room',
-    plansBody: 'Moneiro is free to use, with a generous set of limits. Upgrade to Pro whenever your household outgrows them — no trial, no pressure.',
+    plansBody: 'AVOREL is free to use, with a generous set of limits. Upgrade to Pro whenever your household outgrows them — no trial, no pressure.',
     plansCta: 'Compare Free and Pro',
     finalCtaTitle: 'Start tracking your household finances today',
     finalCta: 'Create your free account',
   },
   pricing: {
     meta: {
-      title: 'Pricing — Moneiro',
-      description: 'Moneiro is free to use. Upgrade to Pro for unlimited accounts, budgets, recurring rules, goals, statement imports, and receipt scans.',
+      title: 'Pricing — AVOREL',
+      description: 'AVOREL is free to use. Upgrade to Pro for unlimited accounts, budgets, recurring rules, goals, statement imports, and receipt scans.',
     },
     title: 'Simple pricing',
     subtitle: 'Free to start. Upgrade to Pro when your household needs more room — cancel any time.',
@@ -95,15 +95,15 @@ export default {
     faqRefundBody: 'See our Refund page for the current policy.',
     faqRefundLink: 'Read the Refund policy',
     faqWhoTitle: 'Who processes my payment?',
-    faqWhoBody: 'Lemon Squeezy handles the payment itself as merchant of record — Moneiro never sees or stores your card details.',
+    faqWhoBody: 'Lemon Squeezy handles the payment itself as merchant of record — AVOREL never sees or stores your card details.',
   },
   security: {
     meta: {
-      title: 'Security — Moneiro',
-      description: 'How Moneiro protects your household’s financial data: household isolation, row-level security, CAPTCHA, strict content-security headers, and on-device receipt processing.',
+      title: 'Security — AVOREL',
+      description: 'How AVOREL protects your household’s financial data: household isolation, row-level security, CAPTCHA, strict content-security headers, and on-device receipt processing.',
     },
     title: 'How we protect your data',
-    intro: 'This page describes the real, currently-implemented practices behind Moneiro — not a certification, and not a legal compliance claim.',
+    intro: 'This page describes the real, currently-implemented practices behind AVOREL — not a certification, and not a legal compliance claim.',
     isolationTitle: 'Your household’s data stays yours',
     isolationBody: 'Every household’s data is isolated at the database level with row-level security policies — one household can never read another’s data, enforced by the database itself, not just the application code.',
     captchaTitle: 'Bot protection on sign-in',
@@ -123,14 +123,14 @@ export default {
   },
   contact: {
     meta: {
-      title: 'Contact — Moneiro',
-      description: 'How to reach Moneiro for support, privacy, or data-rights requests.',
+      title: 'Contact — AVOREL',
+      description: 'How to reach AVOREL for support, privacy, or data-rights requests.',
     },
     title: 'Contact us',
-    intro: 'Moneiro is operated by {{operatorName}}, based in {{operatorCountry}}.',
+    intro: 'AVOREL is operated by {{operatorName}}, based in {{operatorCountry}}.',
     contactTitle: 'Get in touch',
     contactBody: 'For support, privacy or data-rights questions, or anything else — email {{email}}. We aim to respond within {{responseDays}} business days; this is a target, not a guaranteed response time.',
-    inAppHint: 'If you already have a Moneiro account, you can export or delete your data at any time from Settings — no need to wait for this page.',
+    inAppHint: 'If you already have a AVOREL account, you can export or delete your data at any time from Settings — no need to wait for this page.',
     legalLinksTitle: 'Legal documents',
     legalLinksBody: 'See our Privacy Policy, Terms of Service, and Refund Policy for more detail.',
     privacyLink: 'Privacy Policy',

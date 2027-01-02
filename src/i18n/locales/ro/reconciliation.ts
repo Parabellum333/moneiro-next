@@ -2,7 +2,7 @@
 // legacy monolith (values unchanged). EN is the canonical key contract.
 export default {
   title: 'Reconciliere',
-  explain: 'Reconcilierea înseamnă să compari extrasul băncii cu tranzacțiile din Moneiro, ca să te asiguri că soldul calculat se potrivește cu cel de pe extras.',
+  explain: 'Reconcilierea înseamnă să compari extrasul băncii cu tranzacțiile din AVOREL, ca să te asiguri că soldul calculat se potrivește cu cel de pe extras.',
   nav: {
     import: 'Importă extras',
     statements: 'Extrase',
@@ -117,7 +117,7 @@ export default {
     countsExplain:
       'Un duplicat este un rând deja salvat pentru acest cont și este sărit. Un rând care nu a putut fi citit este o problemă separată și nu este niciodată numărat ca duplicat.',
     currencyNote:
-      'Fiecare sumă este importată în {{currency}}, moneda contului, exact așa cum este scrisă în fișier. Moneiro nu convertește nimic aici.',
+      'Fiecare sumă este importată în {{currency}}, moneda contului, exact așa cum este scrisă în fișier. AVOREL nu convertește nimic aici.',
     invalidDetails: 'Rânduri care nu au putut fi citite ({{count}})',
     moreErrors: 'Și încă {{count}}.',
     showingRows: 'Sunt afișate primele {{shown}} din {{total}} rânduri care vor fi importate.',
@@ -156,7 +156,7 @@ export default {
     openNamed: 'Deschide {{account}}',
     title: 'Extrase',
     empty: 'Niciun extras importat încă.',
-    emptyHint: 'Importă un extras ca să compari tranzacțiile cu Moneiro.',
+    emptyHint: 'Importă un extras ca să compari tranzacțiile cu AVOREL.',
     colDate: 'Importat',
     colAccount: 'Cont',
     colFormat: 'Format',
@@ -198,7 +198,7 @@ export default {
     viewReconciliation: 'Vezi reconcilierea',
     showingCount: 'Sunt afișate {{visible}} din {{total}} rânduri ale acestui extras.',
     emptyImport: 'Acest extras nu are niciun rând.',
-    emptyImportHint: 'Fișierul a fost importat, dar nu conținea tranzacții pe care Moneiro să le poată citi.',
+    emptyImportHint: 'Fișierul a fost importat, dar nu conținea tranzacții pe care AVOREL să le poată citi.',
     noneMatchFilter: 'Niciun rând nu corespunde acestui filtru și acestei căutări.',
     title: 'Rânduri extras',
     lines: 'Rânduri',
@@ -294,7 +294,7 @@ export default {
     importsUnavailable: 'Extrasele acestui cont nu au putut fi încărcate — poți porni oricum o reconciliere manuală.',
     noLines: 'Această reconciliere nu are rânduri de extras.',
     noLinesHint: 'O reconciliere manuală nu are rânduri de potrivit. Adaugă o ajustare de sold pentru a acoperi diferența.',
-    selectLine: 'Alege un rând ca să vezi tranzacțiile pe care Moneiro le sugerează pentru el.',
+    selectLine: 'Alege un rând ca să vezi tranzacțiile pe care AVOREL le sugerează pentru el.',
     candidatesFor: 'Sugestii pentru „{{description}}”.',
     filterLabel: 'Filtrează rândurile',
     filter: {

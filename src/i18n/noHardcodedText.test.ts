@@ -18,7 +18,7 @@ const JSX_TEXT = />\s*([A-Z][a-z]+(?:\s+[A-Za-z',.!?-]+){1,})\s*</g
 
 // Justified, non-UI exceptions (brand, technical, format tokens). Keep minimal.
 const ALLOW = [
-  /^Moneiro/,
+  /^AVOREL/,
   /^[A-Z]{3}$/, // ISO codes
   /aria-label="[^"]*(?:%s|\{\{)/, // interpolation tokens
 ]

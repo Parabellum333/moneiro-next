@@ -169,7 +169,7 @@ export default {
   },
   rules: {
     title: 'Reguli de categorisire',
-    intro: 'Când comerciantul sau descrierea conțin un text, Moneiro îți propune categoria. Poți schimba oricând propunerea; regulile nu modifică tranzacțiile existente.',
+    intro: 'Când comerciantul sau descrierea conțin un text, AVOREL îți propune categoria. Poți schimba oricând propunerea; regulile nu modifică tranzacțiile existente.',
     pattern: 'Textul căutat',
     patternHint: 'De exemplu: Linella, Netflix, Orange',
     field: 'Unde caut',
@@ -286,7 +286,7 @@ export default {
     balancesNetLabel: 'Avere netă',
     balancesAvailableLabel: 'Disponibil de cheltuit',
     balancesPerCurrencyNote:
-      'Fiecare monedă este totalizată separat. Moneiro nu convertește între monede aici.',
+      'Fiecare monedă este totalizată separat. AVOREL nu convertește între monede aici.',
     balancesEmptyTitle: 'Niciun cont nu contează încă la averea netă',
     balancesEmptyBody:
       'Un cont apare aici după ce este marcat ca inclus în averea netă.',
@@ -774,11 +774,11 @@ export default {
     noParent: 'Nicio categorie părinte',
     title: 'Categorii',
     subtitle:
-      'Categoriile Moneiro sunt mereu disponibile. Adaugă-le pe ale tale pentru ce lipsește.',
+      'Categoriile AVOREL sunt mereu disponibile. Adaugă-le pe ale tale pentru ce lipsește.',
     open: 'Administrează categoriile',
     back: 'Înapoi la conturi',
     yours: 'Categoriile tale',
-    system: 'Categorii Moneiro',
+    system: 'Categorii AVOREL',
     systemHint: 'Sunt traduse automat și nu pot fi redenumite sau arhivate.',
     add: 'Adaugă o categorie',
     name: 'Nume',
@@ -787,7 +787,7 @@ export default {
     created: 'Categorie adăugată.',
     nameRequired: 'Dă un nume categoriei.',
     duplicate: 'Ai deja o categorie cu acest nume.',
-    systemLocked: 'O categorie Moneiro nu poate fi redenumită sau arhivată.',
+    systemLocked: 'O categorie AVOREL nu poate fi redenumită sau arhivată.',
     archive: 'Arhivează',
     archiveTitle: 'Arhivezi această categorie?',
     archiveConfirm:
@@ -800,6 +800,6 @@ export default {
     hideArchived: 'Ascunde arhivate',
     empty: 'Încă nu ai categorii proprii',
     emptyBody:
-      'Adaugă una pentru un tip de cheltuială sau venit pe care Moneiro nu îl acoperă.',
+      'Adaugă una pentru un tip de cheltuială sau venit pe care AVOREL nu îl acoperă.',
   },
 } as const

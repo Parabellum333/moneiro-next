@@ -11,7 +11,7 @@ export default {
   },
   signIn: {
     title: 'Autentificare',
-    subtitle: 'Intră în contul tău Moneiro.',
+    subtitle: 'Intră în contul tău AVOREL.',
     submit: 'Autentifică-te',
     forgotLink: 'Ai uitat parola?',
     noAccount: 'Nu ai cont?',
@@ -19,7 +19,7 @@ export default {
   },
   signUp: {
     title: 'Creează un cont',
-    subtitle: 'Începe să-ți organizezi banii cu Moneiro.',
+    subtitle: 'Începe să-ți organizezi banii cu AVOREL.',
     submit: 'Creează contul',
     haveAccount: 'Ai deja cont?',
     signInLink: 'Autentifică-te',

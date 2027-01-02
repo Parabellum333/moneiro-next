@@ -7,7 +7,7 @@ export default {
   plans: 'Planuri',
   documents: 'Documente',
   reports: 'Rapoarte',
-  ai: 'Moneiro AI',
+  ai: 'AVOREL AI',
   aiShort: 'AI',
   settings: 'Setări',
   help: 'Ajutor',
