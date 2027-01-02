@@ -3,7 +3,7 @@
 export default {
   title: 'Help',
   intro:
-    'Moneiro helps you see clearly how much money you have and how much you can safely spend.',
+    'AVOREL helps you see clearly how much money you have and how much you can safely spend.',
   gettingStartedTitle: 'How to start',
   step1: 'Add your first account.',
   step2: 'Record your first transactions.',
@@ -12,8 +12,8 @@ export default {
   languageBody: 'You can change the app language in Settings.',
   supportTitle: 'Support',
   supportBody:
-    'If you need help with Moneiro, email the verified support address below. Do not include passwords, card details or other secrets.',
+    'If you need help with AVOREL, email the verified support address below. Do not include passwords, card details or other secrets.',
   accessibilityTitle: 'Accessibility',
   accessibilityBody:
-    'You can navigate Moneiro with a keyboard and use your browser or operating system’s text, zoom and reduced-motion controls. Contact support if something blocks access.',
+    'You can navigate AVOREL with a keyboard and use your browser or operating system’s text, zoom and reduced-motion controls. Contact support if something blocks access.',
 } as const

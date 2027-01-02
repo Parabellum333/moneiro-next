@@ -24,7 +24,7 @@ function expectLocalOnly(
   expect(errors).toEqual([])
 }
 
-test.describe('Gate 30 Moneiro AI experience', () => {
+test.describe('Gate 30 AVOREL AI experience', () => {
   test('ready experience is bounded, touch-safe and has no overflow at every required viewport', async ({
     page,
   }, testInfo) => {
@@ -45,7 +45,7 @@ test.describe('Gate 30 Moneiro AI experience', () => {
       expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
     const overlaps = await page
-      .getByRole('group', { name: 'Moneiro AI preset questions' })
+      .getByRole('group', { name: 'AVOREL AI preset questions' })
       .getByRole('button')
       .evaluateAll((buttons) => {
         const boxes = buttons.map((button) => button.getBoundingClientRect())
@@ -71,7 +71,7 @@ test.describe('Gate 30 Moneiro AI experience', () => {
       `overlapping preset controls on ${testInfo.project.name}`,
     ).toEqual([])
     const clipped = await page
-      .getByRole('group', { name: 'Moneiro AI preset questions' })
+      .getByRole('group', { name: 'AVOREL AI preset questions' })
       .getByRole('button')
       .evaluateAll((buttons) =>
         buttons.flatMap((button, index) =>

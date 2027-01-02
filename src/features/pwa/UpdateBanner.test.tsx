@@ -31,7 +31,7 @@ async function setUpNeedRefresh() {
   const { UpdateBanner } = await import('./UpdateBanner')
   render(<UpdateBanner />)
   act(() => opts.onNeedRefresh())
-  await screen.findByText('A new version of Moneiro is available.')
+  await screen.findByText('A new version of AVOREL is available.')
   return { updateSw }
 }
 
@@ -66,7 +66,7 @@ describe('UpdateBanner — point 13: "Later" dismisses without ever calling upda
 
     fireEvent.click(screen.getByRole('button', { name: 'Later' }))
 
-    expect(screen.queryByText('A new version of Moneiro is available.')).not.toBeInTheDocument()
+    expect(screen.queryByText('A new version of AVOREL is available.')).not.toBeInTheDocument()
     expect(updateSw).not.toHaveBeenCalled()
   })
 })
@@ -96,13 +96,13 @@ describe('UpdateBanner — point 16: a genuine updateSw failure shows a real err
     const { UpdateBanner } = await import('./UpdateBanner')
     render(<UpdateBanner />)
     act(() => opts.onNeedRefresh())
-    await screen.findByText('A new version of Moneiro is available.')
+    await screen.findByText('A new version of AVOREL is available.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Update now' }))
 
     await screen.findByText('Couldn’t update right now. Please try again.')
     // The banner itself is still present — no false "it worked" state.
-    expect(screen.getByText('A new version of Moneiro is available.')).toBeInTheDocument()
+    expect(screen.getByText('A new version of AVOREL is available.')).toBeInTheDocument()
   })
 
   it('after a failure, the button is retryable (not permanently stuck in the loop-guard)', async () => {
@@ -116,7 +116,7 @@ describe('UpdateBanner — point 16: a genuine updateSw failure shows a real err
     const { UpdateBanner } = await import('./UpdateBanner')
     render(<UpdateBanner />)
     act(() => opts.onNeedRefresh())
-    await screen.findByText('A new version of Moneiro is available.')
+    await screen.findByText('A new version of AVOREL is available.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Update now' }))
     await screen.findByText('Couldn’t update right now. Please try again.')
@@ -140,7 +140,7 @@ describe('UpdateBanner — point 18: listener cleanup', () => {
     unmount()
 
     act(() => opts.onNeedRefresh())
-    expect(screen.queryByText('A new version of Moneiro is available.')).not.toBeInTheDocument()
+    expect(screen.queryByText('A new version of AVOREL is available.')).not.toBeInTheDocument()
   })
 })
 

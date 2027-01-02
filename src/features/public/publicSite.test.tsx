@@ -148,7 +148,7 @@ describe('PublicLayout — header, mobile menu, skip link, footer, landmarks', (
     renderLayout()
     expect(screen.getByRole('main')).toHaveTextContent('page body')
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /moneiro/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: /avorel/i }).length).toBeGreaterThan(0)
   })
 
   it('footer links reach every one of the 7 public routes (6 footer links + the logo link to "/")', () => {

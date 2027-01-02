@@ -100,8 +100,8 @@ describe('dist/manifest.webmanifest', () => {
 
   it('has every required field with the exact contracted value (docs/pwa-architecture.md § 5.1)', () => {
     expect(manifest.id).toBe('/')
-    expect(manifest.name).toBe('Moneiro — Personal Finance Manager')
-    expect(manifest.short_name).toBe('Moneiro')
+    expect(manifest.name).toBe('AVOREL — Personal Finance Manager')
+    expect(manifest.short_name).toBe('AVOREL')
     expect(typeof manifest.description).toBe('string')
     expect((manifest.description as string).length).toBeGreaterThan(0)
     expect(manifest.start_url).toBe('/')

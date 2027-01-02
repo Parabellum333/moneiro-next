@@ -106,7 +106,7 @@ function summaryRows(input: ReportWorkbookInput): Row[] {
       .map((row) => [row.currency, row]),
   )
   const rows: Row[] = [
-    [{ value: 'Moneiro', fontWeight: 'bold', fontSize: 18, textColor: '#173B73' }],
+    [{ value: 'AVOREL', fontWeight: 'bold', fontSize: 18, textColor: '#173B73' }],
     [{ value: copy.exactMoneyNote, fontStyle: 'italic', wrap: true, columnSpan: 6 }],
     [],
     [

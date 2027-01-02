@@ -1,18 +1,18 @@
 export default {
-  title: 'Moneiro AI',
+  title: 'AVOREL AI',
   description:
-    'Explicații clare, cu surse, pentru calculele deja realizate de Moneiro.',
+    'Explicații clare, cu surse, pentru calculele deja realizate de AVOREL.',
   boundary: {
     title: 'Sursa ta financiară de adevăr rămâne deterministă',
     description:
-      'Această experiență nu folosește un furnizor AI extern, nu îi trimite date financiare și nu îți modifică datele. Explică doar rezultatele existente din Moneiro și se oprește când o sursă nu este disponibilă.',
+      'Această experiență nu folosește un furnizor AI extern, nu îi trimite date financiare și nu îți modifică datele. Explică doar rezultatele existente din AVOREL și se oprește când o sursă nu este disponibilă.',
     badge: 'Doar citire',
   },
   questions: {
     title: 'Alege o întrebare',
     description:
       'Întrebările prestabilite păstrează fiecare explicație limitată și auditabilă.',
-    groupLabel: 'Întrebări prestabilite Moneiro AI',
+    groupLabel: 'Întrebări prestabilite AVOREL AI',
     safeToSpend: 'Cât pot cheltui în siguranță?',
     overdueObligations: 'Ce este restant?',
     cashFlow: 'Ce arată fluxul meu de numerar?',
@@ -22,9 +22,9 @@ export default {
   answer: {
     title: 'Explicație',
     localEngine: 'Motor local determinist',
-    deterministicTitle: 'Copiat dintr-un calcul Moneiro autoritativ',
+    deterministicTitle: 'Copiat dintr-un calcul AVOREL autoritativ',
     deterministicDescription:
-      'Cifrele de mai jos nu sunt recalculate aici. Moneiro AI adaugă doar structură ușor de înțeles, indicarea sursei și incertitudinile.',
+      'Cifrele de mai jos nu sunt recalculate aici. AVOREL AI adaugă doar structură ușor de înțeles, indicarea sursei și incertitudinile.',
   },
   source: {
     title: 'Sursă autoritativă',
@@ -42,19 +42,19 @@ export default {
   unavailable: {
     loadingTitle: 'Se încarcă calculul-sursă',
     loadingDescription:
-      'Moneiro AI va explica rezultatul numai după ce sursa este completă.',
+      'AVOREL AI va explica rezultatul numai după ce sursa este completă.',
     errorTitle: 'Sursa nu a putut fi încărcată',
     errorDescription:
       'Nu a fost creată nicio cifră de rezervă sau estimare. Deschide sursa și încearcă din nou acolo.',
     offlineTitle: 'Această explicație nu este disponibilă offline',
     offlineDescription:
-      'Reconectează-te înainte ca Moneiro AI să citească ultimul rezultat-sursă. Nicio valoare din cache nu este prezentată drept actuală.',
+      'Reconectează-te înainte ca AVOREL AI să citească ultimul rezultat-sursă. Nicio valoare din cache nu este prezentată drept actuală.',
     incompleteTitle: 'Sursa nu este încă completă',
     incompleteDescription:
-      'Moneiro AI nu explică un orizont, un istoric sau un grafic parțial. Deschide sursa pentru a-l completa.',
+      'AVOREL AI nu explică un orizont, un istoric sau un grafic parțial. Deschide sursa pentru a-l completa.',
     missingTitle: 'Nu există încă un calcul-sursă',
     missingDescription:
-      'Configurează mai întâi funcția Moneiro corespunzătoare. Moneiro AI nu inventează fapte financiare lipsă.',
+      'Configurează mai întâi funcția AVOREL corespunzătoare. AVOREL AI nu inventează fapte financiare lipsă.',
   },
   uncertainties: {
     title: 'Limite importante',

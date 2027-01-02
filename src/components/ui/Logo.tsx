@@ -10,12 +10,7 @@ interface LogoProps {
   title?: string
 }
 
-/**
- * Moneiro monogram — a single continuous stroke that forms a lowercase "m":
- * one stem and two clear, balanced arches. Uniform cobalt stroke, fully rounded
- * caps and joins, no gradient, optically centred in a 24×24 viewBox so it stays
- * legible at 20/24/32 px. The `mono` variant inherits `currentColor`.
- */
+/** AVOREL angular A mark. Monochrome uses currentColor for accessibility. */
 function Mark({ standalone, label }: { standalone: boolean; label: string }) {
   return (
     <svg
@@ -26,21 +21,22 @@ function Mark({ standalone, label }: { standalone: boolean; label: string }) {
       aria-hidden={standalone ? undefined : true}
       focusable="false"
     >
-      {/* Stem up from the baseline, then two equal arches. One continuous path. */}
+      {/* Angular A with an accompanying point. */}
       <path
-        d="M5 17V10.5C5 8.567 6.567 7 8.5 7C10.433 7 12 8.567 12 10.5V17V10.5C12 8.567 13.567 7 15.5 7C17.433 7 19 8.567 19 10.5V17"
+        d="M3.5 18.2L11 5.8L18.5 18.2M6.8 13.2H15.2"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2.4"
+        strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx="21.2" cy="18.2" r="1.2" fill="currentColor" />
     </svg>
   )
 }
 
 export function Logo({ variant = 'full', className, title }: LogoProps) {
-  const label = title ?? 'moneiro'
+  const label = title ?? 'AVOREL'
   const colorClass = variant === 'mono' ? '' : 'text-primary'
 
   if (variant === 'symbol') {
@@ -64,7 +60,7 @@ export function Logo({ variant = 'full', className, title }: LogoProps) {
           variant === 'mono' ? '' : 'text-ink',
         )}
       >
-        moneiro
+        avorel
       </span>
     </span>
   )

@@ -4,15 +4,15 @@
 export default {
   install: {
     cta: 'Instalează aplicația',
-    body: 'Instalează Moneiro pe acest dispozitiv pentru acces rapid, pe tot ecranul.',
-    iosTitle: 'Instalează Moneiro pe iOS',
+    body: 'Instalează AVOREL pe acest dispozitiv pentru acces rapid, pe tot ecranul.',
+    iosTitle: 'Instalează AVOREL pe iOS',
     iosStep1: 'Atinge iconița Share din bara Safari.',
     iosStep2: 'Derulează în jos și atinge „Add to Home Screen”.',
     iosStep3: 'Atinge „Add” în colțul din dreapta sus.',
     close: 'Închide',
   },
   update: {
-    available: 'O versiune nouă a Moneiro este disponibilă.',
+    available: 'O versiune nouă a AVOREL este disponibilă.',
     updateNow: 'Actualizează acum',
     later: 'Mai târziu',
     updating: 'Se actualizează…',

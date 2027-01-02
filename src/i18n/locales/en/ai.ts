@@ -1,17 +1,17 @@
 export default {
-  title: 'Moneiro AI',
+  title: 'AVOREL AI',
   description:
-    'Clear, source-backed explanations of calculations already made by Moneiro.',
+    'Clear, source-backed explanations of calculations already made by AVOREL.',
   boundary: {
     title: 'Your financial source of truth stays deterministic',
     description:
-      'This experience does not use an external AI provider, send financial data to one, or change your data. It only explains existing Moneiro outputs and stops when a source is unavailable.',
+      'This experience does not use an external AI provider, send financial data to one, or change your data. It only explains existing AVOREL outputs and stops when a source is unavailable.',
     badge: 'Read-only',
   },
   questions: {
     title: 'Choose a question',
     description: 'Preset questions keep every explanation bounded and auditable.',
-    groupLabel: 'Moneiro AI preset questions',
+    groupLabel: 'AVOREL AI preset questions',
     safeToSpend: 'How much is safe to spend?',
     overdueObligations: 'What is overdue?',
     cashFlow: 'What does my cash flow show?',
@@ -21,9 +21,9 @@ export default {
   answer: {
     title: 'Explanation',
     localEngine: 'Deterministic local engine',
-    deterministicTitle: 'Copied from an authoritative Moneiro calculation',
+    deterministicTitle: 'Copied from an authoritative AVOREL calculation',
     deterministicDescription:
-      'The figures below are not recalculated here. Moneiro AI adds plain-language structure, source attribution and uncertainty only.',
+      'The figures below are not recalculated here. AVOREL AI adds plain-language structure, source attribution and uncertainty only.',
   },
   source: {
     title: 'Authoritative source',
@@ -41,19 +41,19 @@ export default {
   unavailable: {
     loadingTitle: 'Loading the source calculation',
     loadingDescription:
-      'Moneiro AI will explain the result only after the source is complete.',
+      'AVOREL AI will explain the result only after the source is complete.',
     errorTitle: 'The source could not be loaded',
     errorDescription:
       'No fallback figure or estimate was created. Open the source view and try again there.',
     offlineTitle: 'This explanation is unavailable offline',
     offlineDescription:
-      'Reconnect before Moneiro AI reads the latest source output. No cached value is presented as current.',
+      'Reconnect before AVOREL AI reads the latest source output. No cached value is presented as current.',
     incompleteTitle: 'The source is not complete yet',
     incompleteDescription:
-      'Moneiro AI will not explain a partial horizon, history or schedule. Open the source view to complete it.',
+      'AVOREL AI will not explain a partial horizon, history or schedule. Open the source view to complete it.',
     missingTitle: 'There is no source calculation yet',
     missingDescription:
-      'Set up the corresponding Moneiro feature first. Moneiro AI does not invent missing financial facts.',
+      'Set up the corresponding AVOREL feature first. AVOREL AI does not invent missing financial facts.',
   },
   uncertainties: {
     title: 'Important limits',

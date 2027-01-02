@@ -34,8 +34,8 @@ export default defineConfig({
       injectRegister: null,
       manifest: {
         id: '/',
-        name: 'Moneiro — Personal Finance Manager',
-        short_name: 'Moneiro',
+        name: 'AVOREL — Personal Finance Manager',
+        short_name: 'AVOREL',
         // The exact tagline already shipped (public.footer.tagline,
         // Etapa 8B) — no new copy invented. The manifest has no per-locale
         // mechanism (a single fixed `lang`, below), so this stays English
