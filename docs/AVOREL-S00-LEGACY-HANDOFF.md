@@ -35,3 +35,8 @@ Stop if the baseline differs, if there is an overlapping working-tree change, if
 Local checks: lint PASS; i18n strict PASS (12 lazy locales still have 26 missing keys each, prior coverage); Node 15/15 PASS using current-process isolation; whitespace check PASS; reverse applicability PASS. The standard build test process remains blocked by sandbox spawn EPERM. PNG visual review was performed for the maskable icon and social card; full browser/UI/PWA/E2E were not executed.
 
 Product identity, provisional logo and public-facing copy changed. Existing local storage keys, technical PWA IDs, operational domain, data contracts, auth and draft legal text remain unchanged. The modern Next checkout is unavailable; do not treat the legacy patch as modern source or as completion of S00.
+
+## Final handoff verification
+
+- Forward apply was rehearsed on a disposable archive of exactly the 31 changed tracked paths at the legacy baseline. `git apply --check --unidiff-zero` and actual application to the disposable archive passed. Direct raw file hashes initially differed for text files because Git archive/checkout line endings differ (LF/CRLF). Comparison: 5/33 exact byte matches (all raster binaries), 28/33 text files identical after newline normalization, 0 other differences. No change to the working source or patch was needed.
+- Modern reservation: `feature/avorel-s00-rebrand` was created from `master@c1b8c247ef4b05233abb1c9560228fee81730716` and its head was verified. The base's master push CI and E2E succeeded; this is not CI/E2E evidence for new AVOREL code. No modern application edit was made; local clone is blocked by proxy and the required local preflight remains incomplete.
