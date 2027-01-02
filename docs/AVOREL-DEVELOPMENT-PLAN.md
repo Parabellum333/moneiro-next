@@ -2,7 +2,7 @@
 
 **Domeniu ales:** avorel.site
 **Produs:** AVOREL Financial OS — The art of wealth.
-**Versiune document:** 1.0 | **Data:** 2027-01-02
+**Versiune document:** 1.1 | **Data:** 2027-01-02
 **Stare:** PROPOSED / DOCUMENTATION ONLY — nu autorizează execuția etapelor, un deploy, achiziții sau modificări de infrastructură.
 **Repository de referință:** Parabellum333/moneiro-next | **Bază de documentare:** master @ c1b8c247ef4b05233abb1c9560228fee81730716.
 
@@ -14,7 +14,7 @@
 4. Diferențiatori și reguli financiare
 5. Design system AVOREL Horizon
 6. Arhitectură și contracte
-7. Roadmap executabil S01–S20
+7. Roadmap executabil S00–S20
 8. Quality gates, riscuri și lansare
 9. Model comercial, metrici și decizii deschise
 10. Reguli de lucru și registru de progres
@@ -185,12 +185,26 @@ profiles; spaces; memberships; accounts; transactions/entries; transfers; catego
 
 # 7. Roadmap executabil S01–S20
 
-Toate etapele sunt **PLANNED** în acest document. Ordinea de mai jos este condiționată de reconcilierea gate-urilor existente și decizia proprietarului. Fiecare etapă are dependențe, pași, livrabile și acceptare. Statusul „DONE” necesită dovadă, nu descrierea unei funcții.
+S00 este **INITIATED** (planificare și identificare read-only); etapele S01–S20 sunt **PLANNED**. Ordinea de mai jos este condiționată de reconcilierea gate-urilor existente și decizia proprietarului. Fiecare etapă are dependențe, pași, livrabile și acceptare. Statusul „DONE” necesită dovadă, nu descrierea unei funcții.
 
 ## Faza A — Fundație și identitate
 
+### S00 — AVOREL Brand Transition (prima etapă)
+**Stare:** INITIATED — plan și inventar read-only; implementarea așteaptă reconcilierea copiei locale canonice și a drepturilor de scriere.
+**Dependență:** identificarea și aprobarea explicită a codebase-ului, branch-ului și workspace-ului; contractele AGENTS.md existente rămân aplicabile.
+**Scop:** identitatea AVOREL în produs, cod și documentația activă, cu conservarea compatibilității și a istoricului.
+1. Preflight: verifică repo-ul, remote, HEAD, status, căile și workspace-ul; salvează un checkpoint și inventariază toate aparițiile Moneiro/SaveFlow, cele publice separat de identificatorii tehnici.
+2. Redenumește folderul local în AVOREL numai după confirmarea că este copia canonică și că destinația este autorizată, absentă sau verificată; păstrează Git și fișierele utilizatorului.
+3. Înlocuiește brandingul public în UI, titluri, i18n, manifest, metadate, logo/wordmark propriu, pagina offline, landing, README și documentația activă. Centralizează numele AVOREL și domeniul țintă avorel.site, fără activare DNS sau domeniu în producție.
+4. Separă identificatorii publici de cheile persistente, tabele/RPC, package imports, storage, cookie names, provider IDs și environment names. Nu executa înlocuiri globale; păstrează compatibilitatea și migrează numai printr-o etapă aprobată cu teste/rollback.
+5. Actualizează testele legitime ale etichetelor și brandingului, nu baseline-uri sau snapshot-uri fără aprobare; rulează lint, typecheck, test, build, E2E relevante și inventar al referințelor vechi rămase.
+6. Publică un commit dedicat rebrandului pe branch separat aprobat, verifică diff-ul și SHA; fără merge, deploy, schimbări GitHub Environment/Cloudflare/DNS sau billing.
+**Livrabil:** brand registry, mapare denumiri, raport S00, cod rebranduit în copia canonică și commit verificabil.
+**Acceptare:** toate suprafețele publice aprobate folosesc AVOREL; referințele vechi rămase sunt documentate ca istorice/compatibilitate; formulele, schema, auth și datele utilizatorilor neschimbate; verificări reale trecute; orice limitare raportată.
+**Poartă STOP:** dacă versiunea locală și remote diferă, calea este neautorizată, apar fișiere neașteptate sau verificările nu trec, nu marca S00 COMPLETE și nu publica modificări de aplicație.
+
 ### S01 — Master Audit & Product Architecture
-**Dependență:** aprobare explicită pentru noul track. **Scop:** identificarea sursei canonice și evitarea reimplementării.
+**Dependență:** S00 finalizat și aprobare explicită pentru noul track. **Scop:** identificarea sursei canonice și evitarea reimplementării.
 1. Inventariază repo-uri, ramuri, HEAD, diff-uri, versiuni, CI/E2E exact-SHA și toate gate-urile istorice; nu modifica nimic.
 2. Compară Moneiro vechi vs Moneiro Next, inclusiv rute, contracte, migrații, RLS, module nelegate, feature registry, i18n și teste.
 3. Construiește matrice competitor → cerință → fișier/rută/test → KEEP/FINISH/REFACTOR/NEW/DEFER/REJECT.
@@ -217,12 +231,12 @@ Toate etapele sunt **PLANNED** în acest document. Ordinea de mai jos este condi
 **Livrabil:** threat model, security checklist, teste de izolare, risc rezidual.
 **Acceptare:** 0 high/critical neadresate; viewer fără scriere server-side; export/deletion și restaurare testate; fără secrete în diff/log.
 
-### S04 — AVOREL Horizon Design System & Rebrand
+### S04 — AVOREL Horizon Design System
 **Dependență:** S01–S03, aprobarea brand/design.
 1. Propune logo original și wordmark; verifică mărci/drepturi înainte de lansare.
 2. Token-uri și componente reutilizabile, responsive, i18n și stări de eroare/offline/read-only.
 3. Prototip original Today/Money/Plans/AI/Vault în Light/Dark; review proprietar.
-4. Integrează gradual în rute, păstrând contractele de bani, a11y și auth; migrare brand metadata/manifest/text doar local.
+4. Integrează gradual în rute, păstrând contractele de bani, a11y și auth; validare și rafinare a brandingului aprobat în S00.
 5. Audit vizual și regresie; nu schimbă domenii, DNS, nume repo sau production config.
 **Livrabil:** design specification, UI gallery, token registry și matrice screenshots.
 **Acceptare:** 5 breakpoint-uri verificate, fără overflow neintenționat, datele nu se schimbă, WCAG 2.2 AA ca obiectiv testat; 0 titluri/labels hardcodate noi în componente.
@@ -370,7 +384,7 @@ Toate etapele sunt **PLANNED** în acest document. Ordinea de mai jos este condi
 **Acceptare:** limba nu modifică moneda/starea; niciun locale nevalidat marcat complet; API revocabil, zero leaked secrets.
 
 ### S20 — Final Audit, Launch & Continuous Improvement
-**Dependență:** S01–S19 conform scope efectiv al release-ului; nu toate extensiile P2 sunt obligatorii pentru v1.
+**Dependență:** S00–S19 conform scope efectiv al release-ului; nu toate extensiile P2 sunt obligatorii pentru v1.
 1. Revalidează toate fluxurile, migration/recovery, security, accessibility, performance și legal gates; definește feature flags și rollback.
 2. Confirmă finanțarea, CI remote, infrastructură, backup, monitorizare, DNS, domeniul, billing și suport, doar prin gate-uri owner separate.
 3. Creează release candidate exact-SHA; review și GO/NO-GO uman; deploy numai după aprobarea explicită a fiecărui gate.
@@ -416,7 +430,7 @@ Toate etapele sunt **PLANNED** în acest document. Ordinea de mai jos este condi
 ## 9. Business, metrici și decizii
 
 ### Release milestones
-- Release A Core: S01–S09, PWA funcțională cu bani, planuri și documente de bază. Core local acceptance; nu declarăm producție live.
+- Release A Core: S00–S09, PWA funcțională cu bani, planuri și documente de bază. Core local acceptance; nu declarăm producție live.
 - Release B Intelligence: S10–S14, module activate gradual cu feature flags și review; taxe/wealth pot fi amânate.
 - Release C Commercial: S15–S17; beta și model comercial valide, apoi go/no-go separat.
 - Release D Global: S18–S20 etapizat, doar când suportul, bugetul și cererea justifică.
@@ -454,10 +468,11 @@ D-09: native desktop/mobile și integrări bancare/MCP (S18/S19).
 - Nu hardcoda bani, planuri, texte UI, permisiuni sau cursuri valutare; valori canonice și proveniență explicită.
 - Păstrează datele utilizatorului, codul sănătos și istoria proiectului. Backup înaintea migrărilor și rollback reproductibil. Nu înlocui implementarea existentă pe baza unei presupuneri.
 - Status lifecycle: PLANNED / AUTHORIZED / IN_PROGRESS / BLOCKED / LOCAL_GREEN_REMOTE_DEFERRED / COMPLETE. Doar o etapă în lucru; COMPLETE doar cu dovezi cerute de gate.
-- Progresul se calculează din criterii acceptate și scope ponderat după audit, nu din numărul de fișiere sau estimarea AI. Inițial 0/20 etape din planul nou finalizate; acesta nu este progresul Moneiro existent.
+- Progresul se calculează din criterii acceptate și scope ponderat după audit, nu din numărul de fișiere sau estimarea AI. Inițial 0/21 etape din planul nou finalizate; acesta nu este progresul Moneiro existent.
 
 | Etapă | Status plan AVOREL | Dovezi/commit |
 |---|---|---|
+| S00 | INITIATED | Inventar read-only; implementare blocată până la reconcilierea bazei locale și a accesului |
 | S01 | PLANNED | — |
 | S02 | PLANNED | — |
 | S03 | PLANNED | — |
@@ -488,4 +503,13 @@ D-09: native desktop/mobile și integrări bancare/MCP (S18/S19).
 - Următorul gate permis; niciun pas automat dacă este necesară aprobarea owner.
 
 ### Prima acțiune recomandată
-S01 — AVOREL MASTER AUDIT & PRODUCT ARCHITECTURE. Deschidem noul track numai după reconcilierea sursei canonice și aprobarea proprietarului. Documentarea de față nu reprezintă implementare, migrare de brand, cumpărare domeniu, aprobare juridică sau lansare.
+S00 — AVOREL BRAND TRANSITION. După confirmarea bazei locale și a accesului, aplicăm rebrandingul fără modificări de date sau deploy; S01 urmează după acceptarea S00. Documentarea de față nu reprezintă implementare, migrare de brand, cumpărare domeniu, aprobare juridică sau lansare.
+
+### S00 — Jurnal de implementare (2027-01-02)
+
+**Verdict: IN PROGRESS / PARTIAL — nu este un gate PASS.** Proprietarul a confirmat atât versiunea locală legacy, cât și Moneiro Next.
+
+- Legacy local: rebranding vizibil în interfață, metadate, traduceri, notificări, manifest PWA, pagina offline și mentenanță; logo SVG provizoriu AVOREL și nume pachet. 26 fișiere sursă modificate și un fișier nou cu 3 teste. Cheile de date, identificatorii PWA, URL-urile active și numele tehnice necesare compatibilității au fost păstrate. Textele juridice draft păstrează referința veche până la revizuire.
+- Verificări legacy: lint PASS; i18n strict PASS (acoperire existentă parțială în 12 locale lazy); testele Node 15/15 PASS cu izolarea proceselor dezactivată; build standard BLOCKED la spawn EPERM în sandbox. Fără testare completă vizuală, fără schimbări de producție.
+- În așteptare: regenerare PNG/social share și validare vizuală/PWA; redenumire folder (workspace-ul părinte nu permite mutarea); commit/push legacy (fără remote configurat și metadate Git fără drept de scriere); stabilire checkout modern local și branch de cod conform AGENTS.md, apoi rebranding Next și CI.
+- Publicarea acestui plan este exclusiv documentară. Nu există commit de cod legacy sau Next în acest repository, nici deploy, transfer de domeniu sau migrare de date. Nu se amestecă cele două istorii Git.
