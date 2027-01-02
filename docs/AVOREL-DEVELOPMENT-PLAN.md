@@ -513,3 +513,13 @@ S00 — AVOREL BRAND TRANSITION. După confirmarea bazei locale și a accesului,
 - Verificări legacy: lint PASS; i18n strict PASS (acoperire existentă parțială în 12 locale lazy); testele Node 15/15 PASS cu izolarea proceselor dezactivată; build standard BLOCKED la spawn EPERM în sandbox. Fără testare completă vizuală, fără schimbări de producție.
 - În așteptare: regenerare PNG/social share și validare vizuală/PWA; redenumire folder (workspace-ul părinte nu permite mutarea); commit/push legacy (fără remote configurat și metadate Git fără drept de scriere); stabilire checkout modern local și branch de cod conform AGENTS.md, apoi rebranding Next și CI.
 - Publicarea acestui plan este exclusiv documentară. Nu există commit de cod legacy sau Next în acest repository, nici deploy, transfer de domeniu sau migrare de date. Nu se amestecă cele două istorii Git.
+
+### S00 — actualizare de predare (2027-01-02)
+
+**Verdict general: IN PROGRESS / PARTIAL (legacy implementare locală; modern BLOCKED înainte de schimbări).**
+
+- Legacy: 31 fișiere urmărite modificate + 2 fișiere noi (generator PNG și test); toate cele cinci imagini PNG au fost regenerate, păstrând dimensiunile și căile. Inspecție vizuală a imaginii social share și a iconiței maskable: PASS pentru activele inspectate.
+- Verificări: lint PASS; i18n strict PASS; 15/15 teste Node cu `--test-isolation=none`; diff whitespace PASS; patch reversibil verificat (`git apply --check --reverse --unidiff-zero`). Build normal rămâne BLOCKED (spawn EPERM); browser/E2E complet neexecutat.
+- Predare autorizată explicit: [AVOREL-S00-LEGACY.patch.gz](./AVOREL-S00-LEGACY.patch.gz), pachet comprimat Git patch pentru baseline legacy `524bc8dea93434bc4b784bcd45b3a2d1f5f6f7e1`. [Instrucțiuni și verificări](./AVOREL-S00-LEGACY-HANDOFF.md). Este un artefact de cod, nu o aplicare în arborele React; repository-ul principal nu se modifică.
+- Modern: owner a autorizat ramura `feature/avorel-s00-rebrand` din master și strict brand/UI/active/teste. Clonarea Git HTTPS este blocată de proxy; calea canonică modernă nu există local, Docker nu răspunde. Preflight AGENTS.md nu poate fi închis, deci nu se declară commit de aplicație modernă sau CI nou.
+- Folderul legacy și repository-ul privat separat rămân de configurat cu acces de scriere; domeniul/Legal/DB/Auth/billing/deploy rămân nemodificate.
