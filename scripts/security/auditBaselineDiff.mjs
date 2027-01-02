@@ -104,3 +104,34 @@ export function diffAuditFindings(baselineFindings, currentFindings) {
     ok: newFindings.length === 0 && escalatedFindings.length === 0,
   }
 }
+
+/** Parse an actual npm audit v2 report, never an npm CLI error payload.
+ * The pure extractFindings helper intentionally accepts synthetic minimal
+ * fixtures; the network-facing gate must validate the full report first.
+ */
+export function parseAuditReport(raw) {
+  const report = JSON.parse(raw)
+  const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  if (!isRecord(report) || report.auditReportVersion !== 2 || 'error' in report ||
+      !isRecord(report.vulnerabilities) || !isRecord(report.metadata?.vulnerabilities)) {
+    throw new Error('npm audit did not produce a complete v2 report')
+  }
+  const counts = report.metadata.vulnerabilities
+  const severities = Object.keys(SEVERITY_RANK)
+  if (![...severities, 'total'].every((key) => Number.isSafeInteger(counts[key]) && counts[key] >= 0) ||
+      severities.reduce((sum, key) => sum + counts[key], 0) !== counts.total ||
+      Object.keys(report.vulnerabilities).length !== counts.total) {
+    throw new Error('npm audit vulnerability counts are inconsistent')
+  }
+  for (const vulnerability of Object.values(report.vulnerabilities)) {
+    if (!isRecord(vulnerability) || !Array.isArray(vulnerability.via) || vulnerability.via.length === 0 ||
+        !vulnerability.via.every((via) =>
+          (typeof via === 'string' && via.length > 0) ||
+          (isRecord(via) && Number.isSafeInteger(via.source) && via.source > 0 &&
+            Object.hasOwn(SEVERITY_RANK, via.severity) && typeof via.title === 'string' && via.title.length > 0)
+        )) {
+      throw new Error('npm audit contains an invalid vulnerability record')
+    }
+  }
+  return report
+}

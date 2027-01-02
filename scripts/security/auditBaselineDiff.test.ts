@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countDistinctAdvisories, diffAuditFindings, extractFindings } from './auditBaselineDiff.mjs'
+import { countDistinctAdvisories, diffAuditFindings, extractFindings, parseAuditReport } from './auditBaselineDiff.mjs'
 
 /**
  * Etapa 10B — synthetic fixtures only. Never a real `npm audit` call
@@ -173,5 +173,48 @@ describe('advisory vs. vulnerability-instance distinction (Etapa 10B.1 reconcili
     expect(result.newFindings).toEqual([
       { package: 'brace-expansion', source: 999, severity: 'high', title: 'DoS A', advisory: 'https://github.com/advisories/GHSA-aaaa' },
     ])
+  })
+})
+
+describe('parseAuditReport — fail-closed live audit', () => {
+  const emptyCounts = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 }
+  const clean = { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: emptyCounts } }
+  const finding = { source: 111, severity: 'high', title: 'synthetic advisory' }
+
+  it('accepts a valid clean v2 report', () => {
+    expect(parseAuditReport(JSON.stringify(clean))).toEqual(clean)
+  })
+
+  it('accepts a real advisory plus a dependency-chain reference; the advisory remains visible', () => {
+    const report = {
+      ...clean,
+      vulnerabilities: { direct: { via: [finding] }, transitive: { via: ['direct'] } },
+      metadata: { vulnerabilities: { ...emptyCounts, high: 2, total: 2 } },
+    }
+    expect(extractFindings(parseAuditReport(JSON.stringify(report)))).toHaveLength(1)
+  })
+
+  it.each(['null', '{}', 'not json', '{"error":{"summary":"registry unavailable"},"message":"ECONNREFUSED"}'])(
+    'rejects unavailable or malformed audit payload: %s',
+    (raw) => { expect(() => parseAuditReport(raw)).toThrow() },
+  )
+
+  it('rejects an error overlay even when the rest looks like a clean report', () => {
+    expect(() => parseAuditReport(JSON.stringify({ ...clean, error: {} }))).toThrow()
+  })
+
+  it('rejects missing metadata or future unrecognized report versions', () => {
+    expect(() => parseAuditReport(JSON.stringify({ ...clean, metadata: undefined }))).toThrow()
+    expect(() => parseAuditReport(JSON.stringify({ ...clean, auditReportVersion: 3 }))).toThrow()
+  })
+
+  it('rejects mismatched counts or an invalid advisory instead of silently dropping it', () => {
+    expect(() => parseAuditReport(JSON.stringify({ ...clean, vulnerabilities: { direct: { via: [finding] } } }))).toThrow()
+    const invalid = {
+      ...clean,
+      vulnerabilities: { direct: { via: [{ ...finding, severity: 'unrecognized' }] } },
+      metadata: { vulnerabilities: { ...emptyCounts, high: 1, total: 1 } },
+    }
+    expect(() => parseAuditReport(JSON.stringify(invalid))).toThrow()
   })
 })
